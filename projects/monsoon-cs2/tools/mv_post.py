@@ -7,8 +7,11 @@ Only layer classes CS2 is known to compile are used (docs/reference/cs2-gotchas.
   CColorLookupColorCorrectionLayer  the grade, as an inline 32^3 table (m_nDim 32, m_lut = 98,304 floats, red fastest): compile-
                                     tested 23 Nov 2026 (zz_borrowed_test, the .vpost_c table within 1/255 of the input)
   CBloomLayer, CToneMappingLayer    as in the template vpost the map already compiled with; values retuned below
-There is no film grain or vignette layer that this repo has seen compile, so neither is attempted here (the grade's lifted film
-base and rolled-off highlights carry the "print" feel instead). Volumetric fog does not exist in CS2 (cs2-gotchas, 18 Nov 2026):
+  CVignetteLayer, CLocalContrastLayer  (round 6, V11) the classes and keys of ironframe's mg_ironframe_dunes.vpost; its compiled
+                                    vpost_c DATA block (Source2Viewer-CLI -b DATA, 22 Dec 2026) reads m_bHasVignetteParams = true and
+                                    m_bHasLocalContrastParams = true with the source values (the live mg_monsoon.vpost_c reads false)
+There is no film grain layer that this repo has seen compile, so none is attempted (the grade's lifted film base and rolled-off
+highlights carry the "print" feel instead). Volumetric fog does not exist in CS2 (cs2-gotchas, 18 Nov 2026):
 make_map's env_volumetric_fog_controller has never rendered; the haze is env_cubemap_fog + env_gradient_fog (make_map section 2).
 
 The grade (applied to the tone-mapped picture, values 0..1):
@@ -22,10 +25,18 @@ The grade (applied to the tone-mapped picture, values 0..1):
   6 mid-grey kept: the mean luminance change over 0.15-0.7 is held under 3 % (check printed), so exposure and target visibility are
     not changed by the grade
 
-usage: python tools/mv_post.py [--out out/addon] [--preview out/review/post_ov2.png] [--strength 1.0]
+Screen layers (round 6, V11), weak on purpose so an enemy at the screen edge stays readable:
+  vignette        strength 0.20, radius 0.70, feather 0.65, round, tinted toward the shadow teal (ironframe runs 0.30 / 0.62)
+  local contrast  strength 0.25, edge 0.15: puts back the mid-frequency leaf detail the lifted film base flattens (ironframe 0.35 / 0.2)
+  Switch: MV_POST_V11=0 (or --no-v11) leaves both out, which is the round-5 vpost byte for byte. MV_POST_VIGNETTE=<strength> and
+  MV_POST_LCONTRAST=<strength> override the strengths for an in-game A/B (0 drops that one layer). The preview sheet adds an
+  approximation of both (a radial edge multiply and a wide unsharp mask); the in-game look is the real check.
+
+usage: python tools/mv_post.py [--out out/addon] [--preview out/review/post_ov2.png] [--strength 1.0] [--no-v11]
        --preview applies the table to the playtest 1 screenshots (out/playtest1/*.png) side by side: an approximation (they are
        already tone-mapped), the honest check is in game.
-Level: simulated (table statistics, preview sheet). Not compiled, not seen in CS2. AI-generated (Claude) for skink52.
+Level: simulated (table statistics, preview sheet); the round-6 file (all five layers) compiled on its own in a scratch addon,
+22 Dec 2026 (DATA block: both m_bHas flags true, colour table equal to the live one). Not seen in CS2. AI-generated (Claude) for skink52.
 """
 import argparse, glob, os, sys
 import numpy as np
@@ -55,6 +66,32 @@ BLUR_TINT = ((1.0, 0.98, 0.94),) * 2 + ((1.0, 0.96, 0.88),) * 3          # wider
 TONEMAP = dict(m_flExposureBias=0.0, m_flShoulderStrength=0.22, m_flLinearStrength=0.42, m_flLinearAngle=0.1, m_flToeStrength=0.24,
                m_flToeNum=0.022, m_flToeDenom=0.3, m_flWhitePoint=5.0, m_flLuminanceSource=0.0, m_flExposureBiasShadows=0.08,
                m_flExposureBiasHighlights=-0.06, m_flMinShadowLum=0.0, m_flMaxShadowLum=0.5, m_flMinHighlightLum=2.0, m_flMaxHighlightLum=8.0)
+
+# round 6 V11: screen layers (see the docstring). Keys as in ironframe's compiled vpost; values weaker.
+VIGNETTE = dict(m_flVignetteStrength=0.20, m_vCenter=(0.0, 0.0), m_flRadius=0.70, m_flRoundness=1.0, m_flFeather=0.65,
+                m_vColorTint=(0.80, 0.92, 0.90))                                     # shadow teal (SHADOW_TINT's direction)
+LCONTRAST = dict(m_flLocalContrastStrength=0.25, m_flLocalContrastEdgeStrength=0.15, m_flLocalContrastVignetteStart=0.0,
+                 m_flLocalContrastVignetteEnd=0.0, m_flLocalContrastVignetteBlur=0.0)
+V11_CAP = dict(vignette=0.30, lcontrast=0.35)      # never stronger than ironframe's tested values (readability)
+
+
+def env_on(name, default='1'):
+    return os.environ.get(name, default).strip().lower() not in ('0', 'off', 'no', 'false', '')
+
+
+def v11_settings(no_v11=False):
+    """-> (vignette dict or None, local-contrast dict or None), from the defaults and the MV_POST_* env switches"""
+    if no_v11 or not env_on('MV_POST_V11'):
+        return None, None
+    out = []
+    for env, base, key, cap in (('MV_POST_VIGNETTE', VIGNETTE, 'm_flVignetteStrength', V11_CAP['vignette']),
+                                ('MV_POST_LCONTRAST', LCONTRAST, 'm_flLocalContrastStrength', V11_CAP['lcontrast'])):
+        d = dict(base)
+        if os.environ.get(env, '').strip():
+            d[key] = float(os.environ[env])
+        assert 0.0 <= d[key] <= cap, '%s %.3g is outside 0..%.2f (readability cap)' % (env, d[key], cap)
+        out.append(d if d[key] > 0 else None)
+    return tuple(out)
 
 
 def ss(a, b, x):
@@ -125,6 +162,46 @@ def tonemap_layer():
     return postfx.layer('CToneMappingLayer', 'Tone Mapping (print film)', body)
 
 
+def fmt(v):
+    """a float always written with a point (0.0, 1.0), as Hammer writes these keys; a tuple as a KV3 array"""
+    if isinstance(v, tuple):
+        return '[ %s ]' % ', '.join(fmt(float(x)) for x in v)
+    if isinstance(v, float):
+        t = '%.4g' % v
+        return t if ('.' in t or 'e' in t) else t + '.0'
+    return v
+
+
+def params_layer(cls, name, d):
+    body = '\t\t\tm_params = \n\t\t\t{\n%s\n\t\t\t}' % '\n'.join('\t\t\t\t%s = %s' % (k, fmt(v)) for k, v in d.items())
+    return postfx.layer(cls, name, body)
+
+
+def vignette_layer(d):
+    return params_layer('CVignetteLayer', 'Vignette (V11, weak)', d)
+
+
+def lcontrast_layer(d):
+    return params_layer('CLocalContrastLayer', 'Local Contrast (V11, weak)', d)
+
+
+def approx_screen(a, vig, lc):
+    """preview only: rough look of the two screen layers on a display-rgb image (not CS2's shader)"""
+    from PIL import Image, ImageFilter
+    if lc:
+        im = Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8))
+        blur = np.asarray(im.filter(ImageFilter.GaussianBlur(max(2, a.shape[1] // 40))), np.float64) / 255.0
+        a = np.clip(a + (a - blur) * lc['m_flLocalContrastStrength'], 0, 1)
+    if vig:
+        h, w = a.shape[:2]
+        yy, xx = np.mgrid[0:h, 0:w]
+        r = np.hypot((xx / (w - 1) - 0.5) * 2, (yy / (h - 1) - 0.5) * 2) / np.sqrt(2)
+        f = ss(vig['m_flRadius'], min(1.0, vig['m_flRadius'] + vig['m_flFeather']), r) * vig['m_flVignetteStrength']
+        tint = np.array(vig['m_vColorTint'])
+        a = a * (1 - f[..., None] * (1 - tint * 0.5))
+    return np.clip(a, 0, 1)
+
+
 def stats(lut):
     g = np.linspace(0.15, 0.7, 12)
     grey = grade(np.stack([g, g, g], -1))
@@ -136,7 +213,7 @@ def stats(lut):
                 max_shift=float(np.abs(lut - postfx.identity_lut()).max()))
 
 
-def preview(path, strength):
+def preview(path, strength, vig=None, lc=None):
     from PIL import Image
     shots = sorted(glob.glob(os.path.join(PROJ, 'out', 'playtest1', '*.png')))
     if not shots: return None
@@ -144,7 +221,7 @@ def preview(path, strength):
     for f in shots[:5]:
         im = Image.open(f).convert('RGB'); im.thumbnail((640, 360))
         a = np.asarray(im, np.float64) / 255.0
-        b = grade(a, strength)
+        b = approx_screen(grade(a, strength), vig, lc)
         rows.append(np.concatenate([a, b], 1))
     W = max(r.shape[1] for r in rows)
     rows = [np.pad(r, ((0, 0), (0, W - r.shape[1]), (0, 0))) for r in rows]
@@ -158,17 +235,24 @@ def main(argv=None):
     ap.add_argument('--out', default=os.path.join(PROJ, 'out', 'addon'))
     ap.add_argument('--preview', default=os.path.join(PROJ, 'out', 'review', 'post_ov2.png'))
     ap.add_argument('--strength', type=float, default=1.0)
+    ap.add_argument('--no-v11', action='store_true', help='leave out the round-6 vignette and local contrast (also MV_POST_V11=0)')
     a = ap.parse_args(argv)
     lut = build_lut(a.strength)
     st = stats(lut)
     assert st['grey_lum_change_mean'] < 0.03, 'grade shifts mid-grey luminance %.1f %%: retune' % (100 * st['grey_lum_change_mean'])
     lay = postfx.lut_layer(lut).replace(postfx.CC_NAME, 'Monsoon 1968 film grade (tools/mv_post.py)')
-    text = postfx.vpost([bloom_layer(), tonemap_layer(), lay])
+    vig, lc = v11_settings(a.no_v11)
+    text = postfx.vpost([bloom_layer(), tonemap_layer(), lay] + ([lcontrast_layer(lc)] if lc else []) +
+                        ([vignette_layer(vig)] if vig else []))
     p = os.path.join(a.out, VPOST.replace('/', os.sep)); os.makedirs(os.path.dirname(p), exist_ok=True)
     open(p, 'w', newline='\n').write(text)
-    pv = preview(a.preview, a.strength) if a.preview else None
+    pv = preview(a.preview, a.strength, vig, lc) if a.preview else None
     print('mv_post: %s (%d KB)' % (p, os.path.getsize(p) // 1024))
     for k, v in st.items(): print('  %s: %s' % (k, v))
+    print('  V11 vignette: %s' % ('strength %.3g radius %.3g feather %.3g' % (vig['m_flVignetteStrength'], vig['m_flRadius'],
+                                  vig['m_flFeather']) if vig else 'off'))
+    print('  V11 local contrast: %s' % ('strength %.3g edge %.3g' % (lc['m_flLocalContrastStrength'],
+                                        lc['m_flLocalContrastEdgeStrength']) if lc else 'off'))
     if pv: print('  preview: %s' % pv)
 
 

@@ -19,10 +19,16 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import panorama
 from panorama import P, px
+from warfare import hud_art
 
 NAME = 'mg_monsoon'
 IMG = 'file://{images}/custom_game/mv/'
-FONT = 'Stratum2, "Stratum2 Bold", Arial'
+# the WARFARE HUD face (docs/HUD.md "WARFARE identity"): narrow, open, one weight. Its capitals sit 0.23 em lower in the line than Stratum2's and
+# the line is 1.45 em tall: lab() moves every label up and makes its box tall enough. Provisional until one look in CS2.
+FONT = '"Noto Sans JP", "Noto Sans", Stratum2, Arial'
+FONT_FILE = os.path.join(HERE, 'fonts', 'NotoSansJP-Bold-latin.ttf')      # what pictures and hud_check.py draw it with
+FONT_UP, FONT_LINE = 0.23, 1.45
+SHADOW = '0px 1px 2px 2.0 #000000' 
 SLIDES = 8                               # loading slides the css preloads (render_board.py draws 8: mg_monsoon.png, _1 .. _7; overhaul 6 W7)
 # ---- numbers shared with the script (docs/SCRIPT.md) and render_board.py
 BOARD_EXT, BOARD_STEPS, BOARD_PX = 6400, 160, 640
@@ -33,22 +39,39 @@ G = 148                                  # gauge size
 AI_SCALE, AI_PPD = 2.6, 3.4              # horizon card: drawn 2.6 x the window, 3.4 px per degree of pitch
 TAPE_STEP, TAPE_WIN, TAPE_H = 12, 300, 36  # heading tape: px per 5 degrees, window
 # ---- palette
-INK = (14, 18, 12); OLIVE = (22, 27, 18); KEY = (196, 186, 150); CREAM = (236, 226, 192); AMBER = (240, 176, 84)
-GREEN = (132, 214, 150); PHOS = (156, 240, 168); RED = (230, 72, 54); TCOL = (234, 190, 84); CTCOL = (104, 163, 229); GREY = (150, 154, 140)
-FEED_GOOD = (150, 226, 140); FEED_BAD = (240, 112, 84)
+# WARFARE, Monsoon (design/warfare/BRAND.md): team colours never stand alone, a gain has an up mark, a loss a down mark, a warning stripes
+KEY = (196, 186, 150); CREAM = (232, 221, 186); AMBER = (232, 162, 62); GREEN = CREAM; PHOS = (196, 238, 170); RED = (238, 92, 62)
+TCOL = (226, 166, 62); CTCOL = (127, 178, 230); GREY = (180, 174, 144); FEED_GOOD = (186, 198, 132); FEED_BAD = (232, 104, 70)
 # ---- box sizes used by both the art and the layout
-INFO_W, ST_W, GUN_H = 360, 360, 104
-BRIEF_H, HELP_W, HELP_H = 120, 380, 236                     # briefing card; the !help / !controls popup (right column, as mv_info)
-BRIEF_Y, BRIEF_W = 476, 640                                 # overhaul 4: under the centre band (announce 336-468), above y 600 (4:3 chat)
-TAG_W, TAG_H = 300, 30                                      # overhaul 4: the one-line class tag (was the 360 x 136 status box)
-ANN_W, ANN_H, ANN_Y = 640, 132, 336                         # announcement (captures, phases, last tickets); o4: 640 clears the help popup on 4:3
+# round 10 (skink52, 24 Dec: the bar opaque and at the very top, everything smaller, messages lower and narrower): the sizes below. On foot nothing
+# of ours stands within CENTRE px of the crosshair but the sight itself (hud_check "_clear_centre")
+CENTRE = 86                                                   # the green spread circle of a moving man, measured in the test pictures
+INFO_W, GUN_W, GUN_H, GUN_Y = 320, 240, 76, 908
+INFO_ROWS, INFO_LY, INFO_DY = 8, 44, 27                       # the info card (armory): up to 5 lines on the short plate, up to 8 on the tall one
+INFO_H = {5: INFO_LY + 5 * INFO_DY + 36, 8: INFO_LY + 8 * INFO_DY + 36}
+BRIEF_H, HELP_W, HELP_H = 105, 320, 200                     # briefing card; the !help / !controls popup (right column, as mv_info)
+BRIEF_Y, BRIEF_W = 476, 560                                 # overhaul 4: under the centre band (announce 336-468), above y 600 (4:3 chat)
+TAG_W, TAG_H = 160, 22                                      # the class tag: class and points, only while one of them is new (70_hud.js drawStatus)
+ANN_W, ANN_H, ANN_Y = 460, 95, 350                          # announcement (captures, phases, last tickets): over the crosshair's circle (454), under the capture ring
+# the message column under the crosshair's circle, top to bottom: hold bar, prompt, toast. A message's plate is as wide as its text needs: w0 / w1 / w2,
+# set by 70_hud.js msgFit from the font's own widths (out/hud.json "adv")
+HOLD_W, HOLD_H, HOLD_Y = 200, 30, 640
+MSG_FONT, MSG_LS, MSG_PAD, TOAST_PAD = 17, 0.5, 13, 20
+PROMPT_W, PROMPT_H, PROMPT_Y = (140, 226, 290), 30, 676
+TOAST_W, TOAST_H, TOAST_Y = (200, 282, 392), 32, 712
 END_W, END_H, END_Y = 700, 430, 216                         # win screen
-FEED_W, FEED_H, FEED_Y, FEED_DY = 460, 26, 198, 28          # event feed: 3 lines under CS2's kill feed (which ends ~y 190)
-# objective strip (overhaul 1, DoD style): 580 wide (inside W/2 +-290: clear of the kill feed on 4:3), tickets either side, five 60 px
-# badges in 74 px cells with name + state tag under them, the phase / clock tab under the strip, the big capture ring under that
-OBJ_W, OBJ_Y, OBJ_BAR, OBJ_CELL, OBJ_X0 = 580, 72, 104, 74, 104
-OBJ_TAB_Y, OBJ_CAP_Y = 100, 140
-OBJ_H = OBJ_CAP_Y + 116                                     # 256: bar 0-104, tab 100-130, capture ring box 140-256
+FEED_W, FEED_H, FEED_Y, FEED_DY = 420, 23, 198, 25          # event feed: 3 lines under CS2's kill feed (which ends ~y 190)
+# objective strip: at the very top of the screen and opaque (round 10), over CS2's round clock, its 0 : 0 and its count of the living, which ran beside
+# our own clock (20:03 against 19:48). 564 wide: with ten men a side both ends fall into a gap between two of CS2's portraits (40 px each), so none is cut
+# in half. Tickets either side, five 48 px badges in 74 px cells with name + state tag under them; the phase / clock tab under it covers the count of
+# the living (y 76-90, with the bar's own foot); the capture ring of the flag he stands at under that
+OBJ_W, OBJ_Y, OBJ_BAR, OBJ_CELL, OBJ_X0 = 564, 0, 83, 74, 97          # (25 Dec, skink52: "bar at top can be ~5 pixels bigger vertically") 78 -> 83, all under it 5 lower
+OBJ_TK_W, OBJ_BADGE = 84, 48
+OBJ_TAB_W, OBJ_TAB_Y, OBJ_TAB_H, OBJ_CAP_Y = 190, 81, 24, 111
+OBJ_PAD = 2                                                  # the strip's content (54 + tag) moved down by this, so it stands in the middle of the 83 px
+OBJ_CAP_W, OBJ_CAP_R = 128, 64                              # the capture ring's name plate and the ring
+OBJ_H = OBJ_CAP_Y + OBJ_CAP_R + 24                          # 199: bar 0-83, tab 81-105, capture ring box 111-195
+CS2_CLOCK = (42, 92)                                        # what the strip hides whole: W/2 +- 42, y 0-92 (measured in the test pictures: 920-1000, 4-90)
 # shared sight grid (heli pilot, heli gunner, emplaced guns): one projector in 70_hud.js drawSight, one set of grid rules here.
 # FOCAL px per unit of view tangent at 1080 high (CS2's 90 degrees across 4:3, as mg_trenchwarfare / IRONFRAME); STEP px a grid step;
 # column classes x0..x(2NX-1) and row classes y0..y(2NY) REUSE the board's x / y class names (no new names: CS2 keeps a table of
@@ -57,7 +80,8 @@ SIGHT = dict(FOCAL=720, STEP=12, NX=80, NY=45, EDGE_X=680, EDGE_Y=372)   # EDGE_
 SB = 96                                                     # every sight mark is a 96 px square, its art centred
 HMD_PPD = SIGHT['FOCAL'] * math.pi / 180.0                  # pitch ladder px per degree (conformal at FOCAL)
 HMD_W = 1000                                                # pilot symbology: a centred 1000 px column (fits 4:3: 220-1220 of 1440)
-HUDG = (128, 255, 150)                                      # helmet sight phosphor
+HUDG = (205, 240, 174)                                      # helmet sight labels
+NEON = (128, 255, 150)                                      # what its pictures are drawn in: resight() turns it into the etched phosphor
 HMD_PITCH, HMD_ROLL_STEPS = 35, 144                          # ladder y0..y70 (+-35 degrees, 1 a step); roll x0..x143 = -180..+177.5 degrees, x72 level
 HMD_BANK_R = 210                                             # bank scale radius about the screen centre (px at 1080 high)
 BOARD_Y = 208
@@ -66,14 +90,17 @@ PIPS = ('gun', 'rkt', 'fpm', 'bore')
 # class popup: bottom centre, under the toast (680-732) and above CS2's money / health row (y 1000): 700 x 252 at y 740 (ends 992).
 #   6 lines of CLS_CHARS at 20 px (overhaul 6 S3: 4 classes use 4; 6 kept so a longer list or a note still fits), a 24 px title, a footer. 700 wide: x 610-1310 at 1920, 370-1070 at
 #   4:3 (there it crosses the chat box only while someone types, like the toast and the dash). classPopup cuts longer lines.
-CLS_W, CLS_H, CLS_Y, CLS_LINES, CLS_CHARS = 700, 252, 740, 6, 56
-CLS_LY, CLS_DY = 52, 27                                     # first line's top, line pitch
+#   round 10: 540 x 218 at y 774, 16 px lines (the longest class line, INFANTRY's with its fire mission, is 50 characters = 427 px of 484)
+CLS_W, CLS_H, CLS_Y, CLS_LINES, CLS_CHARS = 540, 218, 774, 6, 54
+CLS_BUTTONS = 5                    # (PT9 1c) click targets over the class lines (CONFIG.GAME.CLASS_ORDER: up to 5 classes with the MEDIC)
+CLS_LY, CLS_DY = 42, 25                                     # first line's top, line pitch
 # missile seeker cue (missileState): the seeker / lock mark is a fifth sight mark 'msl' on the shared grid (an edge arrow off screen),
-# and a tone box over the crosshair: MSL_Y (y 446-476: under the warning lamps 292-322, over the crosshair 504-576, clear of the prompt 612)
-MSL_Y, MSL_W, MSL_H = 446, 236, 30
+# and a tone box over the crosshair: MSL_Y (y 426-450: under the warning lamps 292-322, over the crosshair's circle)
+MSL_Y, MSL_W, MSL_H = 426, 190, 24
 # the aid station indicator (aidState): left column under the requisition row (480-530), above the chat (600)
+SECOND_LABELS = ('AH-64', 'Mi-8TV', 'Mi-8')            # airframes that can come as a side's second helicopter: "SECOND AH-64 READY" (src: checked by cfg_problems)
 FLAGS = [('a', 'PADDIES'), ('b', 'BRIDGE'), ('c', 'VILLAGE'), ('d', 'TEMPLE'), ('e', 'CRASH SITE')]
-FB = ['C:/Windows/Fonts/bahnschrift.ttf', 'C:/Windows/Fonts/arialbd.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed-Bold.ttf']
+FB = [FONT_FILE, 'C:/Windows/Fonts/bahnschrift.ttf', 'C:/Windows/Fonts/arialbd.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed-Bold.ttf']
 
 
 def HEXC(c):
@@ -167,60 +194,28 @@ def lerp3(c0, c1, t):
     return tuple(int(c0[i] + (c1[i] - c0[i]) * t) for i in range(3))
 
 
-def plate(w, h, head=0, title=None, accent=KEY, alpha=222, sub=None, tick=True, seed=1):
-    """the HUD's panel: dark olive glass, a fine keyline, corner ticks, an optional header band with a stencil title"""
-    a = Art(w, h)
-    a.rect(0, 0, w, h, 5, fill=OLIVE + (alpha,))
-    if head:
-        hc = (10, 13, 9, min(255, alpha + 20))
-        a.rect(0, 0, w, head, 5, fill=hc); a.rect(0, head - 6, w, head, fill=hc)
-        a.line([(0, head), (w, head)], accent + (150,), 1)
-        a.rect(10, head / 2 - 5, 14, head / 2 + 5, fill=accent + (255,))
-        if title: a.text(22, head / 2 + 0.5, title, min(16, head * 0.5), accent + (255,), 'lm', 0.16)
-        if sub: a.text(w - 12, head / 2 + 0.5, sub, min(12, head * 0.36), GREY + (230,), 'rm', 0.12, 'Regular')
-    a.rect(3, 3, w - 3, h - 3, 3, outline=KEY + (70,), width=1)
-    if tick:
-        for (cx, cy, sx, sy) in ((0, 0, 1, 1), (w, 0, -1, 1), (0, h, 1, -1), (w, h, -1, -1)):
-            a.line([(cx + sx * 3, cy + sy * 16), (cx + sx * 3, cy + sy * 3), (cx + sx * 16, cy + sy * 3)], accent + (255,), 1.6)
-    im = np.asarray(a.im, np.float32)                       # glass grain + a faint top light
-    n = noise_img(im.shape[1], im.shape[0], seed, 0.6, 14.0)
-    yy = np.linspace(1, 0, im.shape[0])[:, None]
-    im[..., :3] = np.clip(im[..., :3] + n[..., None] + 10 * yy[..., None] ** 3, 0, 255)
-    a.im = Image.fromarray(im.astype(np.uint8)); a.d = ImageDraw.Draw(a.im)
-    return a
+def SIZES():
+    """the sizes hud_art.py draws its plates for (display px)"""
+    return dict(obj=(OBJ_W, OBJ_BAR, OBJ_TAB_W, OBJ_TAB_Y, OBJ_TAB_H, OBJ_TK_W, OBJ_X0, OBJ_CELL), pad=OBJ_PAD, prompt=(PROMPT_W, PROMPT_H), toast=(TOAST_W, TOAST_H),
+                hold=(HOLD_W, HOLD_H), tag=(TAG_W, TAG_H), help=(HELP_W, HELP_H), cls=(CLS_W, CLS_H, CLS_LY, CLS_DY), gun=(GUN_W, GUN_H),
+                dash=(DASH_W, DASH_H, GD, GX, GY, HPX, HPY, HPW, RTBX, RTBY))
 
 
-def seg_track(a, x, y, n, sw, sh, gap=2, col=(0, 0, 0, 150), edge=KEY + (90,)):
-    for i in range(n):
-        a.rect(x + i * sw, y, x + i * sw + sw - gap, y + sh, fill=col, outline=edge, width=0.6)
+ADV = {}
 
 
-def seg_fill(n, sw, sh, cols, gap=2):
-    """n lit segments; cols(i) -> colour"""
-    a = Art(n * sw, sh)
-    for i in range(n):
-        c = cols(i)
-        a.rect(i * sw, 0, i * sw + sw - gap, sh, fill=tuple(c) + (255,))
-        a.rect(i * sw, 0, i * sw + sw - gap, sh * 0.4, fill=tuple(min(255, int(v * 1.25 + 20)) for v in c) + (255,))
-    return a
+def text_px(text):
+    """how wide a message stands on the screen (px at 1080), from the font's own widths"""
+    if not ADV:
+        f = ImageFont.truetype(FONT_FILE, 1000)
+        for c in range(32, 127): ADV[chr(c)] = int(round(f.getlength(chr(c))))
+    return sum(ADV.get(c, 1000) for c in text) * MSG_FONT / 1000.0 + MSG_LS * len(text)
 
 
-def frames(D, art, name, steps, from_right=False):
-    """one picture per bar step (`<name>_<k>`, k = 0..steps): the full bar `art` cut to k / steps of its width, from the left
-    (or the right). Bars switch pictures instead of sliding a fill inside a clipping track: nothing hangs out of its box,
-    no reliance on overflow clip, and hud_check.py draws exactly what Panorama will."""
-    full = art.out(); W, H = full.size
-    for k in range(steps + 1):
-        f = Image.new('RGBA', (W, H), (0, 0, 0, 0)); w = int(round(W * k / float(steps)))
-        if w:
-            box = (W - w, 0, W, H) if from_right else (0, 0, w, H)
-            f.paste(full.crop(box), box[:2])
-        f.save(os.path.join(D, '%s_%d.png' % (name, k)), optimize=True)
-
-
-def put(a, other, x, y):
-    """composite Art `other` into Art `a` with its top left at (x, y) display px"""
-    a.im.alpha_composite(other.im, (int(round(x * a.s)), int(round(y * a.s)))); a.d = ImageDraw.Draw(a.im)
+def msg_step(text, prompt):
+    """which plate (w0..w2) a message gets: the narrowest its text fits. 70_hud.js msgFit does the same sum with "adv" and "msg" of out/hud.json"""
+    ws, pad = (PROMPT_W, MSG_PAD) if prompt else (TOAST_W, TOAST_PAD); t = text_px(text)
+    return next((i for i, w in enumerate(ws) if t <= w - 2 * pad), 2)
 
 
 def frames_v(D, art, name, steps):
@@ -239,18 +234,12 @@ def halo(a, radius=2.0, alpha=160):
     a.im = Image.alpha_composite(b, a.im); a.d = ImageDraw.Draw(a.im)
 
 
-def star_pts(cx, cy, R, r, n=5, rot=0.0):
-    """points of an n-pointed star, the first point straight up (rot degrees clockwise)"""
-    pts = []
-    for k in range(2 * n):
-        q = math.radians(rot + k * 180.0 / n); rr = R if k % 2 == 0 else r
-        pts.append((cx + rr * math.sin(q), cy - rr * math.cos(q)))
-    return pts
-
-
 # ---- geometry shared by the art and the layout
-GX = [44, 204, 364, 524]; GY = 44                 # gauges on the dash: ASI, horizon, ALT, VSI
-HPX, RTBX, RKX = 200, 440, 532                    # top strip of the dash
+# the crew's dash (round 10): the two instruments they have, airframe and RTB lamp. The pilot has the helmet sight, so the dash's airspeed, vertical
+# speed and rocket wells were never lit: gone
+DASH_W, DASH_H, GD, GX, GY = 300, 156, 116, (28, 156), 34
+HPX, HPY, HPW, RTBX, RTBY = 72, 11, 150, 234, 5
+TZ = 0.8                                          # the heading tape's size on the screen
 BW, BH = 900, 772                                 # board panel
 MX, MY = 12, 52                                   # map inside the board panel
 SX = MX + BOARD_PX + 12                           # side column x (224 wide)
@@ -260,138 +249,8 @@ LAMPS = [('idle', 'STANDBY', (170, 174, 150), 0, 0), ('laying', 'LAYING', AMBER,
 
 
 # ================================================================ pictures
-def art_common(D):
-    # overhaul 4: a compact card (class, weapon, picker hint on the left; countdown well and deploy point on the right)
-    a = plate(BRIEF_W, BRIEF_H, 0, None, AMBER, 214)
-    a.rect(0, 0, 5, BRIEF_H, 0, fill=AMBER + (255,))
-    a.rect(346, 8, BRIEF_W - 12, 52, 3, fill=(40, 26, 8, 150), outline=AMBER + (210,), width=1.4)       # the countdown well
-    a.line([(18, 84), (330, 84)], KEY + (60,), 1)
-    a.save(D, 'pl_brief')
-    plate(INFO_W, 330, 44, None, GREEN).save(D, 'pl_info')
-    a = Art(640, 100)
-    a.rect(0, 0, 640, 100, 0, fill=(8, 10, 7, 170))
-    im = np.asarray(a.im, np.float32).copy(); xx = np.linspace(-1, 1, im.shape[1])[None, :]
-    im[..., 3] *= np.clip(1.25 - xx ** 2 * 1.25, 0, 1)                      # fades out to both sides
-    a.im = Image.fromarray(im.astype(np.uint8)); a.d = ImageDraw.Draw(a.im)
-    a.line([(120, 4), (520, 4)], AMBER + (230,), 1.6); a.line([(120, 96), (520, 96)], AMBER + (230,), 1.6)
-    for x in (120, 520):
-        for y in (4, 96): a.poly([(x, y - 4), (x + 5, y), (x, y + 4), (x - 5, y)], fill=AMBER + (255,))
-    a.save(D, 'pl_banner')
-    plate(560, 52, 0, None, AMBER, 200).save(D, 'pl_toast')
-    plate(480, 46, 0, None, KEY, 190).save(D, 'pl_prompt')
-    a = plate(TAG_W, TAG_H, 0, None, AMBER, 190, tick=False)          # overhaul 4: the class tag, one line
-    a.rect(0, 0, 4, TAG_H, 0, fill=AMBER + (255,))
-    a.save(D, 'pl_status')
-    a = plate(320, 42, 0, None, AMBER, 200, tick=False)
-    a.rect(30, 27, 290, 35, 0, fill=(0, 0, 0, 170), outline=KEY + (110,), width=0.6)
-    a.save(D, 'pl_hold')
-    # (overhaul 4: the requisition row and its pictures are gone; the points show on the armory card only)
-    f = Art(260, 8)
-    f.rect(0, 0, 260, 8, fill=AMBER + (255,)); f.rect(0, 0, 260, 3, fill=(255, 214, 140, 255))
-    for i in range(1, 20): f.rect(i * 13 - 0.5, 0, i * 13 + 0.5, 8, fill=(40, 30, 10, 255))
-    frames(D, f, 'hold', 20)
-    a = plate(300, GUN_H, 0, None, AMBER, 210)                # name, belt read-out, rule, heat meter
-    a.line([(18, 64), (282, 64)], KEY + (60,), 1)
-    a.text(18, 79.5, 'HEAT', 11, GREY + (255,), 'lm', 0.2)
-    seg_track(a, 64, 72, 10, 22, 14)
-    a.text(64, 96, 'COOL', 8.5, GREEN + (200,), 'lm', 0.2, 'Regular'); a.text(282, 96, 'LOCKOUT', 8.5, RED + (220,), 'rm', 0.2, 'Regular')
-    a.save(D, 'pl_gun')
-    frames(D, seg_fill(10, 22, 14, lambda i: lerp3((240, 200, 90), (236, 60, 40), (i - 3) / 6.0) if i > 3 else lerp3((132, 214, 150), (240, 200, 90), i / 3.0)), 'heat', 10)
-    a = Art(300, GUN_H)
-    a.rect(0, 0, 300, GUN_H, 5, fill=(120, 14, 8, 70), outline=RED + (255,), width=2)
-    a.rect(176, 38, 288, 60, 3, fill=RED + (240,)); a.text(232, 49.5, 'OVERHEAT', 13, (20, 6, 4, 255), 'mm', 0.12)
-    a.save(D, 'gun_hot')
-    for tone, col in (('n', KEY), ('good', FEED_GOOD), ('bad', FEED_BAD)):   # event feed line: a dark band fading out to the left
-        a = Art(FEED_W, FEED_H)
-        im = np.zeros((int(FEED_H * a.s), int(FEED_W * a.s), 4), np.float32)
-        xx = np.linspace(0, 1, im.shape[1])[None, :]
-        im[..., 0:3] = (8, 10, 7); im[..., 3] = np.clip(xx / 0.5, 0, 1) ** 1.3 * 190
-        a.im = Image.fromarray(im.astype(np.uint8), 'RGBA'); a.d = ImageDraw.Draw(a.im)
-        a.rect(FEED_W - 4, 3, FEED_W, FEED_H - 3, 0, fill=col + (255,))
-        a.save(D, 'feed_' + tone)
-
-
-def art_objective(D):
-    """the DoD-style objective strip: plate with both ticket wells and the phase / clock tab, flag badges (owner disc, letter,
-    capture ring per team in 10 steps, contested / here rings), name tags, and the big capture ring shown while standing at a flag"""
-    W, Hb = OBJ_W, OBJ_BAR
-    a = Art(W, OBJ_TAB_Y + 30)
-    put(a, plate(220, 30, 0, None, KEY, 220, tick=False, seed=3), (W - 220) / 2, OBJ_TAB_Y)      # the clock tab under the strip
-    put(a, plate(W, Hb, 0, None, KEY, 214), 0, 0)
-    a.rect((W - 220) / 2 + 4, Hb - 6, (W + 220) / 2 - 4, Hb + 2, 0, fill=OLIVE + (220,))           # tab and strip read as one piece
-    for x0, col, nm in ((8, TCOL, 'PAVN'), (W - 100, CTCOL, 'US')):
-        a.rect(x0, 6, x0 + 92, 92, 3, fill=(0, 0, 0, 90), outline=col + (120,), width=0.8)
-        a.rect(x0, 6, x0 + 92, 20, 3, fill=lerp3(col, (0, 0, 0), 0.55) + (230,))
-        a.text(x0 + 46, 13.5, nm, 11, col + (255,), 'mm', 0.22)
-        a.rect(x0 + 4, 62, x0 + 88, 70, 0, fill=(0, 0, 0, 170), outline=col + (130,), width=0.6)
-        a.text(x0 + 46, 82, 'TICKETS', 8.5, GREY + (230,), 'mm', 0.24, 'Regular')
-    for i in range(1, 5):                                                    # hairlines between the badge cells
-        x = OBJ_X0 + i * OBJ_CELL
-        a.line([(x, 10), (x, 94)], KEY + (40,), 1)
-    a.save(D, 'pl_obj')
-    for nm, col in (('t', TCOL), ('ct', CTCOL)):              # ticket bars drain towards the flags
-        f = Art(84, 8)
-        for i in range(14): f.rect(i * 6, 0, i * 6 + 5.0, 8, fill=col + (255,)); f.rect(i * 6, 0, i * 6 + 5.0, 3, fill=lerp3(col, (255, 255, 255), 0.35) + (255,))
-        frames(D, f, 'tk_' + nm, 20, from_right=(nm == 'ct'))
-    m = Art(92, 12)                                            # "your side" caret under a ticket well
-    m.poly([(46, 1), (52, 8), (40, 8)], fill=CREAM + (255,)); m.text(60, 6, 'YOU', 8, CREAM + (255,), 'lm', 0.2); m.glow(1.2, 0.6)
-    m.save(D, 'obj_me')
-    # badges: 60 px. Disc in the owner's colour, the letter on top, the capture ring round it in the capturing side's colour
-    for nm, col in (('n', (128, 132, 120)), ('t', TCOL), ('ct', CTCOL)):
-        b = Art(60, 60)
-        b.circ(30, 30, 29, fill=(8, 10, 7, 235))
-        b.circ(30, 30, 23, fill=(lerp3(col, (0, 0, 0), 0.55) if nm != 'n' else (34, 38, 30)) + (255,), outline=col + (255,), width=2.6 if nm != 'n' else 1.6)
-        b.save(D, 'fb_' + nm)
-    for nm, col in (('t', TCOL), ('ct', CTCOL)):
-        for k in range(1, 11):
-            r = Art(60, 60)
-            g = Art(60, 60); g.arc(30, 30, 27, 0, k * 36, col + (255,), 4.6); g.glow(1.6, 0.9); r.paste(g)
-            r.save(D, 'fr_%s_%d' % (nm, k))
-    r = Art(60, 60)
-    for t in range(10): r.arc(30, 30, 27, t * 36 + 2, t * 36 + 34, (0, 0, 0, 150), 4.6)
-    r.save(D, 'fr_track')
-    w = Art(60, 60)
-    for k in range(12): w.arc(30, 30, 28, k * 30, k * 30 + 16, RED + (255,), 3.6)
-    w.glow(1.5, 0.9); w.save(D, 'fr_warn')
-    hh = Art(60, 60); hh.circ(30, 30, 29, outline=CREAM + (255,), width=1.8); hh.glow(2.0, 0.9); hh.save(D, 'fr_here')
-    for l, name in FLAGS:
-        b = Art(60, 60); b.text(30, 31, l.upper(), 28, CREAM + (255,), 'mm', shadow=True); b.save(D, 'fl_l_' + l)
-        c = Art(OBJ_CELL, 14); c.text(OBJ_CELL / 2, 7.5, name, 9.5 if len(name) > 8 else 10.5, CREAM + (235,), 'mm', 0.14); c.save(D, 'fn_' + l)
-        k = Art(84, 84); k.circ(42, 42, 27, fill=(8, 10, 7, 225)); k.text(42, 43.5, l.upper(), 38, CREAM + (255,), 'mm'); k.save(D, 'cap_core_' + l)
-        c = Art(160, 24)
-        c.rect(0, 0, 160, 24, 3, fill=(8, 10, 7, 215)); c.text(80, 12.5, name, 13, CREAM + (255,), 'mm', 0.18)
-        c.save(D, 'cap_name_' + l)
-    for nm, col in (('n', None), ('t', TCOL), ('ct', CTCOL)):       # big capture ring (standing at a flag): 10 steps clockwise from the top
-        for k in range(11):
-            if nm == 'n' and k: break
-            if nm != 'n' and k == 0: continue
-            r = Art(84, 84)
-            r.circ(42, 42, 40, fill=(8, 10, 7, 120))
-            r.arc(42, 42, 38, 0, 360, (0, 0, 0, 190), 9)
-            for t in range(10): r.arc(42, 42, 38, t * 36 - 0.6, t * 36 + 0.6, KEY + (120,), 9)
-            if col:
-                g = Art(84, 84); g.arc(42, 42, 37.5, 0, k * 36, col + (255,), 7); g.glow(2.0, 0.8); r.paste(g)
-            r.save(D, 'ring_n' if nm == 'n' else 'ring_%s_%d' % (nm, k))
-    c = Art(160, 24)
-    c.rect(0, 0, 160, 24, 3, fill=RED + (240,)); c.text(80, 12.5, 'CONTESTED', 13, (24, 8, 6, 255), 'mm', 0.2)
-    c.save(D, 'cap_contest')
-
-
 def art_o2(D):
-    """overhaul 2 pictures: the class popup plate and its line highlight, the missile seeker / lock marks and tone boxes, the aid pill"""
-    a = plate(CLS_W, CLS_H, 44, None, GREEN, 232)
-    a.line([(18, CLS_H - 38), (CLS_W - 18, CLS_H - 38)], KEY + (60,), 1)
-    rows = Art(CLS_W, CLS_H)                                    # faint darker alternate rows so a 6-line list reads across 640 px
-    for k in range(CLS_LINES):                                  # (on their own layer: a draw on the plate would replace its alpha)
-        if k % 2 == 1: rows.rect(14, CLS_LY + k * CLS_DY - 1, CLS_W - 14, CLS_LY + k * CLS_DY + CLS_DY - 2, 2, fill=(0, 0, 0, 70))
-    a.paste(rows)
-    a.save(D, 'pl_cls')
-    b = Art(CLS_W - 28, CLS_DY - 1)                             # the highlighted line ("> RIFLEMAN  3/99"): an amber band, brighter at the left
-    im = np.zeros((int((CLS_DY - 1) * b.s), int((CLS_W - 28) * b.s), 4), np.float32); xx = np.linspace(0, 1, im.shape[1])[None, :]
-    im[..., 0:3] = AMBER; im[..., 3] = np.clip(0.42 - xx * 0.34, 0, 1) * 255
-    b.im = Image.fromarray(im.astype(np.uint8), 'RGBA'); b.d = ImageDraw.Draw(b.im)
-    b.rect(0, 0, 4, CLS_DY - 1, fill=AMBER + (255,))
-    b.save(D, 'cls_hl')
+    """overhaul 2 pictures: the missile seeker / lock marks on the sight grid"""
     # ---------------- missile cue: seeker (amber dashed diamond, the seeker hunting) / lock (red box + diamond, solid) / off-screen arrow
     dark = (16, 14, 10, 220); c = SB / 2; LK = (255, 70, 52)
     p = Art(SB, SB)
@@ -413,99 +272,11 @@ def art_o2(D):
     for w, cc in ((5.0, dark), (2.6, LK + (255,))):
         p.line([(c - 10, c - 20), (c + 14, c), (c - 10, c + 20)], cc, w); p.line([(c - 20, c - 20), (c + 4, c), (c - 20, c + 20)], cc, w)
     p.save(D, 'pip_edge_msl')
-    for nm, col, fill in (('seek', AMBER, (12, 10, 6, 200)), ('lock', LK, (120, 18, 10, 225))):
-        t = Art(MSL_W, MSL_H)
-        t.rect(0, 0, MSL_W, MSL_H, 4, fill=fill, outline=col + (255,), width=1.6)
-        for x in (10, MSL_W - 10): t.poly([(x, MSL_H / 2 - 5), (x + 5, MSL_H / 2), (x, MSL_H / 2 + 5), (x - 5, MSL_H / 2)], fill=col + (255,))
-        t.glow(2.0, 0.6, col); t.save(D, 'msl_' + nm)
     # (overhaul 4: the aid pill and its pictures are gone)
 
 
-def emblem(team, size=96):
-    """side emblems: PAVN = the NLF's red-over-blue field with the gold star; US = a white star on a navy roundel with bars;
-    neutral = a brass compass star (round / phase calls)"""
-    a = Art(size, size); c = size / 2.0; R = size * 0.44
-    if team == 't':
-        a.circ(c, c, R + 2, fill=(10, 12, 8, 240))
-        top = Art(size, size); top.circ(c, c, R, fill=(186, 36, 30, 255))
-        bot = Art(size, size); bot.circ(c, c, R, fill=(30, 78, 160, 255))
-        m = Art(size, size); m.rect(0, c, size, size, fill=(255, 255, 255, 255))
-        bot.im.putalpha(ImageChops.multiply(bot.im.getchannel('A'), m.im.getchannel('A'))); a.paste(top); a.paste(bot)
-        a.poly(star_pts(c, c + 1, R * 0.62, R * 0.25), fill=(250, 214, 64, 255))
-        a.circ(c, c, R, outline=TCOL + (255,), width=2.4)
-    elif team == 'ct':
-        a.circ(c, c, R + 2, fill=(10, 12, 8, 240))
-        a.circ(c, c, R, fill=(26, 40, 86, 255), outline=CTCOL + (255,), width=2.4)
-        a.poly(star_pts(c, c + 1, R * 0.7, R * 0.28), fill=(246, 246, 240, 255))
-        a.rect(c - R * 0.98, c - 3.5, c - R * 0.68, c + 3.5, fill=(246, 246, 240, 255)); a.rect(c + R * 0.68, c - 3.5, c + R * 0.98, c + 3.5, fill=(246, 246, 240, 255))
-        a.rect(c - R * 0.98, c - 1.2, c - R * 0.68, c + 1.2, fill=(190, 40, 34, 255)); a.rect(c + R * 0.68, c - 1.2, c + R * 0.98, c + 1.2, fill=(190, 40, 34, 255))
-    else:
-        a.circ(c, c, R + 2, fill=(10, 12, 8, 230))
-        a.circ(c, c, R, outline=AMBER + (255,), width=2.2)
-        a.poly(star_pts(c, c, R * 0.8, R * 0.18, 4), fill=AMBER + (255,))
-        a.poly(star_pts(c, c, R * 0.5, R * 0.14, 4, 45), fill=CREAM + (230,))
-    a.glow(2.0, 0.5)
-    return a
-
-
 def art_overhaul(D):
-    """overhaul 1 pictures: announcement, help popup, win screen, the shared sights, the pilot's helmet-sight symbology"""
-    # ---------------- announcement: a wide dark band, a tone overlay (good / bad / neutral / warn) and the side emblem or flag letter
-    a = Art(ANN_W, ANN_H)
-    im = np.zeros((int(ANN_H * a.s), int(ANN_W * a.s), 4), np.float32); xx = np.linspace(-1, 1, im.shape[1])[None, :]
-    im[..., 0:3] = (8, 10, 7); im[..., 3] = np.clip(1.3 - xx ** 2 * 1.3, 0, 1) * 205
-    a.im = Image.fromarray(im.astype(np.uint8), 'RGBA'); a.d = ImageDraw.Draw(a.im)
-    a.save(D, 'pl_ann')
-    for nm, col in (('good', FEED_GOOD), ('bad', FEED_BAD), ('neutral', AMBER), ('warn', RED)):
-        t = Art(ANN_W, ANN_H)
-        for y in (5, ANN_H - 5):
-            t.line([(70, y), (ANN_W - 70, y)], col + (240,), 2.0)
-            for x in (70, ANN_W - 70): t.poly([(x, y - 5), (x + 6, y), (x, y + 5), (x - 6, y)], fill=col + (255,))
-        if nm == 'warn':
-            for x0 in (26, ANN_W - 58):
-                for i in range(4): t.poly([(x0 + i * 9, 18), (x0 + i * 9 + 5, 18), (x0 + i * 9 - 3, ANN_H - 18), (x0 + i * 9 - 8, ANN_H - 18)], fill=col + (150,))
-        t.glow(3.0, 0.7, col)
-        t.save(D, 'an_' + nm)
-    for tm in ('t', 'ct', 'n'):
-        emblem(tm).save(D, 'em_' + tm)
-        col = TCOL if tm == 't' else CTCOL if tm == 'ct' else AMBER
-        for l, _ in FLAGS:
-            b = Art(96, 96)
-            b.circ(48, 48, 44, fill=(8, 10, 7, 240)); b.circ(48, 48, 40, fill=lerp3(col, (0, 0, 0), 0.6) + (255,), outline=col + (255,), width=4)
-            b.text(48, 50, l.upper(), 50, CREAM + (255,), 'mm', shadow=True); b.glow(2.0, 0.5)
-            b.save(D, 'an_l_%s_%s' % (tm, l))
-    # ---------------- help popup: compact card, green header
-    a = plate(HELP_W, HELP_H, 40, None, GREEN, 228)
-    a.circ(HELP_W - 26, 20, 10, outline=GREEN + (255,), width=1.6); a.text(HELP_W - 26, 21, '?', 14, GREEN + (255,), 'mm')
-    a.line([(18, HELP_H - 34), (HELP_W - 18, HELP_H - 34)], KEY + (60,), 1)
-    a.save(D, 'pl_help')
-    # ---------------- win screen
-    a = plate(END_W, END_H, 0, None, KEY, 236)
-    a.rect(0, 0, END_W, 118, 5, fill=(6, 8, 5, 200))
-    a.line([(18, 186), (END_W - 18, 186)], KEY + (80,), 1)
-    a.text(40, 204, 'TOP SOLDIERS', 11, GREY + (255,), 'lm', 0.24)
-    a.text(530, 204, 'KILLS', 10, GREY + (255,), 'mm', 0.2); a.text(630, 204, 'CAPS', 10, GREY + (255,), 'mm', 0.2)
-    rows = Art(END_W, END_H)                                    # (o2: on their own layer; drawn on the plate they punched lighter holes)
-    for k in range(5):
-        y = 218 + k * 34
-        if k % 2 == 0: rows.rect(24, y, END_W - 24, y + 32, 2, fill=(0, 0, 0, 70))
-    a.paste(rows)
-    a.line([(18, END_H - 40), (END_W - 18, END_H - 40)], KEY + (60,), 1)
-    for x0, tm in ((24, 't'), (END_W - 24 - 300, 'ct')):
-        col = TCOL if tm == 't' else CTCOL
-        a.rect(x0, 126, x0 + 300, 178, 3, fill=(0, 0, 0, 90), outline=col + (110,), width=0.8)
-        put(a, emblem(tm, 44), x0 + 4, 130)
-        a.text(x0 + 56, 140, 'PAVN' if tm == 't' else 'US', 11, col + (255,), 'lm', 0.22)
-        a.text(x0 + 140, 140, 'TICKETS', 8.5, GREY + (230,), 'mm', 0.22, 'Regular'); a.text(x0 + 236, 140, 'FLAGS', 8.5, GREY + (230,), 'mm', 0.22, 'Regular')
-    a.save(D, 'pl_end')
-    for nm, col in (('t', TCOL), ('ct', CTCOL), ('n', GREY)):
-        b = Art(END_W, 118)
-        im = np.zeros((int(118 * b.s), int(END_W * b.s), 4), np.float32); xx = np.linspace(-1, 1, im.shape[1])[None, :]
-        im[..., 0:3] = lerp3(col, (0, 0, 0), 0.35); im[..., 3] = np.clip(1.0 - np.abs(xx) ** 1.6, 0, 1) * 120
-        b.im = Image.fromarray(im.astype(np.uint8), 'RGBA'); b.d = ImageDraw.Draw(b.im)
-        b.line([(30, 112), (END_W - 30, 112)], col + (255,), 2.2); b.glow(2.0, 0.6, col)
-        if nm != 'n': put(b, emblem(nm, 84), 20, 17); put(b, emblem(nm, 84), END_W - 104, 17)
-        b.save(D, 'end_band_' + nm)
+    """overhaul 1 pictures: the shared sights, the pilot's helmet-sight symbology (resight() gives it its final colour and dark glass)"""
     # ---------------- shared sights: centre crosshair (show / hot / limit), pips, off-screen arrows
     dark = (16, 14, 10, 220)
 
@@ -536,12 +307,12 @@ def art_overhaul(D):
         p.line([(c - 8, c), (c + 8, c)], cc, w); p.line([(c, c - 8), (c, c + 8)], cc, w)
     p.glow(1.4, 0.5, AMBER); p.save(D, 'pip_rkt')
     p = Art(SB, SB)                                           # flight path marker: circle, wings, tail
-    p.circ(c, c, 8, outline=HUDG + (255,), width=2.2)
-    p.line([(c - 8, c), (c - 24, c)], HUDG + (255,), 2.2); p.line([(c + 8, c), (c + 24, c)], HUDG + (255,), 2.2); p.line([(c, c - 8), (c, c - 17)], HUDG + (255,), 2.2)
-    halo(p, 1.6, 150); p.glow(1.4, 0.5, HUDG); p.save(D, 'pip_fpm')
+    p.circ(c, c, 8, outline=NEON + (255,), width=2.2)
+    p.line([(c - 8, c), (c - 24, c)], NEON + (255,), 2.2); p.line([(c + 8, c), (c + 24, c)], NEON + (255,), 2.2); p.line([(c, c - 8), (c, c - 17)], NEON + (255,), 2.2)
+    halo(p, 1.6, 150); p.glow(1.4, 0.5, NEON); p.save(D, 'pip_fpm')
     p = Art(SB, SB)                                           # boresight: the waterline "W"
-    p.line([(c - 26, c), (c - 12, c), (c - 6, c + 8), (c, c), (c + 6, c + 8), (c + 12, c), (c + 26, c)], HUDG + (255,), 2.2)
-    halo(p, 1.6, 150); p.glow(1.4, 0.5, HUDG); p.save(D, 'pip_bore')
+    p.line([(c - 26, c), (c - 12, c), (c - 6, c + 8), (c, c), (c + 6, c + 8), (c + 12, c), (c + 26, c)], NEON + (255,), 2.2)
+    halo(p, 1.6, 150); p.glow(1.4, 0.5, NEON); p.save(D, 'pip_bore')
     for nm, col in (('edge', CREAM), ('edge_rkt', AMBER)):    # off-screen arrow, pointing right (turned in 45 degree steps by the css)
         p = Art(SB, SB)
         for w, cc in ((5.0, dark), (2.4, col + (255,))): p.line([(c - 8, c - 18), (c + 14, c), (c - 8, c + 18)], cc, w)
@@ -549,7 +320,7 @@ def art_overhaul(D):
     # ---------------- pilot helmet sight (green phosphor, dark halo, no picture of a cockpit)
     LW, LH = 520, 920; cx, cy = LW / 2.0, LH / 2.0
     L = Art(LW, LH)
-    L.line([(14, cy), (cx - 64, cy)], HUDG + (255,), 2.4); L.line([(cx + 64, cy), (LW - 14, cy)], HUDG + (255,), 2.4)
+    L.line([(76, cy), (cx - 64, cy)], NEON + (255,), 2.4); L.line([(cx + 64, cy), (LW - 76, cy)], NEON + (255,), 2.4)
     for deg in range(-35, 36, 5):
         if deg == 0: continue
         y = cy - deg * HMD_PPD
@@ -557,134 +328,91 @@ def art_overhaul(D):
         w0, w1 = 46, 126
         tick = 10 if deg > 0 else -10                         # end ticks point at the horizon
         for sx in (-1, 1):
-            if deg > 0: L.line([(cx + sx * w0, y), (cx + sx * w1, y)], HUDG + (255,), 2.0)
+            if deg > 0: L.line([(cx + sx * w0, y), (cx + sx * w1, y)], NEON + (255,), 2.0)
             else:
                 for k in range(3):
-                    a0 = w0 + k * 28; L.line([(cx + sx * a0, y), (cx + sx * (a0 + 18), y)], HUDG + (255,), 2.0)
-            L.line([(cx + sx * w0, y), (cx + sx * w0, y + tick)], HUDG + (255,), 2.0)
-            if deg % 10 == 0: L.text(cx + sx * (w1 + 22), y + 0.5, str(abs(deg)), 13, HUDG + (255,), 'mm')
-    halo(L, 1.8, 140); L.glow(1.2, 0.45, HUDG); L.save(D, 'hm_ladder')
+                    a0 = w0 + k * 28; L.line([(cx + sx * a0, y), (cx + sx * (a0 + 18), y)], NEON + (255,), 2.0)
+            L.line([(cx + sx * w0, y), (cx + sx * w0, y + tick)], NEON + (255,), 2.0)
+            if deg % 10 == 0: L.text(cx + sx * (w1 + 22), y + 0.5, str(abs(deg)), 13, NEON + (255,), 'mm')
+    halo(L, 1.8, 140); L.glow(1.2, 0.45, NEON); L.save(D, 'hm_ladder')
     # bank scale (fixed) and its pointer (turned by the bank about the screen centre): ticks at 0, 10, 20, 30, 45, 60 each way
     BR = HMD_BANK_R; bw_, bh_ = 2 * BR + 60, 150; bcx, bcy = bw_ / 2.0, BR + 30.0
     b = Art(bw_, bh_)
     for a_ in (-60, -45, -30, -20, -10, 0, 10, 20, 30, 45, 60):
         r0 = BR; r1 = r0 - (16 if a_ % 30 == 0 or abs(a_) == 45 else 9)      # ticks inward: the arc's top stays under the warning lamps
         sa, ca = math.sin(math.radians(a_)), math.cos(math.radians(a_))
-        b.line([(bcx + r0 * sa, bcy - r0 * ca), (bcx + r1 * sa, bcy - r1 * ca)], HUDG + (255,), 2.2 if a_ % 30 == 0 else 1.6)
-    b.arc(bcx, bcy, BR, -60, 60, HUDG + (200,), 1.4)
-    halo(b, 1.6, 130); b.glow(1.0, 0.4, HUDG); b.save(D, 'hm_bank')
-    b = Art(2 * BR, 2 * BR); b.poly([(BR, 22.0), (BR - 8, 37.0), (BR + 8, 37.0)], fill=HUDG + (255,))
+        b.line([(bcx + r0 * sa, bcy - r0 * ca), (bcx + r1 * sa, bcy - r1 * ca)], NEON + (255,), 2.2 if a_ % 30 == 0 else 1.6)
+    b.arc(bcx, bcy, BR, -60, 60, NEON + (200,), 1.4)
+    halo(b, 1.6, 130); b.glow(1.0, 0.4, NEON); b.save(D, 'hm_bank')
+    b = Art(2 * BR, 2 * BR); b.poly([(BR, 22.0), (BR - 8, 37.0), (BR + 8, 37.0)], fill=NEON + (255,))
     halo(b, 1.4, 150); b.save(D, 'hm_bank_ptr')
 
     def box(w, h, cap, align='l'):
         b = Art(w, h + 16)
-        b.text(4 if align == 'l' else w - 4, 7, cap, 10, HUDG + (255,), 'lm' if align == 'l' else 'rm', 0.2)
-        b.rect(1, 16, w - 1, h + 15, 3, outline=HUDG + (255,), width=1.8)
-        halo(b, 1.6, 120); b.glow(1.0, 0.4, HUDG); return b
+        b.text(4 if align == 'l' else w - 4, 7, cap, 10, NEON + (255,), 'lm' if align == 'l' else 'rm', 0.2)
+        b.rect(1, 16, w - 1, h + 15, 3, outline=NEON + (255,), width=1.8)
+        halo(b, 1.6, 120); b.glow(1.0, 0.4, NEON); return b
     box(120, 50, 'IAS  KM/H').save(D, 'hm_box_ias')
     box(120, 50, 'RALT  M', 'r').save(D, 'hm_box_alt')
     v = Art(36, 240)                                          # VSI scale: +-10 m/s, 11 px per step of 1 m/s
-    v.line([(10, 10), (10, 230)], HUDG + (255,), 1.8)
+    v.line([(10, 10), (10, 230)], NEON + (255,), 1.8)
     for k in range(-10, 11):
-        y = 120 - k * 11; v.line([(10, y), (10 + (12 if k % 5 == 0 else 6), y)], HUDG + (255,), 1.8 if k % 5 == 0 else 1.2)
-    v.text(30, 12, '+', 11, HUDG + (255,), 'mm'); v.text(30, 228, '-', 13, HUDG + (255,), 'mm')
-    halo(v, 1.6, 120); v.glow(1.0, 0.4, HUDG); v.save(D, 'hm_vsi')
-    v = Art(36, 16); v.poly([(2, 8), (14, 1), (34, 1), (34, 15), (14, 15)], fill=HUDG + (255,)); halo(v, 1.4, 140); v.save(D, 'hm_vsi_ptr')
+        y = 120 - k * 11; v.line([(10, y), (10 + (12 if k % 5 == 0 else 6), y)], NEON + (255,), 1.8 if k % 5 == 0 else 1.2)
+    v.text(30, 12, '+', 11, NEON + (255,), 'mm'); v.text(30, 228, '-', 13, NEON + (255,), 'mm')
+    halo(v, 1.6, 120); v.glow(1.0, 0.4, NEON); v.save(D, 'hm_vsi')
+    v = Art(36, 16); v.poly([(2, 8), (14, 1), (34, 1), (34, 15), (14, 15)], fill=NEON + (255,)); halo(v, 1.4, 140); v.save(D, 'hm_vsi_ptr')
     # engine gauges: TQ (0-130 %, red over 100), NR (0-115 %, green band 95-105, red under 90 / over 110), collective (0-100 %)
     GW, GH, BY, BHt = 190, 180, 22, 130
     g = Art(GW, GH)
-    g.text(GW / 2, 8, 'ENGINE / ROTOR', 9, HUDG + (230,), 'mm', 0.2)
+    g.text(GW / 2, 8, 'ENGINE / ROTOR', 9, NEON + (230,), 'mm', 0.2)
     for i, (cap, top) in enumerate((('TQ', 1.30), ('NR', 1.15), ('COL', 1.00))):
         x = 24 + i * 60
-        g.rect(x - 2, BY - 2, x + 20, BY + BHt + 2, 2, outline=HUDG + (200,), width=1.2)
-        g.text(x + 9, BY + BHt + 14, cap, 11, HUDG + (255,), 'mm', 0.16)
+        g.rect(x - 2, BY - 2, x + 20, BY + BHt + 2, 2, outline=NEON + (200,), width=1.2)
+        g.text(x + 9, BY + BHt + 14, cap, 11, NEON + (255,), 'mm', 0.16)
         yv = lambda f: BY + BHt - BHt * f / top
         for f in [q / 10.0 for q in range(0, int(top * 10) + 1)]:
-            g.line([(x - 8, yv(f)), (x - 3, yv(f))], HUDG + (200,), 1.0 if (round(f * 10) % 5) else 1.6)
+            g.line([(x - 8, yv(f)), (x - 3, yv(f))], NEON + (200,), 1.0 if (round(f * 10) % 5) else 1.6)
         if cap == 'TQ': g.line([(x - 10, yv(1.0)), (x + 24, yv(1.0))], RED + (255,), 2.0)
         if cap == 'NR':
-            g.rect(x + 22, yv(1.05), x + 26, yv(0.95), fill=HUDG + (255,))
+            g.rect(x + 22, yv(1.05), x + 26, yv(0.95), fill=NEON + (255,))
             g.line([(x - 10, yv(0.9)), (x + 24, yv(0.9))], RED + (255,), 1.6); g.line([(x - 10, yv(1.1)), (x + 24, yv(1.1))], RED + (255,), 1.6)
-    halo(g, 1.6, 130); g.glow(1.0, 0.35, HUDG); g.save(D, 'hm_gauges')
+    halo(g, 1.6, 130); g.glow(1.0, 0.35, NEON); g.save(D, 'hm_gauges')
     for nm, top, red in (('tq', 1.30, 1.0), ('nr', 1.15, 9), ('col', 1.0, 9)):
         f = Art(18, BHt)
         n = 26
         for i in range(n):
             frac = (i + 1) / float(n) * top; y1 = BHt - i * BHt / float(n); y0 = y1 - BHt / float(n) + 1.2
-            col = RED if frac > red + 1e-6 else HUDG
+            col = RED if frac > red + 1e-6 else NEON
             f.rect(0, y0, 18, y1, fill=col + (235,))
         frames_v(D, f, nm, 20)
     s = Art(170, 30)                                          # slip indicator: a tube with two lubber lines
-    s.rect(2, 4, 168, 26, 11, outline=HUDG + (220,), width=1.6)
-    s.line([(85 - 14, 1), (85 - 14, 29)], HUDG + (255,), 1.8); s.line([(85 + 14, 1), (85 + 14, 29)], HUDG + (255,), 1.8)
+    s.rect(2, 4, 168, 26, 11, outline=NEON + (220,), width=1.6)
+    s.line([(85 - 14, 1), (85 - 14, 29)], NEON + (255,), 1.8); s.line([(85 + 14, 1), (85 + 14, 29)], NEON + (255,), 1.8)
     halo(s, 1.6, 130); s.save(D, 'hm_slip')
-    s = Art(22, 22); s.circ(11, 11, 9, fill=HUDG + (255,), outline=(10, 30, 14, 255), width=1.4); halo(s, 1.2, 150); s.save(D, 'hm_ball')
-    for nm, txt, on in (('hm_hold_off', '[R] HOVER HOLD', False), ('hm_hold_on', '[R] HOVER HOLD', True),
-                        ('hm_v_cockpit', '[F] VIEW  COCKPIT', True), ('hm_v_chase', '[F] VIEW  CHASE', True)):
+    s = Art(22, 22); s.circ(11, 11, 9, fill=NEON + (255,), outline=(10, 30, 14, 255), width=1.4); halo(s, 1.2, 150); s.save(D, 'hm_ball')
+    for nm, txt, on in (('hm_hold_off', 'R  HOVER HOLD', False), ('hm_hold_on', 'R  HOVER HOLD', True),
+                        ('hm_v_cockpit', 'F  COCKPIT', True), ('hm_v_chase', 'F  CHASE', True)):
         l = Art(150, 30)
         if on and nm.startswith('hm_hold'):
-            l.rect(1, 1, 149, 29, 3, fill=HUDG + (235,)); l.text(75, 15.5, txt, 12, (8, 30, 12, 255), 'mm', 0.08)
+            l.rect(1, 1, 149, 29, 3, fill=NEON + (235,)); l.text(75, 15.5, txt, 12, (8, 30, 12, 255), 'mm', 0.08)
         else:
-            l.rect(1, 1, 149, 29, 3, outline=HUDG + ((255,) if on else (110,)), width=1.4)
-            l.text(75, 15.5, txt, 12, HUDG + ((255,) if on else (120,)), 'mm', 0.08)
+            l.rect(1, 1, 149, 29, 3, outline=NEON + (255,), width=1.4)
+            l.text(75, 15.5, txt, 12, NEON + (255,), 'mm', 0.08)
             halo(l, 1.4, 120)
         l.save(D, nm)
-    l = Art(154, 30)
-    l.rect(0, 0, 154, 30, 3, fill=(226, 52, 36, 245)); l.rect(1, 1, 153, 11, 3, fill=(255, 126, 100, 255)); l.glow(2.2, 0.8, RED)
-    l.save(D, 'hm_warn')
     h_ = Art(580, 28)      # (overhaul 4 integration: 80 px wider for the weapon line 'RKT 4   GUN 400   MSL 4' / 'BRG 16 ...')
-    h_.text(8, 14.5, 'AIRFRAME', 11, HUDG + (255,), 'lm', 0.2)
-    h_.rect(92, 4, 320, 24, 2, outline=HUDG + (200,), width=1.2)
+    h_.text(8, 14.5, 'AIRFRAME', 11, NEON + (255,), 'lm', 0.2)
+    h_.rect(92, 4, 320, 24, 2, outline=NEON + (200,), width=1.2)
     halo(h_, 1.6, 140); h_.save(D, 'hm_hpframe')
 
 
-def dial_face(kind):
-    a = Art(G, G)
-    c = G / 2.0; R = G * 0.445
-    n = int(G * a.s)
-    yy, xx = np.mgrid[0:n, 0:n] / float(n)
-    r = np.hypot(xx - 0.5, yy - 0.5) * 2
-    lum = np.clip(1.0 - 0.75 * np.hypot(xx - 0.36, yy - 0.30), 0.2, 1.0)      # deep green-black glass, lighter upper left
-    rgb = np.stack([10 + 12 * lum, 17 + 26 * lum, 13 + 17 * lum], -1) + noise_img(n, n, 5, 0.5, 5.0)[..., None]
-    al = np.clip((0.985 - r) * n / 3.0, 0, 1) * 255
-    a.im = Image.fromarray(np.dstack([np.clip(rgb, 0, 255), al]).astype(np.uint8), 'RGBA'); a.d = ImageDraw.Draw(a.im)
-    m = Art(G, G)                                           # the phosphor markings (they get the glow)
-    pt = lambda ang, rad: (c + rad * math.sin(math.radians(ang)), c - rad * math.cos(math.radians(ang)))
-
-    def tick(ang, l, w, col=PHOS): m.line([pt(ang, R - l), pt(ang, R)], col + (255,), w)
-
-    def num(ang, s_, rad=R - 21, size=13, col=PHOS): m.text(*pt(ang, rad), s_, size, col + (255,), 'mm')
-    unit = None
-    if kind == 'asi':                                       # 0..100 km/h over 300 degrees clockwise from the top
-        m.arc(c, c, R - 1.5, 0, 240, GREEN + (150,), 2.2); m.arc(c, c, R - 1.5, 240, 270, AMBER + (255,), 2.6); m.arc(c, c, R - 1.5, 270, 300, RED + (255,), 2.6)
-        for v in range(0, 101, 5): tick(v * 3.0, 11 if v % 10 == 0 else 6, 1.8 if v % 10 == 0 else 1.0)
-        for v in range(0, 101, 20): num(v * 3.0, str(v))
-        m.text(c, c + 19, 'AIRSPEED', 7.5, PHOS + (210,), 'mm', 0.16); unit = 'KM/H'
-    elif kind == 'alt':                                     # one turn = 100 m
-        for v in range(0, 100, 2): tick(v * 3.6, 11 if v % 10 == 0 else 5, 1.8 if v % 10 == 0 else 1.0)
-        for v in range(10): num(v * 36.0, str(v), size=14)
-        m.text(c, c + 19, 'RADAR ALT', 7.5, PHOS + (210,), 'mm', 0.16); unit = 'x 10 M'
-    else:                                                   # zero at 9 o'clock, +-10 m/s = +-135 degrees
-        for v in range(-10, 11): tick(270 + v * 13.5, 11 if v % 5 == 0 else 6, 1.8 if v % 5 == 0 else 1.0)
-        for v, s_ in ((0, '0'), (5, '5'), (-5, '5'), (10, '10'), (-10, '10')): num(270 + v * 13.5, s_)
-        m.arc(c, c, R - 1.5, 135, 202.5, RED + (230,), 2.6)                       # sinking faster than 5 m/s
-        m.text(c - 4, c - 27, 'UP', 8, PHOS + (230,), 'mm', 0.1); m.text(c - 4, c + 28, 'DN', 8, PHOS + (230,), 'mm', 0.1)
-        m.text(c + 30, c - 6, 'VERT', 7.5, PHOS + (210,), 'mm', 0.16); m.text(c + 30, c + 5, 'M / S', 7, PHOS + (180,), 'mm', 0.1, 'Regular')
-    if unit:                                                # the digital window under the hub
-        m.rect(c - 25, c - 35, c + 25, c - 14, 2, fill=(2, 5, 3, 255), outline=PHOS + (150,), width=0.8)
-        m.text(c, c + 29, unit, 6.5, PHOS + (190,), 'mm', 0.16, 'Regular')
-    m.glow(1.6, 0.55, PHOS)
-    a.paste(m)
-    return a
-
-
-def bezel(ai=False):
-    """the ring round a gauge: black anodised metal with a worn lip, four screws, inner shadow and the glass glint"""
+def bezel():
+    """the ring round the horizon: black anodised metal with a worn lip, four screws, inner shadow and the glass glint"""
     a = Art(G, G); n = int(G * a.s)
     yy, xx = np.mgrid[0:n, 0:n] / float(n)
     dx, dy = xx - 0.5, yy - 0.5
     r = np.hypot(dx, dy) * 2; ang = np.arctan2(dy, dx)
-    inner = 0.84 if ai else 0.915
+    inner = 0.84
     lum = 0.5 + 0.5 * np.cos(ang + 2.4)                     # lit from the upper left
     ring = np.clip((r - inner) * n / 4.0, 0, 1) * np.clip((1.0 - r) * n / 3.0, 0, 1)
     prof = np.clip((r - inner) / (1 - inner), 0, 1)
@@ -702,22 +430,17 @@ def bezel(ai=False):
     out_rgb = np.where(inside[..., None], rgb_in, rgb); out_a = np.where(inside, al_in, ring * 255)
     a.im = Image.fromarray(np.dstack([np.clip(out_rgb, 0, 255), np.clip(out_a, 0, 255)]).astype(np.uint8), 'RGBA'); a.d = ImageDraw.Draw(a.im)
     c = G / 2.0
-    if not ai:
-        for q in (45, 135, 225, 315):
-            x, y = c + math.cos(math.radians(q)) * G * 0.478, c + math.sin(math.radians(q)) * G * 0.478
-            a.circ(x, y, 2.6, fill=(60, 64, 52, 255), outline=(8, 9, 7, 255), width=0.6); a.line([(x - 1.8, y - 0.9), (x + 1.8, y + 0.9)], (10, 11, 9, 255), 0.7)
-    else:
-        R = G * 0.5 * inner
-        pt = lambda an, rad: (c + rad * math.sin(math.radians(an)), c - rad * math.cos(math.radians(an)))
-        for an in (-60, -45, -30, -20, -10, 10, 20, 30, 45, 60):
-            a.line([pt(an, R + 1.5), pt(an, R + (9 if an % 30 == 0 else 6))], CREAM + (255,), 1.6 if an % 30 == 0 else 1.0)
-        a.poly([pt(0, R + 1.5), pt(-4.5, R + 10), pt(4.5, R + 10)], fill=CREAM + (255,))
-        sh_ = Art(G, G); o = Art(G, G)                       # the fixed aircraft symbol
-        for sx in (-1, 1):
-            sh_.line([(c + sx * 40, c + 1.5), (c + sx * 14, c + 1.5), (c + sx * 8, c + 8.5)], (0, 0, 0, 170), 3.8)
-            o.line([(c + sx * 40, c), (c + sx * 14, c), (c + sx * 8, c + 7)], AMBER + (255,), 3)
-        o.circ(c, c, 2.6, fill=AMBER + (255,))
-        a.paste(sh_); a.paste(o)
+    R = G * 0.5 * inner
+    pt = lambda an, rad: (c + rad * math.sin(math.radians(an)), c - rad * math.cos(math.radians(an)))
+    for an in (-60, -45, -30, -20, -10, 10, 20, 30, 45, 60):
+        a.line([pt(an, R + 1.5), pt(an, R + (9 if an % 30 == 0 else 6))], CREAM + (255,), 1.6 if an % 30 == 0 else 1.0)
+    a.poly([pt(0, R + 1.5), pt(-4.5, R + 10), pt(4.5, R + 10)], fill=CREAM + (255,))
+    sh_ = Art(G, G); o = Art(G, G)                       # the fixed aircraft symbol
+    for sx in (-1, 1):
+        sh_.line([(c + sx * 40, c + 1.5), (c + sx * 14, c + 1.5), (c + sx * 8, c + 8.5)], (0, 0, 0, 170), 3.8)
+        o.line([(c + sx * 40, c), (c + sx * 14, c), (c + sx * 8, c + 7)], AMBER + (255,), 3)
+    o.circ(c, c, 2.6, fill=AMBER + (255,))
+    a.paste(sh_); a.paste(o)
     return a
 
 
@@ -766,18 +489,6 @@ def ai_disc(shift):
     return a
 
 
-def gauge_blank():
-    """the cover plate in a gauge well for seats that do not get that instrument (gunner, rider)"""
-    a = Art(G, G); c = G / 2.0
-    a.circ(c, c, G * 0.47, fill=(46, 51, 36, 255), outline=(16, 18, 13, 255), width=2.2)
-    a.circ(c, c, G * 0.47 - 3, outline=(96, 102, 76, 160), width=0.8)
-    for q in (45, 135, 225, 315):
-        x, y = c + math.cos(math.radians(q)) * G * 0.36, c + math.sin(math.radians(q)) * G * 0.36
-        a.circ(x, y, 3.2, fill=(66, 70, 54, 255), outline=(12, 13, 10, 255), width=0.7); a.line([(x - 2.2, y - 1), (x + 2.2, y + 1)], (14, 15, 11, 255), 0.8)
-    a.text(c, c + 1, 'NOT FITTED', 9, (150, 152, 120, 190), 'mm', 0.2)
-    return a
-
-
 def ai_pointer():
     a = Art(G, G); c = G / 2.0; R = G * 0.5 * 0.84
     a.poly([(c, c - R + 1), (c - 4.5, c - R + 11), (c + 4.5, c - R + 11)], fill=AMBER + (255,), outline=(20, 14, 6, 255), width=0.6)
@@ -785,42 +496,10 @@ def ai_pointer():
 
 
 def art_fly(D):
-    for k in ('asi', 'alt', 'vsi'): dial_face(k).save(D, 'g_' + k)
-    bezel().save(D, 'g_bezel')
-    needle().save(D, 'g_needle'); needle(True).save(D, 'g_needle_vsi')
+    """what the WARFARE dash (warfare/hud_art.py cockpit) is built on: needles, horizon cards, the horizon's bezel, the heading tape"""
+    needle().save(D, 'g_needle')
     for k in range(21): ai_disc((k - 10) * 2 * AI_PPD).save(D, 'ai_%d' % k)
-    ai_pointer().save(D, 'ai_ptr'); gauge_blank().save(D, 'g_blank')
-    for old in ('ai_card.png', 'tape.png', 'hp_fill.png', 'hold_fill.png', 'heat_fill.png', 'tk_t.png', 'tk_ct.png', 'flagcap_n.png', 'flagcap_t.png', 'flagcap_ct.png'):
-        if os.path.exists(os.path.join(D, old)): os.remove(os.path.join(D, old))      # pass 1 pictures the frames replace
-    W, H = 716, 200                                          # the dash: olive-drab panel, gauge wells, a top strip
-    a = Art(W, H)
-    a.poly([(18, 0), (W - 18, 0), (W, 22), (W, H), (0, H), (0, 22)], fill=(52, 58, 40, 246))
-    im = np.asarray(a.im, np.float32).copy()
-    n = noise_img(im.shape[1], im.shape[0], 21, 0.8, 16.0) + noise_img(im.shape[1], im.shape[0], 22, 6.0, 30.0)
-    yy = np.linspace(0, 1, im.shape[0])[:, None]
-    im[..., :3] = np.clip(im[..., :3] * (1.08 - 0.34 * yy[..., None]) + n[..., None], 0, 255)
-    a.im = Image.fromarray(im.astype(np.uint8)); a.d = ImageDraw.Draw(a.im)
-    a.line([(18, 1), (W - 18, 1)], (150, 156, 120, 200), 1.2); a.line([(18, 0), (0, 22)], (120, 126, 96, 200), 1.2); a.line([(W - 18, 0), (W, 22)], (20, 22, 16, 220), 1.2)
-    for x in GX:
-        a.circ(x + G / 2, GY + G / 2, G / 2 + 3, fill=(14, 16, 12, 255), outline=(96, 102, 78, 255), width=1)
-    for x in (10, W - 10):
-        for y in (34, 110, 188): a.circ(x, y, 2.6, fill=(34, 38, 28, 255), outline=(110, 116, 90, 255), width=0.6)
-    a.text(HPX - 10, 23, 'AIRFRAME', 10, CREAM + (235,), 'rm', 0.16)
-    a.rect(HPX - 4, 13, HPX + 220 + 2, 33, 2, fill=(8, 10, 7, 255), outline=(110, 116, 90, 255), width=0.8)
-    seg_track(a, HPX, 16, 20, 11, 14, col=(22, 26, 18, 255), edge=(60, 66, 50, 255))
-    a.rect(RTBX, 10, RTBX + 64, 36, 3, fill=(40, 10, 8, 255), outline=(110, 116, 90, 255), width=0.8); a.text(RTBX + 32, 23.5, 'RTB', 14, (110, 34, 26, 255), 'mm', 0.2)
-    a.rect(RKX, 10, RKX + 140, 36, 3, fill=(4, 8, 5, 255), outline=(110, 116, 90, 255), width=0.8)
-    a.save(D, 'dash')
-    # the horizon's window is a square (Panorama clips to rectangles): the bezel picture carries the dash's own pixels
-    # outside the ring, so the card's corners never show
-    bz = bezel(True).out(); dz = a.out().crop((GX[1] * 2, GY * 2, (GX[1] + G) * 2, (GY + G) * 2))
-    n_ = G * 2; yy_, xx_ = np.mgrid[0:n_, 0:n_]; rr_ = np.hypot(xx_ - n_ / 2 + 0.5, yy_ - n_ / 2 + 0.5) / (n_ / 2)
-    dz.putalpha(Image.fromarray((np.clip((rr_ - 0.93) * 40, 0, 1) * 255).astype(np.uint8)))
-    Image.alpha_composite(dz, bz).save(os.path.join(D, 'g_bezel_ai.png'), optimize=True)
-    l = Art(64, 26)
-    l.rect(0, 0, 64, 26, 3, fill=(236, 60, 40, 255)); l.rect(1, 1, 63, 10, 3, fill=(255, 130, 100, 255)); l.text(32, 13.5, 'RTB', 14, (40, 6, 4, 255), 'mm', 0.2)
-    l.save(D, 'rtb_on')
-    frames(D, seg_fill(20, 11, 14, lambda i: (226, 62, 44) if i < 7 else ((240, 190, 80) if i < 10 else (132, 214, 150))), 'hp', 20)
+    ai_pointer().save(D, 'ai_ptr'); bezel().save(D, 'g_bezel_ai')
     TW = 72 * TAPE_STEP + TAPE_WIN                           # heading 0 sits at TAPE_WIN / 2 when the tape is not shifted
     t = Art(TW, TAPE_H)
     t.rect(0, 0, TW, TAPE_H, fill=(6, 12, 8, 235))
@@ -846,7 +525,6 @@ def art_fly(D):
     fr.line([(cx, 24), (cx, TAPE_H + 12)], AMBER + (210,), 1.2)
     fr.rect(cx - 36, TAPE_H + 22, cx + 36, 84, 3, fill=(4, 8, 5, 240), outline=AMBER + (220,), width=1.2)
     fr.save(D, 'tape_frame')
-    plate(280, 196, 34, 'CREW', GREEN, 208).save(D, 'pl_crew')
 
 
 def marker(kind, sel=False):
@@ -898,49 +576,14 @@ def art_board(D):
         a.circ(MK / 2, MK / 2, r, fill=(196, 30, 22, 36))
         for k in range(0, 360, 30): a.arc(MK / 2, MK / 2, r, k, k + 20, (196, 30, 22, 255), 1.5)
         a.save(D, 'cep%d' % i)
-    W, H = BW, BH
-    a = plate(W, H, 40, 'FIRE DIRECTION CENTER', AMBER, 246, sub='PLOTTING BOARD   1:25 000   GRID A-P / 1-16')
-    a.rect(MX - 3, MY - 3, MX + BOARD_PX + 3, MY + BOARD_PX + 3, 0, fill=(6, 8, 5, 255), outline=(110, 116, 90, 255), width=1.2)
-    for (nm, lab, col, lx, ly) in LAMPS:                     # state lamps, unlit
-        a.rect(SX + lx, MY + ly, SX + lx + 108, MY + ly + 32, 3, fill=lerp3(col, (0, 0, 0), 0.86) + (255,), outline=(90, 96, 74, 255), width=0.8)
-        a.text(SX + lx + 54, MY + ly + 16.5, lab, 12, lerp3(col, (0, 0, 0), 0.55) + (255,), 'mm', 0.16)
-    for y in (84, 254, 484): a.line([(SX, MY + y), (SX + 224, MY + y)], KEY + (60,), 1)
-    a.text(SX, MY + 272, 'LEGEND', 10, GREY + (255,), 'lm', 0.22)
-    leg = [('ret', 'YOUR RETICLE'), ('lock', 'LOCKED TARGET, 50 % CIRCLE'), ('gpos', 'YOUR GUN'), ('imp', 'YOUR LAST IMPACTS'), ('msn', 'FIRE MISSION FROM THE FIELD'), ('fl', 'ENEMY GUN FLASH')]
-    for i, (k, txt) in enumerate(leg):
-        y = MY + 300 + i * 30
-        a.rect(SX, y - 13, SX + 30, y + 13, 2, fill=(206, 198, 170, 255))
-        mk_ = marker(k).im.resize((int(34 * a.s), int(34 * a.s)), Image.LANCZOS)
-        a.im.alpha_composite(mk_, (int((SX - 2) * a.s), int((y - 17) * a.s))); a.d = ImageDraw.Draw(a.im)
-        a.text(SX + 40, y + 0.5, txt, 10, CREAM + (235,), 'lm', 0.04, 'Regular')
-    a.text(SX, MY + 502, 'CONTROLS', 10, GREY + (255,), 'lm', 0.22)
-    keys = [('W A S D', 'move the reticle'), ('SHIFT', 'fine steps'), ('R', 'next mission / flash'), ('MOUSE 1', 'lock, then fire'), ('E', 'leave the board')]
-    for i, (k, txt) in enumerate(keys):
-        y = MY + 528 + i * 24
-        a.rect(SX, y - 9, SX + 66, y + 9, 3, outline=CREAM + (220,), width=0.8); a.text(SX + 33, y + 0.5, k, 9.5, CREAM + (255,), 'mm', 0.08)
-        a.text(SX + 76, y + 0.5, txt, 10.5, CREAM + (220,), 'lm', 0.04, 'Regular')
-    a.rect(12, FY - 4, W - 12, H - 12, 3, fill=(0, 0, 0, 120), outline=KEY + (60,), width=0.8)
-    a.save(D, 'pl_board')
-    for (nm, lab, col, lx, ly) in LAMPS:
-        l = Art(108, 32)
-        l.rect(0, 0, 108, 32, 3, fill=tuple(col) + (255,)); l.rect(1, 1, 107, 12, 3, fill=lerp3(col, (255, 255, 255), 0.4) + (255,))
-        l.text(54, 16.5, lab, 12, lerp3(col, (0, 0, 0), 0.85) + (255,), 'mm', 0.16)
-        l.save(D, 'lamp_' + nm)
-    n = BOARD_PX                                             # the glass over the map: edge shadow and a soft reflection
-    yy, xx = np.mgrid[0:n, 0:n] / float(n)
-    e = np.minimum(np.minimum(xx, 1 - xx), np.minimum(yy, 1 - yy))
-    sh = np.clip(1 - e / 0.035, 0, 1) ** 2 * 150
-    gl = np.clip(1 - np.abs((xx + yy) - 0.42) / 0.10, 0, 1) ** 2 * 18
-    rgb = np.where(gl > sh, 255, 0)
-    Image.fromarray(np.dstack([rgb, rgb, rgb, np.maximum(sh, gl)]).astype(np.uint8), 'RGBA').save(os.path.join(D, 'board_glass.png'), optimize=True)
-
 
 # ================================================================ layout + css
 # pictures earlier passes wrote that nothing names any more (the overhaul 1 objective strip replaced them)
-RETIRED = re.compile(r'^(flag_(n|t|ct|warn|here)|flagcap_(t|ct)_\d+|flag_l_[a-e]|pl_req|req_ready|pl_aid|aid_(ready|wait))\.png$')   # (o4: req row, aid pill)
+RETIRED = re.compile(r'^(flag_(n|t|ct|warn|here)|flagcap_(t|ct)_\d+|flag_l_[a-e]|pl_req|req_ready|pl_aid|aid_(ready|wait)|pl_prompt|pl_toast|g_asi|g_vsi|g_needle_vsi|g_blank)\.png$')   # (o4: req row, aid pill; round 10: the wide plates, the dash's dead wells)
 # the animation names (bare in animation-name, single-quoted in @keyframes: the form every HUD that loads clean in CS2 uses;
 # pass 2 quoted animation-name, the most likely cause of the Panorama css error, docs/OVERHAUL_1_FINDINGS.json hud-panorama)
 KEYFRAMES = {
+    'wfpulse': '0% { opacity: 1.0; } 50% { opacity: 0.62; } 100% { opacity: 1.0; }',
     'mvblink': '0% { opacity: 1.0; } 50% { opacity: 0.3; } 100% { opacity: 1.0; }',
     # the announcement drops in: two identical copies, alternated by the script (an animation replays only when its name changes)
     'mvpop1': '0% { opacity: 0.0; transform: translatey(-28px); } 55% { opacity: 1.0; transform: translatey(5px); } 100% { opacity: 1.0; transform: translatey(0px); }',
@@ -951,12 +594,13 @@ KEYFRAMES = {
 def build(out, art=True):
     D = os.path.join(out, 'panorama/images/custom_game/mv'); os.makedirs(D, exist_ok=True)
     if art:
-        art_common(D); art_objective(D); art_overhaul(D); art_o2(D); art_fly(D); art_board(D)
+        art_overhaul(D); art_o2(D); art_fly(D); art_board(D)
+        hud_art.draw(D, FLAGS, INFO_W, INFO_H, SECOND_LABELS, SIZES())      # every plate, badge, bar, dial and title picture
         for f in os.listdir(D):
             if RETIRED.match(f): os.remove(os.path.join(D, f))
     h = panorama.Hud(img_url=IMG, img_dir=D, place_prefix='q')
     R = h.rule
-    url = lambda n: 'url("%s%s.png")' % (IMG, n)
+    url = lambda n: 'url("%s%s")' % (IMG, 'board_png.vtex' if n == 'board' else n + '.png')      # the map board has its own lossless .vtex (render_board.py): a picture only a css names comes out as DXT5
     cnt = [0]; pics = {}
 
     def pin(x=None, y=0, w=None, hh=None, right=None, center=False, off=0, **more):
@@ -981,15 +625,24 @@ def build(out, art=True):
     def img(name, x, y, w, hh, cls=''):
         return P(None, ' '.join(c for c in ('Pic', cls, pic(name), pin(x, y, w, hh)) if c))
 
-    def lab(id_, x, y, w, hh, size, color=CREAM, align='left', cls='', **more):
-        c = pin(x, y, w, hh, font_size='%dpx' % size, color=HEXC(color), text_align=align, **more)
+    def btn(id_, x, y, w, hh):
+        """(PT9 issue 1c) a click target: a <Button> with NO hittest attribute (CS2 rejects the whole layout for one: cs2-gotchas
+        g-2d9b20), transparent, a faint tint under the cursor, collapsed (not clickable) unless its top-level box is shown"""
+        return '<Button id="%s" class="ClsBtn %s" />' % (id_, pin(x, y, w, hh))
+
+    def lab(id_, x, y, w, hh, size, color=CREAM, align='left', cls='', top=None, **more):
+        """a live text. y = where its box would start in the old face; the box moves up and grows for this one (top: exactly there).
+        Colour and shadow sit on the label itself: in '.Screen Label' (a class and a type) they would beat every one of them"""
+        y = max(0, y - int(round(FONT_UP * size))) if top is None else top
+        more = dict(dict(text_shadow=SHADOW), **more)
+        c = pin(x, y, w, max(hh, int(math.ceil(FONT_LINE * size))), font_size='%dpx' % size, color=HEXC(color), text_align=align, **more)
         return P(id_, (cls + ' ' + c).strip(), tag='Label', extra='text="{s:v}"')
 
     BLINK = dict(animation_name='mvblink', animation_iteration_count='infinite')
     R('.HudWrap', width='100%', height='100%')
     R('.Screen', width='100%', height='1080px')
     # (no white-space here: pass 2's `white-space: nowrap` is in no HUD known to load clean; every Label is sized for its text)
-    R('.Screen Label', font_family=FONT, font_weight='bold', color=HEXC(CREAM), text_shadow='1px 1px 2px 2.0 #000000')
+    R('.Screen Label', font_family=FONT, font_weight='bold')
     R('.Pic', background_size='100% 100%', background_repeat='no-repeat')
     R('.Clip', overflow='clip')
     R('.NoClip', overflow='noclip')
@@ -1002,15 +655,17 @@ def build(out, art=True):
 
     # ---------------------------------------------------------------- objective strip (top centre, DoD style) + capture ring
     # bars switch one picture per step (frames()): no sliding fill, no clipping track
-    TX = OBJ_W - 100
-    kids = [img('pl_obj', 0, 0, OBJ_W, OBJ_TAB_Y + 30),
-            lab('mv_tk_t', 8, 20, 92, 40, 32, TCOL, 'center', 'Tk'), lab('mv_tk_ct', TX, 20, 92, 40, 32, CTCOL, 'center', 'Tk'),
-            P('mv_tkbar_t', 'Pic TkT ' + pic('tk_t_20') + ' ' + pin(12, 62, 84, 8)),
-            P('mv_tkbar_ct', 'Pic TkCT ' + pic('tk_ct_20') + ' ' + pin(TX + 4, 62, 84, 8)),
-            img('obj_me', 8, 92, 92, 12, 'ObjMe ObjMeT'), img('obj_me', TX, 92, 92, 12, 'ObjMe ObjMeCT'),
-            lab('mv_phase', (OBJ_W - 220) // 2, OBJ_TAB_Y + 5, 112, 22, 15, CREAM, 'right', 'Phase', letter_spacing='1px'),     # (o2: ROUND OVER fits)
-            lab('mv_clock', OBJ_W // 2 + 8, OBJ_TAB_Y + 3, 96, 26, 20, CREAM, 'left', letter_spacing='1px')]
-    R('.Tk.bleed', color=HEXC(RED), animation_duration='0.9s', **BLINK)
+    TW_ = OBJ_TK_W; TL, TX = 6, OBJ_W - 6 - TW_
+    kids = [img('pl_obj', 0, 0, OBJ_W, OBJ_TAB_Y + OBJ_TAB_H),
+            lab('mv_tk_t', TL, 0, TW_, 41, 28, TCOL, 'center', 'Tk', top=11 + OBJ_PAD), lab('mv_tk_ct', TX, 0, TW_, 41, 28, CTCOL, 'center', 'Tk', top=11 + OBJ_PAD),
+            P('mv_tkbar_t', 'Pic TkT ' + pic('tk_t_20') + ' ' + pin(TL + 4, 48 + OBJ_PAD, TW_ - 8, 7)),
+            P('mv_tkbar_ct', 'Pic TkCT ' + pic('tk_ct_20') + ' ' + pin(TX + 4, 48 + OBJ_PAD, TW_ - 8, 7)),
+            img('obj_me', TL + (TW_ - 92) // 2, OBJ_BAR - 1, 92, 12, 'ObjMe ObjMeT'), img('obj_me', TX + (TW_ - 92) // 2, OBJ_BAR - 1, 92, 12, 'ObjMe ObjMeCT'),
+            lab('mv_phase', (OBJ_W - OBJ_TAB_W) // 2, 0, 98, 20, 13, CREAM, 'right', 'Phase', top=OBJ_TAB_Y + 2, letter_spacing='0.5px'),     # (o2: ROUND OVER fits)
+            lab('mv_clock', OBJ_W // 2 + 9, 0, 80, 25, 17, CREAM, 'left', top=OBJ_TAB_Y - 1, letter_spacing='0.5px')]
+    # bleeding: chevrons beside the number and a soft pulse; the number itself never goes out
+    R('.Tk.bleed', color='#fff2d8', background_image=url('tk_bleed'), background_size='100% 100%', background_repeat='no-repeat', animation_duration='0.9s',
+      animation_name='wfpulse', animation_iteration_count='infinite')
     for n in range(21):
         R('.TkT.w%d' % n, background_image=url('tk_t_%d' % n)); R('.TkCT.w%d' % n, background_image=url('tk_ct_%d' % n))
     R('.ObjMe', opacity='0')
@@ -1025,28 +680,31 @@ def build(out, art=True):
     R('.CapRing', background_image=url('ring_n'))
     for o in ('t', 'ct'):
         for n in range(1, 11): R('.Flag.capt_%s.cap%d .CapRing' % (o, n), background_image=url('ring_%s_%d' % (o, n)))
-    for c in ('FlagWarn', 'FlagHere', 'CapBox', 'CapWarn'): R('.' + c, opacity='0', transition_property='opacity', transition_duration='0.2s')
-    R('.Flag.contest .FlagWarn', opacity='1', animation_duration='0.7s', **BLINK)
-    R('.Flag.contest .CapWarn', opacity='1')
+    for c in ('FlagWarn', 'FlagHere', 'CapBox', 'CapWarn', 'CapDef'): R('.' + c, opacity='0', transition_property='opacity', transition_duration='0.2s')
+    for c in ('contest', 'defend'): R('.Flag.%s .FlagWarn' % c, opacity='1', animation_duration='0.7s', **BLINK)
+    R('.Flag.contest .CapWarn', opacity='1'); R('.Flag.defend .CapDef', opacity='1')
     R('.Flag.here .FlagHere', opacity='1'); R('.Flag.here .CapBox', opacity='1')
-    R('.FSt.fs_t', color=HEXC(TCOL)); R('.FSt.fs_ct', color=HEXC(CTCOL)); R('.FSt.fs_dim', color=HEXC(GREY))
-    R('.FSt.fs_warn', color=HEXC(RED), animation_duration='0.8s', **BLINK)
+    # (round 10) the big ring only while something happens to the flag; a quiet one is lit in the strip and named in the prompt
+    R('.Flag.here.cap0 .CapBox', opacity='0'); R('.Flag.here.contest .CapBox', opacity='1'); R('.Flag.here.defend .CapBox', opacity='1')
+    # the state tag takes its colour from the flag's own classes: the side at it, grey while nothing is taken yet, the warning last (same weight: the later rule wins)
+    R('.Flag.capt_t .FSt', color=HEXC(TCOL)); R('.Flag.capt_ct .FSt', color=HEXC(CTCOL)); R('.Flag.cap0 .FSt', color=HEXC(GREY)); R('.Flag.contest .FSt', color='#ff9a7a'); R('.Flag.defend .FSt', color='#ff9a7a')
+    BD, BX, CW, CR = OBJ_BADGE, (OBJ_CELL - OBJ_BADGE) // 2, OBJ_CAP_W, OBJ_CAP_R
     for i, (l, name) in enumerate(FLAGS):
         x0 = OBJ_X0 + i * OBJ_CELL
         slot = P(None, pin(x0, 0, OBJ_CELL, OBJ_BAR), [
-            P(None, 'Pic FlagBg ' + pin(7, 6, 60, 60)), img('fr_track', 7, 6, 60, 60),
-            P(None, 'Pic FlagRing ' + pin(7, 6, 60, 60)), img('fl_l_' + l, 7, 6, 60, 60),
-            img('fr_warn', 7, 6, 60, 60, 'FlagWarn'), img('fr_here', 7, 6, 60, 60, 'FlagHere'),
-            img('fn_' + l, 0, 68, OBJ_CELL, 14),
-            lab('mv_fst_' + l, 0, 84, OBJ_CELL, 16, 11, CREAM, 'center', 'FSt')])          # (o2: no letter-spacing: BLOCKED 1/2 fits 74 px)
-        capbox = P(None, 'CapBox ' + pin((OBJ_W - 160) // 2, OBJ_CAP_Y, 160, 116), [
-            P(None, 'Pic CapRing ' + pin(38, 0, 84, 84)), img('cap_core_' + l, 38, 0, 84, 84),
-            img('cap_name_' + l, 0, 90, 160, 24), img('cap_contest', 0, 90, 160, 24, 'CapWarn')])
+            P(None, 'Pic FlagBg ' + pin(BX, 2 + OBJ_PAD, BD, BD)), img('fr_track', BX, 2 + OBJ_PAD, BD, BD),
+            P(None, 'Pic FlagRing ' + pin(BX, 2 + OBJ_PAD, BD, BD)), img('fl_l_' + l, BX, 2 + OBJ_PAD, BD, BD),
+            img('fr_here', BX, 2 + OBJ_PAD, BD, BD, 'FlagHere'), img('fr_warn', BX, 2 + OBJ_PAD, BD, BD, 'FlagWarn'),      # the contest dashes over the you-are-here ring
+            img('fn_' + l, 0, 50 + OBJ_PAD, OBJ_CELL, 14),
+            lab('mv_fst_' + l, 0, 0, OBJ_CELL, 18, 12, CREAM, 'center', 'FSt', top=60 + OBJ_PAD)])      # (no letter-spacing: CONTESTED fits 74 px)
+        capbox = P(None, 'CapBox ' + pin((OBJ_W - CW) // 2, OBJ_CAP_Y, CW, CR + 22), [
+            P(None, 'Pic CapRing ' + pin((CW - CR) // 2, 0, CR, CR)), img('cap_core_' + l, (CW - CR) // 2, 0, CR, CR),
+            img('cap_name_' + l, 0, CR + 2, CW, 19), img('cap_contest', 0, CR + 2, CW, 19, 'CapWarn'), img('cap_defend', 0, CR + 2, CW, 19, 'CapDef')])
         kids.append(P('mv_flag_' + l, 'Flag ' + pin(0, 0, OBJ_W, OBJ_H), [slot, capbox]))
-    body.append(P('mv_obj', 'Box Obj ' + pin(None, OBJ_Y, OBJ_W, OBJ_H, center=True), kids))
+    objective = P('mv_obj', 'Box Obj ' + pin(None, OBJ_Y, OBJ_W, OBJ_H, center=True), kids)      # (goes in after mv_fly: over the pilot's pitch ladder)
     # ---------------------------------------------------------------- event feed (HUD additions): top right, under CS2's kill feed
-    R('.Feed', background_image=url('feed_n'), background_size='100% 100%', padding='0px 16px 0px 0px', font_size='18px', text_align='right',
-      color=HEXC(CREAM), letter_spacing='0.5px', text_shadow='0px 0px 4px 2.0 #000000e0')
+    R('.Feed', background_image=url('feed_n'), background_size='100% 100%', padding='0px 34px 0px 0px', font_size='16px', text_align='right',
+      color=HEXC(CREAM), letter_spacing='0.5px', text_shadow='0px 0px 4px 2.0 #000000e0')      # (34 px at the right: the gain / loss mark has its own cell)
     R('.Feed.feed_good', color=HEXC(FEED_GOOD), background_image=url('feed_good'))
     R('.Feed.feed_bad', color=HEXC(FEED_BAD), background_image=url('feed_bad'))
     for k in range(1, 4):
@@ -1056,43 +714,57 @@ def build(out, art=True):
     # ---------------------------------------------------------------- briefing card (lobby), role card (right), help popup (right)
     # overhaul 4 (playtest of mv-1.0.1: "ROUND 1" lay over the role card in the middle of the screen): a compact card under the
     # centre band and above CS2's chat on 4:3 (y 600). Left: the class, the weapon, the class picker; right: the countdown, the deploy point.
+    # (PT9 1c) the buttons of the clickable class menu: collapsed unless their box is shown; under the cursor a faint amber tint
+    R('.ClsBtn', visibility='collapse', background_color='#00000000')
+    R('.Box.show .ClsBtn', visibility='visible')
+    R('.ClsBtn:hover', background_color='#ffb43233')
     body.append(P('mv_brief', 'Box ' + pin(None, BRIEF_Y, BRIEF_W, BRIEF_H, center=True), [
         img('pl_brief', 0, 0, BRIEF_W, BRIEF_H),
-        lab('mv_brief_role', 20, 8, 320, 44, 34, AMBER, 'left', letter_spacing='2px'),
-        lab('mv_brief_l1', 22, 54, 320, 26, 20, CREAM, 'left', letter_spacing='0.5px'),
-        lab('mv_brief_l2', 22, 90, 320, 22, 15, GREY, 'left', letter_spacing='1px'),
-        lab('mv_brief_count', 350, 12, 274, 38, 26, AMBER, 'center', letter_spacing='1px'),
-        lab('mv_brief_spawn', 344, 62, 282, 24, 17, CREAM, 'center', letter_spacing='0.5px')]))
-    # right column, under the event feed; 360 wide so it clears the briefing card on 4:3 (1440: brief 400-1040, info 1060-1420)
-    body.append(P('mv_info', 'Box ' + pin(None, 290, INFO_W, 330, right=20), [
-        img('pl_info', 0, 0, INFO_W, 330), lab('mv_info_title', 24, 6, INFO_W - 40, 34, 25, GREEN, 'left', letter_spacing='2px')] +
-        [lab('mv_info_l%d' % k, 22, 58 + (k - 1) * 42, INFO_W - 40, 26, 19, CREAM) for k in range(1, 6)] +
-        [lab('mv_info_foot', 22, 292, INFO_W - 40, 24, 16, GREY)]))
-    # !help / !controls pages (overhaul 1): a compact card in the same place, 380 wide (1440: 1040-1420, touching the briefing card)
+        lab('mv_brief_role', 18, 8, 276, 36, 28, AMBER, 'left', letter_spacing='1px'),
+        lab('mv_brief_l1', 20, 46, 276, 24, 17, CREAM, 'left', letter_spacing='0.5px'),
+        lab('mv_brief_l2', 20, 79, 276, 20, 13, GREY, 'left', letter_spacing='0.5px'),
+        lab('mv_brief_count', 306, 12, 240, 32, 22, AMBER, 'center', letter_spacing='0.5px'),
+        lab('mv_brief_spawn', 301, 54, 247, 22, 15, CREAM, 'center', letter_spacing='0.5px'),
+        btn('mv_brief_bsp', 301, 49, 247, 30)]))
+    # right column, under the event feed; clear of the briefing card on 4:3 (1440: brief 440-1000, info 1100-1420). The armory
+    # is the one long list here: up to 5 lines on the short plate; from the sixth on (`tall`) the plate for INFO_ROWS lines
+    for k in range(1, INFO_ROWS + 1): R('.Info.hl%d .InfoHl%d' % (k, k), opacity='1')      # the armory's selected line, lit as in the class menu
+    R('.InfoTall', opacity='0'); R('.Info.tall .InfoTall', opacity='1'); R('.Info.tall .InfoShort', opacity='0')
+    foot_y = lambda n: INFO_H[n] - 26
+    body.append(P('mv_info', 'Box Info ' + pin(None, 290, INFO_W, INFO_H[INFO_ROWS], right=20), [
+        img('pl_info', 0, 0, INFO_W, INFO_H[5], 'InfoShort'), img('pl_info_tall', 0, 0, INFO_W, INFO_H[INFO_ROWS], 'InfoTall'),
+        *[img('cls_hl', 12, INFO_LY + (k - 1) * INFO_DY - 1, INFO_W - 24, 24, 'ClsHl InfoHl%d' % k) for k in range(1, INFO_ROWS + 1)],
+        lab('mv_info_title', 20, 7, INFO_W - 36, 28, 19, AMBER, 'left', letter_spacing='1px')] +
+        [lab('mv_info_l%d' % k, 18, INFO_LY + (k - 1) * INFO_DY, INFO_W - 34, 24, 16, CREAM) for k in range(1, INFO_ROWS + 1)] +
+        [lab('mv_info_foot', 18, foot_y(5), INFO_W - 34, 20, 14, GREY)]))
+    R('.Info.tall #mv_info_foot', margin_top='%dpx' % (foot_y(INFO_ROWS) - int(round(FONT_UP * 14))))
+    # !help / !controls pages (overhaul 1): a compact card in the same place
     body.append(P('mv_help', 'Box ' + pin(None, 290, HELP_W, HELP_H, right=20), [
-        img('pl_help', 0, 0, HELP_W, HELP_H), lab('mv_help_title', 24, 6, HELP_W - 70, 30, 22, GREEN, 'left', letter_spacing='2px')] +
-        [lab('mv_help_l%d' % k, 20, 48 + (k - 1) * 30, HELP_W - 36, 26, 18, CREAM) for k in range(1, 6)] +
-        [lab('mv_help_foot', 20, HELP_H - 30, HELP_W - 36, 22, 15, GREY)]))
+        img('pl_help', 0, 0, HELP_W, HELP_H), lab('mv_help_title', 20, 6, HELP_W - 40, 26, 17, AMBER, 'left', letter_spacing='0.5px')] +
+        [lab('mv_help_l%d' % k, 18, 42 + (k - 1) * 26, HELP_W - 32, 22, 15, CREAM) for k in range(1, 6)] +
+        [lab('mv_help_foot', 18, HELP_H - 24, HELP_W - 32, 20, 13, GREY)]))
     # ---------------------------------------------------------------- class popup (overhaul 2): bottom centre, never clipped
     # (playtest: the class card in the right column cut its lines off). hl1..hl6 light the line of the reader's own class.
     R('.ClsHl', opacity='0')
     for k in range(1, CLS_LINES + 1): R('.Cls.hl%d .ClsHl%d' % (k, k), opacity='1')
     body.append(P('mv_cls', 'Box Cls ' + pin(None, CLS_Y, CLS_W, CLS_H, center=True), [
-        img('pl_cls', 0, 0, CLS_W, CLS_H), lab('mv_cls_title', 28, 7, CLS_W - 56, 32, 24, GREEN, 'left', letter_spacing='2px')] +
-        [img('cls_hl', 14, CLS_LY + (k - 1) * CLS_DY - 1, CLS_W - 28, CLS_DY - 1, 'ClsHl ClsHl%d' % k) for k in range(1, CLS_LINES + 1)] +
-        [lab('mv_cls_l%d' % k, 28, CLS_LY + (k - 1) * CLS_DY, CLS_W - 56, CLS_DY - 2, 20, CREAM) for k in range(1, CLS_LINES + 1)] +
-        [lab('mv_cls_foot', 24, CLS_H - 32, CLS_W - 48, 24, 16, GREY, 'center', letter_spacing='0.5px')]))
+        img('pl_cls', 0, 0, CLS_W, CLS_H), lab('mv_cls_title', 28, 7, CLS_W - 56, 28, 19, AMBER, 'left', letter_spacing='1px')] +
+        [img('cls_hl', 12, CLS_LY + (k - 1) * CLS_DY - 1, CLS_W - 24, CLS_DY - 1, 'ClsHl ClsHl%d' % k) for k in range(1, CLS_LINES + 1)] +
+        [lab('mv_cls_l%d' % k, 28, CLS_LY + (k - 1) * CLS_DY, CLS_W - 56, CLS_DY - 2, 16, CREAM) for k in range(1, CLS_LINES + 1)] +
+        [lab('mv_cls_foot', 24, CLS_H - 23, CLS_W - 48, 20, 13, GREY, 'center', letter_spacing='0.5px')] +
+        # (PT9 1c) the first lines are CONFIG.GAME.CLASS_ORDER (classMenuLines): one button over each, mv_cls_b<n> = CLASS_ORDER[n - 1]
+        [btn('mv_cls_b%d' % k, 12, CLS_LY + (k - 1) * CLS_DY - 1, CLS_W - 24, CLS_DY - 1) for k in range(1, CLS_BUTTONS + 1)]))
     # ---------------------------------------------------------------- missile tone box (overhaul 2): SEEKER / LOCK over the crosshair
     R('.Msl.ms_seek .MslBg', background_image=url('msl_seek')); R('.Msl.ms_lock .MslBg', background_image=url('msl_lock'))
     R('.Msl.ms_seek .MslTxt', color=HEXC(AMBER)); R('.Msl.ms_lock .MslTxt', color=HEXC((255, 244, 236)), animation_duration='0.5s', **BLINK)
     body.append(P('mv_msl', 'Box Msl ' + pin(None, MSL_Y, MSL_W, MSL_H, center=True), [
         P(None, 'Pic MslBg ' + pic('msl_seek') + ' ' + pin(0, 0, MSL_W, MSL_H)),
-        lab('mv_msl_txt', 20, 4, MSL_W - 40, 24, 18, AMBER, 'center', 'MslTxt', letter_spacing='3px')]))
+        lab('mv_msl_txt', 10, 0, MSL_W - 20, 21, 14, AMBER, 'center', 'MslTxt', top=0, letter_spacing='0.5px')]))
     # ---------------------------------------------------------------- banner, announcement, toast, prompt, hold
-    body.append(P('mv_banner', 'Box ' + pin(None, 300, 640, 100, center=True), [
-        img('pl_banner', 0, 0, 640, 100),
-        lab('mv_banner_title', 0, 8, 640, 54, 44, AMBER, 'center', letter_spacing='4px'),
-        lab('mv_banner_sub', 0, 62, 640, 28, 21, CREAM, 'center', letter_spacing='1px')]))
+    body.append(P('mv_banner', 'Box ' + pin(None, 368, 460, 72, center=True), [
+        img('pl_banner', 0, 0, 460, 72),
+        lab('mv_banner_title', 0, 6, 460, 42, 29, AMBER, 'center', letter_spacing='2px'),
+        lab('mv_banner_sub', 0, 45, 460, 22, 15, CREAM, 'center', letter_spacing='0.5px')]))
     # the announcement: captures, losses, phases, last tickets. Tone (good / bad as this player sees it, neutral, warn), the side's
     # emblem or a flag badge, and a drop-in that replays (pop1 / pop2 alternate)
     R('.AnTone', opacity='1')
@@ -1103,35 +775,45 @@ def build(out, art=True):
     R('.AnLtr', opacity='0')
     R('.Ann.an_good .AnTitle', color=HEXC(FEED_GOOD)); R('.Ann.an_bad .AnTitle', color=HEXC(FEED_BAD))
     R('.Ann.an_neutral .AnTitle', color=HEXC(AMBER)); R('.Ann.an_warn .AnTitle', color=HEXC(RED))
+    for t, _ in hud_art.words(FLAGS, SECOND_LABELS): R('.AnWord.w_' + hud_art.slug(t), background_image=url('an_w_' + hud_art.slug(t)))
+    for t, _ in hud_art.ENDS: R('.EndWord.w_' + hud_art.slug(t), background_image=url('end_w_' + hud_art.slug(t)))
     R('.Ann.pop1 .AnBody', animation_name='mvpop1', animation_duration='0.45s')
     R('.Ann.pop2 .AnBody', animation_name='mvpop2', animation_duration='0.45s')
     body.append(P('mv_announce', 'Box Ann ' + pin(None, ANN_Y, ANN_W, ANN_H, center=True), [
         P(None, 'AnBody ' + pin(0, 0, ANN_W, ANN_H), [
             img('pl_ann', 0, 0, ANN_W, ANN_H), P(None, 'Pic AnTone ' + pin(0, 0, ANN_W, ANN_H)),
-            P(None, 'Pic AnEm ' + pin(34, 18, 96, 96)), P(None, 'Pic AnLtr ' + pin(34, 18, 96, 96)),
-            lab('mv_an_title', 140, 18, ANN_W - 150, 50, 36, CREAM, 'center', 'AnTitle', letter_spacing='2px', text_shadow='0px 2px 6px 2.5 #000000'),
-            lab('mv_an_sub', 140, 76, ANN_W - 150, 32, 22, CREAM, 'center', letter_spacing='1px')])]))
-    body.append(P('mv_toast', 'Box ' + pin(None, 680, 560, 52, center=True), [
-        img('pl_toast', 0, 0, 560, 52), lab('mv_toast_text', 10, 9, 540, 34, 24, AMBER, 'center', letter_spacing='1px')]))
-    body.append(P('mv_prompt', 'Box ' + pin(None, 612, 480, 46, center=True), [
-        img('pl_prompt', 0, 0, 480, 46), lab('mv_prompt_text', 10, 7, 460, 32, 24, (255, 255, 255), 'center')]))
+            P(None, 'Pic AnEm ' + pin(24, 15, 64, 64)), P(None, 'Pic AnLtr ' + pin(24, 15, 64, 64)),
+            P('mv_an_word', 'Pic AnWord ' + pin(94, 15, 353, 36)),       # a known title as a picture (70_hud.js hudTitle), else the live label
+            lab('mv_an_title', 94, 13, 353, 38, 26, CREAM, 'center', 'AnTitle', top=13, letter_spacing='1px', text_shadow='0px 2px 6px 2.5 #000000'),
+            lab('mv_an_sub', 94, 56, 353, 24, 16, CREAM, 'center', letter_spacing='0.5px')])]))
+    # (round 10) a message's one plate was 480 / 560 px wide for "HOLDING C" (100 px of text): three plates, the script lights the one that fits
+    R('.MsgPl0', opacity='0'); R('.MsgPl1', opacity='0'); R('.MsgPl2', opacity='1')                # (no class yet: the widest)
+    for i in range(3):
+        for j in range(3): R('.Msg.w%d .MsgPl%d' % (i, j), opacity='1' if i == j else '0')
+
+    def message(id_, text_id, y, ws, hh, plate, col, top):
+        W_ = ws[-1]
+        body.append(P(id_, 'Box Msg ' + pin(None, y, W_, hh, center=True), [img('%s_%d' % (plate, i), (W_ - w) // 2, 0, w, hh, 'MsgPl%d' % i) for i, w in enumerate(ws)] +
+                      [lab(text_id, 4, 0, W_ - 8, hh - 2, MSG_FONT, col, 'center', top=top, letter_spacing='%gpx' % MSG_LS)]))
+    message('mv_toast', 'mv_toast_text', TOAST_Y, TOAST_W, TOAST_H, 'pl_toast', AMBER, 1)
+    message('mv_prompt', 'mv_prompt_text', PROMPT_Y, PROMPT_W, PROMPT_H, 'pl_prompt', (255, 255, 255), 0)
     for n in range(21): R('.HoldFill.p%d' % n, background_image=url('hold_%d' % n))
-    body.append(P('mv_hold', 'Box ' + pin(None, 556, 320, 42, center=True), [          # ends y 598: clear of the 4:3 chat box (y 600)
-        img('pl_hold', 0, 0, 320, 42), lab('mv_hold_text', 10, 3, 300, 22, 16, AMBER, 'center', letter_spacing='2px'),
-        P('mv_hold_bar', 'Pic HoldFill ' + pic('hold_0') + ' ' + pin(30, 27, 260, 8))]))
+    body.append(P('mv_hold', 'Box ' + pin(None, HOLD_Y, HOLD_W, HOLD_H, center=True), [
+        img('pl_hold', 0, 0, HOLD_W, HOLD_H), lab('mv_hold_text', 6, 0, HOLD_W - 12, 18, 12, AMBER, 'center', top=0, letter_spacing='1px'),
+        P('mv_hold_bar', 'Pic HoldFill ' + pic('hold_0') + ' ' + pin(12, 20, HOLD_W - 24, 6))]))
     # ---------------------------------------------------------------- status box (left, under CS2's radar)
-    # (overhaul 4, item 9: one line, "RIFLEMAN  M16A1"; the three status lines are gone)
+    # (round 10: class and points, no weapon (CS2 names it in the corner), up for a few seconds when one of them changes)
     body.append(P('mv_status', 'Box ' + pin(24, 336, TAG_W, TAG_H), [
-        img('pl_status', 0, 0, TAG_W, TAG_H), lab('mv_st_role', 14, 5, TAG_W - 22, 22, 16, AMBER, 'left', letter_spacing='0.5px')]))
+        img('pl_status', 0, 0, TAG_W, TAG_H), lab('mv_st_role', 12, 0, TAG_W - 14, 20, 13, AMBER, 'left', top=0, letter_spacing='0.5px')]))
     # ---------------------------------------------------------------- gun box (bottom right): name, belt (HUD addition), heat
     for n in range(11): R('.HeatFill.ht%d' % n, background_image=url('heat_%d' % n))
     R('.GunHot', opacity='0')
     R('.Gun.hot .GunHot', opacity='1', animation_duration='0.5s', **BLINK)
-    body.append(P('mv_gun', 'Box Gun ' + pin(None, 880, 300, GUN_H, right=24), [
-        img('pl_gun', 0, 0, 300, GUN_H), img('gun_hot', 0, 0, 300, GUN_H, 'GunHot'),      # the red overlay under the text, not over it
-        lab('mv_gun_name', 18, 8, 264, 28, 22, AMBER, 'left', letter_spacing='1px'),
-        lab('mv_gun_ammo', 18, 38, 150, 22, 17, CREAM, 'left', letter_spacing='1px'),
-        P('mv_gun_heat', 'Pic HeatFill ' + pic('heat_0') + ' ' + pin(64, 72, 220, 14))]))
+    body.append(P('mv_gun', 'Box Gun ' + pin(None, GUN_Y, GUN_W, GUN_H, right=24), [
+        img('pl_gun', 0, 0, GUN_W, GUN_H), img('gun_hot', 0, 0, GUN_W, GUN_H, 'GunHot'),      # the red overlay under the text, not over it
+        lab('mv_gun_name', 14, 6, GUN_W - 28, 26, 17, AMBER, 'left', letter_spacing='0.5px'),
+        lab('mv_gun_ammo', 14, 30, 120, 21, 14, CREAM, 'left', letter_spacing='0.5px'),
+        P('mv_gun_heat', 'Pic HeatFill ' + pic('heat_0') + ' ' + pin(56, 55, 170, 10))]))
 
     # ---------------------------------------------------------------- helicopter instruments
     # gunner / rider: the dash (horizon, radar altimeter, airframe). Pilot: the helmet sight (overhaul 1) and no dash: a conformal pitch
@@ -1147,37 +829,31 @@ def build(out, art=True):
     for n in range(21): R('.HpFill.hp%d' % n, background_image=url('hp_%d' % n))
     R('.RtbOn', opacity='0'); R('.RtbOn.on', opacity='1', animation_duration='0.6s', **BLINK)
     R('.Seat.me', color=HEXC(AMBER))
-    R('.PilotOnly', opacity='1', transition_property='opacity', transition_duration='0.2s')
-    R('.Fly.seat_pilot .PilotOnly', opacity='1')
-    R('.Fly.seat_gunner .PilotOnly', opacity='0'); R('.Fly.seat_rider .PilotOnly', opacity='0')
+    R('.Fly.seat_gunner .Dash', opacity='1'); R('.Fly.seat_rider .Dash', opacity='1')
     R('.Dash', opacity='1', transition_property='opacity', transition_duration='0.2s'); R('.Fly.seat_pilot .Dash', opacity='0')
-    glow = dict(text_shadow='0px 0px 5px 1.5 #58e07a90')
+    HALO = '0px 0px 5px 4.0 #000000'                         # read-outs with no plate behind them
+    glow = dict(text_shadow='0px 0px 5px 1.5 #8aa86090')
 
-    def gauge(i, face, needle_id, needle_pic, txt_id=None, pilot=True):
-        k = [img(face, 0, 0, G, G)]
-        if txt_id: k.append(lab(txt_id, G // 2 - 25, G // 2 - 36, 50, 22, 17, PHOS, 'center', **glow))
-        k += [P(needle_id, 'Rot ' + pic(needle_pic) + ' ' + pin(0, 0, G, G)), img('g_bezel', 0, 0, G, G)]
-        g = P(None, ('PilotOnly ' if pilot else '') + pin(GX[i], GY, G, G), k)
-        return [img('g_blank', GX[i], GY, G, G), g] if pilot else [g]      # gunner / rider see a cover plate, not an empty hole
-    horizon = P(None, pin(GX[1], GY, G, G), [
-        P('mv_ai_roll', 'Rot ' + pin(0, 0, G, G), [
-            P('mv_ai_pitch', 'Pic AiPitch ' + pic('ai_10') + ' ' + pin(0, 0, G, G)),
-            img('ai_ptr', 0, 0, G, G)]),
-        img('g_bezel_ai', 0, 0, G, G)])
-    dash = P(None, 'Dash ' + pin(None, 792, 716, 200, center=True), [
-        img('dash', 0, 0, 716, 200),
-        P('mv_heli_hp', 'Pic HpFill ' + pic('hp_20') + ' ' + pin(HPX, 16, 220, 14)),
-        P('mv_rtb', 'Pic RtbOn ' + pic('rtb_on') + ' ' + pin(RTBX, 10, 64, 26)),
-        P(None, 'PilotOnly ' + pin(RKX, 10, 140, 26), [lab('mv_rkt_txt', 0, 1, 140, 24, 19, PHOS, 'center', letter_spacing='2px', **glow)])] +
-        gauge(0, 'g_asi', 'mv_n_asi', 'g_needle', 'mv_spd_txt') + [horizon] +
-        gauge(2, 'g_alt', 'mv_n_alt', 'g_needle', 'mv_alt_txt', pilot=False) + gauge(3, 'g_vsi', 'mv_n_vsi', 'g_needle_vsi'))
-    tape = P(None, pin(None, 190, TAPE_WIN + 24, 86, center=True), [
-        P('mv_hdg', 'Pic Tape ' + pic('tape_0') + ' ' + pin(12, 12, TAPE_WIN, TAPE_H)),
-        img('tape_frame', 0, 0, TAPE_WIN + 24, 86),
-        lab('mv_hdg_txt', (TAPE_WIN + 24) // 2 - 36, TAPE_H + 23, 72, 26, 21, AMBER, 'center', letter_spacing='2px')])
-    crew = P(None, pin(None, 640, 280, 196, right=24), [img('pl_crew', 0, 0, 280, 196)] +
-             [lab('mv_seat_%d' % k, 16, 40 + (k - 1) * 25, 250, 23, 17, CREAM, 'left', 'Seat') for k in range(1, 7)])
-    info = P('mv_fly_info', pin(None, 758, 700, 26, center=True, font_size='19px', color=HEXC(AMBER), text_align='center', letter_spacing='1px'), tag='Label', extra='text="{s:v}"')
+    horizon = P(None, pin(GX[0], GY, GD, GD), [
+        P('mv_ai_roll', 'Rot ' + pin(0, 0, GD, GD), [
+            P('mv_ai_pitch', 'Pic AiPitch ' + pic('ai_10') + ' ' + pin(0, 0, GD, GD)),
+            img('ai_ptr', 0, 0, GD, GD)]),
+        img('g_bezel_ai', 0, 0, GD, GD)])
+    altim = P(None, pin(GX[1], GY, GD, GD), [
+        img('g_alt', 0, 0, GD, GD), P('mv_n_alt', 'Rot ' + pic('g_needle') + ' ' + pin(0, 0, GD, GD)),
+        lab('mv_alt_txt', GD // 2 - 25, 0, 50, 20, 14, PHOS, 'center', top=GD // 2 - 32, **glow), img('g_bezel', 0, 0, GD, GD)])      # the number over its needle
+    dash = P(None, 'Dash ' + pin(None, 992 - DASH_H, DASH_W, DASH_H, center=True), [
+        img('dash', 0, 0, DASH_W, DASH_H),
+        P('mv_heli_hp', 'Pic HpFill ' + pic('hp_20') + ' ' + pin(HPX, HPY, HPW, 10)),
+        P('mv_rtb', 'Pic RtbOn ' + pic('rtb_on') + ' ' + pin(RTBX, RTBY, 54, 22)), horizon, altim])
+    tz = lambda v: int(round(v * TZ))
+    tape = P(None, pin(None, 104, tz(TAPE_WIN + 24), tz(86), center=True), [      # right under the strip's clock tab
+        P('mv_hdg', 'Pic Tape ' + pic('tape_0') + ' ' + pin(tz(12), tz(12), tz(TAPE_WIN), tz(TAPE_H))),
+        img('tape_frame', 0, 0, tz(TAPE_WIN + 24), tz(86)),
+        lab('mv_hdg_txt', tz(TAPE_WIN + 24) // 2 - 36, 0, 72, 24, 16, AMBER, 'center', top=tz(TAPE_H + 20), letter_spacing='1px')])
+    crew = P(None, pin(None, GUN_Y - 10 - 165, 236, 165, right=24), [img('pl_crew', 0, 0, 236, 165)] +
+             [lab('mv_seat_%d' % k, 14, 36 + (k - 1) * 21, 214, 20, 14, CREAM, 'left', 'Seat') for k in range(1, 7)])
+    info = P('mv_fly_info', pin(None, 748, 700, 25, center=True, font_size='16px', color=HEXC(AMBER), text_align='center', letter_spacing='1px', text_shadow=HALO), tag='Label', extra='text="{s:v}"')
     # -- the helmet sight. Roll: x0..x143 = rotateZ((N - 72) x 2.5deg), signed so level flight never crosses the 0 / 360 seam (the
     #    transition would spin the ladder a full turn: fix pass 16 Dec; class names shared with the board / sights). Pitch: y0..y70 = the
     #    ladder moved (N - 35) x HMD_PPD px (N = 35 - pitch in Source degrees, nose up = horizon down), conformal at FOCAL 720. hide: the
@@ -1197,32 +873,34 @@ def build(out, art=True):
     for n in range(21): R('.SlipBall.p%d' % n, transform='translatex(%dpx)' % ((n - 10) * 6))
     R('.HmHold', opacity='0'); R('.HmHold.on', opacity='1')
     R('.HmView.v_cockpit', background_image=url('hm_v_cockpit')); R('.HmView.v_chase', background_image=url('hm_v_chase'))
-    R('.HmWarn', background_image=url('hm_warn'), background_size='100% 100%', opacity='0', text_shadow='0px 0px 0px 0.0 #00000000')
+    R('.HmWarn', background_image=url('hm_warn'), background_size='100% 100%', opacity='0')
     R('.HmWarn.on', opacity='1', animation_duration='0.7s', **BLINK)
-    hmt = dict(text_shadow='0px 0px 3px 3.0 #000000d0')
+    hmt = dict(text_shadow='0px 0px 3px 3.0 #000000d0'); hmh = dict(text_shadow=HALO); GLASS = '#12140ca8'      # dark glass behind the read-outs that stand over sky
     C2 = HMD_W // 2
     hmd = P(None, 'Hmd ' + pin(None, 0, HMD_W, 1080, center=True), [
         P('mv_hm_roll', 'HmRoll ' + pin(C2 - 460, 80, 920, 920), [P('mv_hm_pitch', 'Pic HmLadder ' + pin(200, 0, 520, 920))]),
         img('hm_bank', C2 - HMD_BANK_R - 30, 540 - HMD_BANK_R - 30, 2 * HMD_BANK_R + 60, 150),
         P('mv_hm_bank', 'Pic HmRoll ' + pic('hm_bank_ptr') + ' ' + pin(C2 - HMD_BANK_R, 540 - HMD_BANK_R, 2 * HMD_BANK_R, 2 * HMD_BANK_R)),
-        img('hm_box_ias', C2 - 390, 500, 120, 66), lab('mv_hm_ias', C2 - 390, 518, 120, 46, 32, HUDG, 'center', **hmt),
-        img('hm_box_alt', C2 + 270, 500, 120, 66), lab('mv_hm_alt', C2 + 270, 518, 120, 46, 32, HUDG, 'center', **hmt),
-        lab('mv_hm_vs', C2 + 270, 570, 120, 24, 17, HUDG, 'right', **hmt),
+        img('hm_box_ias', C2 - 390, 500, 120, 66), lab('mv_hm_ias', C2 - 390, 518, 120, 46, 32, HUDG, 'center'),
+        img('hm_box_alt', C2 + 270, 500, 120, 66), lab('mv_hm_alt', C2 + 270, 518, 120, 46, 32, HUDG, 'center'),
+        lab('mv_hm_vs', C2 + 270, 570, 120, 26, 17, HUDG, 'right', background_color=GLASS, padding='0px 9px 0px 0px', **hmt),
         P(None, pin(C2 + 400, 420, 36, 240), [img('hm_vsi', 0, 0, 36, 240), P('mv_hm_vsi', 'Pic VsiPtr ' + pic('hm_vsi_ptr') + ' ' + pin(0, 112, 36, 16))]),
-        P(None, pin(C2 - 360, 600, 190, 202), [
+        P(None, pin(C2 - 384, 600, 190, 202, background_color=GLASS), [      # (its left edge clears CS2's chat: x 576)
             img('hm_gauges', 0, 0, 190, 180),
             P('mv_hm_tq', 'Pic TqFill ' + pic('tq_0') + ' ' + pin(24, 22, 18, 130)),
             P('mv_hm_nr', 'Pic NrFill ' + pic('nr_0') + ' ' + pin(84, 22, 18, 130)),
             P('mv_hm_coll', 'Pic ColFill ' + pic('col_0') + ' ' + pin(144, 22, 18, 130)),
-            lab('mv_hm_tq_txt', 0, 178, 66, 22, 18, HUDG, 'center', **hmt), lab('mv_hm_nr_txt', 60, 178, 66, 22, 18, HUDG, 'center', **hmt)]),
-        P(None, pin(C2 - 240, 292, 480, 30), [lab('mv_hm_warn%d' % (k + 1), k * 163, 0, 154, 30, 17, (30, 6, 4), 'center', 'HmWarn', letter_spacing='1px')
+            lab('mv_hm_tq_txt', 0, 178, 66, 22, 18, HUDG, 'center', **hmh), lab('mv_hm_nr_txt', 60, 178, 66, 22, 18, HUDG, 'center', **hmh)]),
+        P(None, pin(C2 - 240, 292, 480, 30), [lab('mv_hm_warn%d' % (k + 1), k * 163, 0, 154, 30, 17, (255, 240, 216), 'center', 'HmWarn', letter_spacing='1px', text_shadow='0px 0px 0px 0.0 #00000000')
                                              for k in range(3)]),
-        P(None, pin(C2 - 85, 716, 170, 30), [img('hm_slip', 0, 0, 170, 30), P('mv_hm_slip', 'Pic SlipBall ' + pic('hm_ball') + ' ' + pin(74, 4, 22, 22))]),
-        P(None, pin(C2 - 255, 716, 150, 30), [img('hm_hold_off', 0, 0, 150, 30), P('mv_hm_hold', 'Pic HmHold ' + pic('hm_hold_on') + ' ' + pin(0, 0, 150, 30))]),
-        P('mv_hm_view', 'Pic HmView ' + pin(C2 + 105, 716, 150, 30)),
-        P(None, pin(C2 - 250, 800, 580, 28), [img('hm_hpframe', 0, 0, 580, 28), P('mv_hm_hp', 'Pic HpFill ' + pic('hp_20') + ' ' + pin(96, 7, 220, 14)),
-                                              lab('mv_hm_wpn', 330, 2, 246, 24, 17, HUDG, 'left', letter_spacing='1px', **hmt)])])
+        # (round 10) under the toast (712-744) and the info line (748-773)
+        P(None, pin(C2 - 85, 775, 170, 30), [img('hm_slip', 0, 0, 170, 30), P('mv_hm_slip', 'Pic SlipBall ' + pic('hm_ball') + ' ' + pin(74, 4, 22, 22))]),
+        P(None, pin(C2 + 192, 778, 120, 24), [img('hm_hold_off', 0, 0, 120, 24), P('mv_hm_hold', 'Pic HmHold ' + pic('hm_hold_on') + ' ' + pin(0, 0, 120, 24))]),
+        P('mv_hm_view', 'Pic HmView ' + pin(C2 + 192, 750, 120, 24)),
+        P(None, pin(C2 - 384, 808, 696, 28, background_color=GLASS), [img('hm_hpframe', 0, 0, 580, 28), P('mv_hm_hp', 'Pic HpFill ' + pic('hp_20') + ' ' + pin(96, 7, 220, 14)),
+                                              lab('mv_hm_wpn', 336, 0, 352, 25, 16, HUDG, 'left', top=0, letter_spacing='0px', **hmt)])])
     body.append(P('mv_fly', 'Box Fly Full', [hmd, tape, info, dash, crew]))
+    body.append(objective)
 
     # ---------------------------------------------------------------- artillery board
     R('.MCol', overflow='noclip', opacity='0', transition_property='transform', transition_duration='0.08s')
@@ -1246,13 +924,13 @@ def build(out, art=True):
              mk('mv_lock', 'lock', child=[P('mv_cep', 'Cep ' + pin(0, 0, MK, MK))]), mk('mv_ret', 'ret')]
     bmap = P(None, 'Pic Clip ' + pic('board') + ' ' + pin(MX, MY, BOARD_PX, BOARD_PX), marks + [img('board_glass', 0, 0, BOARD_PX, BOARD_PX)])
     side = [img('lamp_' + nm, SX + lx, MY + ly, 108, 32, 'Lamp Lamp_' + nm) for nm, lab_, col, lx, ly in LAMPS] + [
-        lab('mv_b_gun', SX, MY + 94, 224, 30, 23, AMBER, 'left', letter_spacing='1px'),
+        lab('mv_b_gun', SX, MY + 94, 224, 30, 22, AMBER, 'left', letter_spacing='0px'),
         lab('mv_b_shell', SX, MY + 128, 224, 26, 19, CREAM),
         lab('mv_b_range', SX, MY + 174, 224, 28, 21, PHOS), lab('mv_b_grid', SX, MY + 206, 224, 28, 21, PHOS)]
-    foot = [lab('mv_b_state', 24, FY + 1, 540, 30, 23, GREEN, 'left', letter_spacing='1px'),
+    foot = [lab('mv_b_state', 24, FY + 1, 540, 30, 21, GREEN, 'left', letter_spacing='1px'),
             lab('mv_b_msn', BW - 24 - 300, FY + 4, 300, 26, 19, AMBER, 'right'),
             lab('mv_b_stats', 24, FY + 31, 540, 22, 16, GREY, 'left', letter_spacing='1px')]
-    # y 208: under the objective strip and its clock tab (ends y 202) and below CS2's kill feed (ends ~y 190) at every width
+    # y 208: below CS2's kill feed (ends ~y 190) at every width
     body.append(P('mv_board', 'Box Board ' + pin(None, BOARD_Y, BW, BH, center=True, off=70), [img('pl_board', 0, 0, BW, BH), bmap] + side + foot))
 
     # ---------------------------------------------------------------- win screen (inside CONQUEST.END_DELAY)
@@ -1260,6 +938,7 @@ def build(out, art=True):
     R('.End.res_win .EndTitle', color=HEXC(FEED_GOOD)); R('.End.res_lose .EndTitle', color=HEXC(FEED_BAD)); R('.End.res_draw .EndTitle', color=HEXC(AMBER))
     R('.EndName.tm_t', color=HEXC(TCOL)); R('.EndName.tm_ct', color=HEXC(CTCOL))
     ends = [img('pl_end', 0, 0, END_W, END_H), P(None, 'Pic EndBand ' + pin(0, 0, END_W, 118)),
+            P('mv_end_word', 'Pic EndWord ' + pin(100, 3, 500, 68)),
             lab('mv_end_title', 120, 10, END_W - 240, 64, 56, CREAM, 'center', 'EndTitle', letter_spacing='8px', text_shadow='0px 2px 8px 2.5 #000000'),
             lab('mv_end_sub', 120, 74, END_W - 240, 30, 21, CREAM, 'center', letter_spacing='2px')]
     for x0, tm, col in ((24, 't', TCOL), (END_W - 324, 'ct', CTCOL)):
@@ -1298,8 +977,8 @@ def build(out, art=True):
 
     body.append(h.preload(NAME, slides=SLIDES, radar=False, icon=True, prefix='MvPre'))
     h.hide_with_scoreboard('Box'); h.hide_with_scoreboard('SightLayer')
-    dyn = r'^(show|on|me|hot|bleed|contest|here|sel|far|edge|own_\w+|capt_\w+|cap\d+|p\d+|w\d+|a\d+|h\d+|d\d+|pit\d+|hp\d+|ht\d+|x\d+|y\d+|cep\d+|' \
-          r'lay_\w+|seat_\w+|feed_\w+|xh_\w+|pop\d|an_\w+|bd_\w+|ltr_\w+|win_\w+|res_\w+|tm_\w+|fs_\w+|ph_\w+|me_\w+|v_\w+|hl\d+|ms_\w+|aid_\w+)$'
+    dyn = r'^(show|on|me|hot|bleed|contest|defend|here|sel|far|edge|own_\w+|capt_\w+|cap\d+|p\d+|w\d+|a\d+|h\d+|d\d+|pit\d+|hp\d+|ht\d+|x\d+|y\d+|cep\d+|' \
+          r'lay_\w+|seat_\w+|feed_\w+|xh_\w+|pop\d|an_\w+|bd_\w+|ltr_\w+|win_\w+|res_\w+|tm_\w+|ph_\w+|me_\w+|v_\w+|hl\d+|ms_\w+|w_\w+|tall)$'
     xp, cp = h.write(out, NAME, P(None, 'Screen', body), dynamic=dyn)
     return h, xp, cp
 
@@ -1331,6 +1010,7 @@ def contract(o2=True):
         if len(f) < 5 or not f[1].startswith('mv_'): continue
         e = c.setdefault(f[1], dict(text=False, classes=[], swaps=[]))
         if f[2] == 'text': e['text'] = True; continue
+        if f[2] == 'button': e['button'] = True; continue            # (PT9 1c) a <Button> click target: no classes, no text
         grp = []
         for part in [s.strip() for s in f[3].split(',') if s.strip()]:
             r = re.match(r'^([a-z_]+?)(\d+)\.\.\1(\d+)$', part)
@@ -1352,13 +1032,49 @@ def check_contract(xp, cp):
     cls_css = set(re.findall(r'\.([A-Za-z_][\w-]*)', css))
     for i, e in con.items():
         if i not in idset: continue
+        if e.get('button') and tags[i] != 'Button': prob.append('%s must be a <Button>' % i)
         if e['text'] and (tags[i] != 'Label' or not re.search(r'id="%s"[^>]*text="\{s:v\}"' % re.escape(i), xml)): prob.append('%s must be a Label with text="{s:v}"' % i)
         for c in e['classes']:
             if c not in cls_css: prob.append('%s: class %s has no css rule' % (i, c))
     return prob, con
 
 
-def write_hud_json(con, n_ids):
+def number_problems(css, src=None):
+    """the placement classes .q1, .q2 .. are numbered in the order of the layout, so a new panel shifts them: each has its one rule from pin(),
+    and nothing (no other rule, no line of this generator) may name one. Otherwise the rule lands on another panel without an error"""
+    bare = re.sub(r'/\*.*?\*/', '', css, flags=re.S); prob = []; seen = {}
+    for sel in re.findall(r'(?:^|[}])\s*([^{}@]+)\{', bare):
+        for part in sel.split(','):
+            for q in re.findall(r'\.q\d+', part):
+                if part.strip() != q or ',' in sel: prob.append('css rule on a numbered class: ' + sel.strip())
+                elif q in seen: prob.append('two css rules for ' + q)
+                else: seen[q] = 1
+    for f in (src or [os.path.abspath(__file__), hud_art.__file__]):
+        for i, l in enumerate(open(f, encoding='utf-8'), 1):
+            if re.search(r'\.q[1-9]\d*\b', l) and 'placement classes' not in l: prob.append('%s:%d names a numbered class' % (os.path.basename(f), i))
+    return prob
+
+
+def text_groups(xml, text_ids, ids):
+    """(PT9 / perf B2) every top-level panel with a "show" class (an id directly under the screen with class Box) -> the text ids of
+    its descendants. Only boxes the contract lists, only text ids; a box with no texts is left out."""
+    import xml.etree.ElementTree as ET
+    try: root = ET.fromstring(re.sub(r'<\?xml[^>]*>', '', xml))
+    except ET.ParseError: return {}
+    out = {}
+    for el in root.iter():
+        i = el.get('id')
+        if not i or i not in ids or 'Box' not in (el.get('class') or '').split(): continue
+        kids = sorted(k.get('id') for k in el.iter() if k is not el and k.get('id') in text_ids)
+        if kids: out[i] = kids
+    # a text inside two boxes (nested boxes) follows the innermost one only
+    seen = {}
+    for g, kids in sorted(out.items(), key=lambda kv: len(kv[1])):
+        for k in kids: seen.setdefault(k, g)
+    return {g: [k for k in kids if seen[k] == g] for g, kids in out.items() if any(seen[k] == g for k in kids)}
+
+
+def write_hud_json(con, n_ids, xml_text=None):
     p = os.path.join(HERE, '..', 'out', 'hud.json')
     old = json.load(open(p)) if os.path.exists(p) else {}
     data = {k: v for k, v in old.items() if k == 'apache'}            # keep what another tool put there for the script
@@ -1367,6 +1083,9 @@ def write_hud_json(con, n_ids):
                 hold_steps=21, ticket_steps=21, cap_steps=11, hp_steps=21, heat_steps=11, seats=6, missions=5, flashes=4, impacts=3,
                 sight=dict(SIGHT), hmd=dict(pitch=HMD_PITCH, roll_steps=HMD_ROLL_STEPS, ppd=round(HMD_PPD, 4), bar_steps=20, vsi_steps=21, slip_steps=21),
                 help_lines=5, end_rows=5, panel_ids=n_ids, layout=NAME)
+    text_px('')      # the message font's widths, space to ~, 1/1000 em (70_hud.js msgFit)
+    data['adv'] = [ADV[chr(c)] for c in range(32, 127)]
+    data['msg'] = dict(font=MSG_FONT, ls=MSG_LS, mv_prompt=[w - 2 * MSG_PAD for w in PROMPT_W], mv_toast=[w - 2 * TOAST_PAD for w in TOAST_W])
     if con:
         script = contract(o2=False) or {}
         held = sorted(i for i in con if i not in script)              # overhaul 2 rows SCRIPT.md does not list yet (o2_rows())
@@ -1375,6 +1094,10 @@ def write_hud_json(con, n_ids):
         data['ids'] = sorted(con)
         data['text_ids'] = sorted(i for i, e in con.items() if e['text'])
         data['swap_counts'] = {i: [len(g) for g in e['swaps']] for i, e in con.items() if e['swaps']}
+        data['words'] = {'mv_an_title': [hud_art.slug(t) for t, _ in hud_art.words(FLAGS, SECOND_LABELS)], 'mv_end_title': [hud_art.slug(t) for t, _ in hud_art.ENDS]}      # 70_hud.js hudTitle
+        data['button_ids'] = sorted(i for i, e in con.items() if e.get('button'))
+        # (PT9 / perf B2) top-level box -> the text ids inside it: the script sends a hidden box's texts as "" (10_util HUD_GROUP)
+        if xml_text: data['groups'] = text_groups(xml_text, set(data['text_ids']), set(con))
     json.dump(data, open(p, 'w'), indent=1)
     return p
 
@@ -1397,6 +1120,9 @@ def cfg_problems():
     for k, v in (('LINES', CLS_LINES), ('CHARS', CLS_CHARS)):
         q = re.search(r'\b%s:\s*(\d+)' % k, m.group(1)) if m else None
         if not q or int(q.group(1)) != v: prob.append('02_cfg_hud.js CLS.%s differs from mv_hud.py (%s)' % (k, v))
+    # the second helicopter's titles are pictures: one for every airframe of 00_config.js
+    have = set(re.findall(r'\blabel: "([^"]+)", HEALTH:', open(os.path.join(HERE, '..', 'src', '00_config.js'), encoding='utf-8').read()))
+    if have != set(SECOND_LABELS): prob.append('SECOND_LABELS %s, 00_config.js has the airframes %s' % (sorted(SECOND_LABELS), sorted(have)))
     if SIGHT['EDGE_X'] + SIGHT['STEP'] / 2 + 24 > 720: prob.append('SIGHT.EDGE_X %s puts the edge arrows (24 px art) off a 4:3 screen (1440 wide: half 720)' % SIGHT['EDGE_X'])
     return prob
 
@@ -1511,6 +1237,12 @@ def script_words(src_dir=None):
 
 
 # ================================================================ states for hud_check.py (and docs/HUD.md)
+def classes(rifle, snipe, own, pilot):
+    """the class card's lines as src/20_players.js classLine writes them; own = the reader's line"""
+    L = ['INFANTRY  %s  HOLD E  FIRE MISSION (5 KILLS)' % rifle, 'SNIPER  %s  HOLD E  RECON RUN (3 KILLS)  3/5' % snipe, 'SUPPORT  M249  HOLD E  AMMO CRATE  4/4', 'MEDIC  MP5-SD  HOLD E  HEALTH BOX  2/4', 'PILOT  FIVE-SEVEN  %s' % pilot]
+    return {'mv_cls_l%d' % (i + 1): {'text': ('> ' if i + 1 == own else '   ') + t} for i, t in enumerate(L)}
+
+
 def states():
     S = SIGHT
     gx = lambda px_: 'x%d' % (int(round(px_ / float(S['STEP']))) + S['NX'])
@@ -1519,9 +1251,9 @@ def states():
            'mv_phase': {'text': 'BATTLE', 'add': ['ph_battle']}, 'mv_clock': {'text': '14:32'},
            'mv_tkbar_t': {'add': ['w16']}, 'mv_tkbar_ct': {'add': ['w14']},
            'mv_flag_a': {'add': ['own_t', 'cap0']}, 'mv_flag_b': {'add': ['own_n', 'cap6', 'capt_ct']}, 'mv_flag_c': {'add': ['own_t', 'cap0']},
-           'mv_flag_d': {'add': ['own_ct', 'cap3', 'capt_t', 'contest']}, 'mv_flag_e': {'add': ['own_ct', 'cap0']},
-           'mv_fst_b': {'text': 'CAPTURING', 'add': ['fs_ct']}, 'mv_fst_d': {'text': 'CONTESTED', 'add': ['fs_warn']},
-           'mv_fst_e': {'text': 'BLOCKED 1/2', 'add': ['fs_warn']}}
+           'mv_flag_d': {'add': ['own_ct', 'cap3', 'capt_t', 'defend']}, 'mv_flag_e': {'add': ['own_ct', 'cap0']},
+           'mv_fst_b': {'text': 'CAPTURING'}, 'mv_fst_d': {'text': 'DEFENDING'},
+           'mv_fst_e': {'text': 'REVERTING'}}
     pilot = dict(obj, **{
         'mv_fly': {'add': ['show', 'seat_pilot']}, 'mv_hdg': {'add': ['h9']}, 'mv_hdg_txt': {'text': '045'},
         'mv_hm_roll': {'add': ['x72']}, 'mv_hm_bank': {'add': ['x77']}, 'mv_hm_pitch': {'add': ['y41']}, 'mv_hm_ias': {'text': '118'}, 'mv_hm_alt': {'text': '42'},
@@ -1530,7 +1262,7 @@ def states():
         'mv_hm_hold': {}, 'mv_hm_view': {'add': ['v_cockpit']}, 'mv_hm_hp': {'add': ['hp14']}, 'mv_hm_wpn': {'text': 'RKT 4   GUN 400   MSL 4'},
         'mv_hm_warn1': {'add': ['on'], 'text': 'LOW RPM'}, 'mv_hm_warn2': {'add': ['on'], 'text': 'PULL UP'},
         'mv_seat_1': {'text': 'PILOT    skink52', 'add': ['me']}, 'mv_seat_2': {'text': 'GUNNER   Bot Wesley'}, 'mv_seat_3': {'text': 'WING L   -'},
-        'mv_seat_4': {'text': 'WING R   Maru'}, 'mv_fly_info': {'text': 'HOVER HOLD'},
+        'mv_seat_4': {'text': 'WING R   Maru'}, 'mv_seat_5': {'text': 'GUNNER  Lieutenant Com..'}, 'mv_fly_info': {'text': ''},
         'mv_xhair': {'add': ['xh_show']},
         'mv_pgun': {'add': ['on', gx(24)]}, 'mv_pguny': {'add': [gy(60)]},
         'mv_prkt': {'add': ['on', gx(-12)]}, 'mv_prkty': {'add': [gy(132)]},
@@ -1541,61 +1273,98 @@ def states():
                             'mv_hm_warn3': {'add': ['on'], 'text': 'RTB'}, 'mv_hm_tq': {'add': ['w20']}, 'mv_hm_tq_txt': {'text': '112'},
                             'mv_pgun': {'add': ['on', gx(S['EDGE_X'])]}, 'mv_pguny': {'add': [gy(-120)]}, 'mv_pguna': {'add': ['edge', 'd7']},
                             'mv_hm_ias': {'text': '12'}, 'mv_hm_alt': {'text': '6'}, 'mv_hm_vs': {'text': '-4.8 M/S'}, 'mv_hm_vsi': {'add': ['p5']}})
-    return {
+    st = {
         'lobby': {'_chat_top': 800,
-                  'mv_obj': {'add': ['show', 'me_t']}, 'mv_tk_t': {'text': '400'}, 'mv_tk_ct': {'text': '400'}, 'mv_tkbar_t': {'add': ['w20']}, 'mv_tkbar_ct': {'add': ['w20']},
+                  'mv_obj': {'add': ['show', 'me_ct']}, 'mv_tk_t': {'text': '500'}, 'mv_tk_ct': {'text': '500'}, 'mv_tkbar_t': {'add': ['w20']}, 'mv_tkbar_ct': {'add': ['w20']},
                   'mv_phase': {'text': 'PREPARE', 'add': ['ph_prep']}, 'mv_clock': {'text': '0:12'},
                   'mv_flag_a': {'add': ['own_t']}, 'mv_flag_b': {'add': ['own_n']}, 'mv_flag_c': {'add': ['own_n']}, 'mv_flag_d': {'add': ['own_n']}, 'mv_flag_e': {'add': ['own_ct']},
-                  'mv_fst_b': {'text': 'NEED 2'}, 'mv_fst_d': {'text': 'NEED 2'},
-                  'mv_brief': {'add': ['show']}, 'mv_brief_role': {'text': 'SUPPORT MG'}, 'mv_brief_l1': {'text': 'MOSIN PU'},
+                  'mv_brief': {'add': ['show']}, 'mv_brief_role': {'text': 'SUPPORT'}, 'mv_brief_l1': {'text': 'M249'},
                   'mv_brief_l2': {'text': 'MOUSE1 / MOUSE2  CLASS'},
-                  'mv_brief_spawn': {'text': 'DEPLOY  E CRASH SITE   R'}, 'mv_brief_count': {'text': 'ASSAULT IN 12'},
-                  'mv_feed_1': {'add': ['show'], 'text': 'We are down to 50 tickets'}},
+                  'mv_brief_spawn': {'text': 'R  DEPLOY: E CRASH SITE'}, 'mv_brief_count': {'text': 'ASSAULT IN 12'},
+                  'mv_feed_1': {'text': ''}},
         # overhaul 4 (playtest of mv-1.0.1: "the ROUND 1 HUD overlays the role information"): the round's first seconds in the briefing
         # room, every panel that can show at once; nothing may overlap at 4:3, 16:10, 16:9 or 21:9 (hud_check "_no_overlap")
         'round_start': {'_extends': 'lobby', '_chat_top': 600,
                         'mv_announce': {'add': ['show', 'an_neutral', 'bd_n', 'pop1']}, 'mv_an_title': {'text': 'ROUND 1'}, 'mv_an_sub': {'text': 'PAVN 0  :  US 0'},
-                        'mv_toast': {'add': ['show']}, 'mv_toast_text': {'text': 'SNIPER: ALL ISSUED'},
-                        'mv_cls': {'add': ['show', 'hl1']}, 'mv_cls_title': {'text': 'CLASS: PILOT'},
-                        'mv_cls_l1': {'text': 'FIVE-SEVEN  +  MEDI-SHOT'}, 'mv_cls_l2': {'text': 'E AT A HELICOPTER: FLY'},
-                        'mv_cls_foot': {'text': '!class <name>   (in the briefing: MOUSE1 / MOUSE2)'},
+                        'mv_toast': {'add': ['show']}, 'mv_toast_text': {'text': 'SNIPER IS FULL'},
+                        'mv_cls': {'add': ['show', 'hl3']}, 'mv_cls_title': {'text': 'CLASS: SUPPORT'}, **classes('FAMAS', 'SSG 08', 3, 'NEEDS A FLAG'),
+                        'mv_cls_foot': {'text': 'CLICK  CLASS / DEPLOY POINT'}, 'mv_brief_l2': {'text': ''}, 'mv_brief_spawn': {'text': 'CLICK  DEPLOY: E CRASH SITE'},
                         'mv_help': {'add': ['show']}, 'mv_help_title': {'text': 'COMMANDS  1/3'}, 'mv_help_l1': {'text': '!spawn a-e | base | heli'},
-                        '_no_overlap': [['mv_announce', 'mv_brief'], ['mv_announce', 'mv_toast'], ['mv_brief', 'mv_toast'], ['mv_brief', 'mv_cls'],
+                        '_no_overlap': [['mv_cls', 'mv_prompt'], ['mv_announce', 'mv_brief'], ['mv_announce', 'mv_toast'], ['mv_brief', 'mv_toast'], ['mv_brief', 'mv_cls'],
                                         ['mv_brief', 'mv_help'], ['mv_brief', 'mv_info'], ['mv_announce', 'mv_help'], ['mv_toast', 'mv_cls'],
                                         ['mv_announce', 'mv_status'], ['mv_brief', 'mv_obj'], ['mv_announce', 'mv_obj'], ['mv_brief', 'mv_feed_1']],
-                        '_max_words': {'mv_an_title': 3, 'mv_an_sub': 8, 'mv_toast_text': 5, 'mv_brief_role': 3, 'mv_brief_l2': 4}},
+                        '_max_words': {'mv_an_sub': 8, 'mv_toast_text': 5, 'mv_brief_role': 3, 'mv_brief_l2': 4}},
         'deploy': dict(obj, **{
             'mv_announce': {'add': ['show', 'an_neutral', 'bd_ct', 'pop2']}, 'mv_an_title': {'text': 'ASSAULT BEGINS'}, 'mv_an_sub': {'text': 'HOLD 3 FLAGS: PAVN BLEEDS'},
-            'mv_status': {'add': ['show']}, 'mv_st_role': {'text': 'SUPPORT MG  M60  + FRAGS'},
-            'mv_prompt': {'add': ['show']}, 'mv_prompt_text': {'text': 'F  ARMORY'},
+            'mv_status': {'add': ['show']}, 'mv_st_role': {'text': 'SUPPORT  12 PTS'},
+            'mv_prompt': {'add': ['show']}, 'mv_prompt_text': {'text': 'HOLD E  ARMORY'},
             'mv_hold': {'add': ['show']}, 'mv_hold_text': {'text': 'REPAIRING'}, 'mv_hold_bar': {'add': ['p8']},
-            'mv_toast': {'add': ['show']}, 'mv_toast_text': {'text': 'FLAG CRATES REFILL YOUR MEDI-SHOT'},
+            'mv_toast': {'add': ['show']}, 'mv_toast_text': {'text': 'PILOT: AT YOUR PAD'},
             'mv_feed_1': {'add': ['show', 'feed_good'], 'text': 'We took B BRIDGE'},
             '_no_overlap': [['mv_announce', 'mv_status'], ['mv_announce', 'mv_hold'], ['mv_announce', 'mv_prompt'], ['mv_announce', 'mv_toast'],
                             ['mv_hold', 'mv_prompt'], ['mv_prompt', 'mv_toast'], ['mv_status', 'mv_feed_1'], ['mv_announce', 'mv_obj']],
-            '_max_words': {'mv_an_title': 3, 'mv_an_sub': 8, 'mv_toast_text': 7, 'mv_prompt_text': 4, 'mv_hold_text': 2, 'mv_st_role': 5}}),
+            '_max_words': {'mv_an_sub': 8, 'mv_toast_text': 7, 'mv_prompt_text': 4, 'mv_hold_text': 2, 'mv_st_role': 5}}),
         'infantry': dict(obj, **{
-            'mv_status': {'add': ['show']}, 'mv_st_role': {'text': 'INFANTRY  AK-47  12 PTS'},
-            'mv_hold': {'add': ['show']}, 'mv_hold_text': {'text': 'FIRE MISSION'}, 'mv_hold_bar': {'add': ['p13']},
-            'mv_prompt': {'add': ['show']}, 'mv_prompt_text': {'text': 'E  GUNNER'},
-            'mv_toast': {'add': ['show']}, 'mv_toast_text': {'text': 'HOLD E ON GROUND: CALL ARTILLERY'},
+            'mv_prompt': {'add': ['show']}, 'mv_prompt_text': {'text': 'E  MAN GUN'},
+            'mv_toast': {'add': ['show']}, 'mv_toast_text': {'text': 'MISSION SENT'},
             '_max_words': {'mv_prompt_text': 4, 'mv_hold_text': 2, 'mv_toast_text': 7, 'mv_st_role': 5},
             'mv_feed_1': {'add': ['show', 'feed_good'], 'text': 'We took B BRIDGE'},
-            'mv_feed_2': {'add': ['show', 'feed_bad'], 'text': 'Our howitzer 2 is knocked out'},
-            'mv_feed_3': {'add': ['show'], 'text': 'p12 shot down a UH-1 over C VILLAGE'}}),
-        'capture': dict(obj, **{'mv_flag_c': {'add': ['own_t', 'cap6', 'capt_ct', 'here']}, 'mv_fst_c': {'text': 'CAPTURING', 'add': ['fs_ct']},
-                                'mv_announce': {'add': ['show', 'an_good', 'bd_ct', 'ltr_b', 'pop1']}, 'mv_an_title': {'text': 'CRASH SITE CAPTURED'},
+            'mv_feed_2': {'add': ['show', 'feed_bad'], 'text': 'Our howitzer 2 knocked out'},
+            'mv_feed_3': {'add': ['show'], 'text': 'p12 shot down a Mi-8TV'}}),
+        'capture': dict(obj, **{'mv_flag_c': {'add': ['own_t', 'cap6', 'capt_ct', 'here']}, 'mv_fst_c': {'text': 'CAPTURING'},
+                                'mv_announce': {'add': ['show', 'an_good', 'bd_ct', 'pop1']}, 'mv_an_title': {'text': 'CRASH SITE CAPTURED'},
                                 'mv_an_sub': {'text': 'US 3  :  PAVN 2 FLAGS'},
-                                'mv_status': {'add': ['show']}, 'mv_st_role': {'text': 'INFANTRY  FAMAS  16 PTS'},
-                                'mv_toast': {'add': ['show']}, 'mv_toast_text': {'text': 'UPGRADE READY  F AT RACK'}}),
-        'contested': dict(obj, **{'mv_flag_b': {'add': ['own_t', 'cap4', 'capt_ct', 'here', 'contest']}, 'mv_fst_b': {'text': 'CONTESTED', 'add': ['fs_warn']},
-                                  'mv_announce': {'add': ['show', 'an_warn', 'bd_n', 'pop2']}, 'mv_an_title': {'text': 'LAST 50 TICKETS'},
-                                  'mv_an_sub': {'text': 'TAKE FLAGS BACK'}}),
+                                'mv_status': {'add': ['show']}, 'mv_st_role': {'text': 'INFANTRY  16 PTS'}, 'mv_prompt': {'add': ['show']}, 'mv_prompt_text': {'text': 'CAPTURING 58%  x2'},
+                                'mv_toast': {'add': ['show']}, 'mv_toast_text': {'text': 'UPGRADE READY'}}),
+        # as many men of both sides at a neutral flag: CONTESTED on the strip, the big ring and in the prompt
+        'contested': dict(obj, **{'mv_flag_b': {'add': ['own_n', 'cap4', 'capt_ct', 'here', 'contest']}, 'mv_fst_b': {'text': 'CONTESTED'},
+                                  'mv_prompt': {'add': ['show']}, 'mv_prompt_text': {'text': 'CONTESTED'}}),
+        # the line skink52 named: a man at his own quiet flag, all the time he stands there
+        'holding': dict(obj, **{'mv_flag_c': {'add': ['own_ct', 'cap0', 'here']}, 'mv_prompt': {'add': ['show']}, 'mv_prompt_text': {'text': 'HOLDING C'}}),
+        # HOLD E, the one ability key on foot (classes lane): the bar, and what follows it
+        'hold_e_medic': dict(obj, **{'mv_status': {'add': ['show']}, 'mv_st_role': {'text': 'MEDIC  9 PTS'}, 'mv_hold': {'add': ['show']}, 'mv_hold_text': {'text': 'HEALTH BOX'}, 'mv_hold_bar': {'add': ['p12']},
+                                     'mv_toast': {'add': ['show']}, 'mv_toast_text': {'text': 'HOLD E  HEALTH BOX'}}),
+        'recon': dict(obj, **{'mv_hold': {'add': ['show']}, 'mv_hold_text': {'text': 'RECON RUN'}, 'mv_hold_bar': {'add': ['p16']}, 'mv_toast': {'add': ['show']}, 'mv_toast_text': {'text': '14 ENEMIES ON RADAR'},
+                              'mv_feed_1': {'add': ['show', 'feed_good'], 'text': 'Recon: 14 enemies on the radar'}}),
+        # the longest texts of each message line
+        'long_texts': dict(obj, **{'mv_status': {'add': ['show']}, 'mv_st_role': {'text': 'INFANTRY  120 PTS'}, 'mv_prompt': {'add': ['show']}, 'mv_prompt_text': {'text': 'E  BUY AN-M14 INCENDIARY'},
+                                   'mv_toast': {'add': ['show']}, 'mv_toast_text': {'text': 'AN-M14 INCENDIARY: NOT SOLD HERE'}, 'mv_hold': {'add': ['show']}, 'mv_hold_text': {'text': 'FIRE MISSION'}, 'mv_hold_bar': {'add': ['p20']},
+                                   'mv_feed_1': {'add': ['show', 'feed_bad'], 'text': 'We lost a Mi-8TV to Lieutenant Commando'}}),
+        # men of both sides at a flag that is one side's, which has as many or more: DEFENDING on the strip and the ring for both; the prompt says it to the owner's man only
+        'defending': dict(obj, **{'mv_flag_e': {'add': ['own_ct', 'cap4', 'capt_t', 'here', 'defend']}, 'mv_fst_e': {'text': 'DEFENDING'},
+                                  'mv_prompt': {'add': ['show']}, 'mv_prompt_text': {'text': 'DEFENDING E'}}),
+        'defended_attacker': dict(obj, **{'mv_obj': {'add': ['show', 'me_t']}, 'mv_flag_e': {'add': ['own_ct', 'cap4', 'capt_t', 'here', 'defend']}, 'mv_fst_e': {'text': 'DEFENDING'},
+                                          'mv_prompt': {'add': ['show']}, 'mv_prompt_text': {'text': 'CONTESTED'}}),
+        'under_attack': dict(obj, **{'mv_announce': {'add': ['show', 'an_warn', 'bd_n', 'pop2']}, 'mv_an_title': {'text': 'CRASH SITE UNDER ATTACK'}, 'mv_an_sub': {'text': 'PAVN AT THE FLAG'}}),
+        'final_minute': dict(obj, **{'mv_clock': {'text': '0:58'}, 'mv_tk_t': {'text': '61', 'add': ['bleed']}, 'mv_tkbar_t': {'add': ['w3']}, 'mv_tk_ct': {'text': '48'}, 'mv_tkbar_ct': {'add': ['w2']},
+                                     'mv_announce': {'add': ['show', 'an_warn', 'bd_n', 'pop1']}, 'mv_an_title': {'text': 'FINAL MINUTE'}, 'mv_an_sub': {'text': 'PAVN 61  :  US 48 TICKETS'},
+                                     'mv_feed_1': {'add': ['show', 'feed_bad'], 'text': 'Our tickets: 50'}}),
+        'second_heli': dict(obj, **{'mv_announce': {'add': ['show', 'an_neutral', 'bd_n', 'pop1']}, 'mv_an_title': {'text': 'SECOND Mi-8TV READY'}, 'mv_an_sub': {'text': 'ON YOUR PAD'},
+                                    'mv_status': {'add': ['show']}, 'mv_st_role': {'text': 'PILOT  2 PTS'}, 'mv_feed_1': {'add': ['show', 'feed_good'], 'text': 'Second Mi-8TV on our pad'}}),
+        # a title nobody has drawn yet: the live label takes over (_live: not turned into a picture below)
+        'live_title': dict(obj, **{'_live': 1, 'mv_announce': {'add': ['show', 'an_neutral', 'bd_t', 'pop1']}, 'mv_an_title': {'text': 'PAVN TOOK CRASH SITE'}, 'mv_an_sub': {'text': 'PAVN 3  :  US 2 FLAGS'}}),
+        'roles': dict(obj, **{'mv_info': {'add': ['show']}, 'mv_info_title': {'text': 'CLASSES'}, 'mv_info_l1': {'text': 'PILOTS 3/3: !class pilot OR !air'}, 'mv_info_l2': {'text': 'GUN: E'},
+                              'mv_info_l3': {'text': 'HELICOPTER: E'}, 'mv_info_l4': {'text': '!spawn a-e | base | heli'}, 'mv_info_foot': {'text': ''}}),
+        # the armory at a rack, only with the server's plugin: five lines, and the tall plate (the US side's longest list has 7, room for one more); then away from a rack (CLASS 25_weapons.js armoryLines, drawArmory)
+        'armory': dict(obj, **{'mv_info': {'add': ['show', 'hl2']}, 'mv_info_title': {'text': 'ARMORY   16 POINTS'}, 'mv_info_l1': {'text': '   M4A4   15'}, 'mv_info_l2': {'text': '> M4A1-S   15'},
+                               'mv_info_l3': {'text': '   PILOT SEAT   18'}, 'mv_info_l4': {'text': '   AWP   21'}, 'mv_info_l5': {'text': '   M18 SMOKE   5'}, 'mv_info_foot': {'text': 'E  NEXT   HOLD E  BUY'},
+                               'mv_status': {'add': ['show']}, 'mv_st_role': {'text': 'INFANTRY  16 PTS'}, 'mv_prompt': {'add': ['show']}, 'mv_prompt_text': {'text': 'E  BUY M4A1-S'}}),
+        'armory_8': {'_extends': 'armory', 'mv_status': {'add': ['show']}, 'mv_st_role': {'text': 'INFANTRY  120 PTS'}, 'mv_info': {'add': ['show', 'tall', 'hl6'], 'remove': ['hl2']}, 'mv_info_title': {'text': 'ARMORY   120 POINTS'}, 'mv_info_l1': {'text': '   M4A4   OWNED'}, 'mv_info_l2': {'text': '   M4A1-S   IN HAND'},
+                     'mv_info_l5': {'text': '   M18 SMOKE   5'}, 'mv_info_l6': {'text': '> AN-M14 INCENDIARY   8'}, 'mv_info_l7': {'text': '   M26 FRAG   6'}, 'mv_info_l8': {'text': '   ONE MORE LINE   9'},
+                     'mv_prompt': {'add': ['show']}, 'mv_prompt_text': {'text': 'E  BUY AN-M14 INCENDIARY'}},
+        'armory_field': {'_extends': 'armory_8', 'mv_info': {'add': ['show', 'tall'], 'remove': ['hl6']}, 'mv_info_l6': {'text': '   AN-M14 INCENDIARY   8'}, 'mv_info_foot': {'text': 'AT A RACK   !smoke  !fire  !frag'},
+                         'mv_prompt': {'remove': ['show']}, 'mv_toast': {'add': ['show']}, 'mv_toast_text': {'text': 'SMOKE: NOT SOLD HERE'}},
+        # the same rack without a plugin: no points, no prices, no armory key
+        'rack_no_plugin': dict(obj, **{'mv_prompt': {'add': ['show']}, 'mv_prompt_text': {'text': 'E  MACHINE GUNNER'}}),
+        'fire_mission': dict(obj, **{'mv_toast': {'add': ['show']}, 'mv_toast_text': {'text': 'HOLD E  FIRE MISSION'},
+                                     'mv_hold': {'add': ['show']}, 'mv_hold_text': {'text': 'FIRE MISSION'}, 'mv_hold_bar': {'add': ['p13']}}),
+        # dead: the strip and the feed stay
+        'death': dict(obj, **{'mv_feed_1': {'add': ['show', 'feed_bad'], 'text': 'We lost B BRIDGE'}}),
         # (overhaul 6 integration, C16) page 2 of src/90_main.js HELP_PAGES as the game writes it (the four S3 classes, the S2 armory)
         'help': dict(obj, **{'mv_help': {'add': ['show']}, 'mv_help_title': {'text': 'COMMANDS 2/3'},
-                             'mv_help_l1': {'text': '!armory: AK M4 AWP PILOT'}, 'mv_help_l2': {'text': '!rifle !mg !sniper: KIT'},
-                             'mv_help_l3': {'text': 'SUPPORT: F OR !crate: AMMO'}, 'mv_help_l4': {'text': 'PILOT: HOLD E: STEAL A HELI'},
-                             'mv_help_l5': {'text': 'HOLD E ON GROUND: ARTILLERY'}, 'mv_help_foot': {'text': '!help 3 for more   (2/3)'},
+                             'mv_help_l1': {'text': 'PILOT: CAPTURE A FLAG FIRST'}, 'mv_help_l2': {'text': '!rifle !mg !sniper: KIT'},
+                             'mv_help_l3': {'text': 'HOLD E: YOUR CLASS ABILITY'}, 'mv_help_l4': {'text': ''},
+                             'mv_help_l5': {'text': ''}, 'mv_help_foot': {'text': ''},
                              'mv_xhair': {'add': ['xh_show']}}),
         'fly_pilot': pilot,
         'fly_pilot_2': pilot2,
@@ -1604,29 +1373,22 @@ def states():
         # SNIPER, SUPPORT, PILOT), one line each, weapon + ability + count / limit or the PILOT's price; lines 5-6 stay empty. The
         # longest real lines: the US PILOT's ("NO HELI" is 7 characters like "12 PTS" + 1) and the SNIPER's with the AWP.
         'class_list': dict(obj, **{
-            'mv_status': {'add': ['show']}, 'mv_st_role': {'text': 'SUPPORT  M60  9 PTS'},
             'mv_toast': {'add': ['show']}, 'mv_toast_text': {'text': '+ MEDI-SHOT'},
-            'mv_cls': {'add': ['show', 'hl3']}, 'mv_cls_title': {'text': 'SUPPORT IS FULL (4)'},
-            'mv_cls_l1': {'text': '   INFANTRY  M4A1-S  TAKES AND HOLDS FLAGS'}, 'mv_cls_l2': {'text': '   SNIPER  AWP  SCOPE, LONG RANGE  5/5'},
-            'mv_cls_l3': {'text': '> SUPPORT  M60  F: AMMO CRATE  4/4'}, 'mv_cls_l4': {'text': '   PILOT  FIVE-SEVEN  E: FLY, HOLD E: STEAL ONE  NO HELI'},
-            'mv_cls_l5': {'text': ''}, 'mv_cls_l6': {'text': ''},
-            'mv_cls_foot': {'text': 'MOUSE1 / MOUSE2  CHANGE      !class <name>'}}),
+            'mv_cls': {'add': ['show', 'hl3']}, 'mv_cls_title': {'text': 'SUPPORT IS FULL (4)'}, **classes('M4A1-S', 'AWP', 3, 'NO HELI'), 'mv_cls_l6': {'text': ''},
+            'mv_cls_foot': {'text': 'MOUSE1 / MOUSE2  CLASS'}}),
         'class_card': dict(obj, **{
-            'mv_status': {'add': ['show']}, 'mv_st_role': {'text': 'SNIPER  SSG 08  8 PTS'},
+            'mv_status': {'add': ['show']}, 'mv_st_role': {'text': 'SNIPER  8 PTS'},
             'mv_prompt': {'add': ['show']}, 'mv_prompt_text': {'text': 'MEDI-SHOT 42 S'},
-            'mv_cls': {'add': ['show', 'hl2']}, 'mv_cls_title': {'text': 'CLASS: SNIPER'},
-            'mv_cls_l1': {'text': '   INFANTRY  GALIL AR  TAKES AND HOLDS FLAGS'}, 'mv_cls_l2': {'text': '> SNIPER  SSG 08  SCOPE, LONG RANGE  3/5'},
-            'mv_cls_l3': {'text': '   SUPPORT  RPD  F: AMMO CRATE  2/4'}, 'mv_cls_l4': {'text': '   PILOT  TEC-9  E: FLY, HOLD E: STEAL ONE  12 PTS'},
-            'mv_cls_l5': {'text': ''}, 'mv_cls_l6': {'text': ''},
-            'mv_cls_foot': {'text': '!class <name>: AT YOUR NEXT DEPLOY'}}),
+            'mv_cls': {'add': ['show', 'hl2']}, 'mv_cls_title': {'text': 'CLASS: SNIPER'}, **classes('GALIL AR', 'SSG 08', 2, '18 PTS'), 'mv_cls_l6': {'text': ''},
+            'mv_cls_foot': {'text': '!class <name>: NEXT DEPLOY'}}),
         'fly_missile': dict(pilot, **{'mv_msl': {'add': ['show', 'ms_seek']}, 'mv_msl_txt': {'text': 'MSL  SEEKING'},
                                       'mv_pmsl': {'add': ['on', gx(-84)]}, 'mv_pmsly': {'add': [gy(-36)]}, 'mv_pmsla': {'add': ['ms_seek']},
                                       'mv_hm_wpn': {'text': 'BRG 16   GUN 400   MSL 2'}}),
-        'fly_missile_lock': dict(pilot, **{'mv_msl': {'add': ['show', 'ms_lock']}, 'mv_msl_txt': {'text': 'LOCK  -  FIRE'},
+        'fly_missile_lock': dict(pilot, **{'mv_msl': {'add': ['show', 'ms_lock']}, 'mv_msl_txt': {'text': 'MOUSE1  MISSILE'},
                                            'mv_pmsl': {'add': ['on', gx(120)]}, 'mv_pmsly': {'add': [gy(-96)]}, 'mv_pmsla': {'add': ['ms_lock']},
                                            'mv_prkt': {'add': ['on', gx(-S['EDGE_X'])]}, 'mv_prkty': {'add': [gy(-24)]}, 'mv_prkta': {'add': ['edge', 'd4']},
                                            'mv_hm_wpn': {'text': 'MSL 1   GUN 320'}}),
-        'fly_missile_edge': dict(pilot2, **{'mv_msl': {'add': ['show', 'ms_lock']}, 'mv_msl_txt': {'text': 'LOCK  -  FIRE'},
+        'fly_missile_edge': dict(pilot2, **{'mv_msl': {'add': ['show', 'ms_lock']}, 'mv_msl_txt': {'text': 'MOUSE1  MISSILE'},
                                             'mv_pmsl': {'add': ['on', gx(S['EDGE_X'])]}, 'mv_pmsly': {'add': [gy(120)]}, 'mv_pmsla': {'add': ['ms_lock', 'edge', 'd1']}}),
         'fly_gunner': dict(obj, **{
             'mv_fly': {'add': ['show', 'seat_gunner']}, 'mv_ai_roll': {'add': ['x34']}, 'mv_ai_pitch': {'add': ['pit12']}, 'mv_n_alt': {'add': ['a9']},
@@ -1634,11 +1396,11 @@ def states():
             'mv_seat_1': {'text': 'PILOT    Bot Kyle'}, 'mv_seat_2': {'text': 'GUNNER   skink52', 'add': ['me']}, 'mv_seat_3': {'text': 'RIDER    -'},
             'mv_gun': {'add': ['show']}, 'mv_gun_name': {'text': 'PK DOOR GUN'}, 'mv_gun_ammo': {'text': 'BELT 87'}, 'mv_gun_heat': {'add': ['ht6']},
             'mv_xhair': {'add': ['xh_show']}, 'mv_pgun': {'add': ['on', gx(-30)]}, 'mv_pguny': {'add': [gy(18)]},
-            'mv_feed_1': {'add': ['show', 'feed_bad'], 'text': 'C VILLAGE is under attack'}}),
+            'mv_feed_1': {'add': ['show', 'feed_bad'], 'text': 'C VILLAGE under attack'}}),
         'mounted_hot': dict(obj, **{'mv_gun': {'add': ['show', 'hot']}, 'mv_gun_name': {'text': 'M2 .50 CAL'}, 'mv_gun_ammo': {'text': 'RELOADING 3 s'},
                                     'mv_gun_heat': {'add': ['ht10']}, 'mv_xhair': {'add': ['xh_hot']},
                                     'mv_pgun': {'add': ['on', gx(12)], }, 'mv_pguny': {'add': [gy(24)]}, 'mv_pguna': {'add': ['far']},
-                                    'mv_prompt': {'add': ['show']}, 'mv_prompt_text': {'text': '[E]  Leave the gun'}}),
+                                    'mv_prompt': {'add': ['show']}, 'mv_prompt_text': {'text': 'E  LEAVE'}}),
         'mounted_limit': dict(obj, **{'mv_gun': {'add': ['show']}, 'mv_gun_name': {'text': 'DSHK 12.7'}, 'mv_gun_ammo': {'text': 'BELT 50'},
                                       'mv_gun_heat': {'add': ['ht3']}, 'mv_xhair': {'add': ['xh_limit']},
                                       'mv_pgun': {'add': ['on', gx(0)]}, 'mv_pguny': {'add': [gy(-6)]}}),
@@ -1653,53 +1415,61 @@ def states():
             'mv_msn2': {'add': ['on', 'x112']}, 'mv_msn2y': {'add': ['y68']},
             'mv_fl0': {'add': ['on', 'x34']}, 'mv_fl0y': {'add': ['y38']}, 'mv_fl1': {'add': ['on', 'x30']}, 'mv_fl1y': {'add': ['y47']},
             'mv_b_range': {'text': '2240 M'}, 'mv_b_grid': {'text': ''}, 'mv_b_gun': {'text': 'GUN 2  LOADING 3'},
-            'mv_b_shell': {'text': 'SMOKE'}, 'mv_b_state': {'text': 'WASD AIM  R MARK  MOUSE1 FIRE  E OFF'},
+            'mv_b_shell': {'text': 'SMOKE'}, 'mv_b_state': {'text': ''},
             'mv_b_msn': {'text': 'MISSION 1/3'}, 'mv_b_stats': {'text': ''},
             '_max_words': {'mv_b_gun': 4, 'mv_b_shell': 2, 'mv_b_range': 2, 'mv_b_msn': 2}}),
         'end': dict(obj, **{
-            '_chat_top': 800, 'mv_phase': {'text': 'ROUND OVER', 'add': ['ph_end']}, 'mv_clock': {'text': '0:09'},
+            '_chat_top': 800, 'mv_tk_t': {'text': '0'}, 'mv_tkbar_t': {'add': ['w0']}, 'mv_tk_ct': {'text': '212'}, 'mv_tkbar_ct': {'add': ['w8']}, 'mv_flag_a': {'add': ['own_ct', 'cap0']}, 'mv_flag_b': {'add': ['own_ct', 'cap0']}, 'mv_flag_d': {'add': ['own_ct', 'cap0']}, 'mv_fst_b': {}, 'mv_fst_d': {}, 'mv_fst_e': {},
+            'mv_phase': {'text': 'ROUND OVER', 'add': ['ph_end']}, 'mv_clock': {'text': '0:09'},
             'mv_end': {'add': ['show', 'win_ct', 'res_win']}, 'mv_end_title': {'text': 'VICTORY'}, 'mv_end_sub': {'text': 'US FORCES HOLD THE VALLEY'},
             'mv_end_tk_t': {'text': '0'}, 'mv_end_fl_t': {'text': '1'}, 'mv_end_tk_ct': {'text': '212'}, 'mv_end_fl_ct': {'text': '4'},
             'mv_end_n1': {'text': '1.  skink52', 'add': ['tm_ct']}, 'mv_end_k1': {'text': '24'}, 'mv_end_c1': {'text': '5'},
             'mv_end_n2': {'text': '2.  Maru', 'add': ['tm_t']}, 'mv_end_k2': {'text': '19'}, 'mv_end_c2': {'text': '2'},
             'mv_end_n3': {'text': '3.  Bot Wesley', 'add': ['tm_ct']}, 'mv_end_k3': {'text': '15'}, 'mv_end_c3': {'text': '3'},
-            'mv_end_foot': {'text': 'NEXT ROUND IN 9'}}),
+            'mv_end_foot': {'text': 'YOU  24 KILLS  5 CAPS     NEXT ROUND IN 9'}}),
     }
+    st['end_defeat'] = dict(st['end'], **{'mv_end': {'add': ['show', 'win_t', 'res_lose']}, 'mv_end_title': {'text': 'DEFEAT'}, 'mv_end_sub': {'text': 'THE PAVN HOLDS THE VALLEY'}, 'mv_tk_t': {'text': '187'}, 'mv_tk_ct': {'text': '0'}, 'mv_tkbar_t': {'add': ['w7']}, 'mv_tkbar_ct': {'add': ['w0']},
+                            **{'mv_flag_' + l: {'add': ['own_ct' if l == 'e' else 'own_t', 'cap0']} for l, _ in FLAGS}, 'mv_end_tk_t': {'text': '187'}, 'mv_end_tk_ct': {'text': '0'}, 'mv_end_fl_t': {'text': '4'}, 'mv_end_fl_ct': {'text': '1'}})
+    # as 70_hud.js hudTitle: a title with a picture lights the picture and leaves the live label empty
+    for v in st.values():
+        for lab_, panel, words in (('mv_an_title', 'mv_an_word', hud_art.words(FLAGS, SECOND_LABELS)), ('mv_end_title', 'mv_end_word', hud_art.ENDS)):
+            n = hud_art.slug((v.get(lab_) or {}).get('text') or '')
+            if n and '_live' not in v and n in [hud_art.slug(t) for t, _ in words]: v[lab_] = {'text': ''}; v[panel] = {'add': ['w_' + n]}
+    for n, v in st.items():
+        v.pop('_live', None)
+        # as 70_hud.js msgFit: the plate the text fits
+        for p_ in ('mv_prompt', 'mv_toast'):
+            t = (v.get(p_ + '_text') or {}).get('text') or ''
+            if t: v[p_] = dict(v.get(p_) or {}, add=[c for c in (v.get(p_) or {}).get('add', []) if not re.match(r'w\d$', c)] + ['w%d' % msg_step(t, p_ == 'mv_prompt')])
+        # on foot, alive, no card asked for: nothing round the crosshair. (The briefing room's card, the board, the helmet sight and the win screen are the screen)
+        if n not in ('lobby', 'round_start', 'board', 'end', 'end_defeat') and not n.startswith('fly_pilot') and not n.startswith('fly_missile'): v['_clear_centre'] = CENTRE
+    return st
 
 
-def fly_preview(D, path, roll=15, pitch=-6, spd=68, alt=132, vsi=3, hdg=45, hp=6, pilot=True):
+def fly_preview(D, path, roll=15, pitch=-6, alt=132, hdg=45, hp=6):
     """the instrument cluster drawn the way Panorama will (needle and horizon rotations, the class-picked frames): hud_check.py
     does not rotate, so this is the picture to judge the gauges by. pitch in degrees, nose up positive (pit = 10 + pitch / 2)."""
     L = lambda n: Image.open(os.path.join(D, n + '.png')).convert('RGBA')
-    k = 2; W, H = 716 * k, 310 * k
+    k = 2; W, H = DASH_W * k, (DASH_H + 110) * k; F = GD / float(G)
     yy = np.linspace(0, 1, H)[:, None, None]
     bg = np.array([120, 150, 150]) * (1 - yy) + np.array([52, 70, 40]) * yy
     im = Image.fromarray(np.dstack([np.repeat(bg, W, 1), np.full((H, W), 255)]).astype(np.uint8), 'RGBA')
     oy = 110 * k
     im.alpha_composite(L('dash'), (0, oy))
-    im.alpha_composite(L('hp_%d' % max(0, min(20, hp))), (HPX * k, oy + 16 * k))
-    if hp < 10: im.alpha_composite(L('rtb_on'), (RTBX * k, oy + 10 * k))
+    im.alpha_composite(L('hp_%d' % max(0, min(20, hp))).resize((HPW * k, 10 * k), Image.LANCZOS), (HPX * k, oy + HPY * k))
+    if hp < 10: im.alpha_composite(L('rtb_on').resize((54 * k, 22 * k), Image.LANCZOS), (RTBX * k, oy + RTBY * k))
 
-    def put(layer, i): im.alpha_composite(layer.resize((G * k, G * k), Image.LANCZOS), (GX[i] * k, oy + GY * k))
-    if pilot:
-        put(L('g_asi'), 0); put(L('g_needle').rotate(-spd * 3.0, resample=Image.BICUBIC), 0); put(L('g_bezel'), 0)
-        put(L('g_vsi'), 3); put(L('g_needle_vsi').rotate(-vsi * 13.5, resample=Image.BICUBIC), 3); put(L('g_bezel'), 3)
-    else:
-        put(L('g_blank'), 0); put(L('g_blank'), 3)
-    put(L('g_alt'), 2); put(L('g_needle').rotate(-(alt % 100) * 3.6, resample=Image.BICUBIC), 2); put(L('g_bezel'), 2)
+    def put(layer, i): im.alpha_composite(layer.resize((GD * k, GD * k), Image.LANCZOS), (GX[i] * k, oy + GY * k))
+    put(L('g_alt'), 1); put(L('g_needle').rotate(-(alt % 100) * 3.6, resample=Image.BICUBIC), 1); put(L('g_bezel'), 1)
     pit = max(0, min(20, int(round(10 + pitch / 2.0))))
     ball = L('ai_%d' % pit).resize((G * k, G * k), Image.LANCZOS)
     ball.alpha_composite(L('ai_ptr').resize((G * k, G * k), Image.LANCZOS))
-    put(ball.rotate(-roll, resample=Image.BICUBIC), 1); put(L('g_bezel_ai'), 1)
-    tx = (716 - TAPE_WIN - 24) // 2
-    im.alpha_composite(L('tape_%d' % (int(round(hdg / 5.0)) % 72)), ((tx + 12) * k, 12 * k)); im.alpha_composite(L('tape_frame'), (tx * k, 0))
+    put(ball.rotate(-roll, resample=Image.BICUBIC), 0); put(L('g_bezel_ai'), 0)
+    tz = lambda v: int(round(v * TZ)) * k; tx = (W - tz(TAPE_WIN + 24)) // 2
+    im.alpha_composite(L('tape_%d' % (int(round(hdg / 5.0)) % 72)).resize((tz(TAPE_WIN), tz(TAPE_H)), Image.LANCZOS), (tx + tz(12), tz(12))); im.alpha_composite(L('tape_frame').resize((tz(TAPE_WIN + 24), tz(86)), Image.LANCZOS), (tx, 0))
     d = ImageDraw.Draw(im)
-    d.text(((tx + 12 + TAPE_WIN / 2) * k, (TAPE_H + 41) * k), '%03d' % hdg, font=font(19 * k), fill=AMBER + (255,), anchor='mm')
-    f = font(17 * k)
-    if pilot:
-        d.text(((GX[0] + G / 2) * k, oy + (GY + G / 2 - 24) * k), str(spd), font=f, fill=PHOS + (255,), anchor='mm')
-        d.text(((RKX + 70) * k, oy + 23 * k), 'RKT 22', font=f, fill=PHOS + (255,), anchor='mm')
-    d.text(((GX[2] + G / 2) * k, oy + (GY + G / 2 - 24) * k), str(alt), font=f, fill=PHOS + (255,), anchor='mm')
+    d.text((W / 2, tz(TAPE_H + 34)), '%03d' % hdg, font=font(16 * k), fill=AMBER + (255,), anchor='mm')
+    d.text(((GX[1] + GD / 2) * k, oy + (GY + GD / 2 - 24 * F) * k), str(alt), font=font(14 * k), fill=PHOS + (255,), anchor='mm')
     im.convert('RGB').save(path)
 
 
@@ -1752,9 +1522,9 @@ def hmd_preview(D, path, roll=12.0, pitch=-4.0, ias=118, alt=42, vs=2.4, tq=0.86
     txt(C2 - 360 + 33, 789, str(int(round(tq * 100))), 18); txt(C2 - 360 + 93, 789, str(int(round(nr * 100))), 18)
     for k, w_ in enumerate(warn[:3]):
         at('hm_warn', C2 - 240 + k * 163, 292, 154, 30); d.text((ox + C2 - 240 + k * 163 + 77, 307), w_, font=f(17), fill=(30, 6, 4, 255), anchor='mm')
-    at('hm_slip', C2 - 85, 716, 170, 30); at('hm_ball', C2 - 85 + 74 + (max(0, min(20, int(round(slip)) + 10)) - 10) * 6, 720, 22, 22)
-    at('hm_hold_on' if hold else 'hm_hold_off', C2 - 255, 716, 150, 30); at('hm_v_' + view, C2 + 105, 716, 150, 30)
-    at('hm_hpframe', C2 - 250, 800, 580, 28); at('hp_%d' % hp, C2 - 250 + 96, 807, 220, 14); txt(C2 - 250 + 330, 815, wpn, 17, 'lm')
+    at('hm_slip', C2 - 85, 775, 170, 30); at('hm_ball', C2 - 85 + 74 + (max(0, min(20, int(round(slip)) + 10)) - 10) * 6, 779, 22, 22)
+    at('hm_hold_on' if hold else 'hm_hold_off', C2 + 192, 778, 120, 24); at('hm_v_' + view, C2 + 192, 750, 120, 24)
+    at('hm_hpframe', C2 - 384, 808, 580, 28); at('hp_%d' % hp, C2 - 384 + 96, 815, 220, 14); txt(C2 - 384 + 336, 823, wpn, 17, 'lm')
     tx = (W - TAPE_WIN - 24) // 2
     im.alpha_composite(L('tape_9').resize((TAPE_WIN, TAPE_H), Image.LANCZOS), (tx + 12, 190 + 12))
     im.alpha_composite(L('tape_frame').resize((TAPE_WIN + 24, 86), Image.LANCZOS), (tx, 190))
@@ -1779,17 +1549,24 @@ def main(argv):
     for u in sorted(set(re.findall(r'\{images\}/(map_icons/[^"]+)', css))):
         if not os.path.exists(os.path.join(out, 'panorama/images', u)): bad.append('preload names a missing file (run render_board.py first): ' + u)
     prob, con = check_contract(xp, cp)
-    bad += prob + cfg_problems()
+    bad += prob + cfg_problems() + number_problems(css)
+    for panel, words in (('mv_an_word', hud_art.words(FLAGS, SECOND_LABELS)), ('mv_end_word', hud_art.ENDS)):      # the contract names exactly the pictures there are
+        want = ['w_' + hud_art.slug(t) for t, _ in words]
+        if con and sorted(con[panel]['classes']) != sorted(want): bad.append('docs/SCRIPT.md: the row of %s must be: %s' % (panel, ', '.join(want)))
+    # the strip hides CS2's round clock whole: nothing of its picture may be see-through there (24 Dec: at 90 % the count of the living shone through)
+    a = np.asarray(Image.open(os.path.join(D, 'pl_obj.png')).convert('RGBA').getchannel('A')); q = a.shape[1] / float(OBJ_W); hx, hy = CS2_CLOCK
+    a = a[:int(hy * q), int((OBJ_W / 2 - hx) * q):int((OBJ_W / 2 + hx) * q)]
+    if OBJ_Y > 0 or a.min() < 255: bad.append('the objective strip does not hide CS2\'s round clock (y %d, thinnest alpha %d)' % (OBJ_Y, a.min()))
     words = script_words()
     for (fn, ln, call, n, lim, txt) in words: print('WORDS: src/%s:%d %s: %d words, at most %d: %s' % (fn, ln, call, n, lim, txt))
     if words and '--words-strict' in argv: bad.append('%d HUD strings over the R2 word limits (docs/OVERHAUL_4.md R2)' % len(words))
-    hp = write_hud_json(con, n_ids)
+    hp = write_hud_json(con, n_ids, xml)
     pend = json.load(open(hp)).get('ids_pending') or []
     if pend: print('hud: NOTE %d overhaul-2 panel ids are built but held back from out/hud.json "ids" until docs/SCRIPT.md lists them '
                    '(copy the HUD-O2 table of docs/HUD.md into its HUD contract, then rerun): %s' % (len(pend), ' '.join(pend)))
     od = os.path.join(HERE, '..', 'out'); os.makedirs(os.path.join(od, 'hud'), exist_ok=True)
     sp = os.path.join(od, 'hud_states.json'); json.dump(states(), open(sp, 'w'), indent=1)
-    fly_preview(D, os.path.join(od, 'hud', 'fly_preview_gunner.png'), roll=-10, pitch=4, alt=45, hdg=200, hp=17, pilot=False)
+    fly_preview(D, os.path.join(od, 'hud', 'fly_preview_gunner.png'), roll=-10, pitch=4, alt=45, hdg=200, hp=17)
     for old in ('fly_preview.png', 'fly_preview_2.png'):                     # the pilot has the helmet sight now, not the dash
         if os.path.exists(os.path.join(od, 'hud', old)): os.remove(os.path.join(od, 'hud', old))
     hmd_preview(D, os.path.join(od, 'hud', 'hmd_preview.png'), pips={'gun': (24, 60), 'rkt': (-12, 132), 'fpm': (36, 24), 'bore': (0, -48)})
@@ -1800,7 +1577,7 @@ def main(argv):
     rc = 0
     if '--no-check' not in argv:
         rc = subprocess.call([sys.executable, '-I', os.path.join(HERE, 'hud_check.py'), '--addon', out, '--name', NAME, '--states', sp,
-                              '--out', os.path.join(od, 'hud', 'hud'), '--text-fit'])
+                              '--out', os.path.join(od, 'hud', 'hud'), '--text-fit', '--check-widths', '1440,1728,1920,2333', '--chat-note-below', '1900', '--covers', 'team-counter=mv_obj', '--label-font', 'Noto Sans JP=' + FONT_FILE])
     sys.exit(1 if (bad or rc) else 0)
 
 

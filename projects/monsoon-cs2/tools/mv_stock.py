@@ -203,6 +203,10 @@ STOCK = {
     'models/props/de_aztec/hr_aztec/aztec_walls/aztec_wall_stone_01_32x64_med_corner_erroded.vmdl': ((-34, -34, -2), (34, 34, 70)),
     'models/props/de_aztec/hr_aztec/aztec_walls/aztec_wall_stone_01_32x64_med_end.vmdl': ((-2, -34, -1), (66, 2, 64)),
     'models/props/de_aztec/hr_aztec/aztec_walls/aztec_wall_stone_01_32x64_med_flat.vmdl': ((-69, -34, -9), (5, 2, 12)),
+    # PT9 9b (J3): Valve pottery for the village pot_stock clutter (the shoots jar is models/ar_shoots/..., not models/props/ar_shoots/)
+    'models/props/de_dust/hr_dust/dust_pottery/dust_pottery_01.vmdl': ((-14, -15, 0), (14, 15, 36)),
+    'models/props/de_dust/hr_dust/dust_pottery/dust_pottery_04.vmdl': ((-10, -10, 0), (10, 10, 16)),
+    'models/ar_shoots/shoots_pottery_02.vmdl': ((-12, -12, 0), (12, 12, 37)),
 }
 
 # overhaul 5 track D (docs/OVERHAUL_5_STOCK.md): the hr_aztec / de_ancient kit temple D is dressed with (tools/mv_temple.py). Bounds are the
@@ -244,6 +248,48 @@ TEMPLE_KIT = {
     'models/props/de_ancient/ancient_lighting/ancient_lighting_candle_cluster_02_lit.vmdl': ((-24, 1.1, 0), (0.1, 21.7, 16.1)),  # 2156 tris
 }
 STOCK.update(TEMPLE_KIT)
+# overhaul 7 world pass (research: de_ancient breaks every wall-to-ground line with loose stone): de_aztec's stone_01 rubble edge
+# strips, no collision, origin at one end of the wall side, +y out from the wall (bounds from out/scratch_ov5/stock/ancient/inv_all.json;
+# 1 LOD: give them a fademaxdist). Skins include moss_wet and blend_grey_moss_topmoss_wet.
+EDGE_RUBBLE = {
+    AW + 'aztec_wall_stone_01_rubble_128_edge_01.vmdl': ((-50.5, -0.7, -0.9), (57.7, 40.4, 22.0)),
+    AW + 'aztec_wall_stone_01_rubble_128_edge_02.vmdl': ((-57.4, -0.8, -0.7), (65.0, 47.0, 18.6)),
+    AW + 'aztec_wall_stone_01_rubble_256_edge_01.vmdl': ((-114.9, -1.0, -0.7), (118.3, 53.7, 14.0)),
+    AW + 'aztec_wall_stone_01_rubble_256_edge_02.vmdl': ((-110.0, -0.9, -1.1), (118.8, 74.3, 19.1)),
+    AW + 'aztec_wall_stone_01_rubble_128_corner_01.vmdl': ((-0.8, -0.8, -0.7), (71.8, 71.7, 25.3)),
+    AW + 'aztec_wall_stone_05_edge_debris_01.vmdl': ((-34.2, -0.9, -1.2), (34.5, 9.3, 4.7)),
+    AW + 'aztec_wall_stone_05_corner_debris_01.vmdl': ((-0.5, -0.5, -1.3), (36.7, 41.0, 4.7)),
+}
+STOCK.update(EDGE_RUBBLE)
+RUBBLE_EDGE_128 = [AW + 'aztec_wall_stone_01_rubble_128_edge_0%d.vmdl' % k for k in (1, 2)]
+RUBBLE_EDGE_256 = [AW + 'aztec_wall_stone_01_rubble_256_edge_0%d.vmdl' % k for k in (1, 2)]
+RUBBLE_CORNER = [AW + 'aztec_wall_stone_01_rubble_128_corner_01.vmdl']
+EDGE_DEBRIS = [AW + 'aztec_wall_stone_05_edge_debris_01.vmdl', AW + 'aztec_wall_stone_05_corner_debris_01.vmdl']
+
+# overhaul 7 (21 Dec 2026): Valve's 3D shrubs for the foreground (skink52: the 2D grass / reed cards "very much in the foreground ... look
+# odd in live gameplay - dogwood bush instead or other valve assets") and the de_anubis wall ivy for the temples (V5). Bounds measured from
+# Source2Viewer glb exports of pak01 (mv_shots.load_glb, 21 Dec 2026).
+DW = 'models/foliage/bushes/dogwood/'
+DOGWOOD = [DW + 'shrub_dogwood_juvenile_02.vmdl', DW + 'shrub_dogwood_mature_01.vmdl', DW + 'shrub_dogwood_mature_02.vmdl',
+           DW + 'dogwood_adult_01.vmdl', DW + 'dogwood_adult_02.vmdl']
+DOGWOOD_LOW = [DW + 'shrub_dogwood_juvenile_01.vmdl', DW + 'shrub_dogwood_juvenile_02.vmdl']
+IVY_DRAPE = ['models/de_anubis/foliage/ivy02a.vmdl', 'models/de_anubis/foliage/ivy02b.vmdl', 'models/de_anubis/foliage/ivy02c.vmdl']
+IVY_CLIMB = 'models/de_anubis/foliage/ivy02_pillar.vmdl'       # climbs from the ground up a face (-x side against it, leaves +x), 141 u
+STOCK.update({
+    DW + 'shrub_dogwood_juvenile_01.vmdl': ((-39.5, -52.6, -2.3), (44.0, 42.4, 53.7)),
+    DW + 'shrub_dogwood_juvenile_02.vmdl': ((-57.3, -49.6, -2.2), (56.4, 57.9, 87.2)),
+    DW + 'shrub_dogwood_mature_01.vmdl': ((-62.8, -112.9, -9.9), (70.4, 101.3, 119.0)),
+    DW + 'shrub_dogwood_mature_02.vmdl': ((-94.4, -99.6, -9.9), (94.2, 104.0, 127.1)),
+    DW + 'dogwood_adult_01.vmdl': ((-55.5, -92.4, -1.9), (61.7, 80.7, 99.7)),
+    DW + 'dogwood_adult_02.vmdl': ((-77.0, -83.3, -11.3), (68.8, 77.0, 120.0)),
+    # (round 3e) the ivy in the model's own frame (the compiled vertex buffers, as sky_meshes.mjs dumps them and mv_shots.model_parts
+    # renders them): the raw load_glb frame is that turned -90 deg about z (x_glb = y, y_glb = -x), and these four were read in it.
+    # The leaf sheet lies in the model's y-z plane, its leaves face +x, its back (the wall side) is -x
+    'models/de_anubis/foliage/ivy02a.vmdl': ((-5.3, -61.1, -85.2), (8.6, 60.7, 9.0)),
+    'models/de_anubis/foliage/ivy02b.vmdl': ((-13.6, -33.0, -77.6), (14.9, 29.1, 29.8)),
+    'models/de_anubis/foliage/ivy02c.vmdl': ((-24.1, -41.4, -69.7), (19.7, 59.6, 31.9)),
+    'models/de_anubis/foliage/ivy02_pillar.vmdl': ((-8.3, -42.8, -5.1), (54.0, 36.6, 141.1)),
+})
 
 BANYAN_L = [AZ + 'hr_aztec_banyan_large_01.vmdl']
 BANYAN_M = [AZ + 'hr_aztec_banyan_medium_0%d.vmdl' % k for k in (1, 2, 3)]
@@ -272,7 +318,8 @@ for _m in PALMS_SMALL: TRUNK[_m] = 8.0
 
 # our props that are not built yet: (lo, hi), conservative. Assumed origins: on the ground at the footprint centre; long axis x.
 FALLBACK = {
-    'm2_gun': ((-34, -6, 0), (64, 16, 14)), 'm3_tripod': ((-36, -32, 0), (42, 32, 31)), 'dshk_gun': ((-39, -8, -4), (82, 8, 14)),
+    'helipad_t': ((-220, -218, -1.5), (219, 220, 6)), 'windsock_t': ((-87, -45, -8), (39, 23, 155)),     # PT9 issue 5 (J2)
+    'm2_gun': ((-34, -6, 0), (64, 16, 14)), 'm3_tripod': ((-36, -32, 0), (42, 32, 31)), 'm63_mount': ((-30, -22, 0), (30, 24, 56)), 'dshk_gun': ((-39, -8, -4), (82, 8, 14)),
     'dshk_mount': ((-48, -46, 0), (50, 46, 64)), 'quad50_mount': ((-76, -66, 0), (76, 66, 74)), 'quad50_gun': ((-30, -50, -14), (64, 50, 20)),
     'hooch_a': ((-132, -102, -4), (132, 102, 170)), 'hooch_b': ((-112, -92, -4), (112, 92, 160)), 'hooch_c': ((-152, -112, -4), (152, 112, 190)),
     'camp_hut': ((-156, -116, 0), (156, 116, 170)), 'school': ((-160, -110, 0), (160, 110, 170)), 'shrine': ((-24, -20, 0), (24, 20, 104)),
@@ -301,11 +348,14 @@ FALLBACK = {
 }
 # footprints the placer should use instead of the full bounds: the guard tower's bounds are widened to +-166 by the sandbag rows
 # on its platform 266 u up (they stick out radially); on the ground it is the four legs and the ladder
-FOOTPRINT = {'guard_tower': ((-112.0, -92.0, 0.0), (92.0, 92.0, 353.0))}
+FOOTPRINT = {'guard_tower': ((-112.0, -92.0, 0.0), (92.0, 92.0, 353.0)),
+             # (map join) the plot the school has always kept free, letter box and yard altar included: MV_TV_COLLISION=1 makes the model 38 u
+             # shorter, and without this about 550 plants and decals in the whole valley would be placed anew
+             'school': ((-176.0, -165.8, -80.5), (218.0, 164.4, 163.5))}
 # overhaul 5 track D: the stone lion pair (out/scratch_ov5/stonelion/README.md: 'Stone lion' by DailyArt on a 92 x 66 pedestal) wins over
 # props.json, which held the procedural lion's bounds until build_all_props stopped building it
 LIONS = {'guardian_statue': ((-46.0, -33.0, 0.0), (46.0, 33.0, 99.0)), 'guardian_statue_l': ((-46.0, -33.0, 0.0), (46.0, 33.0, 99.0))}
-TRUNK_MV = {'rubber_tree': 10.0, 'dead_tree': 12.0, 'bamboo_clump': 34.0}
+TRUNK_MV = {'rubber_tree': 10.0, 'rubber_tree_b': 10.0, 'dead_tree': 12.0, 'bamboo_clump': 34.0}
 APACHE = dict(model='models/vehicles/apache/apache.vmdl', lo=(-420.0, -303.0, 0.0), hi=(290.0, 303.0, 190.0), rotor_r=303.0)
 
 
@@ -327,6 +377,14 @@ def bounds_table(props_json):
         for k_, v_ in mv_khmer.bounds_table().items(): t.setdefault(k_, v_)
     except ImportError:
         pass
+    for mod_ in ('mv_detail_flora', 'mv_detail_ground', 'mv_atmos', 'mv_dress_mil', 'mv_dress_temple'):   # (ov7b r3) detail modules' own bounds
+        try:
+            m_ = __import__(mod_)
+        except ImportError:
+            continue
+        bt_ = getattr(m_, 'bounds_table', None)
+        extra_ = bt_() if callable(bt_) else getattr(m_, 'EXTRA_BOUNDS', {})
+        for k_, v_ in (extra_ or {}).items(): t.setdefault(k_, v_)
     for n, b in FALLBACK.items():
         if n not in built: t[mv(n)] = b
     ap = os.path.join(os.path.dirname(os.path.abspath(props_json)), 'apache.json') if props_json else ''

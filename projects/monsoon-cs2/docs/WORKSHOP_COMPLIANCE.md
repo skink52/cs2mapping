@@ -8,6 +8,14 @@ records), `create/playermodels/catalog.json` and [gmod-playermodels.md](../../..
 `mg_monsoon.vmap` / `mg_monsoon_3dskybox.vmap` of 12 Nov 2026 (read-only scan). Nothing was downloaded for this review, and nothing
 here is in-game verified.
 
+**Update, 23 Dec 2026 (overhaul 7).** The verdict below stands: the build is private. Counts and names in the text are of 12 Nov; what changed since:
+- The map of 22 Dec (`design/mapgen_cloud/base`) placed 33 converted models or parts; with the PC's settings our own M102 and M2 replace four of them (`m101`, `m101_gun`, `m2_tripod`, `m2_gun`), which leaves 29. `hip_slick`, `pbr`, `t54` and `bm21` are no longer placed; `nva_ammo_case_open` is.
+- **Player models: 27** GMod models are cached (`models/player/gmod/*`), not four: the four old ones, eleven class skins and twelve shop looks. All **do not ship**. The rows: [CREDITS.md](CREDITS.md).
+- Ours now, so no obstacle: every gun, the M102, and rebuilt vehicles and wrecks for a public build (`MV_NO_EXT=1`, or by name in `MV_OURS`: `design/monsoon_join/VEHICLES.md`).
+- Decompiled Valve models with further LODs are in the addon (`foliage_banyan`, `stock_lod`, `foliage_lod`): the same question as the copied textures below; skink52's call.
+- Lettering: two fonts of our own and Noto Sans JP, used to draw pictures; Courier Prime and Noto are under the OFL ([CREDITS.md](CREDITS.md)).
+- Custom weapon models exist (M1911A1, CC BY 4.0, handed out; M14 and M21, from a rip, in the files but not handed out): a public build must leave the last two out of `scripts/weapons.vdata` and the addon.
+
 ## Verdict
 
 **Decision (skink52, 12 Nov 2026): the map is for private use.** The current build stays as it is; the public-build steps below
@@ -15,7 +23,7 @@ are kept for reference only.
 
 **The current build must not go on the public Steam Workshop.** Since the integration pass of 12 Nov 2026 the map **places 35
 converted Garry's Mod Workshop models** (the T Mi-8s, the CT howitzers, every M2 / DShK, the vehicles, the Rising Storm foliage, the
-sandbag nests, both crash hulks) and the script **caches and applies four GMod player models** as uniforms. Most of those are rips of
+sandbag nests, both crash hulks) and the script **caches and applies GMod player models** as uniforms (four then, 27 now). Most of those are rips of
 commercial games; none comes with a licence. The earlier version of this page ("the map places none of them") is out of date.
 
 The fix exists in the generator but is not complete: `MV_NO_EXT=1` swaps the converted props for our procedural ones (or drops them),
@@ -35,10 +43,10 @@ allowed with the credit text in CREDITS.md and the description; **ok** = ours, o
 
 | Asset (addon path) | In this build | Source (Workshop pack, author, id) | Original source of the art, as recorded | Licence / terms | Rating |
 |---|---|---|---|---|---|
-| Mi-8 `models/mv/ext/hip/hip_upper`, `hip_rotor`, `hip_tail`; `hip_slick` | placed: all three T helicopters (body + rotor + tail rotor) | [LFS] Vietnam Helicopter Pack #2, Gredwitch, 2165664559 | commercial game assets; the author states the models, sounds and textures are not his | none | **do not ship** |
+| Mi-8 `models/mv/ext/hip/hip_upper`, `hip_rotor`, `hip_tail`; `hip_slick` | placed: both T helicopters (body + rotor + tail rotor); `hip_slick` files only | [LFS] Vietnam Helicopter Pack #2, Gredwitch, 2165664559 | commercial game assets; the author states the models, sounds and textures are not his | none | **do not ship** |
 | UH-1 `huey_upper`, `huey_rotor`, `huey_tail` | files only | same pack | same | none | **do not ship** |
 | Mi-24 `hind_upper`, `hind_rotor`, `hind_tail` | files only | [LFS] Vietnam Helicopter Pack, Gredwitch, 2125035846 | commercial game assets, same statement | none | **do not ship** |
-| `m101` + `m101_gun` (CT howitzers), `m2_tripod` + `m2_gun` (M2 mounts), `dshk_tripod` + `dshk_gun` (DShK mounts) | placed: the CT battery and every M2 / DShK | Gredwitch's Emplacement Pack, Gredwitch, 1391460275 | rips from several commercial games ("mixed") | none | **do not ship** |
+| `m101` + `m101_gun` (CT howitzers), `m2_tripod` + `m2_gun` (M2 mounts), `dshk_tripod` + `dshk_gun` (DShK mounts) | placed: every DShK; the other four are files only with `MV_OURS=m2,howitzer` | Gredwitch's Emplacement Pack, Gredwitch, 1391460275 | rips from several commercial games ("mixed") | none | **do not ship** |
 | `m60_gun`, `mortar_m1` | files only | same pack | same | none | **do not ship** |
 | `bm21`, `ural`, `zpu4` | placed: T camp vehicles, T truck | COD4 Vehicle props, Kally, 127682564 | Call of Duty 4 | none | **do not ship** |
 | `rocket_grad` | files only | same pack | Call of Duty 4 | none | **do not ship** |
@@ -67,7 +75,7 @@ The commercial-source packs cannot be cleared by asking the GMod uploader: the r
 
 | Asset | In this build | Source | Licence | Rating |
 |---|---|---|---|---|
-| AH-64E Apache "Guardian" (`models/vehicles/apache`, `materials/models/vehicles/apache`) | placed: all three CT helicopters | Sketchfab, Jeyhun1985 (credit text in `tools/apache_setup.py` and `C:\source2\projects\apache\cs2_apache\CREDITS.txt`) | CC-BY-4.0 ("Author must be credited. Commercial use is allowed.") | **attribution needed**: the credit text verbatim in CREDITS.md (done) and in the Workshop description (done), and the changes stated (CREDITS.md: converted, LODs, hulls, rotor animations, scaled). Whether the Sketchfab model is itself original was not checked; the repo relies on its published licence |
+| AH-64E Apache "Guardian" (`models/vehicles/apache`, `materials/models/vehicles/apache`) | placed: both CT helicopters | Sketchfab, Jeyhun1985 (credit text in `tools/apache_setup.py` and `C:\source2\projects\apache\cs2_apache\CREDITS.txt`) | CC-BY-4.0 ("Author must be credited. Commercial use is allowed.") | **attribution needed**: the credit text verbatim in CREDITS.md (done) and in the Workshop description (done), and the changes stated (CREDITS.md: converted, LODs, hulls, rotor animations, scaled). Whether the Sketchfab model is itself original was not checked; the repo relies on its published licence |
 | "Stone lion" (`models/mv/guardian_statue`, its mirror `guardian_statue_l`, `materials/models/mv/guardian_statue`) | placed: 8 lions at temple D (overhaul 5) | Sketchfab, DailyArt, supplied by skink52 (credit text in CREDITS.md "Stone lion") | CC BY-NC 4.0 (credit; non-commercial; changes stated) | **attribution needed, non-commercial**: the credit text in CREDITS.md (done) and in the Workshop description (**not yet**: docs/WORKSHOP_DESCRIPTION.txt has no lion line); the changes are stated in CREDITS.md (base removed, re-toned, LODs, mirrored). The map's own licence is non-commercial, so it fits; a monetised server or a paid build would break it. Whether the scan is itself original was not checked (overhaul 5 integration, 18 Dec 2026) |
 
 ### Ok
@@ -76,9 +84,9 @@ The commercial-source packs cannot be cleared by asking the GMod uploader: the r
 |---|---|---|---|
 | Valve stock models, main map | referenced, not copied: Aztec banyans and foliage (`models/props/de_aztec/hr_aztec/...`, 36 models), Anubis palms and `water_wall02`, `cs_italy` ferns / taro / leaf plants, `foliage/weeds` grasses | CS2 (`pak01`) | **ok** |
 | Valve stock models, 3D skybox | referenced: Aztec banyans and the Aztec skybox tree cards (`aztec_skybox_tree_card_*`), `foliage/trees/poplar` and `maple`, two `de_dust/hr_dust` models, skybox palms | CS2 | **ok** |
-| Valve materials, particles, sounds | referenced: Ancient ground blends, water, tool materials, the sky material; 8 stock particle systems (explosions, dirt, fire, smoke, rain, waterfall, helicopter dust); the CS2 weapons the kits hand out and their sounds; agents and bots; the Stratum2 HUD font; `addon_template`'s post-processing and base sound events (copied by the deploy, as for every addon) | CS2 | **ok** |
+| Valve materials, particles, sounds | referenced: Ancient ground blends, water, tool materials, the sky material; 8 stock particle systems (explosions, dirt, fire, smoke, rain, waterfall, helicopter dust); the CS2 weapons the kits hand out and their sounds; agents and bots; the HUD font Noto Sans JP; `addon_template`'s post-processing and base sound events (copied by the deploy, as for every addon) | CS2 | **ok** |
 | Valve textures **copied** into the addon | `materials/models/mv/stock/default_cloth001_color.png` and `_normal.png` (exported from `pak01` by `stock.export_custom` for the hessian / canvas vmats); `models/player/gmod/shared/firstperson_arms.dmx`, `firstperson_sleeves.dmx`, `tools_preview.dmx` (the CS2 agent parts the player-model route decompiles, [models.md](../../../docs/creation/models.md#rebuilding-a-csgo-player-model-as-a-cs2-agent)) | CS2 | **ok** (Valve's CS2 content inside a CS2 addon; credited as Valve). The DMX leave with the player models |
-| Procedural props (117+), terrain, karst, water, 3D skybox terrain ring, HUD (100 pictures), radar, board, loading slides, icon, fx models | generated by this project's tools; slides and icon are drawn from the board map, not from screenshots | ours | **ok** (CC BY-NC 4.0) |
+| Procedural props (117+), terrain, karst, water, 3D skybox terrain ring, HUD pictures, radar, board, loading slides, icon, fx models | generated by this project's tools; slides and icon are drawn from the board map, not from screenshots | ours | **ok** (CC BY-NC 4.0) |
 | `mv.*` sound events, the synthesised sounds | synthesised (`tools/sounds.py`, `tools/snd_heli.py`: numpy / scipy) | ours | **ok** |
 | Overhaul 2 helicopter, gun, missile and emplaced-gun sounds (rotor loops, cockpit loops, M230 / A-12.7 / M60 / PK rounds, rocket and missile launch, `mv.mount_gun`) | layer Valve **CS:GO** recordings (Danger Zone helicopter loop and pass, .50 cal, AWP, M249, Negev shots, missile pass) read from the CS:GO install's `pak01` at build time (`tools/snd_stock.py`), mixed under synthesised parts; nothing from them is in git. Same arrangement as mg_trenchwarfare | Valve (CS:GO) | Valve's game content | **ok** inside a CS2 addon in practice; check before a public build that CS:GO content in a CS2 addon is acceptable (no explicit statement found). Building without the CS:GO VPK gives the all-synthesised fallback |
 | Waterfall texture (`materials/mv/water/mv_waterfall*`, the `de_anubis/.../water_falling02.vmat` addon override) | copied from the mg_kohztec_course content addon (a CS:GO community map port) by `tools/mv_tiles.py waterfall` | mg_kohztec_course's original author (CS:GO community map) | community map texture | none recorded | **private use only**: ask the author before any Workshop release, or draw our own |
@@ -100,7 +108,7 @@ and the files on disk are unaffected.
 |---|---|
 | `hip_slick`, `hip_upper`, `hip_rotor`, `hip_tail` (T Mi-8 x3) | `heli_hip`, `heli_hip_gun`, `rotor_hip`, `tailrotor_hip` (seats, exits, pods and hubs switch to the `proc` numbers, exported to `layout.json` for the script) |
 | `m101` + `m101_gun` | `howitzer_m102` + `howitzer_m102_gun` |
-| `m2_tripod` + `m2_gun`; `dshk_tripod` + `dshk_gun` | `m3_tripod` + `m2_gun`; `dshk_mount` + `dshk_gun` |
+| `m2_tripod` + `m2_gun`; `dshk_tripod` + `dshk_gun` | `m63_mount` + `m2_gun`; `dshk_mount` + `dshk_gun` (does not fit at the temple yet) |
 | `heli_wreck_dyn` (both hulks, also in the script's cache list) | `wreck_hip` (T), `wreck_huey` (CT) |
 | `m35`, `ural` | `truck_wreck` |
 | `m113` | `m113_hulk` (the firebase-gate M113 is skipped: it is placed only when the converted model is there) |
@@ -115,7 +123,7 @@ and the files on disk are unaffected.
 replaced by a one-course arc of our `sandbag_low` (`W.mount`). The stock Aztec / Anubis / Italy foliage stays.
 
 **Still shipped, or still risky, with `MV_NO_EXT=1`:**
-1. **The four GMod player models.** They are not under `models/mv/ext`, so neither `MV_NO_EXT` nor `deploy_monsoon.py --skip-ext`
+1. **The GMod player models** (four then, 27 now). They are not under `models/mv/ext`, so neither `MV_NO_EXT` nor `deploy_monsoon.py --skip-ext`
    touches them: `out/cache_models.json` still lists them, `mv_entities.py` still writes them into `mv_cache_*`, `CONFIG.UNIFORMS`
    still names them, and the deploy still copies `models/player/gmod` and `materials/models/player/gmod` (44 MB of materials).
 2. **The converted files themselves.** `MV_NO_EXT` changes what the map places, not what is in `out/addon`. Without `--skip-ext` the
@@ -131,7 +139,7 @@ replaced by a one-course arc of our `sandbag_low` (`W.mount`). The stock Aztec /
 
 **Public Steam Workshop: release only the procedural build.** Drop or swap, in this order:
 1. Every converted model (all 59; 35 are placed): generate with `MV_NO_EXT=1` and deploy with `--skip-ext`.
-2. The four GMod player models: `out/cache_models.json` set to `[]` and `CONFIG.UNIFORMS_ON false` (or the `UNIFORMS` lists emptied),
+2. The GMod player models: `out/cache_models.json` set to `[]` and `CONFIG.UNIFORMS_ON false` (or the `UNIFORMS` lists emptied),
    and the `models/player/gmod` / `materials/models/player/gmod` trees taken out of `out/addon` and both addon folders. Players then
    wear CS2 agents, which the description already allows for. If team uniforms matter for the public release, they need original
    models (or models whose author grants redistribution and whose art is not from a commercial game).
@@ -181,9 +189,9 @@ replaced by a one-course arc of our `sandbag_low` (`W.mount`). The stock Aztec /
   out of period for 1968: a deliberate reuse of a licensed model, said in the description.
 - **Rules:** Conquest with flags and tickets, roles, fire missions: genre conventions. The mechanics and numbers are our own.
 - **Art:** terrain, world, procedural props, HUD, radar, board, slides, icon, 3D skybox ring generated by this project's tools.
-- **Sounds:** 41 files, all synthesised. No samples, no melody from any game, film or song. Weapons use CS2's own sounds.
-- **Third party:** the CC-BY Apache (credited); Valve's CS2 stock, mostly referenced, two textures copied.
-- **Weapons:** stock CS2 weapons under period names. No custom weapon models ship.
+- **Sounds:** synthesised, but for the helicopter, gun, rocket and missile sounds, which layer Valve's CS:GO recordings (table above). No melody from any game, film or song. Weapons use CS2's own sounds.
+- **Third party:** the CC-BY Apache (credited); Valve's CS2 stock, mostly referenced, some textures and decompiled models copied.
+- **Weapons:** stock CS2 weapons and the M1911A1 (CC BY 4.0, credited). The M14 and M21 models must not ship.
 - **Code:** written for this project (AI-written, directed by skink52). PolyForm Noncommercial 1.0.0; assets CC BY-NC 4.0.
 
 ## Residual risk
@@ -191,6 +199,6 @@ replaced by a one-course arc of our `sandbag_low` (`W.mount`). The stock Aztec /
 - **Current build (converted models and GMod uniforms in it): high.** Recognisable assets from current commercial franchises.
 - **Public build as above: low.** Original generated content, one CC-BY model with its credit, CS2 stock. Remaining points: the
   Apache credit must stay; historical equipment names are descriptive use; the procedural props were modelled from general
-  reference knowledge of the real objects, not from any game's meshes or textures; two Valve textures are copied, not referenced.
-- Not checked: whether the Apache's Sketchfab author had the rights to what he published; the original source of the four player
+  reference knowledge of the real objects, not from any game's meshes or textures; some Valve textures and models are copied, not referenced.
+- Not checked: whether the Apache's Sketchfab author had the rights to what he published; the original source of the four oldest player
   models (not recorded anywhere in the repo).

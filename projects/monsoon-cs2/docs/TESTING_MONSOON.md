@@ -1,41 +1,90 @@
 # mg_monsoon CS2 test: what to check
 
-Each line says what to do and what to expect. **Only report what fails** (what you saw, where, the console lines if any):
-anything you don't mention counts as passed. Version under test (playtest 2): **mv-0.7 (13 Nov 2026, playtest 1 batch G: era
-weapons, requisition, armory)**, map build stage 5 (the playtest 1 fixes; nav areas in docs/BUILD_LOG_1.md "Stage 5") and the 3D
-skybox after its triangle cut (1.93 M triangles, was 16.2 M). Start with "Playtest 2 checklist" below.
-**Playtest 3 (overhaul 1, mv-0.8, 16 Dec 2026): start with "Playtest 3 checklist" below; the rest of this page still applies (the
-helicopter keys in section E are now the sim keys, docs/HELI_SIM.md).**
-**Playtest 4 (overhaul 2, mv-0.9, 16 Dec 2026): start with "Playtest 4 checklist" below, then Playtest 3's.**
-**Playtest 5 (overhaul 3 + fix pass, mv-1.0.1, 17 Dec 2026): start with "Playtest 5 checklist" below, then Playtest 4's (still unplayed).**
-**Playtest 7 (overhaul 5, mv-1.2.1, 18 Dec 2026; the version string is in NOTES.md "Resume here"): start with "Playtest 7 checklist" below (your mv-1.0.1 feedback on pillars, tunnel, FPS, walls, temple and lions, plus the LOD and camera items), then Playtest 6 (overhaul 4), then section F.**
-**Playtest 8 (overhaul 6, mv-1.4, 21 Dec 2026): start with "Playtest 8 checklist" below (your Playtest 7 feedback, track by track, and the new
-rules: classes, points and unlocks, ammo crates, helicopter stealing, the server plugin). Where an older checklist names the six classes,
-REQ, the SKS / M16A1 / M14 / shotgun unlocks or the "OUTSIDE THE VALLEY WALLS" toast, Playtest 8 replaces it.**
+## This build: script mv-2.0, the fixes of playtest 10 (24 Dec 2026)
 
-This is the first time any of it meets CS2. Until now: the map, the 3D skybox and the assets are **compiled** (no errors), the
-script is **simulated** on a mock engine, the rest was checked offline. **NOT YET TESTED IN CS2**: every item below is an
-assumption until you tick it. The order is the order to test in: a failure early (build, script start) makes the later sections
-meaningless, so stop and report.
+**Start with "HOLD E, the MEDIC and the recon run" below** and [PLAYTEST_10.md](PLAYTEST_10.md). This page keeps the details behind it. **Nobody has seen this build in CS2.** The version line must say `mv-2.0`.
 
-Which build: a **private-server build** has the converted Garry's Mod Workshop models (T Mi-8s, howitzers, M2 / DShK, vehicles,
-Rising Storm foliage) and four GMod player models as team uniforms. A **public build** (`MV_NO_EXT=1`, no uniforms;
-`docs/WORKSHOP_COMPLIANCE.md` in the source repository) has our procedural Mi-8, M102, mounts and wrecks instead, and players wear
-CS2 agents. Say which one you tested; sections E, F, G and L differ between them.
+- **Holds for this build:** the sections up to and with "Playtest 8", A to N, every "Playtest 9" section, "Gen 11 spot checks", "Server shop" and "Safe spawns". Their keys, texts, prices and rule numbers were compared with `src/*.js` on 23 Dec 2026; places and pictures were not.
+- **History, left as it was written:** the checklists of Playtests 2 to 7. Their keys, texts, classes, prices and versions are those of their time. Where one says something else than this build does, the sections above win.
+- **What changed most since those lists:**
+
+| Then | Now |
+|---|---|
+| six classes, REQ, frag pouch, `!uniform`, `!at`, a shop inside the map, `!bots` | five classes (INFANTRY, SNIPER, SUPPORT, MEDIC, PILOT); points, armory, single grenades and uniforms only with the server plugin WarfareMode; bots only from the server |
+| prices 10 / 12 / 14, at most 30 points | rifle 15, pilot seat 18, AWP 21, smoke 5, frag 6, fire 8, at most 45 |
+| M101 howitzer, converted M2 | M102 and our own M2 on the M63 mount (this build's `MV_OURS=m2,howitzer`). The DShK stays the converted one |
+| flag word DEFENDED | DEFENDING on an owned flag with men of both sides in it; CONTESTED on a neutral one, even numbers |
+| SHIFT + MOUSE1, double-tap SHIFT for missiles | MOUSE1 at a LOCK fires the missile, otherwise a rocket |
+| three pads a side, three helicopters | two pads, one helicopter; the second one only for a side under 200 tickets or more than 100 behind |
+| fire mission from the start | after five kills in one life (artillery and helicopter kills don't count) |
+
+Each line says what to do and what to expect. **Only report what fails** (what you saw, where, the console lines if any): anything you don't mention counts as passed.
+The order is the order to test in: an early failure (build, script start) makes the later sections meaningless, so stop and report.
+
+Which build: this is a **private-server build** (Mi-8s, DShK, vehicles and foliage converted from Garry's Mod Workshop packs, converted player models). A **public build** (`MV_NO_EXT=1`;
+`docs/WORKSHOP_COMPLIANCE.md`) has our own models instead, and players wear CS2 agents. Say which one you tested; sections E, F, G and L differ between them.
 
 Useful: `!pos` in chat prints your position and grid square: quote it for anything about a place. Console filter: every script
 line starts `[mv]`. After copying new files: `disconnect`, then `map mg_monsoon` again.
+
+**mv-2.3 (25 Dec 2026): start with [PLAYTEST_12.md](PLAYTEST_12.md).** The recon run needs three kills as a SNIPER now (point 6 below), and the guns have other names (docs/WEAPONS.md, top).
+
+## HOLD E, the MEDIC and the recon run (mv-2.0, 24 Dec 2026; simulated, not seen in CS2)
+
+1. On foot press F everywhere, also at a rack: nothing but CS2's own inspect.
+2. SUPPORT: tap E: nothing. Hold E: a bar AMMO CRATE under the crosshair, after about half a second the crate and "AMMO CRATE DOWN". Hold it again: "AMMO CRATE IN n S".
+3. Hold E on a gun's sight, an M2, beside a helicopter: you sit down, no crate. Leave with E and keep it down: still no crate.
+4. At an arms rack: tap E = the next kit. Hold E = the ability; with WarfareMode the armory (E steps, HOLD E buys). In the briefing room HOLD E opens the armory too.
+5. MEDIC (fourth line of the class menu, or `!medic`): MP5-SD (US) / MAC-10 (PAVN). Is the gun in your hands, with its ammunition? Hold E: a green chest with red crosses. Get hurt, step beside it: "+50 HEALTH", once per 30 s.
+6. SNIPER: aim at the ground near a flag with enemies, hold E: "RECON RUN CALLED". Within 4 s an aircraft comes over and circles, and **red marks stand on your radar** for 20 s and follow the men. What icon do they have, is it
+   readable at the radar's size, do marks beyond the radar's edge stick to its rim? The other side must see none of it, and reads "ENEMY RECON PLANE". Then "RECON RUN IN n S".
+7. The aircraft: height, size, speed, bank, does its engine loop without a click, is it too loud?
+8. INFANTRY: five kills in one life, "HOLD E  FIRE MISSION", hold E on ground far off: the salvo. As SNIPER, SUPPORT or MEDIC kills earn none.
+9. `!controls` and `!help 3` name the abilities. Another icon without a map build: `CONFIG.RECON.ICON` 0 (tower) or 1 (C4) in `src/09_cfg_ability.js`.
+
+## Fire mission killstreak and PILOT switch (21 Dec 2026, script only; simulated, not seen in CS2)
+
+Your notes: the fire mission was free from the start (should be a killstreak) and its ring stayed on the ground too long; `!pilot`
+pulled a living player to the helipad. Check:
+1. Round start, hold E looking at far open ground: no hold bar, then once "FIRE MISSION: 0/5 KILLS". No ring, no shells.
+2. Kill 4 enemies: still nothing. The 5th: "E (HOLD)  FIRE MISSION". Kills by the guns or from a helicopter do not count.
+3. Die with the token: it is kept (hold E after the respawn works). Die with 3 kills and no token: the count starts at 0 again.
+4. Use it with nobody at the guns: "FIRE FOR EFFECT", the guns fire by themselves about 2 s later (T 6 rockets, CT 6 HE), the enemy board
+   sees their flashes. The red ring goes about 2 s after the last round lands (10-16 s in all). An enemy standing near the mark sees
+   "INCOMING". A kill by the salvo is yours in the kill feed.
+5. Knock out (or have knocked out) every gun of your side, then use a token: "BATTERY SILENCED", the token is kept; knocked out within
+   the 2 s warning: "MISSION RETURNED".
+6. New round: the token is gone.
+7. `!pilot` (and `!air`, `!class pilot`, `!armory pilot`, HOLD E at a rack) at your spawn, alive, with a seat (a flag taken) or the plugin's points for one: "PILOT: AT YOUR PAD", points
+   unchanged (with neither, without the plugin: "PILOT: CAPTURE A FLAG"), you stay where you are. Walk onto the helipad apron (within about 700 u): `!pilot` makes you PILOT there at once. Shot at
+   in the last 4 s: "PILOT: IN COMBAT". Dead: `!pilot` sets the class and you deploy at the pad. As a gunner in a helicopter flying over the pad: refused, nothing charged.
 
 ## Playtest 8 checklist (overhaul 6, mv-1.4, 21 Dec 2026)
 
 What changed and why: [OVERHAUL_6.md](OVERHAUL_6.md) (one track per piece of your Playtest 7 feedback) and its tracker
 [OVERHAUL_6_TRACKER.md](OVERHAUL_6_TRACKER.md). Nothing below has been seen in CS2: the map was generated and checked offline, the script
 simulated on the mock engine, the plugin unit tested. Report only what fails, with `!pos`. The console's first `[mv]` line names the
-version: it must say **mv-1.4**. Test without the plugin first (everything works locally), then with it (section S1).
+version: it must say **mv-2.0** (24 Dec 2026). Test without the plugin first (no points, armory or shop), then with it (section S1).
 
 **Before you start**
 - [ ] The build log shows the asset compile ran (it carries the new waterfall, ground and briefing-banner materials and the rebuilt
       models): the waterfall has moving white water, not a missing-texture checker, and the briefing rooms have their banners.
+
+**Skin hit boxes** ("the hitbox is standing still behind the in-game model"; fixed 21 Dec 2026, see [SKINS.md](SKINS.md)
+"Hit box fix (21 Dec 2026)"; compiled, not seen in game). Needs the redeployed addon with the asset compile (the 11 `ms_*` vmdls changed);
+restart the client after the models change. Recipe from `docs/creation/gmod-playermodels.md` "In-game hitbox checks":
+on a **local dedicated server** (a listen server shows the client's boxes, not the server's): `sv_cheats 1`, `sv_showhitregistration 1`
+(the server's boxes, dark blue, drawn on the player you hit), `mp_friendlyfire 1`, `ff_damage_reduction_bullets 1`,
+`mp_teammates_are_enemies 1`, `bot_stop 1`, `log on`, `mp_logdetail 3` (each hit's damage and hit group in the server log).
+- [ ] For each skin (T: ms_pavn_inf_pith, ms_pavn_sf, ms_pavn_officer, ms_pavn_airforce, ms_vc_1, ms_vc_5; CT: ms_us_army_1,
+      ms_us_army_3, ms_usmc_1, ms_usmc_2, ms_us_pilot_1; the role keys in SKINS.md say which role wears which), shoot a stopped bot
+      standing, then crouched, from the front and the side: the dark-blue boxes sit on the visible body (not behind it or leaning back)
+      and follow it when the bot crouches or turns.
+- [ ] Leg, arm, head and chest shots each register on the server (blood and a log line with the right hit group); before the fix,
+      leg shots drew blood client-side but did not register.
+- [ ] US GIs (army / usmc): a shot at the back pack and webbing counts as chest (their chest box was grown over the pack);
+      a head shot past the helmet brim still counts as head.
+- [ ] Any skin whose boxes still stand off the body: say which one and the pose, with a screenshot.
 
 **W1 invisible faces** ("stones on corners and a boat in the river show invisible faces")
 - [ ] Walk the ring wall's inside and the B court: the corner stones (quoins) are solid from every side. The sampan / boats in the
@@ -51,15 +100,25 @@ version: it must say **mv-1.4**. Test without the plugin first (everything works
       AI helicopter leave the CT pads for flag E; it must climb over the outcrop at about (2330, -2230), not fly into it. In the mixed
       bots + humans sims the CT helicopters were lost twice as often as the T ones once the outcrops were in the sim world: say whether
       flying out of the firebase past them feels exposed, and how often each side loses its helicopter.
-- [ ] The foot area is about 14 % smaller: ruined walls and rubble mounds stand inside the ring wall. Walk past the line: the toast
-      `OUTSIDE THE PLAY AREA - RESPAWNING` shows about 200 u past the rubble line (a clip stops you about 170 u past it), you die 3 s
+- [ ] The foot area is about 17 % smaller (W2 -13.6 %, round 6 corner cuts SW and NE -4.3 %): ruined walls and rubble mounds stand inside the ring wall. Walk past the line: the toast
+      `OUT OF BOUNDS: RESPAWNING` shows about 200 u past the rubble line (a clip stops you about 170 u past it), you die 3 s
       later, stepping back in cancels it. The ring wall rule still applies at the river notches (120 u past its centre line).
-- [ ] Karst 1 and 2 (north-west) stand outside the foot line: a man set down on their tops by a helicopter (or fast-roping there) gets
-      the toast and dies after 3 s. That is meant (no sniper perches); say if it feels unfair.
+- [ ] Round 6 corners (gen 9): SW (from the falls shelf to karst 6) and NE (from the marsh notch to karst 4) are cut in; karst
+      boulders and rubble mark the line. Climb them (also the uphill side of the 23-degree boulder at (-2143, -4074), whose clip starts
+      60 u up, and its downhill flank), fly low across both lines (no false COLLISION warning), land in the band and press E: `NO EXIT: OUT OF BOUNDS`,
+      you stay seated. Fast-rope over the band: refused. Bail out of a crashing helicopter there: allowed.
+      The whole foot line is new in gen 9 (14 of 15 edges re-rolled): walk the unchanged edges too (CT east x 5250, T west, the south).
+- [ ] Exit margin (`CONFIG.RING.EXIT_M` 140): land with the door just past the foot line (about 150 u out) and press E: refused (the
+      clip's inner face is 162 u out, so an exit there used to be a stuck spot). Land with the door just inside: allowed. A downed
+      engine-out airframe ("DOWN SAFE - E OUT") can always be left, in the band too. A bot rider of a human pilot who lands in the band
+      stays seated (85_ai leaves with "use") and gets out once the airframe lands in play.
+- [ ] Karst 1 and 2 (north-west) stand outside the foot line: a helicopter cannot let a man out on their tops (the exit and the rope
+      are refused: `NO EXIT: OUT OF BOUNDS`); only a bail-out from a crashing airframe ends there (toast, dies after 3 s). That is meant (no sniper
+      perches); say if it feels unfair.
 - [ ] Cover in the open: in the paddies, fields and on the banks there is low stone cover (broken ashlar stubs, fallen lintels) and
       21 sight-line breakers (walls, boulders). A sniper on a base or a karst foot should not see across a whole field. Say where cover is
       still missing.
-- [ ] Nav: `!bots 14`; bots still reach every flag (nav estimate about 14,989 areas, was 15,656).
+- [ ] Nav: `bot_quota 14` in the server console; bots still reach every flag (nav estimate about 14,989 areas, was 15,656).
 
 **W3 walls and temple depth** ("quite blocky", "spire fences float", "depth like on shoots and ancient")
 - [ ] Ring and court walls: plinth, recessed panels, piers, a string course, broken or missing caps with rubble at the foot. Say if
@@ -91,40 +150,49 @@ version: it must say **mv-1.4**. Test without the plugin first (everything works
 - [ ] The 8 loading slides show the new walls, temple, falls and ground, and their numbers match the rules below.
 
 **Flag B and the bridge** (moved in integration)
-- [ ] The bridge and flag B are 184 u further south: both bases are now the same distance from B (4,861 u). The pole stands on the span
+- [ ] The bridge and flag B are 184 u further south than before overhaul 6: both bases are now the same distance from B (4,861 u). The pole stands on the span
       joint, the deck cover, M2, French bunker and checkpoint moved with it, and the aid crate stands on the bank 200 u off the bridge.
       Capture time at B is the same for both sides now.
 
-**S2 points and unlocks** (Galil / FAMAS / Scout start; points unlock AK-47, M4A4 / M4A1-S, AWP and pilot)
+**S2 points and unlocks** (Galil / FAMAS / Scout start; points unlock AK-47, M4A4 / M4A1-S, AWP and pilot). Since mv-1.6 the points and the
+armory need the plugin WarfareMode 1.2 (1.3 for the grenades, the cap of 45 and the prices named here); without it only the first line and the last one apply.
 - [ ] You start with the Galil AR (T) or FAMAS (CT); a SNIPER with the SSG 08. These are stock CS2 weapons now (no SKS, Mosin, M16A1
       or XM177 stats).
-- [ ] Points: kill 2, assist 1, capture 4, defend 2, helicopter kill 6, resupply 1. They show at the end of the class tag
-      ("INFANTRY  FAMAS  12 PTS"); there is no "REQ" on screen. Cap 30, and 6 carry into the next round.
-- [ ] In the briefing room, F (or E) opens the armory: rifle 10 (AK-47; the US side picks M4A4 or M4A1-S, swap free at a rack),
-      AWP 14, pilot seat 12, frag pouch 6. Each is bought once for the round. `!armory` works too.
+- [ ] Points: kill 2, assist 1, capture 4, defend 2, helicopter kill 6, resupply 1. They show at the end of the class line under
+      the minimap ("INFANTRY  12 PTS"; since playtest 10 without the weapon and only for 6 s after a deploy, a class change or new points); there is no "REQ" on screen. Cap 45, and 6 carry into the next round.
+- [ ] In the briefing room, HOLD E opens the armory (E steps, HOLD E buys): rifle 15 (AK-47; the US side picks M4A4 or M4A1-S, swap free at a rack),
+      AWP 21, pilot seat 18. Each is bought once for the round. `!armory` works too.
+- [ ] Grenades (mv-1.8, WarfareMode 1.3): alive and on foot, at a rack or with `!smoke`, `!frag`, `!fire`: smoke 5, frag 6, fire 8 points (a Molotov for T, an incendiary for the US). It is in your
+      hands at once. A second one of the same kind in this life, or a third grenade, is refused with a short text and costs nothing.
+- [ ] Buy a Molotov or an incendiary, take a seat (gun, helicopter, also as PILOT), get out, change your kit at a rack: you still have it, once.
+- [ ] Without the plugin: no number in the class tag, no "HOLD E  ARMORY" at a rack; `!armory`, `!ak` and `!awp` say "NO ARMORY HERE";
+      nobody, bots included, carries an AK-47, M4 or AWP.
 
 **S3 classes, pilots, crates, stealing** ("make roles clearer", "up to 5 snipers", "support putting down ammo crates", "3 pilots", "steal")
-- [ ] The class menu (briefing room, or `!class`) lists four classes, one line each with the weapon, one ability and count / limit:
-      INFANTRY, SNIPER (5 a side), SUPPORT (4, MG + ammo crate), PILOT (3, its price). ASSAULT, RTO and ANTI-TANK are gone.
-- [ ] PILOT: earned with 12 points or by a flag capture; lost at death and at round end (back to INFANTRY).
-- [ ] SUPPORT ammo crate: F away from a rack (or `!crate`) puts the crate down in front of you. A teammate standing at it gets his
-      rifle and pistol reserve refilled and you get "+1 RESUPPLY" (at most once per teammate per 30 s, 8 a round); a teammate with full
-      ammo gets nothing. One crate alive; F again within 45 s says "AMMO CRATE IN .. S". It lasts 120 s or 12 refills. **Check the
+- [ ] The class menu (briefing room, or `!class`) lists five classes, one line each with the weapon and count / limit:
+      INFANTRY, SNIPER (5 a side), SUPPORT (4, M249, HOLD E: ammo crate), MEDIC (4, MAC-10 / MP5-SD, HOLD E: health box), PILOT (3; `NEEDS A FLAG`, or its price with the plugin). ASSAULT, RTO and ANTI-TANK are gone.
+- [ ] PILOT: earned by a flag capture ("PILOT EARNED  !pilot"): it survives one death and ends with the next, at the round's end and at a side
+      change (back to INFANTRY). With the plugin also for 18 points, for one life. Without a seat `!pilot` says "PILOT: CAPTURE A FLAG" (with
+      the plugin, at your pad or dead, "PILOT: 18 POINTS").
+- [ ] SUPPORT ammo crate: HOLD E away from a rack (or `!crate`) puts the crate down in front of you. A teammate standing at it gets his
+      rifle and pistol reserve refilled and reads `AMMO`; with the plugin you get "+1 RESUPPLY" (at most once per teammate per 30 s, 8 a round); a teammate with full
+      ammo gets nothing. One crate alive; HOLD E again within 45 s says "AMMO CRATE IN .. S". It lasts 120 s or 12 refills. **Check the
       refill really happens** (the reserve count on the HUD goes back up): CS2 counts rifle reserve in magazines
-      here, which the script was made to handle but nobody has seen. If no crate prop appears, the crate still works (toast "AMMO CRATE DOWN (NO PROP)"):
+      here, which the script was made to handle but nobody has seen. If no crate prop appears, the crate still works (you read `AMMO CRATE DOWN` and see nothing):
       report it, the map then needs a crate pool.
-- [ ] Stealing: as PILOT, hold E for 3 s on a landed, empty enemy helicopter: it turns to your side and you are in the pilot seat. Being
+- [ ] Stealing: as PILOT, hold E for 3 s at a landed, empty enemy helicopter (no text says so; the bar `STEALING` fills): it turns to your side and you are in the pilot seat. Being
       shot, letting go or walking off cancels. It goes home when destroyed, at round end, or after 60 s landed and empty.
 
 **S4 knife and skins** (knife sparks in the helicopter; the cloth crash)
 - [ ] In any helicopter seat, and at an emplaced gun or the plotting board, MOUSE1 makes no knife swing, sparks or sound; you get the
       knife back when you get out.
-- [ ] No crash when dying in a helicopter, changing class or using `!uniform` (run ClothCrashGuard alongside on the server).
+- [ ] No crash when dying in a helicopter, changing class or buying a uniform (run ClothCrashGuard alongside on the server).
 
-**S1 the MonsoonMode server plugin** (on a server with CounterStrikeSharp; follow `plugin/MonsoonMode/README.md` in the source repo)
-- [ ] Without the plugin: all of the above works (the script keeps points and rules itself).
-- [ ] With it: the console shows `MonsoonMode 1.0.0 loaded` and the map's `[mv]` hello; `mv_status` (the plugin's status line) shows
-      `on=True`. Points and unlocks survive a reconnect (by SteamID). Say which mail mode the README test settled on.
+**S1 the server plugin** (now WarfareMode in place of MonsoonMode; on a server with CounterStrikeSharp; `create/serverplugins/WarfareMode/README.md`
+in the source repo)
+- [ ] Without the plugin: classes, limits, ammo crates, stealing, fire missions and the PILOT seat of a flag work; no points, armory or shop.
+- [ ] With it: the console shows the map's `[mv] server bridge: plugin 1x3x0 is here (economy, ...`; `wf_status` (the plugin's status) shows
+      `on=True`. Points and upgrades survive a reconnect (by SteamID). Say which mail mode the README test settled on.
 
 ## Playtest 7 checklist (overhaul 5, mv-1.2.1 after the review fix pass, 18 Dec 2026)
 
@@ -149,9 +217,9 @@ script simulated. Report only what fails, with `!pos`.
       four breaches, and for anything you can climb that you should not. `noclip` out past the ring wall and stop: standing on the wall top does nothing; 120 u past the wall's
       CENTRE LINE (about 72 u beyond its outer face) the toast `OUTSIDE THE VALLEY WALLS - RESPAWNING` shows, and you die 3 s later;
       coming back inside first cancels it.
-      (mv-1.4: the on-foot rule now follows the W2 rubble line and the toast reads `OUTSIDE THE PLAY AREA - RESPAWNING`: Playtest 8, W2.)
+      (mv-1.4: the on-foot rule now follows the W2 rubble line and the toast reads `OUT OF BOUNDS: RESPAWNING`: Playtest 8, W2.)
 - [ ] **B court gates.** Walk through the north and south road gates, the west gate and the east gate (onto the naga causeway): no step,
-      no snag. Then `!bots 14`: bots that take B must leave the court again (the first generate trapped them; fixed, checked offline).
+      no snag. Then `bot_quota 14` in the server console: bots that take B must leave the court again (the first generate trapped them; fixed, checked offline).
 - [ ] **Temple D.** The bigger temple: the flag in the south-west court, the DShK on the central terrace, the causeway from the B court.
       Walk every stair, gallery and collapsed bay; report a stuck spot, a floating stone or a gap at a wall foot. The central tower
       (prasat) is rebuilt as a Khmer tower (plinth, cella with porches, five octagonal storeys, lotus bud): say if it reads as Angkor.
@@ -170,7 +238,7 @@ script simulated. Report only what fails, with `!pos`.
       `clipCameraOffset`, unverified: OVERHAUL_5_HELICAM section 6).
 - [ ] **Moat / skybox seam.** From K1's crown and from a helicopter over the north-east corner: no gap or floating edge between the moat's
       outer bank and the 3D skybox terrain; the strip beyond the moat has canopy trees. The helicopter turns back near the wall
-      (`LEAVING THE VALLEY - TURNING BACK`; from about 1.5 s out, so it begins near the wall, not deep inside the ring) and is lost 600 u
+      (`OUT OF BOUNDS: TURNING BACK`; from about 1.5 s out, so it begins near the wall, not deep inside the ring) and is lost 600 u
       past the box. The seam was only judged on offline composite renders (`out/ov5_renders/seam_*.png`), never in the engine.
 
 ## Playtest 6 checklist (overhaul 4 + fix pass, 17 Dec 2026)
@@ -192,13 +260,12 @@ first line (the one the rest depends on). Report only what fails. Nothing below 
       laid (the same rule every time, also on the T launcher); the gun reloads itself while someone sits there; only E leaves
       (MOUSE2 swaps HE / smoke on the howitzer and does nothing on the launcher). `R` steps through the fire missions.
 - [ ] **Fire mission with nobody at the guns.** Hold E on far ground with no one at any gun of your side: the toast reads
-      `SENT - NO GUN CREW`; soldiers within about 1200 u of the guns get `FIRE MISSION  E AT GUN`.
+      `SENT: NO CREW`; soldiers within about 1200 u of the guns get `FIRE MISSION  E AT GUN`.
 - [ ] **Pit walls and clutter.** Jump every pit wall from inside and outside (CT sandbags 27 u, T berm 26 u), and the low walls
       near them (T DShK berms 30 u, the quad .50 ring, the ammo point and gate sandbags 38 u): no invisible wall above any of
       them. Nothing stands in a pit's openings; outside T pit 2 there is room to land (the BM21 and the FDC hut moved clear).
 - [ ] **Infantry use the guns.** Any class mans any gun of its side. A lone soldier at a T launcher is offered `E  AIM GUN`, not
-      a rocket. A second soldier while someone is at the sight: `E  TAKE ROUND` at the crates, `E  LOAD` at the breech. If the gun
-      fills itself while you carry a round: `E  PUT DOWN`; walking away from the battery also puts it down.
+      a rocket. (23 Dec: rounds are no longer carried; the gun loads itself.)
 - [ ] **Pilots fly.** Pick PILOT (at most 1 a side now, one airframe a side): you deploy beside the pad, E on the helicopter is
       `E  FLY`. A rifleman at the same helicopter gets `E  GUNNER` / `E  RIDE`. A PILOT fighting on foot far from the pad no
       longer keeps the side's helicopter from an AI pilot. A human Apache pilot gets no bot in the front seat.
@@ -212,8 +279,8 @@ first line (the one the rest depends on). Report only what fails. Nothing below 
       3 s: `BARRAGE LOADED`, `BRG 16`. Check that gun kills count (a kill whose death event CS2 sends late must still count).
 - [ ] **Smaller class HUD.** Left of the screen one line only, e.g. `RIFLEMAN  M16A1`. A class whose kit was full shows the
       class you really got (`SNIPER FULL: RIFLEMAN`, then `RIFLEMAN  ...`).
-- [ ] **Fire mission brevity.** The first time on foot a hint `HOLD E: CALL ARTILLERY`, once. The hold bar reads `FIRE MISSION`.
-- [ ] **REQ.** No REQ row on the HUD. When an upgrade becomes affordable one toast `UPGRADE READY  F AT RACK`.
+- [ ] **Fire mission brevity.** No hint about it. The hold bar reads `FIRE MISSION`.
+- [ ] **REQ.** No REQ row on the HUD. When an upgrade becomes affordable one toast `UPGRADE READY`.
 - [ ] **Medi-shots.** Every class deploys with a medi-shot. Use it, walk to an aid crate at a flag your side holds: `+ MEDI-SHOT`
       and it is really in your inventory. Also after an AFK redeploy you still hold one. A `+ MEDI-SHOT` toast with none in hand
       is a fail: say which crate and what you did.
@@ -255,7 +322,7 @@ not been played yet, do its checklist after this one. Report only what fails.
 - [ ] The bridge: walk on and off the deck at both ends: no lip you have to hop.
 - [ ] Rocket crates at the T rocket pits: the upper crate sits on the lower one (no gap).
 
-**3. Balance and the AI air war (bots-only server, `!bots 14`, you spectating or alone)**
+**3. Balance and the AI air war (bots-only server, `bot_quota 14` in the server console, you spectating or alone)**
 - [ ] The CT AI Apache flies with its front seat empty and fires its chin gun at infantry and helicopters (console perf line /
   stats: `aiPilotGunTicks` above 0).
 - [ ] When an AI helicopter with a door / chin gunner is shot down, the gunner bot leaves the pad and fights on foot or takes a free
@@ -313,7 +380,7 @@ Report only what fails. The number in brackets is your feedback point.
   shirt and tie.
 - [ ] CT sniper: the stock SEAL boonie agent (ctm_st6 or ctm_diver) with normal-size weapons, correct first-person arms and ragdoll. If
   not, report it (`CONFIG.SKINS_STOCK = false` turns them off).
-- [ ] `!uniform` gives your own agent back; again puts the skin back.
+- [ ] `!uniform` says "UNKNOWN COMMAND" (removed 22 Dec) and changes nothing.
 
 **6. Helicopters: one a side, sounds, the Apache view (1, 2, 3)**
 - [ ] Only the Mi-8TV with pods (T pad 3) and the Apache (CT pad 1) exist; the other pads are empty but still repair and re-arm.
@@ -364,7 +431,7 @@ Report only what fails. The number in brackets is your feedback point.
 - [ ] (10) In the tunnel galleries between lamps you can see an enemy at 15-20 m (exposure lifts up to 2.0 there); coming out of a
   mouth the valley is not blown out for long.
 - [ ] (12) Along the paddies, no straight grass / mud lines every 512 u (about 13 m) across the dikes.
-- [ ] `!uniform` after switching team puts on your own agent for the new side (or nothing), never the other side's.
+- [ ] After switching team you wear the new side's class uniform, never the other side's.
 
 ## Playtest 3 checklist (overhaul 1, mv-0.8, 16 Dec 2026)
 
@@ -387,24 +454,24 @@ Report only what fails.
 **2. Objectives and rounds**
 - [ ] The objective strip is always up: letters, names, rings filling in the capturing side's colour, the phase and clock tab, and the
   YOU caret under your side.
-- [ ] Alone at Bridge or Temple with 6+ infantry a side: the strip shows BLOCKED 1/2 and the prompt "NEEDS 2 MEN".
-- [ ] With a second man the flag captures. An enemy inside makes it CONTESTED and freezes the bar.
+- [ ] Alone at Bridge or Temple: the flag captures in 15 s.
+- [ ] Two of you, one enemy inside: it still captures, at one man's speed. One against one: the bar stands still. More defenders: the bar falls back.
 - [ ] CAPTURED / LOST announcements pop (and replay on back-to-back captures). The US and PAVN capture calls sound clearly different and
   are heard map-wide. No capture line in chat.
 - [ ] The new 400-u pole and cloth read from across the valley. The US and NLF skins match the owner. The cloth climbs smoothly and
   clips nothing.
 - [ ] The zone stakes read as the capture edge at A, B and E. At C and D (5 and 2 stakes) stepping into the circle shows the toast
-  "IN THE ZONE: D TEMPLE (2 men take it)" once: is that enough, or do the terraces need stakes or a rope?
+  "D TEMPLE" once: is that enough, or do the terraces need stakes or a rope?
 - [ ] Capture flag A and E: the cloth comes down to its low pose and goes up again without passing through the supply crate.
 - [ ] `!nohud` sends help and capture lines to chat, `!hud` brings the HUD back.
-- [ ] Die: the briefing card says "REINFORCEMENTS IN n". Teammates killed close together deploy together; waves come 6-10 s apart.
+- [ ] Die: the briefing card says "REINFORCEMENTS IN n". Teammates killed close together deploy together; waves come 6-10 s apart, 4 s more for a side that holds three flags.
 - [ ] Round end (`mp_restartgame` or run the tickets out):
   - VICTORY / DEFEAT with tickets, flags, a top-5 list and your own line.
   - The screen stays up beside CS2's round-end panel until the new round, then ROUND 2 starts in prep.
   - Spectators: an announcement or the help popup goes away on its own.
 
 **3. Help and chat**
-- [ ] `!help`, `!help 2`, `!help 3`: a small popup with 5 lines, which times out. Nothing goes to chat. `!controls` works on foot and in
+- [ ] `!help` (again: its next page), `!help 2`, `!help 3`: a small popup with 5 lines, which times out. Nothing goes to chat. `!controls` works on foot and in
   a seat. `!pos` shows as a toast.
 
 **4. Helicopters, pilot (`!air`)**
@@ -471,7 +538,7 @@ Report only what fails.
   - Flag C.
   - Also with `r_drawparticles 0` and `r_shadows 0`.
 - [ ] Elephant grass (t17 / t21 copies) looks the same as before: height and lighting.
-- [ ] 64 players (or `!bots` to fill): no packed-entity overflow on the HUD layout entity. The perf log line shows the HUD calls per
+- [ ] 64 players (or `bot_quota 64` to fill): no packed-entity overflow on the HUD layout entity. The perf log line shows the HUD calls per
   tick.
 
 ## Playtest 2 checklist (the playtest 1 fixes, 13 Nov 2026)
@@ -494,7 +561,7 @@ Flags and capture (findings 1, 6):
 - [ ] The cloth slides between poses (0.3 s fades) and reads as a flag being raised, not jumping; at the foot it is clear of the
       cairn and sandbags.
 - [ ] `!help` (also `!commands`, `!cmds`, `!?`) shows the command card on the HUD and 5 lines in chat; `!controls` / `!keys` lists the
-      keys for your seat, gun or battery; an unknown `!word` answers "Unknown command ... !help lists them".
+      keys for your seat, gun or battery; an unknown `!word` gets no answer (since 23 Dec).
 
 Helicopters (findings 2, 4, 5):
 - [ ] Apache rotors turn on take-off and spool up / down (the script fires `SetAnimationLooping spin` and `SetPlaybackRate`).
@@ -533,7 +600,7 @@ Weapons and requisition (finding 19, batch G; mv-1.4 replaces REQ, the SKS / M16
 - [ ] Each side spawns with its era kit (US M16A1 / M60 / M79 / M14 / M1911, NVA AK / RPD / RPG-7 / SKS / TT-33 by class); the
       M1911, M14 and M21 models look right in first and third person with the stock animations (hands, op-rod handle, magazine on the
       reload). CS2's own kill feed still names the stock weapons (SCAR-20 for the M14): expected.
-- [ ] REQ points: the REQ row on the HUD rises with kills, assists and captures. At a kit station, F (inspect) opens the armory card,
+- [ ] REQ points: the REQ row on the HUD rises with kills, assists and captures. At a kit station, HOLD E (F until playtest 10) opens the armory card,
       even on a quick tap; `!armory` too. The frag pouch (one HE + one smoke), shotgun, carbine and sniper unlocks work; at most 1 in
       8 players has a sniper rifle at once.
 - [ ] The M79's lob feels right; bots buy and use the frag pouch, scoped rifles and shotgun.
@@ -550,13 +617,12 @@ Props (findings 16-18, batch P):
 ## Check these first (new since mv-0.1, none of it seen in CS2)
 
 Script (review pass 2 and round 3; only CS2 can settle these):
-- [ ] Console on load: `[mv] mg_monsoon script mv-0.7 (13 Nov 2026, playtest 1 batch G: era weapons, requisition, armory) - flags 5,
-      bots on (quota 10)`. An older version string means a stale `.vjs_c`: recompile the `.js`.
-- [ ] `[mv] points: ... uniforms cached 4` in a private build (0 in a public build). Private build: T players wear the NVA / Viet Cong
-      soldiers, CT the woodland / US soldiers; first-person arms look normal; `!uniform` switches you back to the CS2 agent. Report
+- [ ] Console on load: `[mv] mg_monsoon script mv-1.8 (23 Dec 2026: ...) - flags 5`. An older version string means a stale `.vjs_c`: recompile the `.js`.
+- [ ] `[mv] points: ... uniforms cached N`, N above 0 in a private build (0 in a public build): note N. Private build: every class wears the
+      uniform of its list (docs/SKINS.md); first-person arms look normal. Report
       two-handed weapons clipping into the chest (the conversions' torsos are bulkier than a CS2 agent's).
 - [ ] Once a minute: `[mv] perf: X ms/tick avg, Y ms max, N ticks, H HUD calls/tick, P players (h human), F flying, ...,
-      errors 0`. (The old `[mv] script time ...` wording is gone.) Send the line at the highest player count you reach.
+      HUD fails 0, HUD pack x.x KB max (...), 8 copies, errors 0, top ...`. (The old `[mv] script time ...` wording is gone.) Send the line at the highest player count you reach.
 - [ ] **Leaving players (`IsConnected`).** With bots on and an AI pilot flying, kick that bot (`bot_kick <name>`) or lower the quota.
       Expect another bot to take the AI pilot role within a few seconds, and nobody "owning" the empty helicopter for the rest
       of the round. Also: a bot that dies and respawns keeps its AI role (its helicopter / gun is not handed round every death).
@@ -567,7 +633,7 @@ Script (review pass 2 and round 3; only CS2 can settle these):
       it over, if CS2 offers it on this server. Expect: the bot's body full size and free to move, you play it as infantry where it
       stands, its helicopter / gun / board seat free. When that body dies (or the round ends), you are back to your own player
       and the bot rejoins normally. Report a shrunk or frozen body, a view stuck in the helicopter, or the takeover not offered.
-- [ ] **Bots follow the flag plan.** Bot-only match (`!bots 24`, you spectating): bots of both teams spread over several flags
+- [ ] **Bots follow the flag plan.** Bot-only match (`bot_quota 24` in the server console, you spectating): bots of both teams spread over several flags
       rather than all running to one; CT bots go for B and C as well as D / E; every flag changes hands at least once in a round.
       Send the five flag owners at 5 and at 10 minutes. (The plan's own counters, `__mvDebug.stats.botGoals`, exist only on the
       mock engine; nothing prints them in CS2, so this check is by watching.)
@@ -577,21 +643,21 @@ Script (review pass 2 and round 3; only CS2 can settle these):
       should hold height and creep toward its pad, not drop into the water.
 - [ ] **Helicopter fetched home.** Get killed in the air, redeploy on your pad: the empty helicopter that landed in the field
       comes back to your pad after about 3 s.
-- [ ] **Helicopter handed over in the field.** Say `!air` while an AI pilot holds every helicopter, then walk out into the
-      field. You are told the helicopter is yours and waiting on its pad; you are **not** teleported to it.
-- [ ] **`!bots` vote.** With two or more humans, one `!bots 0` only starts a vote (`votes !bots 0: 1/2 ...`); bots stay until a
-      majority agrees within 30 s.
+- [ ] **A bot flies your side's only helicopter.** Earn the seat (take a flag), say `!pilot` at your pad: `HELICOPTER INBOUND`, the bot brings it
+      or gives it up. Anywhere else you read `PILOT: AT YOUR PAD` and are **not** teleported.
+- [ ] **Bots are the server's.** `map mg_monsoon` with `bot_quota 0` in the cfg: no bots, `!bots 10` in chat does nothing. `bot_quota 10` in the middle of a round: they run
+      about as soldiers; in the next round they fly and man guns. `bot_quota 0`: gone, the helicopters and guns are free.
 
 Map (world passes 2 and 3, compiled, never looked at):
 - [ ] Bots on the nav: bots walk the bases, flags, roads and the two routes (the west ford from the T camp to the paddies; CT's
       route down the north-west flank and across the river to the temple). Bots standing still in the jungle, the marsh, on karst
       tops or behind the waterfall should be re-deployed after about 20 s. Report a bot stuck longer, with `!pos`.
 - [ ] Temple ghat: the landing and the two flights of steps from the river up to the temple's south stair are walkable both ways.
-- [ ] Temple court: four balustrades, four lions, the supply crate in the south-east corner by the DShK.
+- [ ] Temple: six lions in three pairs at its gates (Playtest 8, W4), the DShK on the central terrace.
 - [ ] Village: the market lane with three stalls, two climbable drying platforms, no hut roof you can stand on. The one known
       small pocket at about (-1064, 1976): you can jump out.
 - [ ] Firebase gate: the culvert bunker and the M113 outside the wire: you cannot climb onto the M113 and get stuck.
-- [ ] FPS at 64 players: on a server with 64 (or the most you can get; bots alone stop at 24), `cl_showfps 1` looking across the
+- [ ] FPS at 64 players: on a server with 64 (or the most you can get; `bot_quota` for the rest), `cl_showfps 1` looking across the
       valley from the firebase. Send the number and the `[mv] perf` line. VRAM if you can see it: the elephant grass is 109 MB of
       the map's 206 MB of aggregate vertex data.
 - [ ] 3D skybox in game: the skyline from the CT firebase, the bridge, and a helicopter at the map edge. Is the front row of trees
@@ -609,7 +675,7 @@ Map (world passes 2 and 3, compiled, never looked at):
 - [ ] Search for `Error loading resource`, `missing material`, `ERROR`. Send the lines that name a `.vmdl` or `.vmat`.
 - [ ] Send the numbers from `Charting N unique meshes` and `Packing N UV charts`, and say whether the bake stayed at 2048.
 - [ ] No `OUT OF MEMORY` / `FATAL ERROR`. If there is, send the 20 lines before it.
-- [ ] Nav mesh area count (`Nav mesh (v36/1) loaded with N nav areas`): expect about 15,033. Send N.
+- [ ] Nav mesh area count (`Nav mesh (v36/1) loaded with N nav areas`): mv-1.4 had 22,467; far above that means the NONAV boxes did not apply. Send N.
 - [ ] The 3D skybox is built by its own line, `build_maps.ps1 final "mg_monsoon mg_monsoon_3dskybox"`: its log ends
       `OK in N min - mg_monsoon_3dskybox.vpk moved`, about 56 MB.
 
@@ -626,38 +692,36 @@ Map (world passes 2 and 3, compiled, never looked at):
 - [ ] The Apaches on the firebase pads: standing on the pad, not sunk or floating, not wider than the pad by much. Send a screenshot.
 - [ ] The Mi-8s on the T pads (no nets over them now): rotor and tail rotor props sit on the hubs; wheels on the ground; on pad 2
       the tail boom overhangs lower ground (known).
-- [ ] Private build: the M101 tubes sit on their trunnions, the M2 / DShK guns on their pintles behind the sandbag horseshoes, the
+- [ ] Private build: the M102 tubes sit on their trunnions, the M2 / DShK guns on their pintles behind the sandbag horseshoes, the
       M35 sits on its axles (it has no wheels, by design), the PBR floats at the marsh.
 
-## C. First run, alone (`map mg_monsoon`, then `!bots 0` in chat)
+## C. First run, alone (`map mg_monsoon`, with `bot_quota 0`)
 
-- [ ] Console: `[mv] mg_monsoon script mv-0.5 (12 Nov 2026, review pass 3: bot balance) - flags 5, bots on (quota 10)`.
-- [ ] Console: `[mv] points: spawns 16/16, helicopters 3/3, guns 4/3, mounts 8, uniforms cached N` (N 4 private, 0 public)
+- [ ] Console: `[mv] mg_monsoon script mv-1.8 (23 Dec 2026: ...) - flags 5`.
+- [ ] Console: `[mv] points: spawns 16/16, helicopters 1/1, guns 3/2, mounts 10, uniforms cached N` (N is 32 in this private build, 0 in a public one)
       and `[mv] round 1 start (...)`. Send the line if any number differs.
 - [ ] No `[mv] missing entity <name>` lines. Send every one.
 - [ ] No `[mv] error in ...` lines, ever, in any section. Send every one with what you were doing.
-- [ ] You spawn in the briefing room with a card: role, three lines, `DEPLOY: BASE  [R] next`, a countdown from 10.
-- [ ] R during the countdown changes the deploy line (only "BASE" until your team holds a flag).
-- [ ] At zero you are at your base, a banner shows and fades, weapons in hand: rifle + pistol for the rifleman kit.
+- [ ] You spawn in the briefing room with a class menu you can click, a card with class and weapon, `DEPLOY: BASE` and `ASSAULT IN 10`.
+- [ ] Click `DEPLOY` (or R once the pointer is gone): the deploy line steps on. Before your side holds a flag there is only BASE.
+- [ ] At zero you are at your base, a banner shows and fades, weapons in hand: INFANTRY has a Galil AR (T) or FAMAS (CT), pistol, medi-shot.
 - [ ] HUD in place and nothing overlapping CS2's own HUD: objective bar top centre under the round timer (five flag badges, two
-      ticket numbers and bars, a clock); status box on the left under the radar; nothing of ours over the chat (bottom left) or
+      ticket numbers and bars, a clock); one line on the left under the radar with class and weapon; nothing of ours over the chat (bottom left) or
       the kill feed (top right).
 - [ ] The radar shows the valley and your arrow is where you are (stand on the bridge: the arrow is on the bridge).
-- [ ] Loading screen showed the map's own slides (three) and the map icon.
+- [ ] Loading screen showed the map's own slides (eight) and the map icon.
 - [ ] After a minute: `[mv] perf: X ms/tick avg, Y ms max, ... 1 players (1 human), ... errors 0`. Send the line.
-- [ ] `!roles` shows the role card on the right; `!pos` prints a position and a grid square in chat.
+- [ ] `!roles` shows a card on the right; `!pos` shows a position and a grid square on your screen for 8 s (in chat only after `!nohud`).
 
 ## D. Infantry
 
-- [ ] Arms rack at your base: prompt `[E] Kit: RIFLEMAN  ->  MACHINE GUNNER`. E changes kit and weapons. `!rifle`, `!mg`, `!at` do the same.
-- [ ] Anti-tank kit: you hold a Zeus. Fire it at ground 30 m away. Expect a rocket prop flying, an explosion, the toast
-      `M72 LAW away - reloading 25 s` (or RPG-7), and a new Zeus after 25 s. Report if the Zeus fires as a normal Zeus with no rocket,
-      or never comes back.
-- [ ] Fire mission: look at open ground more than 400 units away, hold E. Expect a bar `CALLING FIRE MISSION` filling in about 1.2 s
-      and a ring marker on the ground there. Report if E opens something else or the bar never starts.
-- [ ] Flag capture: walk to flag B (on the bridge deck). Expect the B badge to grow a ring under the bar with a 10-step arc,
+- [ ] Arms rack at your base: prompt `E  MACHINE GUNNER` (the next kit). E changes kit and weapons. `!rifle`, `!mg`, `!sniper` do the same.
+- [ ] The launcher is the bots' alone (no ANTI-TANK class): `!at` just picks INFANTRY.
+- [ ] Fire mission: only after five kills in one life ("Fire mission killstreak" above). Then look at open ground more than 400 units away, hold E: a bar
+      `FIRE MISSION` fills in about 1.2 s, a ring marks the ground. Report if E opens something else or the bar never starts.
+- [ ] Flag capture: walk to flag B (on the bridge deck). Expect CAPTURING under the B badge and a ring that fills,
       the flag pole's flag to change to your team's colour when it completes (about 15 s alone), a horn sound, and the badge colour to change.
-- [ ] Killed and respawned: `!spawn b` then die. Expect the next deploy at B (briefing card says so), 5 s countdown.
+- [ ] Killed and respawned: `!spawn b` while your side holds B, then die. Expect the next deploy at B (the card says so), with your side's next wave, 5 s or a little more.
 - [ ] Guard tower at the firebase: can you climb the ladder and stand on the platform? (Known suspect: 50 units of headroom.)
 - [ ] Temple tower and its stairs: climbable, no invisible wall on the stairs.
 - [ ] Tunnels: walk all three portals to the chamber. Lit by lamps, no black void, no getting stuck, no falling through.
@@ -665,41 +729,39 @@ Map (world passes 2 and 3, compiled, never looked at):
 - [ ] Karst towers: try to walk up one from the ground. Expect an invisible wall. Report if you can climb one.
 - [ ] Map edge: walk into the jungle at the edge. Expect an invisible wall before the terrain ends, never a fall out of the world.
 
-## E. Helicopters (`!air`, wait for the next deploy, or respawn)
+## E. Helicopters (take a flag, then `!pilot` at your pad or while dead)
 
-Overhaul 4: `!air` is `!class pilot` (only a PILOT takes the pilot seat). The rocket, missile and barrage keys below are
-superseded by the Playtest 6 checklist (one rocket a press, 4 a visit; MOUSE1 at a LOCK fires the missile).
-
-Overhaul 1: the keys below are the `arcade` model's. The default is now the simulator ([HELI_SIM.md](HELI_SIM.md)); Playtest 3
-section 4 covers it.
+Only a PILOT takes the pilot seat; `!air` is the same word. Keys (`!controls` in the seat): SPACE / CTRL collective, it stays where you leave it; W / S nose, A / D bank, mouse = pedals; SHIFT free look;
+MOUSE1 a rocket (4 a pad visit), at a LOCK the missile; MOUSE2 the gun; R hover hold; F cockpit / chase view; E out. Flight model: [HELI_SIM.md](HELI_SIM.md).
 
 Do the CT Apache first, then switch team and do the T Mi-8.
 
-- [ ] You deploy at a pad and sit in the helicopter; the view is a chase camera behind and above it; your own player model is not visible.
+- [ ] You deploy beside the pad, `E  FLY` puts you in; the view is the cockpit, F the chase camera; your own player model is not visible.
 - [ ] Rotors: Apache blades start turning (animation); Mi-8 rotor and tail rotor props spin and stay on their hubs, on the pad
       as well as in flight.
 - [ ] Mi-8 seats (they were measured from the model, never seen with a player): the pilot in the left cockpit seat, the door
-      gunner at the open left door, riders on the cabin floor; nobody sticking out of the fuselage. Gunship (pad 3): rockets
-      leave from the six pods on the outriggers.
-- [ ] SPACE lifts off. Releasing everything holds a steady hover (no drift up or down after 2 s).
+      gunner at the open left door, riders on the cabin floor; nobody sticking out of the fuselage. Rockets leave from the six pods
+      on the outriggers (the Mi-8TV; it is the only kind of Mi-8 on the map now).
+- [ ] SPACE lifts off about 2 s after the start from cold. R holds the hover (no drift up or down after 2 s).
 - [ ] Mouse turns the nose; W tilts the nose **down** and moves forward; A / D roll **toward** the side you move to.
       Report a tilt that goes the wrong way (which key, which way).
 - [ ] The Apache's nose points where you fly (not sideways or backwards). Same for the Mi-8.
 - [ ] Camera: smooth at speed, no jitter, never inside the helicopter or under the ground. Report jitter with rough speed.
-- [ ] Instruments bottom centre: horizon card rolls and pitches with the helicopter and stays inside its round window;
-      airspeed, altimeter and vertical-speed needles move the right way (climb = vertical-speed needle clockwise from 9 o'clock);
-      heading tape at the top slides and reads 000 flying north (toward the village from the bridge). Screenshot in a banked turn.
+- [ ] Helmet sight: the ladder stays level with the world, speed, height and climb read sensibly, heading 000 is north (toward the village from
+      the bridge). Screenshot in a banked turn.
+- [ ] Gunner and riders (not the pilot) have the dash, bottom centre: the horizon card rolls and pitches with the helicopter; the airspeed, height and
+      climb needles move the right way (climb = clockwise from 9 o'clock).
 - [ ] Fly into a tree and a karst tower slowly: expect damage on the airframe bar and a bounce, not flying through. Fly through the
       bridge truss: report what happens.
 - [ ] Land on flat ground level and slow: it settles on its skids / wheels with no damage, E gets you out next to the helicopter (not inside it, not under the map).
 - [ ] Land hard or tilted: crash damage. At 0 health: spin, fall, explosion, you die, a wreck and smoke stay about 40 s, a new
-      helicopter is on the pad 45 s later.
-- [ ] Back on your own pad for 8 s: airframe bar full; the info line under the instruments says so.
-- [ ] Gunship (CT any Apache, T pad 3): MOUSE1 fires rocket pairs from the pods (not from the middle of the fuselage), the counter
-      `RKT 28` counts down, rockets explode on the ground. Re-arm on the pad.
+      helicopter is on the pad 60 s later.
+- [ ] Back on your own pad for 8 s: airframe bar full; 4 rockets again after 20 s.
+- [ ] Both sides: MOUSE1 fires one rocket a press, left and right pod in turn (not from the middle of the fuselage), the counter goes 4 to 0,
+      rockets explode on the ground.
 - [ ] Fly out of the map on purpose: the nose is turned back; far outside destroys the helicopter. No way out of the world.
-- [ ] Second player (or ask a friend): E at the landed helicopter boards (prompt `[E] Board the AH-64 (gunner)`); the gunner's
-      camera looks along the gun, MOUSE1 fires tracers, the heat bar bottom right fills and locks with OVERHEAT. `!swap` moves to
+- [ ] Second player (or ask a friend): E at the landed helicopter boards (prompt `E  GUNNER` or `E  RIDE`); the gunner's
+      camera looks along the gun, MOUSE1 fires tracers, the heat bar fills and the gun stops when it is hot. `!swap` moves to
       a rider seat. E at low hover = fast-rope: placed below the helicopter, lands unhurt. E from high up = fall damage.
 - [ ] Riders on the Apache's stub wings: do they look attached while it flies, or do they lag / jitter? Screenshot from outside.
 - [ ] Shoot an enemy helicopter with a rifle from the ground: its health drops (the pilot sees the bar fall). If rifle fire
@@ -708,14 +770,14 @@ Do the CT Apache first, then switch team and do the T Mi-8.
       `[mv] blocked N damage to aboard ...` (expected).
 - [ ] Helicopter rotor sound follows the helicopter and is audible from about a third of the map away; it stops when the engine stops.
 
-## F. Artillery (overhaul 4: walk up to a gun; no role)
+## F. Artillery (walk up to a gun; no role)
 
-- [ ] Any class: walk into a CT pit / T berm. Prompt at the gun `E  AIM GUN`; at the ready rack `E  TAKE ROUND`. Nothing else on screen.
+- [ ] Any class: walk into a CT pit / T berm. Prompt at the gun `E  AIM GUN`; nothing at the ready rack. Nothing else on screen.
 - [ ] Jump the pit wall from outside and from inside (CT sandbags 27 u, T berm 26 u): it should clear, with no invisible wall above
       it. Walk out through the front and the back openings. Report any spot you stick on.
-- [ ] E at the gun: the sight opens (top-down map); weapons put away; a one-time hint `WASD AIM  R MARKS  MOUSE1 FIRE`. The sight
+- [ ] E at the gun: the sight opens (top-down map); weapons put away (`!controls` lists WASD, R, MOUSE1). The sight
       shows four fields only: state, round, range (M), missions waiting.
-- [ ] Wait at the sight: the gun loads itself (T: a rocket on the rail every 3 s up to 4; CT: a shell every 5 s), with the load sound
+- [ ] Wait at the sight: the gun loads itself (T: a rocket on the rail every 4 s up to 4; CT: a shell every 5 s), with the load sound
       if the map has one.
 - [ ] MOUSE1 once: the gun barrel **visibly turns and elevates** toward the reticle (look from outside with a second player), then
       fires by itself when laid: recoil, muzzle effect, shot across the map, whistle, explosion, an impact mark on the sight.
@@ -723,38 +785,40 @@ Do the CT Apache first, then switch team and do the T Mi-8.
       take the sight while you sit at it.
 - [ ] Two players at two guns aim at two different places: each gun fires at its own reticle (Playtest 5: "it seems you plot for all").
 - [ ] CT: MOUSE2 at the sight swaps HE / SMOKE (the loaded round too). HE at a target inside 900 u goes as Beehive by itself (flat lay).
-- [ ] T salvo: MOUSE1 waits for a full rail (4) while you sit there, then four rockets leave about 0.8 s apart.
-- [ ] A fire mission (anyone holding E on open ground in the field): toast `NEW MISSION  R` at the sight; the sight opens on the
-      newest mark; R steps through the marks; MOUSE1 within 200 u of a mark snaps to it; a kill there gives the caller `MISSION ASSIST`.
+- [ ] T: MOUSE1 fires what is on the rail once the launcher is laid; a full rail is four rockets about 0.8 s apart.
+- [ ] A fire mission (a five-kill streak, hold E on open ground): the guns fire it by themselves; whoever sits at a sight reads `MISSION` and
+      the map square. R steps through the marks; MOUSE1 within 200 u of a mark snaps to it.
 - [ ] Counter-battery: have the other team fire; a flash mark shows on your sight about 3 s later, for 12 s.
-- [ ] Knock out an enemy gun: toast `ENEMY GUN DOWN`; the man at its sight is put out (`GUN KNOCKED OUT`). Hold E on it: `HOLD E  REPAIR`, bar
+- [ ] Knock out an enemy gun: toast `ENEMY GUN DOWN`; the man at its sight is put out (`GUN KNOCKED OUT`). Hold E on your own broken gun: `E (HOLD)  REPAIR`, bar
       `REPAIRING`, toast `GUN REPAIRED`.
 - [ ] E leaves the sight: normal view, movement and weapons back.
 - [ ] Bots (few humans on the server): a bot crews an empty gun and fires; sit at that gun and the bot walks off.
 
 ## G. Mounted guns
 
-All eight: three M2s on the firebase wall, the quad-50 ring, two DShKs at the camp, the M2 at the bridge's south bunker, the DShK
-in the temple courtyard.
+All ten: three M2s on the firebase wall, the quad-50 ring, two DShKs at the camp, an M2 on each bank at the bridge, the DShK on the temple's terrace,
+a DShK at flag A. The M2s are our own on the M63 mount now: new collision. The one on the north bank looks into a sandbag wall 130 u away (known).
 
-- [ ] Prompt `[E] Man the M2 .50 CAL` standing behind it. E: camera behind the gun, your body hidden, the gun model turns with the mouse.
-- [ ] MOUSE1 fires with tracers and sound; hits kill; about 6 s of fire shows OVERHEAT; 4 s later it fires again.
+- [ ] Prompt `E  MAN GUN` standing behind it. E: camera behind the gun, you don't see your body, the gun model turns with the mouse.
+- [ ] MOUSE1 fires with tracers and sound; hits kill; about 6 s of fire overheats it (the reticle shows it); 4 s later it fires again; R changes the belt.
 - [ ] E leaves and puts you behind the gun, standing, not stuck in sandbags.
-- [ ] An enemy cannot man a base gun; either team can man the bridge and temple guns.
+- [ ] An enemy cannot man a base gun. A gun near a flag (bridge, temple, A) is for the side that holds the flag, for both while it is neutral; else `HOLD B FIRST`.
 - [ ] Each gun's cone covers something useful (not a sandbag wall in the face). Name any gun that is blocked.
 
 ## H. Conquest and round end
 
-- [ ] Tickets: a death takes 1 from that team. Holding 3 flags makes the enemy's number blink and fall by 1 every 3 s.
-- [ ] Two teams inside one flag: the badge blinks CONTESTED and the progress freezes.
+- [ ] Tickets: a death takes 1 from that team. Holding 3 flags makes the enemy's number blink and fall by 1 every 6 s (4 flags: 2, 5 flags: 3).
+- [ ] As many men of both teams inside one flag: the progress stands still; the badge says DEFENDING when one of them owns it, CONTESTED on a neutral flag.
 - [ ] Round end by tickets (hold 5 flags, or wait): banner with the winner; console `[mv] round over: ...`. Then **one** of:
-      a normal CS2 round end and new round (best); or after 20 s `[mv] no new round 20 s after TerminateRound: firing
-      FireWinCondition at mv_params`; or after 40 s `[mv] still no new round: the script restarts its own`. Send which lines appeared.
+      a normal CS2 round end and new round (best); or after 30 s `[mv] no new round 30 s after TerminateRound: firing
+      FireWinCondition at mv_params`; or after 50 s `[mv] still no new round: the script restarts its own`. Send which lines appeared.
 - [ ] Does the team score on the scoreboard go up for the winner?
-- [ ] New round: helicopters back on pads, guns reset, flags neutral, tickets 400, everyone through the briefing room.
+- [ ] New round: helicopters back on pads, guns reset, flags neutral, tickets 500, everyone through the briefing room.
 - [ ] The 20-minute clock on the objective bar counts down and ends the round at 00:00.
 
-## I. Bots (`!bots 14`, you alone on one team)
+## I. Bots (`bot_quota_mode normal`, `bot_quota 14` in the server console, then `mp_restartgame 1`; you alone on one team)
+
+The map brings no bots. Those there as a round starts fly and man guns; later ones are soldiers until the next round.
 
 - [ ] Bots join both teams, deploy from the briefing room and walk toward flags. They do not stand in the lobby or spawn in the ground.
 - [ ] Do bots walk on the roads and valley floor only? Report bots climbing steep slopes, stuck in the river, in the paddies, or
@@ -763,17 +827,17 @@ in the temple courtyard.
       back to the pad when damaged. Watch one full circuit. Report crashes into terrain, karst or trees (where).
 - [ ] The bot pilot's body: invisible / parked in the helicopter, not running around on the pad or shooting from the seat.
 - [ ] Bot gunners fire at enemies from helicopters and mounted guns; bot battery crew fires at your marks and at groups of enemies.
-- [ ] `!air`: you get a helicopter although the bot had one (the bot gives it up at your next deploy).
+- [ ] `!pilot` with a seat (take a flag first): you get the helicopter although the bot had it.
 - [ ] FPS with 14 and with 24 bots (`cl_showfps 1`), looking across the valley from the firebase. Send both numbers and the
-      `[mv] perf` line. (The sibling map lost FPS with 44k nav areas; this one has 15,033.)
+      `[mv] perf` line. (The sibling map lost FPS with 44k nav areas; the mv-1.4 build had 22,467.)
 - [ ] Bots capture flags and tickets drain: a round can end with only bots playing.
 
 ## J. HUD details (the constructions with no earlier in-game example)
 
-- [ ] Horizon: the card stays clipped to its round window while rolling; no square corners showing.
+- [ ] Horizon on the gunner's dash: the card stays clipped to its round window while rolling; no square corners showing.
 - [ ] Heading tape: clipped to its window (no tape hanging outside left or right).
 - [ ] Bars (tickets, hold, heat, airframe): the fill stays inside the track at every value.
-- [ ] Blinking items (bleeding tickets, CONTESTED, RTB lamp, OVERHEAT) blink; if they are static but visible that is acceptable, say so.
+- [ ] Blinking items (bleeding tickets, CONTESTED, RTB lamp) blink; if they are static but visible that is acceptable, say so.
 - [ ] Board markers land where they should: lock the reticle on the bridge and check the impact marker is on the bridge on the board.
 - [ ] At 2560 x 1080 or 1440 wide if you can: nothing off-screen.
 - [ ] Text is readable over bright sky and dark jungle.
@@ -797,12 +861,12 @@ in the temple courtyard.
 - [ ] Props floating or sunk on slopes: note the worst ones with `!pos`.
 - [ ] Foliage cards with a straight bottom edge showing on steep ground: where it is bad.
 - [ ] Grass and reeds do not block bullets or movement; trees do.
-- [ ] Bunkers are solid blocks by design in this version (you cannot enter them): anything that looks enterable but is not, name it.
+- [ ] The firebase bunkers and the French bunker south of the bridge can be entered: anything that looks enterable but is not, name it.
 
 ## M. Multiplayer (when two or more people can join)
 
 - [ ] Another player's helicopter moves smoothly for you (no stutter) and its riders stay attached.
-- [ ] Kill credit in the kill feed for: rifle, mounted gun, helicopter rocket, door gun, shell, anti-tank rocket, helicopter crash
+- [ ] Kill credit in the kill feed for: rifle, mounted gun, helicopter rocket, door gun, shell, a bot's anti-tank rocket, helicopter crash
       (the last attacker within 10 s gets it).
 - [ ] 64 spawns: nobody spawns inside another player in the briefing room.
 - [ ] `[mv] perf` line at the highest player count you reach. Under about 5 ms is comfortable.
@@ -846,11 +910,231 @@ Answered items stay here (the -> lines), so a problem that comes back can be che
 - Sound position relative to the chase camera rather than the parked pawn.
 - Panorama features used here for the first time in this repo: rotation plus `scale3d` inside a clipping window, a flow-right child
   wider than its parent, `overflow: clip` on bar tracks, quoted `@keyframes`.
-- Server cost of the script and of the nav mesh with bots: the 0.1 ms per tick figure is from the mock.
-- Not driven even on the mock: Beehive, the marksman kit, a human repairing a gun, several fire missions or flashes on the board at once.
+- Server cost of the script and of the nav mesh with bots: the figure of about 0.8 ms a tick at 64 players is from the mock.
+- Not driven even on the mock: Beehive, a human repairing a gun, several fire missions or flashes on the board at once.
 - Bot-only balance: the mock's T win rate is 49 % over 80 rounds, but the plan acts only through deploy points and real CS2 bots
   do not walk to flags the way the mock's stand-ins do. Flags C and D are the weak ones in the mock (taken by both sides in 55-65 %
   of bot rounds).
 - Route balance: the C-E routes are 1.11 to 1 against CT (the CT deploy point sits behind gun pit 1); whether players feel it.
 - The full list of script calls not yet seen in CS2: `docs/SCRIPT.md` "Not yet tested in CS2" and `docs/REVIEW_SCRIPT_2.md`
   sections 6 and "Round 3" 4, in the source repository.
+
+## Playtest 9: class menu, M249, PILOT seat, HUD copies (J4, 22 Dec 2026; script simulated, not seen in CS2)
+
+Playtest 9 issues 1 and 3 (docs/PLAYTEST_9_ISSUES.md) and the HUD part of perf B2. The script needs the regenerated HUD (out/hud.json
+lists `mv_cls_b1`..`mv_cls_b4` and `mv_brief_bsp`) and, for the copies, a map built with `mv_hud_2`..`mv_hud_8`.
+
+- [ ] **Class menu clicks during the freeze.** Local `map mg_monsoon` with the casual mode cfg (no `mp_freezetime` override of your own).
+  Within 1-2 s of the briefing card the cursor comes up over the class card (bottom centre). Click SNIPER, then SUPPORT: each click
+  picks at once and the keys come back (you can walk; HOLD E opens the armory where the server has one). Console: `[mv] cvar mp_freezetime was 5 ... set 0`
+  once and `[mv] warmup ended by the map` once at most. Report if the cursor never shows, a click does nothing, or the cursor stays.
+- [ ] **The cursor always goes.** With the cursor up: (a) wait for the deploy, (b) `kill` in console in the briefing room,
+  (c) `jointeam 1` / change side, (d) reconnect. Each time you must have mouse look and movement back at once. Run `mp_restartgame 1`
+  with the cursor up: it must go too. Report any time you are left in cursor mode (and how you got out).
+- [ ] **A late freeze.** In the briefing room run `mp_freezetime 8; mp_restartgame 1`: the card says "WAIT - ROUND STARTING" while frozen;
+  after the freeze you still get at least 6 s to pick (the countdown is pushed out), and `mp_freezetime` reads 0 again (`mp_freezetime`
+  in console).
+- [ ] **MOUSE1 / MOUSE2 fallback.** `!class` and MOUSE1 / MOUSE2 still pick once you have clicked a class (the cursor gone).
+  The deploy point: click `CLICK  DEPLOY: ...` on the briefing card (or R once the cursor is gone) to step through the points.
+- [ ] **M249 on both sides.** As T and as CT pick SUPPORT: both deploy with an M249 (world model and view model the same, 100 rounds,
+  the card line reads "SUPPORT  M249"). Report a Negev on either side.
+- [ ] **PILOT granted for a capture survives one death.** Capture a flag (the toast says `PILOT EARNED   !pilot`), take PILOT at your pad, die:
+  toast "PILOT: NEXT DEPLOY", you redeploy as PILOT at the pad. Die again: INFANTRY. A seat **bought** with points ends at the
+  first death as before.
+- [ ] **20+ humans HUD (dedicated server).** With 20 or more humans (or as many as you can get), watch the server console for
+  `EncodeField overflowed CCSCustomHudLayout` / `PackEntity` for a whole round, and read the `[mv] perf:` line: "HUD pack x.x KB max
+  (mv_hud_N), 8 copies" (it should stay well under 12 KB; the mock estimates about 5 KB with 32 humans). A line "HUD: 1 layout copy"
+  means the map was built without the copies (tools/make_map.py patch): then do not run 10+ humans on it.
+- [ ] **Particles far away.** Stand at the falls pool, then walk 3000 u away: the waterfall spray stops (no pop when you come back
+  within 2500 u; it starts again before you see the falls). Report a falls with no spray while you can see it (also from a helicopter
+  or a sniper perch: the gate is 2D distance to the nearest living human, so a far viewer sees the spray only while someone is near).
+- [ ] **Eight HUD copies on the client (J4 review).** Every client loads all 8 `mv_hud_N` layouts (only his own one shows anything;
+  hidden boxes are opacity 0). Compare `cl_showfps 1` / `+vprof` panorama time against the one-copy build; report a drop of more than
+  a few fps from the copies alone.
+- [ ] **Empty dedicated server, then the first human (J4 review).** Start the server with nobody on it, wait a minute, join: no warmup
+  stays up (the script checks again 1 s into each round and when a human's HUD comes up; console `[mv] warmup ended by the map`).
+
+## Playtest 9: Performance (gen 7a, 22 Dec 2026; recipe from the 21 Dec perf audit, none of it run in CS2 yet)
+
+Why: the 8 fps low on 21 Dec had two causes stacked: a compile running on the same PC (most of it, measured from the logs) and the
+map's own draw cost (5,768 scene objects on ov6 against 99-244 on Valve maps; gen 7a about 7,650). Measure each on its own.
+Every command name below is in this install's DLLs (string search); run `help <name>` once for its value format.
+
+**Setup.** Nothing else running: no compile, no Hammer, no Python jobs. Local `map mg_monsoon`, `sv_cheats 1`, `fps_max 0`.
+Use the same spot and view every time (`getpos` once, then reuse it with `setpos` / `setang`):
+
+1. Village centre, yaw 300
+2. T base, yaw 315
+3. Falls pool, yaw 0
+4. CT hill or firebase, looking west
+5. The bridge (flag B), looking along the river
+6. The temple court (flag D)
+
+- [ ] **1. Baseline.** `cl_showfps 1` (or 2), `cl_hud_telemetry_frametime_show 2`, `cq_netgraph 1`. At each spot record the average fps
+  and the 1 % low over a slow full turn. Intel PresentMon ("GPU Busy" against frame time) says CPU-bound or GPU-bound.
+- [ ] **2. Compile share.** Repeat one spot with a compile running: once during "Building map visibility" (CPU) and once during
+  "Baking ... lightmap" (GPU). Task Manager > Details, add the "GPU engine" column, watch vrad3.exe / resourcecompiler.exe against cs2.exe.
+  Do it twice: with `$env:BUILD_PLAYMODE = 0` (old behaviour: 10 threads, normal priority) and with CS2 started before the build
+  (play-while-building, automatic: BelowNormal priority and 6 threads; `build_maps.ps1` prints which it chose at the start).
+  The GPU bake is not throttled by either: never judge fps during "Baking ... lightmap", and never deploy into an addon open in -tools.
+- [ ] **3. Listen-server share.** `bot_kick`, compare; `bot_add` back, then `bot_stop 1`, compare; `ent_fire mv_script Kill`
+  (reload the map afterwards); read the `[mv] perf:` console line after 60 s. Finally connect to the local dedicated server
+  (C:\cs2server) and stand at the same spot.
+- [ ] **4. Profilers.** `sc_show_view_profiler 1` and `sc_show_gpu_profiler 1` (per-pass CPU and GPU time: do the translucent / water
+  and shadow passes dominate?); `vprof_on`, play 10 s, `vprof_off`, `vprof_generate_report_budget`;
+  `engine_frametime_print_report` and `cl_frametime_summary_report_detailed`.
+- [ ] **5. A/B toggles**, one at a time, frame time each way:
+
+| Toggle | Prices |
+|---|---|
+| `r_shadows 0` | the sun-shadow pass (perf A1) |
+| `r_drawparticles 0` | particles (A2), at the falls and under rain at a flag |
+| `r_draw3dskybox 0` / `r_drawskybox 0` | the 3D skybox (A10) |
+| `r_csgo_water_refraction 0`, `r_csgo_water_effects 0` | water; also compare looking along the river with looking away (A11) |
+| `sc_force_lod_level 1` / `-1` and `sc_screen_size_lod_scale_override 2` | LOD switching (C1: do LODs switch at all?) |
+| `sc_fade_distance_scale_override 0.5` | how much fades bite (A6) |
+| `sc_no_vis 1` / `vis_enable 0` | vis culling (C7) |
+| `sc_fog_cull 1` | whether the fog culls anything |
+| `sc_aggregate_gpu_culling 0`, `sc_instanced_mesh_enable 0` | what instancing saves (A7) |
+
+- [ ] **6. Object counts.** `sc_visualize_sceneobjects 1` (and `sc_visualize_batches 1`) at the bridge: the water pieces should show (825 in gen 7; not counted again since).
+- [ ] **7. Dedicated server with 10 or more humans.** Watch the server console for `EncodeField overflowed CCSCustomHudLayout` or
+  `PackEntity` (perf B2: one mv_hud layout for every player).
+- [ ] **Control:** de_ancient with bots at the same settings.
+
+**Reading the results.** Target on this PC: average 100 fps or more, 1 % low 60 or more.
+If the 1 % low without a compile is still under about 40 fps, the map work goes in this order: A11 (water sheets), A1 (shadows),
+A6 (fade classes), A5 (banyan far LOD), A7 (fewer baked small pieces). If the low is fine without a compile, play-while-building
+(A0) is the fix. CPU-bound (step 1/4): A11, A6, A7 first; GPU-bound: A5, A1, A2, A3 first.
+
+## Playtest 9: cubemap bake and post screen layers (round 6 V1 + V11, J9, 22 Dec 2026; simulated, none of it seen in CS2)
+
+### Cubemap bake (V1): after every compile
+
+Why: command-line builds ship no cubemaps (cs2-gotchas, "Command-line builds ship no cubemaps"). The live `mg_monsoon.vpk` (built 21 Dec
+14:16) and `mg_monsoon_3dskybox.vpk` have no `maps/<map>/cubemaps/env_cubemap_array.vtex_c`, so the river, paddies, falls, wet mud and
+stone, the helis, glass and metal all show the fallback reflection (part of the "shine" skink52 saw). The bake is an in-game step;
+every new compile replaces the .vpk and drops it, so it is repeated after each compile.
+
+- [ ] **0. Ask first.** It needs the tools game on mg_monsoon. Check nobody is playing, and do not deploy while it is open
+  (`deploy_monsoon.py --apply` holds with exit 3 anyway).
+- [ ] **1. Before.** The compile finished cleanly (section A). Run `python -I tools/deploy_monsoon.py` (dry run, about 1.5 min): the
+  `cubemaps:` lines should say `NOT baked` with the big warning. Note the size and date of `game\csgo_addons\mg_monsoon\maps\mg_monsoon.vpk`.
+  Take the three "before" screenshots from the same `setpos` / `setang` each time (record them with `getpos` on the first run):
+  the bridge looking upstream, the temple court (flag D), the heli pad.
+- [ ] **2. Bake.** Workshop Tools > mg_monsoon, `map mg_monsoon`, wait for the map to finish loading, then in the console
+  `r_always_render_all_windows true` and `buildcubemaps`. Note how long it takes and anything it prints. Close the tools game.
+- [ ] **3. After.** Run the dry run again: the `cubemaps:` line should read `baked, maps/mg_monsoon/cubemaps/env_cubemap_array.vtex_c
+  present`. Also `python ..\..\tools\compiledcheck.py <game addon>\maps\mg_monsoon.vpk out\addon\maps\mg_monsoon.vmap --sections cubemaps`
+  should report no `cubemaps_not_baked`. Write down what the bake changed (the .vpk size and date, and any new files under the content
+  or game addon's `maps\mg_monsoon\`): where `buildcubemaps` writes is not yet known for our maps, and the tools need it.
+- [ ] **4. The vpk still works.** `map mg_monsoon` in the normal game (not tools): it loads, no missing-resource errors in the console.
+- [ ] **5. Look.** The same three screenshots. The river and the still water (oxbow, paddies) should mirror the karst and the sky
+  instead of a flat grey sheen; wet stone and the heli glass should pick up the scene. Note anything that got shinier than before
+  ("too shiny" is the limit skink52 set for wetness).
+- Deploy rules (deploy_monsoon.py, round 6): the dry run always prints the bake state. `--require-cubemaps` holds an `--apply`
+  (exit 5) while the live map is not baked, for a release. A deploy never replaces a baked map .vpk with an unbaked one unless
+  `--overwrite-baked` is passed. `MV_DEPLOY_CUBEMAP_CHECK=0` turns the check off.
+
+### Post vignette and local contrast (V11)
+
+`tools/mv_post.py` now adds two screen layers to `postprocess/mg_monsoon.vpost` (they reach the map at the next regenerate and
+deploy): a vignette (strength 0.20, radius 0.70, feather 0.65, tinted toward the shadow teal) and local contrast (strength 0.25,
+edge 0.15). Both are weaker than ironframe's (0.30 / 0.35). The file was compiled on its own in a scratch addon on 22 Dec; the
+compiled DATA block reads `m_bHasVignetteParams = true` and `m_bHasLocalContrastParams = true`, and the colour table is the same as the
+live one. Compiled, not seen in game.
+
+- [ ] **1. Readability first.** A bot standing still near the screen edge, in shade under the canopy at about 1,500 u, and one in the
+  corner of the view at the falls: is it as easy to spot as before? If not, the vignette is too strong.
+- [ ] **2. Look.** The falls cliff and the jungle edge: leaf detail a little crisper, no bright halo where dark leaves meet the sky.
+  The temple court: corners not muddy on the dark floor.
+- [ ] **3. A/B for skink52.** The B picture is the round-5 file: `$env:MV_POST_V11 = 0; python tools/mv_post.py` writes it byte for
+  byte, then deploy and load the map. Strengths for a middle value: `MV_POST_VIGNETTE` (0 to 0.30) and `MV_POST_LCONTRAST` (0 to 0.35);
+  0 drops that layer. Same spots and views as step 1 and 2.
+
+## Playtest 9: round 6 sky, environment and ground marks (J2 / F5 and J5, gen 9, 22 Dec 2026; simulated, none of it seen in CS2)
+
+- [ ] **Round 6 J2 (a) fog against the sky.** From the CT plateau and from a helicopter, the far ridges fade into the sky colour (no
+  green-grey outline). If they glow lighter than the sky behind them, regenerate with `MV_ENV_FOG_LUM=0.8`.
+- [ ] **(b) Horizon life.** Skybox smoke columns to the SW (away from the sun), karst mist rings and a cloud band. `cl_showfps` facing
+  SW at both bases, with and without `MV_SKY_V4=0`. Do stock smokestacks render in the 3D skybox at 16x at all? Do the mist and cloud
+  cards read as soft cloud, not hard strips?
+- [ ] **(c) Room probes.** Stand in the hooch at (117, 2569) or (-484, 2900): arms not sky-lit, compared with the doorway. (Not the one
+  at (-785, 2769): it is 83 % inside tunnel_probe at equal priority 2, so it is no clean test.)
+- [ ] **(d) V19 presets.** Screenshots per `MV_SKY` (overcast / aztec / rush) and `MV_SUN` (low / mid / high) for skink52 (make_map and
+  make_sky with the same values).
+- [ ] **(e) Hammer.** The 20 room_probe_* volumes are rotated (yaw): check that they draw rotated in Hammer and that the bake follows
+  the rotation (no sky light in a turned hooch).
+- [ ] **Round 6 ground marks.** Walk road B-C, a crater near B and the shrine or school. Ruts, scorch, bullet holes and plaster must
+  show as soft decals, not opaque rectangles. If they are rectangles, set `MV_OVL_MARKS=0` or the per-kind switches. Tracked-vehicle
+  trails end on a hard cut (no vertex alpha): judge it.
+
+## Gen 11 spot checks (22 Dec 2026; checked offline only, none of it seen in CS2)
+
+- [ ] **NE foot corner (3223, 2935).** Drop and jump into the mound and the gaps between the boulders: you must not get stuck. Then walk
+  along the foot above z ~230 and feel for an invisible wall 25-35 u off the rock (the `FOOT_POCKET_FILL` columns). If that is what you
+  hit: generate with `MV_FOOT_POCKET_FILL=0` and run `check_play.py <vmap> --only 1`; when it is clean, the default in `tools/mv_ruins.py`
+  can go to `'0'` (gen 10's offline run says the core clip alone closes the pocket).
+- [ ] **Drum walls at the CT base.** No flicker at the ends of the steel plates, and the earth along their foot looks like mud.
+- [ ] **The falls, from the pool.** Separate white streams with dark water between them, all running down; no flicker where they roll over
+  the lip; the brightness fits the scene (they are unlit, so they could glow in shade: lower `TONGUE_TINT` / `STRAND_TINT` in
+  `tools/mv_waterfall.py`). Spray drifts along the foot and does not look like cloth.
+- [ ] **Behind the falls.** Walk the ledge from bank to bank: the rock wall behind it is closed, you cannot fall in or get stuck at the
+  rock pillars at its two ends. Swim to the ledge's rear side too.
+- [ ] **Flag C kit at (-90, 3047).** No plant grows up through a crate, a sack stack or the open ammo case.
+- [ ] **Round 8: far LODs of plants** (23 Dec; simulated, `design/monsoon_r8/README.md`). Walk back from a small palm, a dogwood and a tropical
+  plant from 800 to 2,700 u: no pop, and the leaves sway the same on both sides of a switch. Measure the LOD unit first (14.4 u a threshold unit is
+  assumed), and not on these plants. Distances, commands and what to do when it fails: PLAYTEST_9.md, part 2, section 3.
+
+## Server shop uniforms and credits (WarfareMode, 22 Dec 2026; simulated, none of it seen in CS2)
+
+Needs a server with CounterStrikeSharp and WarfareMode (its README), MonsoonMode removed. `<id64>` is your SteamID64, `<code>` the text in
+`configs/plugins/WarfareMode/console_code.txt`.
+
+- [ ] **0. Without the plugin first.** The map plays as before, everyone in his class uniform; `!looks` says "NO SHOP HERE".
+- [ ] **1. Do the messages arrive?** `wf_status`: `nomail` 0. The console shows `[mv] server bridge: plugin ... is here (economy, skins, shop, credits; ...`.
+  If not, stop here: nothing below can work.
+- [ ] **2. Buy while alive.** On T as INFANTRY: `css_warfare give <id64> pavnsmock <code>`. The camouflage smock appears on you within a second
+  (third person, or a friend looks), "UNIFORM ON". Arms and weapon normal size.
+- [ ] **3. While dead.** `take` it, die, `give` it while dead: no crash for anyone, the smock is on after the respawn.
+- [ ] **4. Class and side.** As SNIPER you wear the class uniform (a pick made as SNIPER for another class says "SAVED: OTHER CLASS"); back to INFANTRY the smock. Change to CT: the US uniform; back to T: the smock.
+- [ ] **5. Back to normal.** Take the smock off in the shop page (or `css_warfare clear <id64> monsoon <code>`): the class uniform within a second,
+  "CLASS UNIFORM". `!uniform` does nothing.
+- [ ] **6. In a helicopter.** Give or take a uniform while you sit in a seat: you stay hidden in the seat, and are normal size when you get out.
+- [ ] **7. Reconnect, map change:** still on, without typing anything.
+- [ ] **8. `css_plugins reload WarfareMode`:** the smock stays or is back within a few seconds; the armory is open again, round points and upgrades start at 0.
+  `css_plugins stop WarfareMode`: within 15 s everyone is in the class uniform and the armory is closed (no points in the class tag).
+- [ ] **9. The shop.** `!looks` opens the server's page (once SlimeMG has it): it says what you own and wear; the map has no list of its own. `!shop` gives no "UNKNOWN COMMAND".
+- [ ] **10. Hits.** Shoot a player in a shop uniform: hits land where the body is (the 21 Dec hit box fix must be in the build).
+- [ ] **10b. Looks** (22 Dec, new models; needs the asset and map build). PAVN infantry wears the pith helmet. The older US and VC faces have
+  irises, no blank white eyes. A PAVN officer who looks straight up shows no bare chest through his tunic. The 12 new looks
+  (docs/SKINS.md "Shop uniforms") are in the shop, none says "not on this map", each one's arms and weapon sit right.
+- [ ] **11. Credits.** Two humans, SlimeMG's shop on, `wf_log 1`. `!credits`, one kill, `!credits`: up by the amount in `credits.json`, once. The console
+  shows `ev kill` for you. A bot kill: `ev killbot`.
+- [ ] **12. Each event once:** take a flag with a friend (`capture` for both), kill beside your flag (`kill` and `defend`), a helicopter
+  (`aircraft`), a gun (`gun`), its repair (`repair`), a crate refill (`resupply`), win the round (`roundwon` for the winners).
+- [ ] **13. None:** a kill with "LONG SHOT FROM BASE - NO POINTS" ("- NO REWARD" without an armory), a kill on the win screen, a draw, an AFK winner.
+
+## Safe spawns and base camping (PLAN_SPAWN script, 22 Dec 2026; simulated, none of it seen in CS2)
+
+The script half of PLAN_SPAWN (`CONFIG.SPAWNSAFE`, docs/SCRIPT.md "Safe spawns and base camping"). The walls, screens and net come
+with gen 9 and have their own checks (tools/check_spawn.py). Listen server, `bot_quota 14` in the server console, `wf_log 1` (WarfareMode) if the server bridge is on.
+
+- [ ] **1. Sanctuary.** As T, walk into the CT spawn ring (the sandbag-screened ring by the TOC). A toast "ENEMY RESERVE: LEAVE 6"
+  counts down and you die at 0 (kill feed: what does CS2 show for a script kill with no attacker?). Again: 3 s in, step out about
+  300 u for 5 s, step back in: you should die after about 3 s, not 6. Stay out 21 s: a full 6 s again. Your own ring does nothing.
+- [ ] **2. Deploy cover at the base.** Deploy at the base and have a bot or a friend shoot you at once: no damage for 8 s unless you
+  fire or walk out of the base (about 1,150 u from its centre). At a flag: 3 s, as before. As a PILOT beside the pad: covered until you
+  take the seat.
+- [ ] **3. Base fall-off.** Stand on the CT west rim or the tower and shoot a T bot out in the valley past 3,000 u: each hit should do
+  about a quarter (a body shot of 30 -> 7 or 8). Walk out of the base and shoot him from the same range: full damage.
+- [ ] **4. No points for base kills.** From inside the base kill a man more than 2,500 u away: "LONG SHOT FROM BASE - NO POINTS" ("- NO REWARD" without an armory), no
+  points on the card, the kill on the scoreboard, his side's ticket gone. A kill at 2,000 u pays as usual.
+- [ ] **5. Fire mission.** With a token, hold E aimed at the enemy spawn ring: "TOO CLOSE", the token kept. Aimed
+  800 u off the ring: the mission goes.
+- [ ] **6. Bots.** Watch a few rounds: do bots wander into a sanctuary and die there (they should not need to)? Does CT still man the
+  firebase guns against a raid (the base guns are not touched by these rules)?
+- [ ] **7. Spawn shield (spawn review).** Sit at a CT howitzer sight and lay it by hand on the T spawn ring: shells landing in the
+  ring hurt nobody standing in it, a man 300 u outside the ring is hurt as usual. The same with a gunship's
+  guns over the ring. Then a bot deploys at its base and shoots you at once: its cover should end with that hit.
+- Switches for A/B: `CONFIG.SPAWNSAFE.ON = false` puts everything back as it was (3 s cover for all); each rule has its own `ON`.

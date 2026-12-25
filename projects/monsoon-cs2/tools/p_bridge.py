@@ -149,28 +149,36 @@ def checkpoint(lod=0, seed=123):
 
 # ---------------------------------------------------------------- French pillbox
 def french_bunker(lod=0, seed=124):
-    """1950s concrete blockhouse: 200 x 170 x 116, walls 18 thick, slits (z 50..66) on +x, +y and -y, a 44 x 82 door on -x behind a
-    free-standing blast wall, firing benches inside. Hulls: every wall piece, floor, roof, blast wall."""
+    """1950s concrete blockhouse: 200 x 170 x 116, walls 18 thick, slits (z 56..72) on +x, +y and -y, a 58 x 87 door on -x behind a
+    free-standing blast wall, firing benches inside. Hulls: every wall piece, floor, roof, blast wall.
+    PT9 #10 (skink52: "looks great but can't be entered"): the passage between the blast wall and the door face was 35.5 u in collision,
+    the door 43 u with 71.5 u of headroom, and the open leaf shut the passage's west end. Now the blast wall stands 18 u further out
+    (passage 55 u, both ends open), the door is 58 x 87 (a 56-u opening measured 55 u in its fitted hulls), the leaf lies flat against the
+    outer face beside the opening, and the slits sit at standing eye height (64 u) with the benches lowered to seat height."""
     m = geo.Mesh(); H = []
     B = MG.pts_box
     p = geo.frame(seed=seed)
     m.add(MG.box(-104, -89, -5, 104, 89, 1, 'conc', p, r=0.8)); H.append(B(-104, -89, -5, 104, 89, 1))
-    walls = (((91, -85), (91, 85), [(49, 121, 50, 66)]), ((-91, 85), (-91, -85), [(63, 107, 1, 83)]),
-             ((82, 76), (-82, 76), [(52, 112, 50, 66)]), ((-82, -76), (82, -76), [(52, 112, 50, 66)]))
+    walls = (((91, -85), (91, 85), [(49, 121, 56, 72)]), ((-91, 85), (-91, -85), [(56, 114, 1, 88)]),
+             ((82, 76), (-82, 76), [(52, 112, 56, 72)]), ((-82, -76), (82, -76), [(52, 112, 56, 72)]))
     for k, (a, b, op) in enumerate(walls):
         w, hs = MG.slab_wall(a, b, 1, 98, 18.0, 'conc', geo.frame(seed=seed + 1 + k), openings=op, r=1.0)
         m.add(w); H += hs
     m.add(MG.box(-108, -93, 98, 108, 93, 116, 'conc', geo.frame(seed=seed + 6), r=3.0, seg=2)); H.append(B(-108, -93, 98, 108, 93, 116))
     # visors over the slits, sills, benches
-    m.add(MG.box(100, -42, 66, 107, 42, 73, 'conc', p, r=1.0))
+    m.add(MG.box(100, -42, 72, 107, 42, 79, 'conc', p, r=1.0))
     for s in (-1, 1):
-        m.add(MG.box(-36, s * 85, 66, 36, s * 92, 73, 'conc', p, r=1.0))
-        m.add(MG.box(-34, s * 67, 1, 34, s * 51, 15, 'conc', p, r=0.8)); H.append(B(-34, min(s * 67, s * 51), 1, 34, max(s * 67, s * 51), 15))
-    m.add(MG.box(66, -40, 1, 82, 40, 15, 'conc', p, r=0.8)); H.append(B(66, -40, 1, 82, 40, 15))
+        m.add(MG.box(-36, s * 85, 72, 36, s * 92, 79, 'conc', p, r=1.0))
+        m.add(MG.box(-34, s * 67, 1, 34, s * 51, 12, 'conc', p, r=0.8)); H.append(B(-34, min(s * 67, s * 51), 1, 34, max(s * 67, s * 51), 12))
+    m.add(MG.box(66, -40, 1, 82, 40, 12, 'conc', p, r=0.8)); H.append(B(66, -40, 1, 82, 40, 12))
     # blast wall covering the door, door leaf swung open, vent pipe, rebar where the roof corner has spalled
-    m.add(MG.box(-150, -40, 0, -136, 40, 84, 'conc', geo.frame(seed=seed + 8), r=1.5)); H.append(B(-150, -40, 0, -136, 40, 84))
-    door = MG.plate((-100.5, 22, 2), (-30, 22, 0), (0, 0, 78), 'rust', geo.frame(seed=seed + 9, panel_u=20.0, panel_v=26.0), thick=1.6); m.add(door)
+    # (PT9 #10: blast wall at x -169..-155, was -150..-136: the passage to the door face at -100 is 55 u (53.5 in tol-2 hulls at -154); the leaf, hinged on the
+    # opening's +y jamb, lies open flat against the outer face (x -100.5..-102.1, y 29.6..73.6), out of the passage's west end)
+    m.add(MG.box(-169, -40, 0, -155, 40, 84, 'conc', geo.frame(seed=seed + 8), r=1.5)); H.append(B(-169, -40, 0, -155, 40, 84))
+    door = MG.plate((-100.5, 29.6, 2), (0, 0, 84), (0, 44, 0), 'rust', geo.frame(seed=seed + 9, panel_u=26.0, panel_v=20.0), thick=1.6); m.add(door)
     H.append(MG.pts_of(door))
+    for zh in (12.0, 72.0):                                                                     # hinge knuckles on the jamb
+        m.add(MG.cyl((-101.4, 30.9, zh), (-101.4, 30.9, zh + 7.0), 1.1, 'steel', p, sides=8))
     m.add(MG.cyl((40, 30, 116), (40, 30, 136), 4.0, 'rust', p, sides=10)); m.add(MG.cyl((40, 30, 136), (40, 30, 139), 7.0, 'rust', p, sides=10, r1=2.0))
     rng = np.random.RandomState(seed)
     for k in range(5):
@@ -180,7 +188,8 @@ def french_bunker(lod=0, seed=124):
         c = geo.rbox(rng.uniform(6, 16), rng.uniform(5, 12), rng.uniform(4, 9), r=1.2, mat='conc', part=geo.frame(seed=seed + 20 + k))
         c.transform(geo.euler(rng.uniform(0, 360), rng.uniform(-20, 20), rng.uniform(-20, 20)), (112 + rng.uniform(0, 26), -98 - rng.uniform(0, 26), rng.uniform(2, 5))); m.add(c)
     ST = MG.text_img(['P.K. 7', '1951'], 256, 128, color=(0.10, 0.10, 0.10), fonts=MG.STENCIL)
-    m.add(geo.decal('st', (-100.1, 20, 86), (0, -1, 0), (0, 0, 1), (40, 11), lift=0.8))     # overhaul 6 final fix: 0.22 u z-fought (440 u2)
+    # (PT9 #10: beside the door at eye height, the 87-u opening leaves only a 10-u band under the roof slab)
+    m.add(geo.decal('st', (-100.1, -34, 56), (0, -1, 0), (0, 0, 1), (40, 11), lift=0.8))     # overhaul 6 final fix: 0.22 u z-fought (440 u2)
     return m, H, dict(st=ST)
 
 
@@ -232,9 +241,21 @@ def _specs():
 
 # collision track (16 Dec 2026, overhaul 2 point 8): these props get physics hulls fitted to their drawn LOD0 by tools/hull_fit.py
 # (convex pieces with open doorways, insides and gaps; no invisible walls; nothing walk-through) instead of the hand-placed boxes above ({'max': n}: a bigger hull budget for the walk-in buildings)
-FIT_HULLS = {'bridge_pier': 'fit', 'checkpoint': {'max': 96}, 'french_bunker': {'max': 96}, 'truss_span': {'max': 128}}
+# (PT9 #10: french_bunker at tol 2: at the default 4 its fitted floor stood 6 u over the drawn one, 79 u of standing room at the door;
+# at 2 the floor is 2 u over it, 84.5 u, 49 hulls)
+FIT_HULLS = {'bridge_pier': 'fit', 'checkpoint': {'max': 96}, 'french_bunker': {'max': 96, 'tol': 2.0}, 'truss_span': {'max': 128}}
 
 
 def specs():
-    import hull_fit
-    return hull_fit.fitted(_specs(), FIT_HULLS)
+    """the props of this file. MV_TV_BRIDGE=0 is the one switch back to the old models; otherwise the rebuilt ones of p_bridge_tv.py (22 Dec 2026)
+    take their place under the same names, with the old models' hulls (fitted to the OLD mesh, so nothing a player walks into moves)"""
+    import os, hull_fit
+    sp = hull_fit.fitted(_specs(), FIT_HULLS)
+    if os.environ.get('MV_TV_BRIDGE', '1') != '0':
+        import p_bridge_tv
+        sp.update(p_bridge_tv.specs(sp))
+        if os.environ.get('MV_TV_COLLISION', '0') == '1':
+            # a collision change, off until skink52 says yes: the old fit stops 1 u under the origin plane, so the pier is solid in its top 5.5 u only.
+            # The shelf, shaft and footing hulls bridge_pier() has always listed are added under it
+            pier = sp['bridge_pier']; sp['bridge_pier'] = lambda: (lambda q: dict(q, hulls=q['hulls'] + bridge_pier()[1]))(pier())
+    return sp

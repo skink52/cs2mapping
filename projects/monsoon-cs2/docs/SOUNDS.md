@@ -1,6 +1,6 @@
 # mg_monsoon sounds (overhaul 2: helicopters and guns)
 
-Status, 16 Dec 2026: **simulated** only (built, numerically checked, spectrograms looked at). Not compiled, not heard in game.
+Status: the set of overhaul 2 is compiled since mv-0.9 (16 Dec 2026); no verdict on it from the game is recorded here. The combat effect layers of 22 Dec (last section) are **simulated**, not heard in game.
 
 Playtest 2 said the helicopter sounds were lacklustre ("doesn't feel like piloting anything") and the helicopter guns were poor.
 Overhaul 1 synthesised everything (`tools/sounds.py`); playtest 1 had already found the synthesised emplaced gun tinny. Overhaul 2
@@ -53,12 +53,13 @@ events that could be referenced by name were checked (`out/vpk_index/cs2_index.p
 | `mv.heli_turbine_stop` (extra) | `heli_turbine_stop` | one-shot 7 s, 3D 6000 | shutdown / engine out: whine falling (1.6 s), blades slowing and swishing to a stop |
 | `mv.heli_warn_lowrpm` | `heli_warn_lowrpm` | loop 1.0 s, 3D crew (full to 200 u, 0 at 700) | raw two-tone horn (560 + 840 Hz), 2 pulses a second, through a small speaker band |
 | `mv.heli_warn_overtq` | `heli_warn_overtq` | loop 0.5 s, crew | fast high beep 1320 Hz, 4 a second |
+| `mv.recon_plane` (24 Dec) | `recon_plane` | loop 4.0 s, 3D, full to 1700 u, 0.55 at 3200, 0.2 at 5500, 0 at 8000 | the recon run's light aircraft: a flat six at 2,340 rpm (117 firings a second) and its two blades (78 passes), exhaust rasp on every firing, a slow beat, air. All synthesised (`sounds.py make_recon`); measured, nobody has listened to it |
 | `mv.heli_missile_lock` | `heli_missile_lock` | loop 1.0 s, crew | steady 1760 Hz tone, slight 25 Hz buzz |
 | `mv.heli_missile_seek` (extra) | `heli_missile_seek` | loop 1.0 s, crew | seeker growl: 620 Hz buzz chopped at 22 Hz (for `missileState` 'seek') |
-| `mv.heli_gun_m230` | `gun_m230_1..3` | **two rounds** 0.10 s apart, 3D 8000 | 50 cal report slowed to 0.66 + AWP at 0.62 (punch), sub thump 130 to 40 Hz, chain-gun action clank, cut at 5.2 kHz, valley reverb + karst echo at 0.32 s |
-| `mv.heli_gun_a127` | `gun_a127_1..3` | two rounds 0.11 s apart, 3D 8000 | 50 cal at 0.93 + AK punch, crack, thump 160 to 52 Hz, bolt |
+| `mv.heli_gun_m230` | `gun_m230_1..3` | **two rounds** 0.10 s apart, 3D 8000 | 50 cal report slowed to 0.76 + AWP at 0.72 (punch), light sub thump, chain-gun action clank, high-pass 70 Hz, a little more above 2.2 kHz (24 Dec), valley reverb + karst echo at 0.32 s |
+| `mv.heli_gun_a127` | `gun_a127_1..3` | two rounds 0.11 s apart, 3D 8000 | 50 cal at 0.93 + AK punch, crack, light thump, bolt; high-pass 80 Hz, a little more above 2.2 kHz (24 Dec) |
 | `mv.heli_gun_m60_door` | `gun_m60_1..3` | two rounds 0.10 s apart, 3D 6500 | M249 at 0.86 (heavier, slower) + AK punch, crack, light thump |
-| `mv.heli_gun_pk_door` | `gun_pk_1..3` | two rounds 0.09 s apart, 3D 6500 | Negev at 0.92 + AK punch |
+| `mv.heli_gun_pk_door` | `gun_pk_1..3` | two rounds 0.09 s apart, 3D 6500 | Negev at 0.95 + AK punch, crack; high-pass 100 Hz, a little more above 2.2 kHz (24 Dec) |
 | `mv.heli_gun_tail_heavy` / `_light` (extras) | `gun_tail_heavy` / `_light` | one-shot 3 s, 3D 9000 / 7000 | the end of a burst rolling round the valley: play on trigger release |
 | `mv.heli_rocket` | `heli_rocket_1..2` | one-shot 1.9 s, 3D 7000 | overhaul 1's igniter bang + rasping whoosh with a recorded missile pass for the tear |
 | `mv.heli_missile` | `heli_missile_1..2` | one-shot 3.2 s, 3D 8000 | ejection thunk, ignition 0.12 s later, recorded motor from its peak plus a synthesised whoosh falling from 3.8 kHz, crackle |
@@ -94,10 +95,10 @@ On top of overhaul 1's checks (peak, DC, loop seam step and kink, level at the s
   0.003 / 0.113, M60 0.001 / 0.102, PK 0.001 / 0.097; attack 4.1-5.2 ms. This check caught that the stock reports are 250 ms of
   dense blast: back to back at 0.1 s they smeared into one; each report is now gated (35 ms full, then 82 % falls with 45 ms and
   18 % rings with the gun's tail), and the second layers keep only their punch (their own late bumps read as extra rounds).
-- Last build: 74 wavs, 49 events, clean. Loops: seam steps 0.03-0.85 x the 99.9th percentile sample step.
+- Build of 16 Dec: 74 wavs, 49 events, clean (gen 11 adds four events). Loops: seam steps 0.03-0.85 x the 99.9th percentile sample step.
   `snd_check.py`: no loop pumps at its seam.
 
-## Listening notes (from the numbers and the spectrograms; nobody has heard these yet)
+## Listening notes (16 Dec, from the numbers and the spectrograms, written before anyone had heard them)
 
 - UH loop: RMS -13 dB, centroid 296 Hz, crest 12.5 dB: the recorded loop's weight with a slap on every pass now in 280-2400 Hz,
   the band that survives distance. If the slap is too much up close, lower `crack * 0.42` in `uh_rotor`.
@@ -118,3 +119,44 @@ On top of overhaul 1's checks (peak, DC, loop seam step and kink, level at the s
 4. Start-up into the rotor loop: no gap, no double level; spool on a pull; shutdown when the pilot leaves.
 5. Missile launch and lock / seek tones; rocket pairs.
 6. Without the CS:GO VPK (another PC), the build falls back to synthesis: worth one listen there.
+
+## Silent guns (live test 23 Dec 2026)
+
+The door gun and the bridge M2 were silent. Checked, all sound: the script starts both emitters (mock), the installed map's entity list has them with the
+right event names, the installed `soundevents_addon.vsndevts_c` holds both events, every `.vsnd_c` carries the same samples as its wav. The game was
+started at 20:55:04 (Steam's process log), the installed event file was written again at 20:57:04 and the map's server was up at 20:57:06: the tools compiled the
+events anew while the map loaded, after which every sound of an addon stays silent until the map is loaded once more (`cs2-gotchas.md`, "silent after a Hammer
+compile", seen on mg_hellescape). **Most likely cause, not proven: no console log of the test exists.** Since then:
+
+- every emplaced gun's report also starts one of CS2's own events from a second emitter (`CONFIG.GUN_STOCK`, `src/09_cfg_guns.js`), which does not need the addon's file
+- compile `soundevents_addon.vsndevts` with the game closed. If the console shows `On-demand recompile of asset soundevents`, the file still has the template examples. Sounds then work until the next map load; start the game again.
+- a silent gun: `sv_cheats 1`, then `mv_snd` in the console plays CS2's AK-47 and three of our sounds. Only the AK is heard: the event file is not loaded, restart CS2.
+- found 24 Dec: the template's own `ambient_example` events were the cause (loadable once per tools session, every later map load silenced the addon). `tools/sndevents.py` takes them out.
+
+## Muffled helicopter guns (live test 24 Dec 2026)
+
+"Blunted and sounds muted, is audible though". `mv_snd` was heard in full, so the addon's event file loads. Four things found in the files, all of them changed; which of them he heard most is not known, and nothing has been heard in CS2 since:
+
+- **Mix group and filters.** An event of type `csgo_mega` that does not say otherwise gets the defaults of CS2's `soundstacks_csgo_mega.vsndstck`: `mixgroup "Dialog"` (a
+  group CS2's `scripts/soundmixers.txt` does not have) and no unfiltered stereo near the ear, so the gunner heard his own gun through the 3D and distance filters. CS2's
+  guns set `mixgroup "Weapons"` and play the plain recording beside the listener. `snd_heli.ev_gun` does the same for the four `mv.heli_gun_*` events (plain to 260 u,
+  3D from 600 u; volume 1.6 because `Weapons` stands at 0.6 in `Default_Mix`).
+- **Place.** The emitters rode on the hull's origin: on the ground under the mast, 143 u (Mi-8) and 101 u (AH-64) from the gunner's eye. They now ride on the gun part (26 u).
+- **The second shot.** `GUN_STOCK` played one of CS2's single shots with every second round, from the hull's origin and with CS2's occlusion (0.6) on; the airframe's collision lay
+  between (99 u of it in the Mi-8, 71 u in the AH-64). Off for the helicopters, still on for the emplaced guns.
+- **The recordings.** 55 % (PK), 72 % (A-12.7) and 85 % (M230) of a round's energy lay under 150 Hz; now 26 to 36 %, as in CS2's own Negev, M249 and AK-47 (19 to 46 %).
+
+All other events written with `ev3d` (`mv.mount_gun`, rockets, artillery, rotors) still have the `Dialog` default.
+
+## Combat effect layers (22 Dec 2026, `src/45_combatfx.js`)
+
+Ours, synthesised in `tools/sounds.py` (`make_cfx_*`). The distance curves decide who hears a layer: the script only places the emitter.
+
+| Event | Heard | What |
+|---|---|---|
+| `mv.cfx_far` | from 2,000 to 15,000 u | a dull late double thump; `mv.shell_impact` covers the near part |
+| `mv.cfx_debris` | to 1,100 u | splinters whirring past, then clods for 1.5 s |
+| `mv.cfx_ring` | to 400 u, volume 0.30 | soft 3.1 kHz tone, 2 s, muffled thud. `CFX.RING: false` turns it off |
+| `mv.cfx_crack` | to 520 u | a heavy round passing the listener |
+
+Simulated: built without the CS:GO recordings, the numeric check passes. Not heard in game.

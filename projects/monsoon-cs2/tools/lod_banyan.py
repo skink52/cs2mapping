@@ -8,6 +8,9 @@ usage: python lod_banyan.py [--addon out/addon] [--src out/banyan_src] [--props 
                             render mesh is skipped)
        python lod_banyan.py --far [threshold] [names...]   (overhaul 6 W2: append a far LOD, default threshold FAR_T, to each copy's
                             chain; the meshes already there are not touched; report out/banyan_far_lods.json)
+       python lod_banyan.py --pixel [--dry] [--addon ..] [names...]   (perf round, 22 Dec 2026: pixel-gated LODs from PIX_STEPS, today
+                            medium_03's 32 / 100 chain; GPU A/B gate PIX_GATE; report out/banyan_pixel_lods.json; MV_BANYAN_PIXEL=0 = dry;
+                            the plain run re-applies PIX_STEPS after build(), byte-identical, so BUILD.md 1d keeps the chain)
        (default: the six banyans mg_monsoon places, mv_stock.BANYAN_L / _M / _S)
 
 Why: the stock banyans have ONE LOD (docs/SKYBOX_PERF.md): 4.6-25 k triangles drawn at any distance, 6.5 M of the 11 M triangles a
@@ -369,6 +372,15 @@ STOCK_HEAVY = ['models/props/de_aztec/hr_aztec/%s.vmdl' % m for m in (
     'aztec_sculpture/aztec_sculpture_corner_face_01', 'aztec_sculpture/aztec_sculpture_corner_face_02', 'aztec_sculpture/aztec_stelle_01_quarter',
     'aztec_walls/aztec_wall_stone_01_64x256_erroded', 'aztec_walls/aztec_wall_stone01_bridge_foundation_01',
     'aztec_walls/aztec_wall_stone01_bridge_foundation_02', 'aztec_walls/aztec_wall_03_rubble_corner_01', 'aztec_walls/aztec_wall_03_rubble_corner_05')]
+# render budget (22 Dec 2026, design/monsoon_perf/REPORT.md): python lod_banyan.py --stock2 [names...]. The single-LOD stone pieces that draw most in the
+# worst views, with a third step for the air: past 5,500 u one pixel is 7 u and they still draw every triangle. Placed only once built and
+# audited, like the others; MV_STOCK_LODS2=0 keeps the stock models
+STOCK_2 = ['models/props/de_aztec/hr_aztec/%s.vmdl' % m for m in (
+    'aztec_walls/aztec_wall_03_rubble_corner_02', 'aztec_walls/aztec_wall_stone_04_corner_180_02', 'aztec_walls/aztec_wall_stone_04_corner_180_03',
+    'aztec_trims/aztec_wall_04_trims_style_a_256', 'aztec_trims/aztec_wall_04_trims_style_a_128', 'aztec_trims/aztec_wall_04_trims_cap_256',
+    'aztec_trims/aztec_decotrim_facade_a_crown_02', 'aztec_trims/aztec_decotrim_set3_frame_angle_02', 'aztec_walls/aztec_wall_stone_01_rubble_128_edge_01',
+    'aztec_walls/aztec_wall_stone_01_rubble_128_edge_02', 'aztec_walls/aztec_wall_stone_01_rubble_loose_128', 'aztec_walls/aztec_wall_03_collapsed_edge_01')]
+STOCK_THRESH2, STOCK_TARGET2 = (40.0, 100.0, 250.0), (0.35, 0.15, 0.05)      # 576 / 1,440 / 3,600 u at 1080p, half a pixel each: 0.4 / 1.0 / 2.5 u
 STOCK_PREFIX = 'models/mv/stock_lod/'
 STOCK_THRESH = (40.0, 100.0)              # 576 / 1,440 u at 1080p (hard surface; half a pixel of budget: 0.4 / 1.0 u)
 STOCK_TARGET = (0.35, 0.15)
@@ -395,7 +407,7 @@ def stock_swap_table(addon=None, report=None):
     if not os.path.exists(report): return {}
     rep = json.load(open(report))
     out = {}
-    for m in STOCK_HEAVY:
+    for m in STOCK_HEAVY + (STOCK_2 if os.environ.get('MV_STOCK_LODS2', '1') != '0' else []):
         n = m.split('/')[-1][:-5]; r = rep.get(n)
         if not r or not any(l.get('tris') for l in r.get('lods', [])): continue
         if any((l.get('audit') or {}).get('fail') for l in r.get('lods', [])): continue
@@ -529,9 +541,170 @@ def far_lod(stock, addon, src, report, t=FAR_T, target=FAR_TARGET):
     return rec
 
 
+# ---------------------------------------------------------------- perf round (22 Dec 2026, PERF_REPORT A5): pixel-gated LODs
+# The half-pixel surface budget above cannot cut these trunks further: one more quadric pass eats whole branches (medium_01 trunk p95
+# 0.7 -> 26 u between two passes), and its MAX_PX spur rule left medium_03 (43 in play, 10,613 tris) with no LOD at all. --pixel builds
+# LODs by a quadric pass (agg 5; leaf cards whole) and keeps one only when the GPU render (moderngl, the stock textures from
+# out/sky_cache/tex, alpha-tested leaves) of the model changes by at most PIX_GATE % of its pixels (> 24 / 255 after a 1-px blur, worst of
+# 8 eye-height + 2 helicopter views) against LOD0 AND against the LOD before it, at the switch distance for K 14.4 (1080p) AND K 7.2 (the
+# uncalibrated half-height case, TESTING_MONSOON C1). For scale: the deployed banyan LODs measure 0.5-2.2 % at their own switches, and a
+# 1-u strafe changes 5-29 % (foliage aliasing). A step that fails the gate is not written. MV_BANYAN_PIXEL=0 makes --pixel a dry run.
+# Measured 22 Dec (scratch perf/r1/lod): a far LOD of about 800 tris (the PERF_REPORT A5 target) cannot pass: at 96 % trunk reduction the
+# branches vanish at 2,000-2,900 u (20-27 %), and collapsing the 4-face leaf fans to quads warps the leaf texture (7-21 %).
+PIX_STEPS = {'hr_aztec_banyan_medium_03': ((32.0, 0.30, 'lod0'), (100.0, 0.50, 'lod0'))}   # 7,913 / 5,997 tris, worst 0.63 / 1.45 %
+PIX_GATE = 1.5
+PIX_K = (LOD_UNIT, LOD_UNIT / 2.0)
+TEX_DIR = os.path.join(OUT, 'sky_cache', 'tex')
+_GL = {}
+
+
+def _gl():
+    if _GL: return _GL
+    import moderngl
+    ctx = __import__("gl_ctx").context()
+    vs = ('#version 330\nin vec3 pos; in vec3 nrm; in vec2 uv; uniform mat4 M; out vec3 vn; out vec2 vu;\n'
+          'void main(){ gl_Position = M * vec4(pos, 1.); vn = nrm; vu = uv; }')
+    fs = ('#version 330\nin vec3 vn; in vec2 vu; uniform sampler2D tex; uniform vec3 L; uniform int alpha; out vec4 o;\n'
+          'void main(){ vec4 c = texture(tex, vu); if (alpha == 1 && c.a < .5) discard;\n'
+          '  float s = .35 + .65 * clamp(abs(dot(normalize(vn), L)), 0., 1.); o = vec4(c.rgb * s, 1.); }')
+    _GL.update(ctx=ctx, prog=ctx.program(vertex_shader=vs, fragment_shader=fs), tex={},
+               fbo=ctx.framebuffer(ctx.renderbuffer((1920, 1080)), ctx.depth_renderbuffer((1920, 1080))))
+    return _GL
+
+
+def _tex(mat):
+    g = _gl(); n = mat.split('/')[-1][:-5]
+    if n not in g['tex']:
+        from PIL import Image
+        f = os.path.join(TEX_DIR, n + '_color.png')
+        if not os.path.exists(f): raise SystemExit('no texture %s (sky_review / mv_shots texture cache): the pixel gate cannot run' % f)
+        im = Image.open(f).convert('RGBA'); t = g['ctx'].texture(im.size, 4, im.tobytes()); t.build_mipmaps()
+        import moderngl
+        t.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR); t.repeat_x = t.repeat_y = True; g['tex'][n] = t
+    return g['tex'][n]
+
+
+def _gpu_render(V, sets, M):
+    g = _gl(); ctx, prog = g['ctx'], g['prog']
+    import moderngl
+    P = V['position$0'][:, :3]; N = V['normal$0'][:, :3]; U = V['texcoord$0'][:, :2]
+    vb = ctx.buffer(np.hstack([P, N, U]).astype('f4').tobytes())
+    g['fbo'].use(); ctx.clear(0.55, 0.62, 0.70, 1.0, depth=1.0); ctx.enable(moderngl.DEPTH_TEST); ctx.disable(moderngl.CULL_FACE)
+    prog['M'].write(M.T.astype('f4').tobytes()); L = np.array([0.4, 0.3, 0.85]); prog['L'].value = tuple(L / np.linalg.norm(L))
+    for s in sets:
+        if not len(s['F']): continue
+        ib = ctx.buffer(np.asarray(s['F'], 'i4').tobytes()); va = ctx.vertex_array(prog, [(vb, '3f 3f 2f', 'pos', 'nrm', 'uv')], ib)
+        _tex(s['mat']).use(0); prog['tex'].value = 0; prog['alpha'].value = 1 if LEAF_KEY in s['mat'] else 0
+        va.render(moderngl.TRIANGLES); va.release(); ib.release()
+    vb.release()
+    return np.frombuffer(g['fbo'].read(components=3), np.uint8).reshape(1080, 1920, 3)[::-1].astype(float)
+
+
+def _cam(eye, tgt):
+    f = tgt - eye; f = f / np.linalg.norm(f); r = np.cross(f, [0, 0, 1.0]); r /= np.linalg.norm(r); u = np.cross(r, f)
+    V = np.eye(4); V[0, :3], V[1, :3], V[2, :3] = r, u, -f; V[:3, 3] = -V[:3, :3] @ eye
+    n, fa = 4.0, 60000.0; cot = 4.0 / 3.0                      # CS2 fov 90 across 4:3 -> cot(vfov / 2) = 4 / 3
+    P = np.zeros((4, 4)); P[0, 0] = cot * 1080 / 1920; P[1, 1] = cot; P[2, 2] = -(fa + n) / (fa - n); P[2, 3] = -2 * fa * n / (fa - n); P[3, 2] = -1
+    return P @ V
+
+
+def pixel_diff(VA, SA, VB, SB, dist):
+    """worst and mean (over 8 eye-height + 2 helicopter views at `dist` from the bounds centre) % of the model's pixels that change by
+    more than 24 / 255 after a 1-px Gaussian blur, B against A"""
+    from scipy.ndimage import gaussian_filter
+    P = VA['position$0'][:, :3]; lo, hi = P.min(0), P.max(0); c = (lo + hi) / 2; bg = np.array([140.25, 158.1, 178.5])
+    eyes = [np.array([c[0] + dist * np.cos(a), c[1] + dist * np.sin(a), lo[2] + 64.0]) for a in np.radians(np.arange(8) * 45 + 10)]
+    eyes += [np.array([c[0] + dist * np.cos(a), c[1] + dist * np.sin(a), lo[2] + 1500.0]) for a in np.radians((30, 210))]
+    out = []
+    for e in eyes:
+        M = _cam(e, c); A = _gpu_render(VA, SA, M); B = _gpu_render(VB, SB, M)
+        m = (np.abs(A - bg).sum(2) > 6) | (np.abs(B - bg).sum(2) > 6)
+        if not m.any(): out.append(0.0); continue
+        Ab = np.stack([gaussian_filter(A[..., i], 1.0) for i in range(3)], 2); Bb = np.stack([gaussian_filter(B[..., i], 1.0) for i in range(3)], 2)
+        out.append(100.0 * float((np.abs(Ab - Bb).max(2)[m] > 24).mean()))
+    return round(max(out), 2), round(float(np.mean(out)), 2)
+
+
+def qem_pass(V, sets, red, agg=5):
+    """one quadric edge-collapse pass (fast_simplification) over each non-leaf set, leaf sets whole; attributes through transfer()"""
+    import fast_simplification as fsimp
+    NV = {k: [] for k in V}; nsets = []; base = 0
+    for s in sets:
+        used = np.unique(s['F']); remap = -np.ones(len(V['position$0']), np.int64); remap[used] = np.arange(len(used))
+        Vs = {k: v[used] for k, v in V.items()}; Fs = remap[s['F']]
+        if LEAF_KEY not in s['mat']:
+            Pw, wid = weld(Vs['position$0']); Fw = wid[Fs]
+            Fw = Fw[(Fw[:, 0] != Fw[:, 1]) & (Fw[:, 1] != Fw[:, 2]) & (Fw[:, 2] != Fw[:, 0])]
+            NP, NFw = fsimp.simplify(Pw.astype(np.float64), Fw.astype(np.int32), target_reduction=red, agg=agg)
+            Vs, Fs = transfer(Vs, Fs, NP, NFw)
+        for k in V: NV[k].append(Vs[k])
+        nsets.append(dict(s, F=Fs + base)); base += len(Vs['position$0'])
+    return {k: np.concatenate(v) for k, v in NV.items()}, nsets
+
+
+def pixel_chain(name, addon, report, steps=None, write=True):
+    """(perf round) LOD chain for one copy from PIX_STEPS: [(threshold, reduction, 'lod0' | 'last')]; the copy's LOD0 mesh and physics
+    stay; earlier LOD meshes of the copy below the first step's threshold stay; each step is gated by pixel_diff"""
+    steps = steps or PIX_STEPS[name]
+    rel = (PREFIX + name).rstrip('/'); dst = os.path.join(addon, rel.replace('/', os.sep)); vp = os.path.join(dst, name + '.vmdl')
+    vm = open(vp, encoding='utf-8').read()
+    names = re.findall(r'mesh_name = "([^"]+)"', vm); ths = [float(v) for v in re.findall(r'switch_threshold = ([0-9.]+)', vm)]
+    meshes = [(n_, t_) for n_, t_ in zip(names, ths) if t_ < steps[0][0] - 1e-3]
+    ph = re.search(r'PhysicsMeshFile"\s*filename = "[^"]*/([^"/]+)"\s*parent_bone = ""\s*surface_prop = "([^"]*)"', vm)
+    lod0 = os.path.join(dst, name + '_lod0.dmx')
+    D, vd, V0, S0 = read_mesh(lod0)
+    n0 = sum(len(s['F']) for s in S0)
+    prevV, prevS = read_mesh(os.path.join(dst, meshes[-1][0] + '.dmx'))[2:]
+    rec = dict(model='%s/%s.vmdl' % (rel, name), lod0=n0, kept=[list(m) for m in meshes], gate=PIX_GATE, steps=[])
+    new = []
+    for t, red, base in steps:
+        bV, bS = (V0, S0) if base == 'lod0' else (prevV, prevS)
+        NV, nsets = qem_pass(bV, bS, red)
+        tris = sum(len(s['F']) for s in nsets); ntp = sum(len(s['F']) for s in prevS)
+        row = dict(threshold=t, reduction=red, base=base, tris=int(tris))
+        for K in PIX_K:
+            d = t * K
+            row['vs_lod0_K%g' % K] = pixel_diff(V0, S0, NV, nsets, d)
+            row['vs_prev_K%g' % K] = pixel_diff(prevV, prevS, NV, nsets, d)
+        worst = max(v[0] for k, v in row.items() if k.startswith('vs_'))
+        row['worst'] = worst
+        if tris > ntp * MIN_GAIN: row['result'] = 'not written (%d tris against %d before it)' % (tris, ntp)
+        elif worst > PIX_GATE: row['result'] = 'not written (%.2f %% of the pixels change, gate %g %%)' % (worst, PIX_GATE)
+        else:
+            row['result'] = 'written'; new.append((t, NV, nsets)); prevV, prevS = NV, nsets
+        rec['steps'].append(row); print('%-28s t %g: %s' % (name, t, row), flush=True)
+    report[name] = rec
+    if not (write and new) or os.environ.get('MV_BANYAN_PIXEL', '1') == '0': return rec
+    for t, NV, nsets in new:
+        mname = '%s_lod%d' % (name, len(meshes))
+        D2, vd2, _, sets2 = read_mesh(lod0)
+        bym = {s_['el'].name: s_ for s_ in nsets}
+        for s2 in sets2: s2['F'] = bym[s2['el'].name]['F']
+        write_mesh(D2, vd2, NV, sets2, os.path.join(dst, mname + '.dmx'))
+        meshes.append((mname, t))
+    extra = material_groups(vm) if 'MaterialGroupList' in vm else ''
+    open(vp, 'w', newline='\n').write(vmdl_text(name, rel, meshes, (ph.group(1), ph.group(2)) if ph else None, extra))
+    keep = {m + '.dmx' for m, _ in meshes}
+    for f in glob.glob(os.path.join(dst, name + '_lod*.dmx')):
+        if os.path.basename(f) not in keep: os.remove(f); print('  removed stale %s' % os.path.basename(f))
+    rec['written'] = [list(m) for m in meshes]
+    return rec
+
+
 if __name__ == '__main__':
     a = sys.argv[1:]
     if a and a[0] == '--check-compiled': sys.exit(check_compiled(a[1] if len(a) > 1 else GAME_ADDON))
+    if a and a[0] == '--pixel':             # perf round: python lod_banyan.py --pixel [--dry] [--addon ..] [names...] (default: PIX_STEPS)
+        a = a[1:]; dry = '--dry' in a
+        if dry: a.remove('--dry')
+        addon_ = os.environ.get('MV_OUT') or os.path.join(OUT, 'addon')
+        if '--addon' in a: i = a.index('--addon'); addon_ = a[i + 1]; del a[i:i + 2]
+        rep_ = {}
+        for n_ in (a or list(PIX_STEPS)): pixel_chain(n_, addon_, rep_, write=not dry)
+        rp = os.path.join(os.path.dirname(os.path.abspath(addon_)), 'banyan_pixel_lods.json')
+        old = json.load(open(rp)) if os.path.exists(rp) else {}
+        old.update(rep_); json.dump(old, open(rp, 'w'), indent=1); print('->', rp)
+        sys.exit(0)
     def opt(k, d):
         if k in a: i = a.index(k); v = a[i + 1]; del a[i:i + 2]; return v
         return d
@@ -546,13 +719,15 @@ if __name__ == '__main__':
         for m in [m for m in stock_models() if not a or m.split('/')[-1][:-5] in a]: far_lod(m, addon, src, report, t_)
         json.dump(report, open(rep_path.replace('banyan_lods.json', 'banyan_far_lods.json'), 'w'), indent=1)
         sys.exit(0)
+    second = '--stock2' in a               # render budget: STOCK_2 with its own steps; written and reported like --stock
+    if second: a[a.index('--stock2')] = '--stock'
     stock_mode = '--stock' in a
     if stock_mode: a.remove('--stock'); rep_path = rep_path.replace('banyan_lods.json', 'stock_lods.json')
-    todo = [m for m in (STOCK_HEAVY if stock_mode else stock_models()) if not a or m.split('/')[-1][:-5] in a]
+    todo = [m for m in ((STOCK_2 if second else STOCK_HEAVY) if stock_mode else stock_models()) if not a or m.split('/')[-1][:-5] in a]
     report = {}
     for m in todo:
-        WOUND = 'flip' if stock_mode and m.split('/')[-1][:-5] in FLIP_WOUND else 'drop'
-        if stock_mode: build(m, addon, src, report, STOCK_PREFIX, STOCK_THRESH, STOCK_TARGET, skins=True)
+        WOUND = 'flip' if second or stock_mode and m.split('/')[-1][:-5] in FLIP_WOUND else 'drop'
+        if stock_mode: build(m, addon, src, report, STOCK_PREFIX, STOCK_THRESH2 if second else STOCK_THRESH, STOCK_TARGET2 if second else STOCK_TARGET, skins=True)
         else: build(m, addon, src, report)
     register_bounds(props, report)
     # (W2 fix pass) a run on some names updates the report instead of replacing it: stock_swap_table swaps only what the report lists,
@@ -560,6 +735,18 @@ if __name__ == '__main__':
     if stock_mode and os.path.exists(rep_path): old_ = json.load(open(rep_path)); old_.update(report); report = old_
     json.dump(report, open(rep_path, 'w'), indent=1)
     print('-> %s, %s' % (rep_path, props))
+    # (perf review, 22 Dec 2026) build() rewrites each copy's vmdl from its own chain and deletes LOD meshes it did not write, so a plain
+    # BUILD.md 1d run used to put medium_03 back to one LOD and remove the --pixel chain. Re-apply PIX_STEPS here (same deterministic
+    # quadric pass, same GPU gate); MV_BANYAN_PIXEL=0 keeps the old single-LOD copy.
+    if not stock_mode and os.environ.get('MV_BANYAN_PIXEL', '1') != '0':
+        prep = {}
+        for m in todo:
+            n_ = m.split('/')[-1][:-5]
+            if n_ in PIX_STEPS: pixel_chain(n_, addon, prep)
+        if prep:
+            rp = os.path.join(os.path.dirname(os.path.abspath(addon)), 'banyan_pixel_lods.json')
+            old = json.load(open(rp)) if os.path.exists(rp) else {}
+            old.update(prep); json.dump(old, open(rp, 'w'), indent=1); print('->', rp)
     bad = ['%s t %g: %s' % (n, l['threshold'], '; '.join(l['audit']['fail'])) for n, r in report.items() for l in r['lods'] if l.get('audit') and l['audit']['fail']]
     for b in bad: print('FAIL', b)
     if bad: sys.exit(1)

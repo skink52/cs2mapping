@@ -73,10 +73,11 @@ def write_textures(outdir, rel, name, baked, metal=False, size=None):
     return t
 
 
-def write_vmat(outdir, rel_vmat, tex, comment='', alpha=None, backfaces=False, extra=()):
+def write_vmat(outdir, rel_vmat, tex, comment='', alpha=None, backfaces=False, extra=(), translucent=False):
     lines = ['// %s' % comment, '', 'Layer0', '{', '\tshader "csgo_complex.vfx"', '', '\tF_SPECULAR 1']
     if backfaces: lines.append('\tF_RENDER_BACKFACES 1')
-    if alpha:
+    if alpha and translucent: lines += ['\tF_TRANSLUCENT 1', '\tTextureTranslucency "%s"' % alpha]      # glass (p_veh_*.py)
+    elif alpha:
         lines += ['\tF_ALPHA_TEST 1', '\tTextureTranslucency "%s"' % alpha, '\tg_flAlphaTestReference "0.500"']
     lines += ['\tg_flAmbientOcclusionDirectDiffuse "0.000"', '\tg_flAmbientOcclusionDirectSpecular "0.000"',
               '\tTextureAmbientOcclusion "%s"' % tex['ao'],

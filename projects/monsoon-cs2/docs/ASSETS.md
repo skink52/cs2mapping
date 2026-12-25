@@ -1,26 +1,67 @@
-# mg_monsoon: Garry's Mod Workshop models
+# mg_monsoon: models and materials
+
+First our own models and materials of overhaul 7, then the converted Garry's Mod Workshop models, the weapons and the world look of overhaul 2.
+
+## Overhaul 7: new and rebuilt (gen 11, 22-23 Dec 2026)
+
+Built and checked offline; being compiled now, not seen in CS2. All made in code: no downloaded or traced mesh or picture, but for the Valve pictures and meshes named below; some also use CS2 materials by reference. Paths: `models/mv/<name>/<name>.vmdl` unless given.
+"Switch" brings the old state back; **b** = read when the models are built, **m** = when the map is made.
+
+| Models | What | Built by | Switch |
+|---|---|---|---|
+| `karst_shrub_a`, `karst_shrub_b`, `karst_tree` | 60 plants on the karst towers; one shared material | `p_karst.py` (`build_all_props.py`, then `python p_karst.py`), placed by `mv_karst.py` | `MV_KARST_V2=0` m |
+| `creeper_curtain_a`, `creeper_curtain_b` | creepers on the walls | `p_walls.py`, placed by `mv_wallevents.py` | `MV_WALL_R7=0` m |
+| `rubber_tree`, `rubber_tree_b`, `bamboo_clump` | new crowns; the second rubber tree is new | `p_crowns.py` through `p_jungle.py` | `MV_FOLIAGE_R7=0` b, m |
+| `lobby_ct_{bags,bags_n,overhead,door,board,commo,pegs,stack,shelf}`, `lobby_t_{frame,overhead,mouth,board,signals,hammock,pegs,stack,shelf}` | the two briefing rooms; LOD0 only | `p_lobby.py`, art `mv_lobby_art.py`, placed by `mv_lobby.py` | `MV_LOBBY_R7=0` m |
+| 22 `vg_*` | story scenes: 19 merged set models, two packs and an ammo can; own LODs | `p_vignette.py` (not in `build_all_props.py`), placed by `mv_vignette.py` | `MV_VIGNETTE=0`, `MV_VIGNETTE_SKIP=<scene ids, as C4,V1>` m |
+| `m2_gun`, `m3_tripod`, `m63_mount` (new), `dshk_gun`, `dshk_mount`, `quad50_mount`, `quad50_gun`, `m60_gun`, `pk_gun` | rebuilt guns, 4 LODs. Placed: the M2 on the M63 and the quad .50. Not placed: M3, DShK (no room at the temple), M60, PK | `p_guns2.py` through `p_guns.py` | `MV_GUNS2=0` b, m; which are placed: `MV_OURS` m |
+| `howitzer_m102`, `howitzer_m102_gun`, `rocket_tripod`, `rocket_rail`, `rocket_122`, `shell_105`, `shell_105_dyn`, `ammo_rack_105`, `rocket_crate`, `ammo_crate` | rebuilt artillery and stores. The M102 stands on the map only with `MV_OURS=m2,howitzer`, as in the PC's build | `p_arty2.py` through `p_arty.py` and `p_base.py` | `MV_GUNS2=0` b |
+| hooches, `camp_hut`, `school`, `well`, `shrine`; farm props from `rice_basket` to `sampan_open` | rebuilt village | `p_village_tv.py`, `p_village_farm_tv.py` | `MV_TV_VILLAGE=0` b |
+| cans, drums, packs, signs, racks, `conex`, `latrine`, `gp_tent` ... | rebuilt base clutter | `p_base_tv.py` | `MV_TV_BASE=0` b |
+| `truss_span`, `bridge_pier`, `french_bunker`, `checkpoint` | rebuilt bridge | `p_bridge_tv.py` | `MV_TV_BRIDGE=0` b; collision of pier and school `MV_TV_COLLISION=1` b |
+| `khmer_*`, `fallen_blocks`, `lintel_fallen`, `naga_balustrade` | rebuilt too, but **placed nowhere** since overhaul 5 | `p_temple_tv.py` | `MV_TV_TEMPLE=0` b |
+| `camo_net` | hanging net with a real mesh; one of the two nets named so, `MV_TV_NET=1` b brings the other | `p_village.py` | `MV_PERIM_NET=0` m: no spawn nets |
+| `c123_fuselage`, `c123_wing`, `c123_engine` | the wreck at E; run `hull_fit.py fit c123_engine` after every build | `p_veh_c123.py`, `p_veh_engine.py` | `MV_OLD_VEHICLES=1` b |
+| `heli_hip*`, `rotor_*`, `tailrotor_*`, `wreck_hip`, `wreck_huey`, `m113_hulk`, `truck_wreck`, `pbr_wreck` | our own vehicles, rebuilt but **off** | `p_veh_*.py` | named in `MV_OURS` m: `design/monsoon_join/VEHICLES.md` |
+| 23 `foliage_lod/<name>` (stock plants, palms, vines, roots), `*_fol<k>_lod3d` steps in 14 of ours | far LODs. The 23 are **Valve's meshes, decompiled and wrapped**, on the same materials. In the PC's data of `3cbb415` only 12 of ours have them: not `rubber_tree`, `bamboo_clump`; the tool does not know `rubber_tree_b` | `lod_foliage.py`, swapped in by `mv_foliage_lod.py` | `MV_FOLIAGE_LODS=0` b, m (m: the 23 only; ours: `lod_foliage.py --drop`) |
+| `stock_lod/<name>` (12 more stone pieces) | as above for stone; only placed once built and audited | `lod_banyan.py --stock2` | `MV_STOCK_LODS2=0` m |
+| `<name>_qN` meshes in our heavy props | better far LODs | `mv_lodfar.py --write` | `MV_LODFAR=0` b |
+| `fx/mv_crater`, `fx/mv_muzzle`, `fx/mv_flare_t`, `fx/mv_flare_ct` | combat effects | `mv_combatfx.py models` | `CONFIG.CFX` in the script |
+
+| Materials | What | Written by | Switch |
+|---|---|---|---|
+| `mv_vista_{foot,drift,storm,rain,glow,far,ridge}` | mist, storm and painted far range of the 3D skybox | `make_sky.py` / `mv_vista.py` | `MV_VISTA=0`, or `MV_VISTA_<part>=0`; brightness `MV_VISTA_ROCK` 0.7, `MV_VISTA_FAR` 1 |
+| `overlay_ground_nf_plants`, `overlay_ground_nf_soil` (pictures `mv_nf_*`) | weeds, scraps and trodden soil at the foot of things: world meshes, no props | `p_nearfield.py`, `mv_nearfield.py` in `make_map.py` | `MV_NEARFIELD=0` m |
+| `mv_ground_bank` | earth banks of the rocket pits | `mv_vignette.py` in `make_map.py` | `MV_VIGNETTE=0` m |
+| `models/mv/tile/mv_bamboo_aged`, `models/mv/tile/mv_camonet` | culms of the T palisade; the nets | `mv_tiles.py perim` | - |
+| `mv_fall_{tongue,strand,spray_0,spray_1,lit}` and the rest of `mv_fall_*` | the new fall, from Valve's cascade and foam pictures | `mv_waterfall.py materials` | `MV_FALLS_V2=0` b, m |
+
+Triangles, sizes and pictures: `design/models/*/REPORT.md`; rounds 7 A-G: `design/monsoon_r7/`. Build order: [BUILD.md](BUILD.md).
+
+## Garry's Mod Workshop models
 
 Models taken from the GMod Workshop where they beat the procedural props of DESIGN.md 4.1. Catalog: `tools/gmod_assets.json`;
 tool: `tools/gmod_assets.py`; machine-readable result: `out/gmod_models.json` (`{name: {model, bounds, tris, replaces, credit,
 pivot, attach, ...}}`). **Wired into the map on 12 Nov 2026 through `tools/mv_models.py`** (one table: logical name -> converted
-model or procedural fallback, pivots, seats; exported to `layout.json` `models` for the script). In use: `hip_slick`, `hip_upper`,
-`hip_rotor`, `hip_tail`, `m101` + `m101_gun`, `m2_tripod` + `m2_gun`, `dshk_tripod` + `dshk_gun`, `heli_wreck` (as the prop_dynamic
-twin `heli_wreck_dyn.vmdl` that `mv_models.ensure_dyn()` writes), `m113`, `m35`, `ural`, `pbr`, `m151`, `gaz69`, `bm21`, `zpu4`, `t54`,
-`comm_station`, `nva_ammo_case`, `nva_ammo_case_open`, `sandbag_cover`, and the `rs_*` foliage except the rejected two. Not used
+model or procedural fallback, pivots, seats; exported to `layout.json` `models` for the script). In use on 22 Dec 2026 (`design/mapgen_cloud/base`): `hip_upper`,
+`hip_rotor`, `hip_tail`, `dshk_tripod` + `dshk_gun`, `heli_wreck` (as the prop_dynamic
+twin `heli_wreck_dyn.vmdl` that `mv_models.ensure_dyn()` writes), `m113`, `m35`, `ural`, `m151`, `gaz69`, `zpu4`,
+`comm_station`, `nva_ammo_case`, `nva_ammo_case_open`, `sandbag_cover`, and the `rs_*` foliage except the rejected two and `rs_hedge`. **No longer placed with the
+PC's settings:** `m101*` and `m2_*` (ours stand there, `MV_OURS=m2,howitzer`). Known to the map code but on no pad or road of that map: `hip_slick`, `pbr`, `t54`, `bm21`. Not used
 (reasons in `mv_models.UNUSED`): `hind`, `huey`, `lssc_boat`, `pbr_mcv`, `m114_howitzer`, `m40_rr`, `m60_gun`, `mortar_m1`,
 `rocket_grad`, `skyraider`, `tent_gp` (our `gp_tent` kept), `wood_tower` (our `guard_tower` kept), `sandbag_fort` (one convex hull:
 its roofed inside would be an invisible solid), `w_*`. Seat, door-gun, pod and hub numbers of the Mi-8 were measured from the
 converted SMDs and are in `mv_models.HELIS`.
 
-**How far this was checked:** converted and looked at in a software render of the written SMDs and vmats (`out/gmod/view/<name>.png`,
-contact sheets `out/gmod/view/_sheet1..3.png`). Not compiled with resourcecompiler, not seen in Hammer or in game.
+**How far this was checked:** those in use are compiled as part of the map since 12 Nov 2026; no in-game look per model is recorded. The notes on each come from a software render of the written SMDs and vmats (`out/gmod/view/<name>.png`,
+contact sheets `out/gmod/view/_sheet1..3.png`).
 
 **Licence position:** almost everything good on the Workshop for this theme is a port from a commercial game. That is acceptable
 for the private server; it is a blocker for a Steam Workshop release of the map. The "rip" column says which. Only the
 Neiremberg props (tent, tower) and the small helicopter wreck have no stated commercial source, and none of them carries an
 explicit licence. For a Workshop release keep the procedural props, or ask the authors.
 **Risk rating per asset** (do not ship / attribution needed / ok, the GMod player models included) and what `MV_NO_EXT=1` does and
-does not remove: [WORKSHOP_COMPLIANCE.md](WORKSHOP_COMPLIANCE.md#rip-risk-per-asset) (12 Nov 2026; the map now places 35 of these).
+does not remove: [WORKSHOP_COMPLIANCE.md](WORKSHOP_COMPLIANCE.md#rip-risk-per-asset).
 
 ## Pipeline
 
@@ -160,9 +201,9 @@ Exact bounds, LOD triangle counts and credits: `out/gmod_models.json`. Per-model
 - **Overhaul 5 (17-18 Dec 2026): the lion is a scan now.** "Stone lion" by DailyArt (Sketchfab, CC BY-NC 4.0, supplied by skink52;
   credit in [CREDITS.md](CREDITS.md), compliance row in [WORKSHOP_COMPLIANCE.md](WORKSHOP_COMPLIANCE.md)): base removed, stone-toned,
   decimated LODs (`--screen auto`), a mirrored copy for the right-hand lion. Paths `models/mv/guardian_statue` and
-  `models/mv/guardian_statue_l` (8 placed, 4 mirrored pairs at temple D's gates: west outer at x 1570 beside the causeway, west inner at x 1932, north at y 2080, east at x 3630). The bronze
+  `models/mv/guardian_statue_l` (6 placed in the map of 22 Dec, 3 mirrored pairs; overhaul 5 had 8, 4 pairs at temple D's gates: west outer at x 1570 beside the causeway, west inner at x 1932, north at y 2080, east at x 3630). The bronze
   `guardian_statue_plain` skin is built but unused. The SDF sculpt and its old preview pictures are no longer used. The naga
-  balustrade stays the SDF sculpt (D8 was not taken up). Build notes: `out/scratch_ov5/stonelion/README`.
+  balustrade is placed nowhere now (stock rails). Build notes: `out/scratch_ov5/stonelion/README`.
 - **Hay (finding 17):** no Workshop conversion needed: the rice-straw stack (`haystack`) and the rice basket (`rice_basket`) are
   rebuilt procedurally on CS2's own photo-sourced materials (de_ancient thatch and thatch edge, de_anubis hay pile strands, de_dust
   grain basket weave), referenced from the game files. Western hay bales (de_inferno `hay_bale_a`) were not used: rice straw
@@ -235,7 +276,7 @@ Already converted there: `nva_soldier`, `vietcong_soldier`, `soldier2_woodland`,
 | 1628727750 | Men of War: Vietnam Playermodels | Archer | US / NVA / VC | RIP: Men of War: Vietnam |
 | 3688404743 | Military Conflict: Vietnam - Character Models & Headwear (1.4 GB) | GenericName | all | RIP: Military Conflict: Vietnam |
 
-## Open points for whoever wires these in
+## Open points for whoever wires these in (history, Nov 2026: they are wired in and compile)
 
 - Nothing is compiled. First compile will show whether SMD material names ending in `.vmat` and the multi-hull physics behave
   (IRONFRAME uses the same mdl2cs2 output, so the single-hull case is known to compile).
@@ -251,6 +292,9 @@ Already converted there: `nva_soldier`, `vietcong_soldier`, `soldier2_woodland`,
   (mdl2cs2 multi-hull) so players can stand on the tracks / wheels and fire under the barrel.
 
 ## Weapons (playtest 1 batch G, 13 Nov 2026; docs/WEAPONS.md)
+
+**Since overhaul 6 the kits hand out stock classes only** (Galil, FAMAS, AK-47, M4A4, M4A1-S, SSG 08, AWP, M249) and the M1911A1 as the US pistol. The M14 and M21 below are built, but no kit gives them. The rest of this
+section is the record of batch G.
 
 Era weapons are stock CS2 weapon classes with stats (and, for three, models) from the addon's `scripts/weapons.vdata`
 (`tools/mv_weapons.py`). Remodels are built by the repo's `tools/weapons/build_weapon.py` onto the stock weapon skeletons, so the stock
@@ -270,7 +314,7 @@ M16A1/M16A2 Pack" (RIP), 2377172653 "[TFA] Rising Storm 2: Vietnam Rifles 1" (RI
 CC index (`C:\source1\gmod_assets\trenchwarfare\weapons\objaverse_index`): M16 243, SKS 726 (most are not the rifle), M60 52, RPD 40,
 RPG-7 39, M79 51, TT-33 29, SVD 90, Mosin 79 hits by name. Each also needs its stock skeleton exported (WEAPONS.md "Next").
 
-## Overhaul 2: world look (16 Dec 2026, track world-look; simulated / unit tested only, nothing compiled or seen in game)
+## Overhaul 2: world look (history: 16 Dec 2026, simulated / unit tested then, compiled since)
 
 **To test next time (in game, after the compile list below):** sandbag walls show their outside faces from every side; walk through the
 hooch / camp hut doorways near A (78 u door now, the player is 72) and bump along their walls and roofs; the gp_tent and culvert bunker
@@ -329,6 +373,11 @@ What was wrong and what changed:
   W5 fix pass: the sheets are translucent (`F_BLEND_MODE 1` + mask); the foam ring is additive (`F_BLEND_MODE 4`, the plan's "additive
   foam"), its colour `mv_fall_foam_add.png` with the mask multiplied in (additive has no mask). The dev water_foam picture is CS2's own
   stock texture, decompiled and rebuilt as our file, so nothing points at a dev material at run time.
+  **Gen 11 (22 Dec 2026, checked offline only):** the core, veil and lip band are replaced by six separate streams that part round the lip
+  rocks (`mv_fall_tongue`), thin ropes (`mv_fall_strand`), two low spray ribbons (`mv_fall_spray_0/1`) and Valve's lit layer on the three
+  broad streams only; the back sheet stays. Rock now stands under both ends of the lip and behind the walkway. `MV_FALLS_V2=0` (and running
+  `mv_waterfall.py materials` again with it) brings the old fall back, `MV_FALLS_ABUT=0` only the old rock. The old materials are still in
+  the addon because the gen 10 map names them; they can go once a gen 11 map is in use.
 - **Film look**: `python tools/mv_post.py` writes postprocess/mg_monsoon.vpost: bloom (1.25, threshold 2.2, warm), filmic tone mapping
   (soft toe and shoulder) and a 32^3 LUT grade (teal shadows, amber highlights, greens kept, other colours a little flatter, blues 0.82,
   black 0.025 / white 0.975). Mid-grey moves under 3 % (1.97 %, asserted), so far targets stay as visible as before. Preview from the

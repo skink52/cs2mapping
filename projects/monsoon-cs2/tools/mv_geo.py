@@ -6,7 +6,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 import geo
 from noise import fbm
 
-FONTS = [r'C:\Windows\Fonts', '/usr/share/fonts/truetype/dejavu']
+FONTS = [r'C:\Windows\Fonts', '/usr/share/fonts/truetype/dejavu', '/usr/share/fonts/truetype/liberation']    # Liberation Sans Bold: same widths as the PC's Arial Bold
 
 
 def font(names, size):
@@ -19,8 +19,8 @@ def font(names, size):
     return ImageFont.load_default()
 
 
-STENCIL = ['impact.ttf', 'arialbd.ttf', 'DejaVuSansCondensed-Bold.ttf']
-SANS = ['arialbd.ttf', 'DejaVuSansCondensed-Bold.ttf']
+STENCIL = ['impact.ttf', 'arialbd.ttf', 'DejaVuSansCondensed-Bold.ttf', 'LiberationSans-Bold.ttf']
+SANS = ['arialbd.ttf', 'DejaVuSansCondensed-Bold.ttf', 'LiberationSans-Bold.ttf']
 SERIF = ['georgiab.ttf', 'DejaVuSerif-Bold.ttf']
 
 

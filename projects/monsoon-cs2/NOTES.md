@@ -2,7 +2,118 @@
 
 Read this first when resuming. Newest state at the top. Design: [docs/DESIGN.md](docs/DESIGN.md).
 
-## Resume here (21 Dec 2026: overhaul 6 FINISHED, mv-1.4 COMPILED and deployed 21 Dec 14:24; not seen in game)
+## Playtest 11, lane script (25 Dec 2026, script mv-2.2; simulated, not seen in CS2)
+
+The recon run is a killstreak (5 kills as a SNIPER), the enemy can destroy both boxes and the ammunition crate explodes, the period guns' names and the M14 in the FAMAS's slot behind `CONFIG.OWN_GUNS`
+(`src/09_cfg_own_guns.js`; its `RPD` is on, the model is in the addon; `false` gives the PAVN the M60 back). The M14 needs `weapon_sg556` in weapons.vdata with the FAMAS's numbers: deploy script and vdata together, or set `ON: false`.
+[docs/SCRIPT.md](docs/SCRIPT.md) "Boxes that can be destroyed", "The period guns' names". What to look at: [docs/PLAYTEST_12.md](docs/PLAYTEST_12.md).
+
+## Resume here: playtest 10 fix round, integrated 24 Dec 2026 evening (script mv-2.0; not compiled, not seen in CS2)
+
+skink52's notes of the live test of mv-1.9 are worked in: gun ports, barbed wire that slows and cuts instead of invisible walls, worn wall ends and temple roofs, steps instead of ramps, the waterfall's rock and
+rapid, waving flags, chickens, new log and stump, bushes that no longer pop, the smaller HUD, HOLD E abilities, MEDIC, the recon run, helicopter guns that turn on the ground too. What each point was, the checks
+against the build before and the order of deploy and compile: docs/BUILD.md rows 1c2b to 1c5 and the integration report of the round. Dark huts: asked about, no change wanted (`MV_HUT_LAMPS=1` would light them).
+The WarfareMode plugin must learn the class key `medic` and the deed `heal` (docs/CONTRACT.md).
+Review the same night: the dark line along the foot of the PAVN bank was trodden soil laid round the bank's buried edge (`mv_nearfield.soil`, `W.bank_solids`), gone; both base flags stand clear of the camouflage nets
+(`mv_places.base_flags`); a wheeled vehicle's track is one strip instead of dashes (`mv_overlay.tracks`); two flickering stains and two stray cans are out; the recon marks are hidden from spectators (`team_filter` 3, hidden from the first tick).
+
+## Playtest 10, lane classes_script (24 Dec 2026, script mv-2.0; simulated, not seen in CS2)
+
+HOLD E is the one ability key on foot, F does nothing there. New class MEDIC (MAC-10 / MP5-SD, health box); fire missions are INFANTRY's; the SNIPER's recon run puts red marks on the caller's radar with CS2's own
+`radar_element`. [docs/SCRIPT.md](docs/SCRIPT.md) "Abilities", [docs/DESIGN.md](docs/DESIGN.md) 3.1, test list at the top of [docs/TESTING_MONSOON.md](docs/TESTING_MONSOON.md).
+Map side, once, on the map tree: `python tools/apply_abilities.py <map tree>/tools`, copy `tools/p_recon.py`, build `recon_plane` and `med_box`, then `sounds.py`, `mv_weapons.py`, `make_map.py`. Without it the script still
+plays: it makes its own marks, flies no aircraft and shows CS2's medi-shot for the box.
+
+## Resume here (23 Dec 2026: overhaul 7, gen 11 + script mv-1.8 + the WARFARE HUD)
+
+**State.** Source on `main` at `aba8341`, the PC's own map data at `3cbb415`; compiling on the PC. **Generated and simulated; nobody has seen it in CS2.** What changed, the measured figures and
+every switch: [docs/OVERHAUL_7.md](docs/OVERHAUL_7.md). What to look at in the game: [docs/PLAYTEST_9.md](docs/PLAYTEST_9.md).
+The last build recorded as compiled and deployed is mv-1.4 (21 Dec, below).
+
+**Build settings of the PC, for models and map alike:** `MV_OURS=m2,howitzer MV_TV_COLLISION=1 MV_STONE_TINT_SWAP=1 MV_LOBBY_NAV=1`.
+The code's own defaults are `MV_OURS=m2`, the next two off, `MV_LOBBY_NAV` on. All steps in one list: [docs/BUILD.md](docs/BUILD.md), "Gen 11 in one go".
+
+**Next, in this order**
+1. When the compile ends, read both logs ([BUILD.md](docs/BUILD.md), "What to read in the build log") and note minutes, nav areas and charts here.
+   Check that 24 `ms_*` player models were compiled (11 changed, 13 new): up to mv-1.4 the installed ones still had the hit boxes of 16 Dec.
+2. HUD xml, css and script by hand (BUILD step 10), the skybox map (11), the cubemap bake (11b). The banyan and plant checks (10b) belong before the map compile: if they were not run, run them now; exit 1 = fix and compile the map again.
+   `rubber_tree` and `bamboo_clump` have no far LODs of round 8 in the PC's data of `3cbb415`: BUILD 1f for both, compile them, then the map (can wait for the next build).
+   `lod_foliage.py` does not know `rubber_tree_b`, the model of about half the rubber trees: it keeps its own three LODs until the tool gets the name.
+3. On a server: WarfareMode 1.3.0 with its config; without the plugin the map has no points, armory or shop. The map adds no bots.
+4. Playtest 9. First the riskiest list of `design/monsoon_join/REPORT.md` ("What to look at in CS2") and `design/monsoon_script/JOIN_REVIEW.md`.
+5. Set once by eye: `MV_VISTA_ROCK` (0.7), `MV_VISTA_FAR` (1). If LODs switch at another distance than 14.4 u a unit: `lod_foliage.py --rescale --unit <measured>`.
+6. `python export_cloud_data.py`, commit `cloud_data.json`, set a new base (`design/mapgen_cloud/USE.md`).
+
+**Where things are**
+
+| What | Where |
+|---|---|
+| Map joins, run order, faults, decisions | `design/monsoon_join/REPORT.md`, `VEHICLES.md` |
+| Round 7 reports A-F and G2; round 8 (plants) | `design/monsoon_r7/`; `design/monsoon_r8/README.md` |
+| Rebuilt models; big views; combat effects; render budget; HUD | `design/models/`, `design/monsoon_vistas/`, `design/monsoon_combat/`, `design/monsoon_perf/`, `design/monsoon_hud/` |
+| Script join, balance, engine calls | `design/monsoon_script/` |
+| Points, prices, shop, credits (the server's) | `create/serverplugins/WarfareMode/` |
+| Session logs | `comms/monsoon-*.md` |
+
+**Open**
+- For skink52: our own vehicles and Mi-8 (`MV_OURS`, all off), a refit of the wrecks' hulls, the Mi-8 rotor's direction, a cap on stealing once a side has two helicopters.
+- Asked for, not placed: more shrines and wells. The DShK stays the converted one: ours does not fit at the temple.
+- Balance, simulated on mv-1.7: T 48 % at 24 to 40 players (24 mixed: 42 %) and 48-51 % at 64, but 36 % at 64 when no human deploys at a flag (29 % in an older run, on other seeds); 20 players lean to CT. `design/monsoon_script/REPORT.md`.
+- Drawn triangles: -9 % before round 8, then -27 % by its plants (simulated; target 25 %; measured with the old rubber tree and bamboo; the three models above lack the steps; needs LOD switches at 14.4 u a unit, not measured). The saving in scene objects rests on unfaded props merging, unproven in CS2.
+- `lod_banyan.py --stock2` had never been run when the report was written. World checks 7, 11, 12, place 13, 15 and sight rule S4a fail as before; S1c for the T spawn too (7 cells).
+
+---
+
+# History
+
+Everything below is a dated log. "Now", "next", "open" and "not compiled" in it hold for the date in its heading only; paths under `out/` exist on the PC, not in git.
+
+## Earlier: overhaul 7 in progress (21-23 Dec 2026)
+
+How overhaul 7 came about: skink52's five look notes of 21 Dec (V1-V5), a second round the same evening ("7b": the fall must meet the pool, particles at the falls, bevelled
+edges, Valve-grade detail, "not a source1/goldsrc look"), playtest 9's notes ([docs/PLAYTEST_9_ISSUES.md](docs/PLAYTEST_9_ISSUES.md)), safe spawns, then the cloud branches joined on 22-23 Dec.
+The look reference was the world art of Star Wars Battlefront (2015) and II (2017): techniques only, never their maps. Generations 2 to 10 were steps on the PC; gen 11 is the joined one.
+The overhaul 6 map is kept as `out/ov7/mg_monsoon_ov6_addon_backup.vmap` (sha1 a80bf71f).
+
+**mv-1.8 (23 Dec 2026): single grenades for round points, the frag pouch is gone (skink52; simulated only).** docs/WEAPONS.md top, docs/SCRIPT.md; tests `scenario=nades`
+and WarfareMode's joined run. Needs WarfareMode 1.3, which checks, charges and hands out; the script asks, shows, and keeps every grenade through seats and kit changes
+(Molotov and incendiary too). With 1.2 the armory works without grenades; without a plugin nothing changes.
+
+**mv-1.6 (22 Dec 2026): every shop on the server, or none (skink52; simulated only, nothing seen in CS2).** docs/WEAPONS.md top, docs/SCRIPT.md
+"Server plugin bridge" and "Server shop"; tests `scenario=armory`, `scenario=review4` (its hostile review), `scenario=chaos`.
+- Gone from the script: the local round points (ledger, prices, cap, catch-up), bots' purchases, the takeover of points when the plugin is lost,
+  the table of shop looks (`src/09_cfg_shopitems.js`, `tools/shop_items.mjs`), airframe skins, `!looks list`.
+- No plugin with `economy`: starting kits for all, no points, no armory. The PILOT seat of a flag capture is the map's own.
+- It needs WarfareMode 1.2.0 for prices and for the map's own looks; with an older plugin the armory stays closed and no look is on offer.
+- Three faults of the bridge fixed: after a plugin reload between two pings a held skin and a refusal were not told again, and the class limits of a
+  plugin that dropped its economy stayed.
+
+**Server shop, event credits, 12 new looks, pith helmet: merged 22 Dec 2026, script mv-1.5 (simulated, nothing of it seen in CS2).**
+Spec: docs/SCRIPT.md "Server shop" and "Server credits", docs/SKINS.md "Shop uniforms"; plugin `create/serverplugins/WarfareMode`
+(replaces MonsoonMode, never run both). Backups: `out/ov7/wf3_backup/*.pre_shop`.
+- Script: `src/29_shop.js` (the table of 18 skins went in mv-1.6), `srvEvent` in `src/27_server.js`; `!uniform` is gone. No plugin: plays as before.
+- The free PAVN infantryman is `ms_pavn_inf_pith` (pith helmet). `out/cache_models.json` holds 29 models: **a map generation + build must follow**
+  (12 more `mv_cache_N` props). Until then PAVN infantry wears the VC looks and the officer, and the 12 new ids say "not on this map".
+- Sources in `out/addon`: 13 new skins (230 files), irises for 7 older skins (14 `eyeball_l/r.vmat`), and `ms_pavn_officer` converted again:
+  bare chest no longer comes through the tunic and the neck stays in the collar when he looks up (`out/skins/officer_before_after.jpg`).
+- **The 21 Dec hit box fix is in `out/addon` (11 skins, all 19 capsules on CS2 joints) but was never deployed:** the installed content and
+  compiled models are still those of 16 Dec. No uniform goes on sale before that asset build.
+- Next asset build must compile: 24 `ms_*.vmdl` (11 changed, 13 new), 14 changed and 132 new `.vmat`, 59 new textures. After it
+  force what the asset check lists as "older than source" (`resourcecompiler -f`), first of all the 11 changed vmdls. Compiled copies of the 13
+  new skins (22 Dec, from the same sources) are kept in `out/skins/shop_compiled_20261222`; deploy does not use them.
+- By hand after the next deploy: line 70 of the addon's `mg_monsoon STEAM DESCRIPTION.txt` still names `!uniform`.
+
+**Safe spawns and base camping (PLAN_SPAWN, 22 Dec 2026; simulated only).** skink52 asked for safe spawns, a perimeter round each base and less reason for CT to camp the
+firebase. Rules B1-B7 and the spawn shield: [docs/SCRIPT.md](docs/SCRIPT.md) "Safe spawns and base camping" (`src/08_cfg_spawn.js`, `src/62_spawnsafe.js`). Map side: `tools/p_perim.py`,
+`tools/mv_perimeter.py` with its plan in `tools/layout_perim.py`, as built in `out/perimeter.json`. Check: `tools/check_spawn.py` (S1-S4, S6). Mock: `scenario=spawnsafe`, seeds 7, 11, 23.
+Gen 9: the AI gunship's barrage also skips targets on a spawn ring (`aiStrafeTarget`, `nearEnemyReserve`).
+
+**Script, 21 Dec late (simulated, not built into a deploy, not seen in CS2):** the fire mission is a 5-kill streak (`CONFIG.ARTY.STREAK`; the
+battery fires a scripted salvo, the ring goes 2 s after the last impact) and the PILOT class is taken only dead or within 700 u of an
+own pad (`CONFIG.PILOT_SWITCH`, `pilotGate`). DESIGN.md 3.3 / "The PILOT is earned", TESTING_MONSOON.md first section, mock pieces
+"fire mission killstreak" and "pilot switch". The content addon's `mg_monsoon STEAM DESCRIPTION.txt` is stale (still names RTO etc.).
+
+## Earlier: (21 Dec 2026: overhaul 6 FINISHED, mv-1.4 COMPILED and deployed 21 Dec 14:24; not seen in game)
 
 **Compiled 21 Dec 2026 (mv-1.4, commits 639067b9 + f456a88c).** Deployed 12:11 (`out/deploy/mg_monsoon_deploy_20261221_121131.json`: 81 created,
 830 replaced). Assets: 216 compiled, 0 failed; then 26 stale models / materials (asset check "older than source") plus HUD xml / css and
@@ -14,14 +125,13 @@ lost, io 15/15, 0 unresolved refs, 37 sound events known; cubemaps not baked (co
 game). Next: Playtest 8 ([docs/TESTING_MONSOON.md](docs/TESTING_MONSOON.md)). Balance on fresh seeds was T 56 % in both set types (just
 over the 55 % edge; 53-54 % over all 8 seed sets): judge in game; a script-only retune needs no map compile.
 
-
 Overhaul 6 (plan [docs/OVERHAUL_6.md](docs/OVERHAUL_6.md), from Playtest 7; tracker [docs/OVERHAUL_6_TRACKER.md](docs/OVERHAUL_6_TRACKER.md);
 per-item logs `out/ov6/progress_{world,script}.md`, gitignored) ran 19-21 Dec: W1-W7 and S1-S4, a review + fix pass per track, the S5
 balance pass, an integration pass (flag B on the moved bridge, the foot-line rule, stock vdata, CT-hill outcrops), two balance rounds,
 final end checks, then a final fix pass on three critics' findings (21 Dec; tracker "Integration" row, `out/ov6/fixfinal/`).
 In-game test list: [docs/TESTING_MONSOON.md](docs/TESTING_MONSOON.md) "Playtest 8 checklist".
 
-**Live state.** Map `out/addon/maps/mg_monsoon.vmap` (sha1 a80bf71f): generated 21 Dec from `out/mg_monsoon_pre_integ4.vmap` (no Hammer
+**State then.** Map `out/addon/maps/mg_monsoon.vmap` (sha1 a80bf71f): generated 21 Dec from `out/mg_monsoon_pre_integ4.vmap` (no Hammer
 edits), then three small patches by `out/ov6/fixfinal/patch_{pool,relief,boulders}.py` (the code now generates the same); 7,321 entities
 by vmapgen's count, 4,037 meshes, 6,189 prop_static. Script `out/addon/maps/scripts/mg_monsoon.js` = `out/ov6/outcrop_bal/final.js` (md5
 2a0fac66, 7,917 lines, **VERSION mv-1.4**; fixfinal e625b15b + the outcrop balance pass). Plugin `plugin/MonsoonMode` rebuilt 21 Dec (0 warnings), unit tests 83/83. Weapons vdata
@@ -48,7 +158,7 @@ by vmapgen's count, 4,037 meshes, 6,189 prop_static. Script `out/addon/maps/scri
   re-rendered 21 Dec with the title plate off flag B (bottom-left; thumbnail plate at the bottom).
 - **S1 plugin:** points / unlocks per SteamID, class limits, crate rule, skin gate, echo / RunScriptInput bridge; all local without it.
 - **S2 progression:** Galil / FAMAS / SSG 08 start; rifle 10, AWP 14, pilot 12, frags 6; points kill 2, assist 1, capture 4, defend 2,
-  heli 6, resupply 1. **S3 classes:** INFANTRY / SNIPER 5 / SUPPORT 4 (ammo crate) / PILOT 3, stealing. Final fix: the crate's refill and
+  heli 6, resupply 1 (old prices; now the server plugin's). **S3 classes:** INFANTRY / SNIPER 5 / SUPPORT 4 (ammo crate) / PILOT 3, stealing. Final fix: the crate's refill and
   its resupply pay no longer assume rounds (this vdata counts rifle reserve in magazines: AK 4, AWP 2); pay = 10 short or 20 % of the max,
   mock-tested both ways (`MOCK_CLIPS=1`). **S4:** no knife aboard / at guns, skin gate.
 - **AI and the outcrops (final fix):** the four CT-hill outcrops (620-700 u) are in the AI pilots' height grid and `LAYOUT.outcrops`
@@ -76,42 +186,16 @@ on rule 11 (2, above) and 15 (31, above) only: 2 ground 0, 3 overlaps 0, 4b CLEA
 over; mv_asset_check 304 / 0 missing / 18 not compiled + 43 models / 58 materials older than source; pit_jump clean; waterfall clean;
 api --strict 0, tscheck OK (also on the outcrop-balance build 2a0fac66, whose suite `out/ov6/outcrop_bal/suite` is 35 / 35 PASS); mock suite **35 / 35 PASS** (the 34 + classes with the reserve in magazines; o2_s41 now seed 41; 7 test fragilities the outcrops' timing showed fixed in test/mock.mjs); plugin 83/83.
 
-**Needs the compile (ask skink52 for a time):** map (~63 min) + 3D skybox (~7 min) + **the assets compile, which must not be skipped**:
-mv_asset_check lists 18 NOT COMPILED (the waterfall's `mv_fall_*` and `mv_fall_foam`, `mv_ground_dirt_02 / mud_03 / paver_01`,
-`briefing_banner_ct / t`, 3 stock_lod wrappers) and 43 models / 58 materials older than their source (the rebuilt decal-card props, the
-signs, truss_span, checkpoint, pallet, well, the W1-W4 models). Without it the map ships with missing or stale materials. Then
-`lod_banyan.py --check-compiled`, the HUD / script compiles, deploy (`deploy_monsoon.py`, it copies TESTING / README / WORKSHOP text too),
-and the plugin onto the server if wanted (plugin/MonsoonMode/README.md).
-
-**Open (none blocks the compile):** the mixed-set balance shift above (decide: investigate, lower / move the outcrops, or accept and judge in
+**Open then:** the mixed-set balance shift above (decide: investigate, lower / move the outcrops, or accept and judge in
 Playtest 8; the bots sets are fine); the doorframe strip and the pilaster (W1); the cover stubs still read as stacked ashlar boxes (misalignment
 cut to +-1.2 u, footing 26 u deeper; a proper stone redesign is art work); the waterfall's bottom edge in the proxy; the CT airframe losses in
 the mixed sims (above); `Entities.Spawn` of the crate prop and the plugin's mail mode are unverified in CS2; m4's low-population run no
 longer exercised a seat hand-over (its ask window crossed a round end; reported as NOT EXERCISED, the code is unchanged); the GMod models'
 own z-fight; the 3D skybox's freed band; no far banyan LOD; questions below.
 
-**Commit (lead; not done here):** add with explicit paths, never `git add -A` (other sessions' edits sit in the tree: cs_script-notes'
-IRONFRAME lines, cs21.6 / hellmatch-ze / trenchwarfare TESTING and STATUS). Untracked and needed: `plugin/MonsoonMode/` (sources only;
-bin / obj ignored), `src/07_cfg_server.js`, `27_server.js`, `28_crate.js`, `32_steal.js`, `test/mock_plugin.mjs`, `tools/mv_lobby.py`,
-`mv_open_edges.py`, `mv_placecheck.py`, `mv_ruins.py`, `mv_shots.py`, `mv_support.py`, `mv_waterfall.py`, `tools/test_*.py`,
-`docs/OVERHAUL_6_TRACKER.md`. Stage the deleted handoff with `git rm docs/handoffs/monsoon-shared-files-2026-12-19.md` (check_links reads
-`git ls-files` and stops on it otherwise). `test/mock_point_script.mjs` is now the libsync master copy (`libsync.py check` expects it):
-commit it with the rest, the old "never stage" rule predates the 21 Dec push. `tools/banyan_o.npy` stays out (gitignored). docs/index.json
-was regenerated with another session's cs_script-notes edit in the tree: regenerate it after picking the files. Then `ci/check_repo.py`,
-`ci/check_links.py --anchors --baseline ci/known_broken_links.txt`, `create/libsync.py check`, and the private-project diff grep.
-
-**Renders to send skink52 (GPU):** the textured shots `out/shots/shot_{walls,temple,waterfall,lobby_ct,lobby_t}.png` (21 Dec, final map;
-before: `out/ov6/fixfinal/shots_before/`), `out/workshop/mg_monsoon_preview.jpg` + `mg_monsoon_thumb.jpg`, `out/radar_preview.png`,
-`out/ov6/w7/radar/radar_vs_top.png`, `out/ov6/w5fix/renders/w5_waterfall_{front,lip,aerial,behind}_w5fix.png`,
-`out/ov6/w3fix/renders/{eye_3way_sheet,massing_3way_sheet}.png`, `out/ov6/w4/renders/{sheet_lions,sheet_undersides}.png`,
-`out/ov6/w6/renders/w6_{paddy_side,path}_compare.png`, `out/ov6/w2fix/renders/ba/*.png`, `out/ov6/w1/renders/W1_corner_stones_before_after.png`.
-
-**Questions for skink52 with the renders:** where the stumps and the z-fighting he saw were (position or screenshot); whether "spire
+**Questions asked then, no answer recorded here:** where the stumps and the z-fighting he saw were (position or screenshot); whether "spire
 fences" meant the prasat friezes; whether the in-play class tag with the points may stay; the bunker_small hull allowance; whether the
 karst 1 / 2 tops should be playable (they are outside the foot line now).
-
-**Next step: skink52 sets a compile time.** Map ~63 min + skybox ~7 min + the assets compile above (models, LOD wrappers, new materials).
-Ask first; check no cs2.exe -tools game is open on mg_monsoon and respect slime_server.lock. Then Playtest 8 (TESTING_MONSOON.md).
 
 ## Earlier: (18 Dec 2026 pm: overhaul 6 PLANNED in docs/OVERHAUL_6.md. Before that, 11:00: mv-1.2.1 COMPILED and deployed; not seen in game)
 

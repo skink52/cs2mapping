@@ -33,7 +33,17 @@ function footOut(x, y) {
   return inside ? -best : best;
 }
 // on foot outside the play area: past the FOOT line by more than RING.FOOT_M, or past the ring's centre line by more than RING.OUT_M
-const playOut = (x, y) => footOut(x, y) > CONFIG.RING.FOOT_M || ringOut(x, y) > CONFIG.RING.OUT_M;
+const playOutAt = (x, y) => footOut(x, y) > CONFIG.RING.FOOT_M || ringOut(x, y) > CONFIG.RING.OUT_M;
+// (perf pass) both lines are walked once per 64 u cell: a cell whose centre is inside by more than its half diagonal is inside all over (the
+// distances change by at most 1 u a unit), only cells at the edge ask for the exact point every time. 1 = inside, 2 = ask
+const CELLS = 256, cellOf = (x, y) => { const i = Math.floor(x / 64) + 128, j = Math.floor(y / 64) + 128; return i >= 0 && j >= 0 && i < CELLS && j < CELLS ? j * CELLS + i : -1; };
+const inCell = new Uint8Array(CELLS * CELLS);
+function playOut(x, y) {
+  const c = cellOf(x, y);
+  if (c < 0) return playOutAt(x, y);
+  if (!inCell[c]) { const cx = (c % CELLS - 128) * 64 + 32, cy = (Math.floor(c / CELLS) - 128) * 64 + 32, R = CONFIG.RING; inCell[c] = footOut(cx, cy) < R.FOOT_M - 46 && ringOut(cx, cy) < R.OUT_M - 46 ? 1 : 2; }
+  return inCell[c] === 1 ? false : playOutAt(x, y);
+}
 
 let TNOW = 0;                                    // game time, read once per think
 const now = () => Instance.GetGameTime();
@@ -165,22 +175,24 @@ function nameOf(slot) { const c = Instance.GetPlayerController(slot); try { retu
 function slotOfPawn(pawn) { try { const c = pawn.GetPlayerController(); return c ? c.GetPlayerSlot() : -1; } catch (e) { return -1; } }
 const KEYLIST = [CSInputs.FORWARD, CSInputs.BACK, CSInputs.LEFT, CSInputs.RIGHT, CSInputs.WALK, CSInputs.DUCK, CSInputs.JUMP, CSInputs.USE,
                  CSInputs.ATTACK, CSInputs.ATTACK2, CSInputs.RELOAD, CSInputs.LOOK_AT_WEAPON];      // F: the armory at a rack (batch G)
-function keys(pawn) {               // one key per call: masked calls are unconfirmed (cs_script-notes)
+function keys(pawn, list) {         // one key per call: masked calls are unconfirmed (cs_script-notes); list: a subset (PT9 / perf B3)
   let k = 0;
-  for (const b of KEYLIST) { try { if (pawn.IsInputPressed(b)) k |= b; } catch (e) {} }
+  for (const b of list || KEYLIST) { try { if (pawn.IsInputPressed(b)) k |= b; } catch (e) {} }
   return k;
 }
 function eyeOf(pawn) { try { const e = pawn.GetEyeAngles(); if (e && Number.isFinite(e.pitch) && Number.isFinite(e.yaw)) return e; } catch (err) {} return { pitch: 0, yaw: 0, roll: 0 }; }
 // what is dealing script damage right now ("" = CS2's own weapons): OnPlayerKill books the kill under it (stats.killsBy)
 let dmgSrc = "";
+/** @type {{ how?: string, cls?: string } | null} */
+let dmgAs = null;      // with what and as what he did it, where that was decided earlier: a shell (40_arty.js), the hit that brought a helicopter down (30_heli.js). null = as he is now (27_server.js srvKill)
 // > 0 while the script itself deals damage (hurt / scriptKill): the damage guard lets a seated attacker's damage through only then, so a
 // weapon a seated player holds for show (a gunner's dummy gun, the knife on an emplaced gun) can never hurt anyone (overhaul 1)
 let scriptHurting = 0;
 // a real kill from the script (killfeed, score): let through the damage guard by p.scripted
-function scriptKill(victim, attackerPawn, src) {
+function scriptKill(victim, attackerPawn, src, as) {
   const vp = players.get(slotOfPawn(victim));
   markHeliHit(victim, src);
-  const was = dmgSrc; dmgSrc = src || was || "crash";
+  const was = dmgSrc; dmgSrc = src || was || "crash"; dmgAs = as || null;
   if (vp) vp.scripted = true;
   scriptHurting++;
   try {
@@ -189,22 +201,25 @@ function scriptKill(victim, attackerPawn, src) {
   } catch (e) {}
   scriptHurting--;
   if (vp) vp.scripted = false;
-  dmgSrc = was;
+  dmgSrc = was; dmgAs = null;
 }
 // (overhaul 4 fix pass) the last helicopter-weapon hit on a player, kept on his record: heliStreak reads it when OnPlayerKill does not run
 // inside TakeDamage (dmgSrc is only set for the length of the call, and the order of CS2's player_death dispatch is not confirmed)
 function markHeliHit(victim, src) {
-  if (src !== "heligun" && src !== "helirocket" && src !== "helimissile" && src !== "helibarrage") return;
+  // (22 Dec review) "arty" too: the fire mission killstreak (40_arty msnStreak) must not count a shell's kill as a rifle kill when the
+  // kill event comes after TakeDamage returns (else a salvo's kills would earn the next salvo). heliStreak ignores "arty".
+  if (src !== "heligun" && src !== "helirocket" && src !== "helimissile" && src !== "helibarrage" && src !== "arty") return;
   const vp = players.get(slotOfPawn(victim)); if (vp) vp.lastHit = { src, at: TNOW };
 }
-function hurt(victim, damage, attackerPawn, types, src) {
+function hurt(victim, damage, attackerPawn, types, src, as, flags) {
   if (!(damage >= 1)) return;
   markHeliHit(victim, src);
-  const was = dmgSrc; if (src) dmgSrc = src;
+  const was = dmgSrc; if (src) dmgSrc = src; dmgAs = as || null;
   scriptHurting++;
-  try { victim.TakeDamage({ damage, damageTypes: types || CSDamageTypes.BULLET, attacker: attackerPawn || undefined, inflictor: attackerPawn || undefined }); } catch (e) {}
+  const d = { damage, damageTypes: types || CSDamageTypes.BULLET, attacker: attackerPawn || undefined, inflictor: attackerPawn || undefined };
+  try { victim.TakeDamage(flags ? Object.assign(d, { damageFlags: flags }) : d); } catch (e) {}
   scriptHurting--;
-  dmgSrc = was;
+  dmgSrc = was; dmgAs = null;
 }
 
 // ------------------------------------------------------------------ HUD (per-player cache, only changes are sent)
@@ -213,36 +228,94 @@ function hurt(victim, damage, attackerPawn, types, src) {
 // ready (OnPlayerActivate, or HUDRUN.READY s after the script first saw it: a listen-server host can miss the event); a call that throws
 // holds that one player back for a short, doubling wait, after which his screen is reset and everything is sent again; only when several
 // players fail together (the layout itself is broken) does everyone wait. Nothing is ever switched off for good.
-let hudEnt;
+let hudEnt;                                       // the first copy (mv_hud), kept for the older callers
 let hudFails = 0, hudBackoff = 0, hudRetryAt = 0;
 const hudRecent = [];                            // [slot, time] of recent failures
-function hud() {
+// (PT9 / perf B2) the layout copies: k -> { name, ent, bytes (packed-size estimate), ids / names (its tables: never freed), said }.
+// hudCount = copies this map has (counted once the first copy is found; 0 = not yet). A player always uses copy slot % hudCount.
+const hudCopies = [];
+let hudCount = 0, hudSwept = false;
+function hudCopyName(k) { return k ? CONFIG.HUD + "_" + (k + 1) : CONFIG.HUD; }
+function hudCopy(k) {
+  let c = hudCopies[k];
+  if (!c) { c = { name: hudCopyName(k), ent: undefined, bytes: 0, ids: new Set(), names: new Set(), said: false }; hudCopies[k] = c; }
+  return c;
+}
+// a round restart re-creates the layouts (their state goes with them): everything is looked up and counted again
+function hudForget() {
+  // (J4 review) a cursor still on is let go on its copy first, while that entity lives: whether a round restart re-creates the layouts
+  // (and drops their captures) is not confirmed in CS2, and a capture left on takes the player's movement until every layout lets go
+  for (const p of players.values()) {
+    if (!p.capOn || !hudCount) continue;
+    const c = hudCopies[p.slot % hudCount];
+    if (c && live(c.ent)) { try { c.ent.SetInputCaptureEnabled(p.slot, false); stats.capReleases = (stats.capReleases || 0) + 1; } catch (e) {} }
+  }
+  hudEnt = undefined; hudCount = 0; hudCopies.length = 0;
+  for (const p of players.values()) { p.hudOn = 0; p.hudTxt = 0; p.capOn = false; }
+}
+function hudCopyEnt(k) {
+  const c = hudCopy(k);
+  if (live(c.ent)) return c.ent;
+  if (c.ent) { c.ent = undefined; c.bytes = 0; c.ids.clear(); c.names.clear(); c.said = false; }
+  entCache.delete(c.name);                       // never trust a cached layout entity that is no longer valid (a round restart re-creates it)
+  c.ent = /** @type {any} */ (ent(c.name));
+  if (!c.ent) entCache.delete(c.name);
+  return c.ent;
+}
+// the copy count: mv_hud, then mv_hud_2, _3 .. up to CONFIG.HUD_COPIES while each exists. The first time in this script's life every slot's
+// input capture is let go on every copy (a script reload must not leave anyone in cursor mode: PT9 1c)
+function hudCountCopies() {
+  let n = 1;
+  for (let k = 1; k < Math.max(1, CONFIG.HUD_COPIES || 1); k++) { if (!ent(hudCopyName(k))) { entCache.delete(hudCopyName(k)); break; } n = k + 1; }
+  hudCount = n;
+  if (!hudSwept) {
+    hudSwept = true;
+    for (let k = 0; k < n; k++) { const e = hudCopyEnt(k); if (!e) continue; for (let s = 0; s < 64; s++) { try { e.SetInputCaptureEnabled(s, false); } catch (err) {} } }
+  }
+  log("HUD: " + n + " layout cop" + (n === 1 ? "y" : "ies") + " (" + hudCopyName(0) + (n > 1 ? " .. " + hudCopyName(n - 1) : "") + ")");
+}
+function hud(p) {
   if (TNOW < hudRetryAt) return undefined;
-  if (live(hudEnt)) return hudEnt;
-  entCache.delete(CONFIG.HUD);                   // never trust a cached layout entity that is no longer valid (a round restart re-creates it)
-  hudEnt = /** @type {any} */ (ent(CONFIG.HUD));
-  if (!hudEnt) entCache.delete(CONFIG.HUD);
-  return hudEnt;
+  if (!hudCount) {
+    const e0 = hudCopyEnt(0); if (!e0) return undefined;
+    hudEnt = e0; hudCountCopies();
+  }
+  const k = p ? p.slot % hudCount : 0, e = hudCopyEnt(k);
+  if (k === 0) hudEnt = e;
+  return e;
 }
 function hudReady(p) { return !p.bot && !p.hudOff && TNOW >= p.hudBlockUntil && (p.hudReady || (p.seenAt > 0 && TNOW - p.seenAt >= CONFIG.HUDRUN.READY)); }
+// p's share of his copy's estimate goes when the layout forgets him (ResetForPlayer)
+function hudUncount(p) {
+  if (hudCount && (p.hudOn || p.hudTxt)) { const c = hudCopies[p.slot % hudCount]; if (c) c.bytes = Math.max(0, c.bytes - 4 * (p.hudOn || 0) - (p.hudTxt || 0)); }
+  p.hudOn = 0; p.hudTxt = 0;
+}
 // the layout for calls to p now, or undefined; a player held back after a failure gets his screen reset (and his cache emptied) first
 function hudFor(p) {
   if (!hudReady(p)) return undefined;
-  const h = hud(); if (!h) return undefined;
-  if (p.hudDirty) { p.hudDirty = false; p.hud.clear(); try { h.ResetForPlayer(p.slot); } catch (e) {} }
+  const h = hud(p); if (!h) return undefined;
+  if (p.hudDirty) { p.hudDirty = false; hudFree(p, h); }
   return h;
+}
+// ResetForPlayer on his copy, his cache and his share of the estimate gone; a cursor he had is let go first (PT9 1c: whether a reset
+// also ends the capture is not known, so it is never left to it)
+function hudFree(p, h) {
+  if (p.capOn) { try { h.SetInputCaptureEnabled(p.slot, false); } catch (e) {} p.capOn = false; stats.capReleases = (stats.capReleases || 0) + 1; }
+  p.hud.clear(); hudBump(p); try { h.ResetForPlayer(p.slot); } catch (e) {}
+  hudUncount(p);
 }
 function hudFailed(p, e) {
   const R = CONFIG.HUDRUN;
   hudFails++; p.hudErr++;
-  p.hudBlockUntil = TNOW + Math.min(R.BACKOFF_MAX, R.BACKOFF * Math.pow(2, Math.min(6, p.hudErr - 1))); p.hudDirty = true; p.hud.clear();
-  if (!live(hudEnt)) { hudEnt = undefined; entCache.delete(CONFIG.HUD); }
+  p.hudBlockUntil = TNOW + Math.min(R.BACKOFF_MAX, R.BACKOFF * Math.pow(2, Math.min(6, p.hudErr - 1))); p.hudDirty = true; p.hud.clear(); hudBump(p); p.hudMiss = true;
+  if (hudCount && !live(hudCopy(p.slot % hudCount).ent)) { hudCopy(p.slot % hudCount).ent = undefined; entCache.delete(hudCopyName(p.slot % hudCount)); }
   hudRecent.push([p.slot, TNOW]);
   while (hudRecent.length && TNOW - hudRecent[0][1] > 2) hudRecent.shift();
   if (new Set(hudRecent.map((x) => x[0])).size >= 3) {            // several players at once: the layout, not a client
     hudBackoff = Math.min(R.BACKOFF_MAX, hudBackoff ? hudBackoff * 2 : R.BACKOFF); hudRetryAt = TNOW + hudBackoff; hudRecent.length = 0;
-    hudEnt = undefined; entCache.delete(CONFIG.HUD);
-    for (const q of players.values()) { q.hudDirty = true; q.hud.clear(); }
+    for (let k = 0; k < hudCount; k++) { hudCopy(k).ent = undefined; entCache.delete(hudCopyName(k)); }
+    hudEnt = undefined;
+    for (const q of players.values()) { q.hudDirty = true; q.hud.clear(); hudBump(q); }
   }
   if (hudFails <= 5 || hudFails % 100 === 0) log("HUD call refused for slot " + p.slot + " (" + hudFails + " so far): " + e + " - that screen is sent again in " + (p.hudBlockUntil - TNOW).toFixed(0) + " s");
 }
@@ -250,36 +323,83 @@ function hudOk(p) { p.hudErr = 0; hudBackoff = 0; }
 // ids added after the HUD was generated ("HUD additions" in docs/SCRIPT.md) are only used when out/hud.json lists them
 const HUD_IDS = Array.isArray(HUDDATA.ids) ? new Set(HUDDATA.ids) : null;
 function hudHas(id) { return !!HUD_IDS && HUD_IDS.has(id); }
+// (PT9 / perf B2) hidden panels carry no text: HUDDATA.groups (out/hud.json, tools/mv_hud.py) = top-level panel -> the text ids inside
+// it. While that panel's "show" is off its texts are sent as "" and only remembered (w); showing it sends them. 23.7 of the 34 KB the
+// mock estimated at 33 humans were texts of hidden panels. An older hud.json without groups: every text is sent as before.
+const HUD_GROUP = Object.create(null);
+if (HUDDATA.groups && typeof HUDDATA.groups === "object") for (const g in HUDDATA.groups) for (const id of HUDDATA.groups[g] || []) HUD_GROUP[id] = g;
 let hudCalls = 0;
-// the cache is one record per panel id ({ t: text, c: { class: on }, s: { group: class } }): a lookup builds no key string, which was
-// the largest single cost of the script at 64 players (a no-op hClass ran about a thousand times a tick)
-function hudRec(p, id) { let r = p.hud.get(id); if (!r) { r = { t: undefined, c: Object.create(null), s: Object.create(null) }; p.hud.set(id, r); } return r; }
+// (perf pass) p.hudGen changes with everything that really changes on his screen (a call sent, a reset, a refusal). A block of steady calls
+// (commonHud, the on-foot and the dead screen) remembers the number it last ran at: while it is the same and the block asks for the same
+// things, every one of its calls would be a no-op, and the block is skipped. p.hudMiss = a call since then found no layout: not remembered.
+function hudBump(p) { p.hudGen = (p.hudGen || 0) + 1; }
+function hudKept(p) { return p.hudMiss ? -1 : p.hudGen; }
+// the cache is one record per panel id ({ t: text sent, w: text wanted, c: { class: on }, s: { group: class } }): a lookup builds no key
+// string, which was the largest single cost of the script at 64 players (a no-op hClass ran about a thousand times a tick)
+function hudRec(p, id) { let r = p.hud.get(id); if (!r) { r = { t: undefined, w: undefined, c: Object.create(null), s: Object.create(null) }; p.hud.set(id, r); } return r; }
+function hudShown(p, id) { const r = p.hud.get(id); return !!(r && r.c.show); }
+// the copy's tables and size estimate (strings + 2 per new id / class name, 4 per class on, a text + 4); a copy past the budget says so once
+function hudNote(p, id, cls, bytes) {
+  const c = hudCount ? hudCopies[p.slot % hudCount] : undefined; if (!c) return;
+  if (!c.ids.has(id)) { c.ids.add(id); c.bytes += id.length + 2; }
+  if (cls && !c.names.has(cls)) { c.names.add(cls); c.bytes += cls.length + 2; }
+  c.bytes += bytes;
+  if (c.bytes > (stats.hudPackMax || 0)) stats.hudPackMax = c.bytes;
+  if (!c.said && c.bytes > (CONFIG.HUD_PACK_BUDGET || 1e9)) {
+    c.said = true; stats.hudPackOver = (stats.hudPackOver || 0) + 1;
+    log("HUD pack estimate: " + c.name + " ~" + Math.round(c.bytes) + " bytes, over " + CONFIG.HUD_PACK_BUDGET + " (" + hudCount + " cop" + (hudCount === 1 ? "y" : "ies") + " in this map; add mv_hud_2..)");
+  }
+}
+function hSend(p, h, id, r, text) {
+  try { h.SetDialogVariableStringForPlayer(p.slot, id, "v", text); hudCalls++; } catch (e) { hudFailed(p, e); return false; }
+  if (p.hudErr) hudOk(p);
+  const d = (text ? text.length + 4 : 0) - (r.t ? r.t.length + 4 : 0);
+  p.hudTxt = (p.hudTxt || 0) + d; hudNote(p, id, "", d);
+  r.t = text; hudBump(p);
+  return true;
+}
 function hText(p, id, text) {
   if (p.bot) return;
   text = String(text === undefined || text === null ? "" : text);
-  if (hudRec(p, id).t === text) return;
-  const h = hudFor(p); if (!h) return;
+  if (p.hudDirty && hudReady(p)) hudFor(p);      // (a reset first, so the remembered text below survives it)
+  const r0 = hudRec(p, id);
+  r0.w = text;
+  const g = HUD_GROUP[id];
+  const show = g && !hudShown(p, g) ? "" : text;
+  if (r0.t === show || (g && show === "" && r0.t === undefined)) return;
+  const h = hudFor(p); if (!h) { p.hudMiss = true; return; }
   const r = hudRec(p, id);                       // (hudFor may have reset this screen and its cache)
-  try { h.SetDialogVariableStringForPlayer(p.slot, id, "v", text); hudCalls++; } catch (e) { hudFailed(p, e); return; }
-  if (p.hudErr) hudOk(p);
-  r.t = text;
+  r.w = text;
+  hSend(p, h, id, r, show);
+}
+// a group's "show" changed: its texts follow (sent when it shows, cleared when it hides)
+function hudKids(p, h, g, on) {
+  const kids = HUDDATA.groups && HUDDATA.groups[g]; if (!kids) return;
+  for (const k of kids) {
+    const kr = p.hud.get(k); if (!kr) continue;
+    const want = on ? (kr.w === undefined ? kr.t : kr.w) : "";
+    if (want === undefined || kr.t === want || (!on && kr.t === undefined)) continue;
+    if (!hSend(p, h, k, kr, want)) return;
+  }
 }
 function hClass(p, id, cls, on) {
   if (p.bot) return;
   on = !!on;
   let old = hudRec(p, id).c[cls];
   if (old === on || (old === undefined && !on)) return;
-  const h = hudFor(p); if (!h) return;
+  const h = hudFor(p); if (!h) { p.hudMiss = true; return; }
   const r = hudRec(p, id); old = r.c[cls];
   if (old === on || (old === undefined && !on)) return;
   try { h.SetHasClassForPlayer(p.slot, id, cls, on); hudCalls++; } catch (e) { hudFailed(p, e); return; }
   if (p.hudErr) hudOk(p);
-  r.c[cls] = on;
+  r.c[cls] = on; hudBump(p);
+  const was = !!old; if (on !== was) { p.hudOn = (p.hudOn || 0) + (on ? 1 : -1); hudNote(p, id, on ? cls : "", on ? 4 : -4); }
+  if (cls === "show" && HUDDATA.groups && HUDDATA.groups[id]) hudKids(p, h, id, on);
 }
 function hSwap(p, id, group, cls) {   // one class per group (marker positions, needles)
   if (p.bot) return;
   if (hudRec(p, id).s[group] === cls) return;
-  const h = hudFor(p); if (!h) return;
+  const h = hudFor(p); if (!h) { p.hudMiss = true; return; }
   const r = hudRec(p, id), old = r.s[group];
   if (old === cls) return;
   try {
@@ -287,14 +407,54 @@ function hSwap(p, id, group, cls) {   // one class per group (marker positions, 
     if (cls) { h.SetHasClassForPlayer(p.slot, id, cls, true); hudCalls++; }
   } catch (e) { hudFailed(p, e); return; }
   if (p.hudErr) hudOk(p);
-  r.s[group] = cls;
+  r.s[group] = cls; hudBump(p);
+  const d = (cls ? 1 : 0) - (old ? 1 : 0); p.hudOn = (p.hudOn || 0) + d; hudNote(p, id, cls || "", 4 * d);
+}
+// (PT9 1c) the cursor for the clickable class menu, on p's own layout copy. Off is sent even while his HUD is held back (whatever the
+// readiness), and a copy that is gone took the capture with it.
+function hudCapture(p, on) {
+  if (p.bot) return;
+  on = !!on;
+  if (!!p.capOn === on) return;
+  const h = on ? hudFor(p) : (hudCount ? hudCopyEnt(p.slot % hudCount) : undefined);
+  if (!h) { if (!on) p.capOn = false; return; }
+  try { h.SetInputCaptureEnabled(p.slot, on); } catch (e) { if (!on) p.capOn = false; logErr("input capture", e); return; }
+  p.capOn = on;
+  if (on) { p.capAt = TNOW; stats.captures = (stats.captures || 0) + 1; } else stats.capReleases = (stats.capReleases || 0) + 1;
+}
+// (J4 review) the backstop for a capture the script does not know about (capOn false: a round restart that kept the layouts, a state
+// lost some other way): asks his copy now and then (the caller spreads it over the slots) and lets it go. Deployed or dead players only.
+function hudCaptureAudit(p) {
+  if (p.bot || p.capOn || !hudCount) return;
+  const c = hudCopies[p.slot % hudCount]; if (!c || !live(c.ent)) return;
+  let on = false; try { on = !!c.ent.IsInputCaptureEnabled(p.slot); } catch (e) { return; }
+  if (!on) return;
+  try { c.ent.SetInputCaptureEnabled(p.slot, false); } catch (e) {}
+  stats.capStale = (stats.capStale || 0) + 1;
+  if (stats.capStale <= 5) log("input capture: slot " + p.slot + " was still in cursor mode on " + c.name + " (not the script's own): let go");
+}
+// (PT9 / perf B2) a player who leaves: his copy forgets his classes and texts (they stayed in the packed state until the slot was reused)
+function hudLeave(p) {
+  if (p.bot) return;
+  const h = hudCount ? hudCopyEnt(p.slot % hudCount) : undefined;
+  if (h) hudFree(p, h); else { p.hud.clear(); hudBump(p); hudUncount(p); p.capOn = false; }
+}
+// the fullest copy's estimate, for the perf line: "HUD pack 5.2 KB max (mv_hud_3), 8 copies"
+function hudPackLine() {
+  let best = null;
+  for (let k = 0; k < hudCount; k++) { const c = hudCopies[k]; if (c && (!best || c.bytes > best.bytes)) best = c; }
+  return best ? "HUD pack " + (best.bytes / 1024).toFixed(1) + " KB max (" + best.name + "), " + hudCount + " cop" + (hudCount === 1 ? "y" : "ies") : "HUD pack -";
 }
 // the texts are gone after a reset, so the timers that keep a toast / banner / card up go too (a round restart left them running:
 // the new round opened with an empty banner and toast box on screen, review 2)
 // (a screen that cannot take calls yet is reset as soon as it can: hudFor does it first)
 function hudReset(p) {
-  if (!p.bot) { const h = hudFor(p); if (h) { try { h.ResetForPlayer(p.slot); } catch (e) {} } else p.hudDirty = true; }
-  p.hud.clear(); p.toastUntil = 0; p.bannerUntil = 0; p.infoUntil = 0;
+  if (!p.bot) {
+    const h = hudFor(p);
+    if (h) hudFree(p, h);
+    else { p.hudDirty = true; if (p.capOn) hudCapture(p, false); }
+  }
+  p.hud.clear(); hudBump(p); p.toastUntil = 0; p.bannerUntil = 0; p.infoUntil = 0;
   // overhaul 1 panels: ResetForPlayer took their classes, so their timers go too (announcement, help popup, win screen, sight)
   p.annUntil = 0; p.helpUntil = 0; p.endOn = false; p.endShown = false; p.sightShown = false; p.sightOn = false;
 }
@@ -303,8 +463,21 @@ function hudReset(p) {
 function toast(p, text, secs) {
   if (!p || p.bot) return;
   hText(p, "mv_toast_text", text);
-  if (hudRec(p, "mv_toast_text").t !== String(text === undefined || text === null ? "" : text)) return;
+  // (PT9: the toast's text waits, remembered, while its panel is hidden: HUD_GROUP) counted only for a screen that is up and kept it
+  if (!hudReady(p) || p.hudDirty || !hud(p) || hudRec(p, "mv_toast_text").w !== String(text === undefined || text === null ? "" : text)) return;
+  msgFit(p, "mv_toast", text);
   p.toastUntil = TNOW + (secs || CONFIG.HUDCFG.TOAST_SECS || 2.5);
+}
+// (playtest 10: "less wide") a message's plate is as wide as its text needs: w0 / w1 / w2. out/hud.json (tools/mv_hud.py) has the room of each plate ("msg") and
+// the widths of the font's letters ("adv", space to ~, 1/1000 em); an older hud.json has neither: the one plate there is
+function msgFit(p, id, text) {
+  const M = HUDDATA.msg, A = HUDDATA.adv;
+  if (!M || !M[id] || !A) return;
+  const t = String(text === undefined || text === null ? "" : text); if (!t) return;
+  let w = 0; for (let i = 0; i < t.length; i++) w += A[t.charCodeAt(i) - 32] || 1000;
+  w = w * M.font / 1000 + M.ls * t.length;
+  let k = 0; while (k < M[id].length - 1 && w > M[id][k]) k++;
+  hSwap(p, id, "w", "w" + k);
 }
 // the event feed (flag taken, helicopter down, gun silenced): the newest line on top, each for FEED.TIME seconds.
 // team = who reads it (0 = everyone); tone "good" / "bad" / "" as that reader sees it. Without the feed panels (HUD additions,
@@ -329,14 +502,21 @@ function drawFeed(p) {
 }
 function toastSlot(slot, text, secs) { const p = players.get(slot); if (p) toast(p, text, secs); }
 function toastTeam(team, text, secs) { for (const p of players.values()) if (p.team === team && !p.bot) toast(p, text, secs); }
+// the info card: up to INFO_ROWS lines, the tall one from the sixth on (the armory, with room for new items)
+const INFO_ROWS = hudHas("mv_info_l8") ? 8 : 5;
 function info(p, title, lines, foot, secs) {
   if (p.bot) return;
   hText(p, "mv_info_title", title);
-  for (let k = 0; k < 5; k++) hText(p, "mv_info_l" + (k + 1), lines[k] || "");
+  for (let k = 0; k < INFO_ROWS; k++) hText(p, "mv_info_l" + (k + 1), lines[k] || "");
+  hClass(p, "mv_info", "tall", lines.length > 5);
+  let hl = 0; for (let k = 0; k < lines.length && !hl; k++) if (lines[k] && lines[k][0] === ">") hl = k + 1;      // (the armory's selected line is lit)
+  hSwap(p, "mv_info", "hl", hl && INFO_ROWS > 5 ? "hl" + hl : "");
   hText(p, "mv_info_foot", foot || "");
-  p.infoUntil = TNOW + (secs || 10);
+  if (hudKeeps(p)) p.infoUntil = TNOW + (secs || 10);
 }
-function banner(p, title, sub, secs) { if (p.bot) return; hText(p, "mv_banner_title", title); hText(p, "mv_banner_sub", sub); p.bannerUntil = TNOW + (secs || 5); }
+function banner(p, title, sub, secs) { if (p.bot) return; hText(p, "mv_banner_title", title); hText(p, "mv_banner_sub", sub); if (hudKeeps(p)) p.bannerUntil = TNOW + (secs || 5); }
+// (fuzz) is his screen up, so that a text sent now stays? A card or banner sent to a screen still loading came up empty when it was (as toast)
+function hudKeeps(p) { return hudReady(p) && !p.hudDirty && !!hud(p); }
 
 // ------------------------------------------------------------------ HUD API of the hud track (70_hud.js, overhaul 1 contract)
 // announce / helpPopup / drawSight / drawEnd come with the new HUD panels. Until a build has them, these wrappers fall back on the
@@ -529,8 +709,56 @@ function hitscan(start, dir, range, shooterPawn, team, dmgInf, dmgHeli, ignore, 
   if (tr && tr.didHit && tr.hitEntity) {
     const h2 = heliOfEntity(tr.hitEntity);
     if (h2) { if (h2.team !== team) damageHeli(h2, dmgHeli, slotOfPawn(shooterPawn), src); return d; }
+    const c = crateOfEntity(tr.hitEntity); if (c) { crateHurt(c, dmgInf, slotOfPawn(shooterPawn), team, src); return d; }      // (28_crate)
     const hp = toPawn(tr.hitEntity);
     if (hp && hp.IsAlive() && hp.GetTeamNumber() !== team) hurt(hp, dmgInf, shooterPawn, CSDamageTypes.BULLET, src);
   }
   return d;
+}
+
+// ------------------------------------------------------------------ (PT9 / perf B4) server-side particle gating (CONFIG.FXGATE)
+// The waterfall spray and river fog emitters are map entities with start_active 1 (tools/mv_falls_fx.py mv_falls_fx_<group>_<k>,
+// tools/mv_atmos.py mv_atmos_fog_<n>). Found once per round by class and name prefix (none: nothing to do, checked again next round);
+// every EVERY s each one is stopped when no living human is within RADIUS (2D) and started when one comes within RADIUS - HYST.
+// At most PER_TICK inputs a tick (the rest wait for the next tick). A round restart re-creates them running: fxGateForget.
+const fxGate = { list: null, at: 0, stops: 0, starts: 0 };
+function fxGateForget() { fxGate.list = null; fxGate.at = 0; }
+function fxGateLoad() {
+  const F = CONFIG.FXGATE, out = [];
+  let all = [];
+  try { all = Entities.FindByClass("info_particle_system") || []; } catch (e) { all = []; }
+  for (const e of all) {
+    let n = ""; try { n = e.GetEntityName(); } catch (err) {}
+    if (!n || !F.PREFIX.some((x) => n.startsWith(x))) continue;
+    let pos; try { pos = e.GetAbsOrigin(); } catch (err) {}
+    if (finiteV(pos)) { let R = F.RADIUS; for (const k in F.NEAR || {}) if (n.startsWith(k)) R = F.NEAR[k]; out.push({ e, name: n, pos, on: true, R }); }      // (round 7 K3) R: NEAR
+  }
+  fxGate.list = out;
+  if (out.length) log("particle gate: " + out.length + " emitters (" + F.PREFIX.join(", ") + "), off beyond " + F.RADIUS + " u of every human");
+}
+function tickFxGate() {
+  const F = CONFIG.FXGATE; if (!F || !F.ON) return;
+  if (!fxGate.list) { if (TNOW < fxGate.at) return; fxGate.at = TNOW + (F.EVERY || 1); fxGateLoad(); fxGate.first = true; }
+  const L = fxGate.list; if (!L || !L.length) return;
+  // (perf pass) every emitter once per EVERY s, each on its own tick (all of them on one tick was the longest regular tick); all at once the
+  // first time after a load
+  const N = Math.max(1, Math.round((F.EVERY || 1) * 64)), from = fxGate.first ? 0 : tickNo % N, step = fxGate.first ? 1 : N;
+  if (from >= L.length) return;
+  const near = [];
+  for (const r of roster) if (!r.bot && r.alive && r.pos) near.push(r.pos);
+  let sent = 0;
+  for (let i = from; i < L.length; i += step) {
+    const x = L[i];
+    const R = x.R || F.RADIUS, R2 = Math.max(0, R - (F.HYST || 0));
+    let d = 1e9;
+    for (const q of near) { const dx = q.x - x.pos.x, dy = q.y - x.pos.y, dd = dx * dx + dy * dy; if (dd < d) d = dd; }
+    const want = x.on ? d <= R * R : d <= R2 * R2;
+    if (want === x.on) continue;
+    if (sent >= (F.PER_TICK || 24)) return;          // (first check) the rest next tick
+    if (!live(x.e)) { fxGate.list = null; return; }
+    fireEnt(x.e, want ? "Start" : "Stop");
+    x.on = want; sent++;
+    if (want) { fxGate.starts++; stats.fxStarts = (stats.fxStarts || 0) + 1; } else { fxGate.stops++; stats.fxStops = (stats.fxStops || 0) + 1; }
+  }
+  fxGate.first = false;
 }

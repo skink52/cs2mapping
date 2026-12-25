@@ -23,7 +23,7 @@ AI-generated (Claude) for skink52, 20 Dec 2026. Unit tested on the generated map
 import os, sys, json, math, time, pickle, glob
 from collections import Counter, defaultdict
 import numpy as np
-HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); import dmx; dmx.COMPACT = True      # big maps as packed arrays: a tenth of the memory (dmx.COMPACT)
 sys.path.insert(0, os.path.normpath(os.path.join(HERE, '..', '..', '..', 'tools')))
 OUT = os.path.normpath(os.path.join(HERE, '..', 'out'))
 
@@ -31,9 +31,9 @@ STONE_MARGIN = 32.0          # every scatter layer keeps this far off the stone 
 STONE_KEYS = ('de_ancient/hr_ancient_wall', 'de_ancient/hr_ancient_blend_wall', 'hr_ancient_roof_stone', 'hr_ancient_ground_paver', 'mv/ground/mv_ground_paver',
               'de_ancient/hr_ancient_ceiling')
 SCATTER_KEYS = ('banyan', 'rubber_tree', 'dead_tree', 'rs_jungle_tree', 'palm', 'rs_coconut', 'rs_mangrove', 'nypa', 'foliage', 'fern', 'grass',
-                'reeds', 'rice_clump', 'taro', 'yucca', 'jungle_bush', 'weeds', 'leaf_plant', 'bamboo_clump', 'stairs_02_rock', 'root_tangle',
+                'reeds', 'rice_clump', 'rice_row', 'taro', 'yucca', 'jungle_bush', 'weeds', 'leaf_plant', 'bamboo_clump', 'stairs_02_rock', 'root_tangle',
                 'log_fallen')
-SCATTER_SKIP = ('roots', 'vine')                     # drape over walls and roots by design
+SCATTER_SKIP = ('roots', 'vine', 'de_anubis/foliage/ivy')   # (ov7b r3) wall ivy: mv_vines ray-fits it to the stone itself                     # drape over walls and roots by design
 TREE_LIKE = ('banyan', 'rubber_tree', 'dead_tree', 'rs_jungle_tree', 'palm_tree_0', 'rs_coconut', 'rs_mangrove', 'rs_jungle_palm')
 ROCK_LIKE = ('stairs_02_rock', 'log_fallen', 'root_tangle')
 LION_VIEW = 512.0
@@ -204,6 +204,7 @@ def _trunk(model):
     import mv_models as M
     import lod_banyan
     m = {lod_banyan.our_model(sm): sm for sm in lod_banyan.stock_models()}.get(model, model)
+    m = __import__('mv_foliage_lod').canon().get(m, m)      # round 8
     if m in S.TRUNK: return S.TRUNK[m]
     if m in M.TRUNK: return M.TRUNK[m]
     return S.TRUNK_MV.get(m.split('/')[-1][:-5])
@@ -213,8 +214,12 @@ def check_scatter(sc, F, M_=None):
     M_ = M_ or mask_from_faces(F)
     trunk_of = {t[5]: t for t in sc['trunks']}
     bad = []; n = 0
+    # (map join) tag 'heap' (mv_ruins._heap_plant): plants that root in a rubble mound's own stone on purpose
+    import json
+    sj_ = os.environ.get('MV_WORLD_SITES') or os.path.join(CP.OUT, 'world_sites.json')
+    heap = [(e[0], e[1], e[2]) for e in json.load(open(sj_)).get('exceptions', []) if e[4] == 'heap'] if os.path.exists(sj_) else []
     for i, p in enumerate(sc['props']):
-        if not is_scatter(p['model']): continue
+        if not is_scatter(p['model']) or any(p['model'] == m_ and abs(p['o'][0] - x_) < 1.0 and abs(p['o'][1] - y_) < 1.0 for m_, x_, y_ in heap): continue
         n += 1
         tr = trunk_of.get(i)
         # the generator's own rule (mv_places.World.stone_keep): the trunk radius the placer used (S.TRUNK, S.TRUNK_MV, M.TRUNK) round the
@@ -354,6 +359,17 @@ class Winding:
         order = np.argsort(F['mesh'], kind='stable'); ms = F['mesh'][order]
         self.start = np.searchsorted(ms, np.arange(len(F['meshes']))); self.end = np.searchsorted(ms, np.arange(len(F['meshes'])), side='right')
         self.order = order
+        # (gen 10 check) a CLOSED mesh on a terrain material is a solid too: since gen 10 the T berm and the T screen / covered-way cores
+        # are on TER.BLEND_VALLEY (load_faces: 'terrain'), and the bamboo post feet buried 14 u in the berm read as 4 exposed self-overlaps.
+        # Closed = every edge (vertex positions to 1/8 u) used by exactly two triangles; the terrain tiles are open sheets
+        for k in np.nonzero(kinds == 'terrain')[0]:
+            Tk = F['T'][self.order[self.start[k]:self.end[k]]]
+            if not len(Tk) or len(Tk) > 20000: continue
+            q = np.round(Tk * 8.0).astype(np.int64).reshape(-1, 3)
+            _, inv = np.unique(q, axis=0, return_inverse=True); inv = inv.reshape(-1, 3)
+            e = np.sort(np.concatenate([inv[:, [0, 1]], inv[:, [1, 2]], inv[:, [2, 0]]]), axis=1)
+            _, c = np.unique(e, axis=0, return_counts=True)
+            if (c == 2).all(): self.world[k] = True
 
     def number(self, p, k):
         T = self.F['T'][self.order[self.start[k]:self.end[k]]] - p
@@ -405,19 +421,18 @@ def check_zfight(sc, F, with_props=True, verbose=False):
                         cells[(cx, cy)].append(k_)
                         if (int(hi[k_, 0] // 32) - int(lo[k_, 0] // 32)) * (int(hi[k_, 1] // 32) - int(lo[k_, 1] // 32)) > 400: break
             pos = {int(ti): k_ for k_, ti in enumerate(g)}
+            LO, HI = lo.tolist(), hi.tolist()                      # plain numbers: the loop below runs millions of times
             for ia in nt:
                 ka = pos[int(ia)]; cand = set()
+                dom = int(np.argmax(np.abs(n[ia]))); tol = [-ZF_D if c == dom else 0.05 for c in range(3)]      # the plane axis: within ZF_D; the others: a real overlap
+                (h0, h1, h2), (l0, l1, l2) = [HI[ka][c] - tol[c] for c in range(3)], [LO[ka][c] + tol[c] for c in range(3)]
                 for cx in range(int(lo[ka, 0] // 32), int(hi[ka, 0] // 32) + 1):
                     for cy in range(int(lo[ka, 1] // 32), int(hi[ka, 1] // 32) + 1): cand.update(cells.get((cx, cy), ()))
                 for kb in cand:
+                    if kb == ka: continue
+                    a, b = LO[kb], HI[kb]
+                    if a[0] > h0 or b[0] < l0 or a[1] > h1 or b[1] < l1 or a[2] > h2 or b[2] < l2: continue
                     ib = g[kb]
-                    if ib == ia: continue
-                    dom = int(np.argmax(np.abs(n[ia])))
-                    skip = False
-                    for c in range(3):
-                        tol = -ZF_D if c == dom else 0.05          # the plane axis: within ZF_D; the others: a real overlap
-                        if lo[kb, c] > hi[ka, c] - tol or hi[kb, c] < lo[ka, c] + tol: skip = True; break
-                    if skip: continue
                     pr = (min(ia, ib), max(ia, ib))
                     if pr in seen: continue
                     seen.add(pr)
@@ -561,6 +576,13 @@ def check_undersides(F):
     cand = cand[above]
     allw = np.nonzero(np.isin(kinds[F['mesh']], ['world', 'terrain']))[0]
     TI = OE.TriIndex(T[allw])
+    # round 6B (F3, gen 8 mesh 1895; MV_PC_UNDER_BODY=0: as gen 8): a stepped wall's upper body stands in the lower one, whose own bottom
+    # is buried deeper than the terrain; the straight-down ray met the terrain (and a buried rock) inside the lower body first and read
+    # the upper body's bottom as seen. Against the face's own mesh alone the face is inside that mesh's stone when both hold: straight
+    # down, its first own face points down (the lower body's bottom), and straight up, it leaves more own bodies than it enters (the
+    # lower body's top over it; review: the down test alone also hid a face over a buried own body with no top)
+    msh = F['mesh'][allw]
+    in_body = os.environ.get('MV_PC_UNDER_BODY', '1') != '0'
     out = []
     nT = np.cross(TI.T[:, 1] - TI.T[:, 0], TI.T[:, 2] - TI.T[:, 0]); nTz = nT[:, 2] / np.maximum(np.linalg.norm(nT, axis=1), 1e-9)
     for i in cand:
@@ -573,6 +595,12 @@ def check_undersides(F):
             t_, k_ = _ray_first(p, np.array([0.0, 0.0, -1.0]), TI.T[ids], 3000.0, ties=True)
             # (coincident faces: a body's top under a band's bottom at the same z: any of the tied first hits facing down = inside)
             if k_ is not None and (any(nTz[ids[j]] < 0.0 for j in k_) or t_ < 2.0): continue
+            iw = ids[msh[ids] == F['mesh'][i]] if in_body else ids[:0]
+            if len(iw):
+                t2_, k2_ = _ray_first(p, np.array([0.0, 0.0, -1.0]), TI.T[iw], 3000.0, ties=True)
+                if k2_ is not None and any(nTz[iw[j]] < 0.0 for j in k2_):
+                    iu = _ids_near(TI, c - [1, 1, 1], c + [1, 1, 3000]); iu = iu[msh[iu] == F['mesh'][i]]
+                    if _ray_net_exits(p, TI.T[iu], nTz[iu], 3000.0) >= 1: continue
         out.append(dict(mesh=int(F['mesh'][i]), mat=F['mats'][F['mat'][i]].split('/')[-1], at=[round(float(v)) for v in c], area=round(float(ar[i]) / 2, 1)))
     per = defaultdict(lambda: [0, 0.0, None])
     for r in out:
@@ -590,6 +618,19 @@ def _ids_near(TI, lo, hi):
     if not ids: return np.zeros(0, np.int64)
     ids = np.fromiter(ids, np.int64)
     return ids[(TI.lo[ids] <= hi).all(1) & (TI.hi[ids] >= lo).all(1)]
+
+
+def _ray_net_exits(p, T, nz, tmax):
+    """(round 6B) straight up from p: own faces crossed pointing up (leaving a body) minus pointing down (entering one), each distinct
+    height counted once (a ray through a shared edge of two triangles meets both): >= 1 = p is inside a closed body of these faces"""
+    if not len(T): return 0
+    d = np.array([0.0, 0.0, 1.0]); e1 = T[:, 1] - T[:, 0]; e2 = T[:, 2] - T[:, 0]
+    h = np.cross(d[None], e2); a = (e1 * h).sum(1); ok = np.abs(a) > 1e-9
+    f = np.where(ok, 1.0 / np.where(ok, a, 1.0), 0.0); s = p[None] - T[:, 0]; u = f * (s * h).sum(1)
+    q = np.cross(s, e1); v = f * (q * d[None]).sum(1); t = f * (q * e2).sum(1)
+    hit = ok & (u >= -1e-6) & (u <= 1 + 1e-6) & (v >= -1e-6) & (u + v <= 1 + 1e-6) & (t > 1e-4) & (t <= tmax) & (np.abs(nz) > 0.05)
+    ups = {round(float(t[j]) / 0.05) for j in np.nonzero(hit & (nz > 0))[0]}; dns = {round(float(t[j]) / 0.05) for j in np.nonzero(hit & (nz < 0))[0]}
+    return len(ups) - len(dns)
 
 
 def _ray_first(p, d, T, tmax, ties=False):

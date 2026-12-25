@@ -23,14 +23,16 @@ import mv_terrain as TER
 import mv_stock as S
 import mv_models as M
 import terrain_img as TI
+import mv_moss as MOSS
 import lod_banyan as LB
-from noise import fbm, smoothstep
+from noise import cross, fbm, smoothstep
 
 _CREATE = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'create'))
 if _CREATE not in sys.path: sys.path.append(_CREATE)       # appended: the project's own dmx / vmaplib / vmesh copies keep winning
 import primitives as P
 import meshedit as ME
 import fxkit
+if os.environ.get('MV_CLOUD_DATA'): import cloud_data; P.CATALOG = cloud_data.Catalog()       # the game's .fgd files are not in the cloud (never set on the PC)
 
 DIRT = TER.ground_mat('materials/de_ancient/hr_ancient_ground_dirt_02_wet.vmat')     # W6 fix pass: our dry copies (tools/mv_ground.py)
 MUD = TER.ground_mat('materials/de_ancient/hr_ancient_ground_mud_03_wet.vmat')
@@ -52,13 +54,18 @@ DECK_LIP = 3.0         # the bridge ramps' head over BRIDGE_DECK_Z (bridge())
 BUILDING_KEYS = ('hooch', 'camp_hut', 'school', 'gp_tent', 'fdc_bunker', 'bunker_', 'guard_tower', 'checkpoint', 'french_bunker', 'khmer_tower', 'khmer_gate',
                  'c123_fuselage', 'conex', 'market_stall', 'latrine', 'shrine')       # tools/check_play.py BUILDINGS
 LADDER_MODEL = 'models/props/de_aztec/hr_aztec/aztec_scaffolding/aztec_scaffold_ladder_128.vmdl'
-for _m in (DIRT, MUD, STONE, STONE_TOP, CONCRETE, WOOD): vmesh.TEX_SIZE[_m] = (1024, 1024)
+for _m in (DIRT, MUD, CONCRETE, WOOD): vmesh.TEX_SIZE[_m] = (1024, 1024)
+# overhaul 7 round 2: de_ancient stone at Valve's own density (128 u a repeat; Hammer scale 0.0625 on the 2048 textures). vmesh.ancient_tile
+# makes it so for every de_ancient wall / roof stone and paver whatever TEX_SIZE says; MV_ANCIENT_TILE=0 = 256 u as before
+for _m in (STONE, STONE_TOP): vmesh.TEX_SIZE[_m] = vmesh.ANCIENT_WH if vmesh.ANCIENT_TILE else (1024, 1024)
 vmesh.TEX_SIZE[LADDER] = (64, 64)
 FIRE = 'particles/burning_fx/env_fire_small.vpcf'
 SMOKE_DARK = 'particles/burning_fx/barrel_burning_engine_smoke_dark.vpcf'
 SMOKESTACK = 'particles/ambient_fx/ambient_smokestack.vpcf'
-PROBED_KEYS = ('foliage', 'palm', 'weeds', 'grass', 'rice_clump', 'reeds', 'bamboo_clump', 'rubber_tree', 'dead_tree', 'vine', 'root', 'camo_net',
-               'parachute', 'sandbag', 'ext/rs_')
+STORM_AZ = (140.0, 205.0, 270.0)
+STORM_FX = ('particles/rain_fx/storm_cloud_lightning.vpcf', 'particles/rain_fx/storm_lightning_01_branch_parent_01.vpcf')   # round 6 V20
+PROBED_KEYS = ('foliage', 'palm', 'weeds', 'grass', 'rice_clump', 'rice_row', 'reeds', 'bamboo_clump', 'rubber_tree', 'dead_tree', 'vine', 'root', 'camo_net',
+               'parachute', 'sandbag', 'ext/rs_', 'creeper_curtain')
 
 W = None
 # ---------------------------------------------------------------- overhaul 1: render budget per prop (check_world check 10 measures it)
@@ -70,7 +77,22 @@ W = None
 #   small clutter under 40 u that is not foliage (cans, baskets): fade 2600-3200, no sun shadow
 #   trees, buildings, cover, vehicles: never fade here (banyans: jungle() decides by distance to where people walk)
 TREE_KEYS = ('banyan', 'rubber_tree', 'dead_tree', 'rs_jungle_tree', 'palm_tree_0', 'palm_tree_hr', 'rs_coconut_palm', 'rs_jungle_palm', 'rs_mangrove')
-FOLIAGE_KEYS = ('foliage', 'fern', 'grass', 'reeds', 'rice_clump', 'taro', 'yucca', 'bush', 'weeds', 'plant', 'palm_tree_small', 'nypa', 'bamboo', 'zone_stake')
+# (gen 10, gen 9 render review M) a keep-out for trees in front of each B-court land gopura door, both faces: the gen 9 re-roll stood
+# rubber trees and palms in the south door's view (one hid a lion) and a nypa palm dead centre in front of the west door. A box from
+# the wall's centre line out GOPURA_KEEP[0] u (the body and footing reach 112 u, so ~200 u past the face) and GOPURA_KEEP[1] u to each
+# side of the passage axis (the 192-u door + its jambs). A tree (GOPURA_KEEP_KEYS, trunk disc) there is placed as before and recorded,
+# and World.drop_gopura() takes it out at the very end of build(), with what stands on or round it (its co-located *_vines drape,
+# tree_root clusters, root cards and leaf litter round the trunk), so no draw anywhere changes. (Harness run 1 refused it in
+# World.prop instead: callers skip their follow-on draws for a refused tree, and mv_detail_ground / mv_detail_flora read the tree
+# list, so 45 tree_root yaws and a few banyans elsewhere re-rolled.) Dressing (walls, temple, ruins) and ring_ok props are not
+# touched. MV_GOPURA_KEEP=0: as gen 9
+GOPURA_KEEP = (312.0, 216.0)
+NEARFIELD_LATE = True      # (round 7 R7-B) build() calls mv_nearfield after the last ground layer; mv_detail_ground then leaves it out
+GOPURA_KEEP_KEYS = TREE_KEYS + ('palm', 'nypa', 'bamboo_clump', 'mangrove', 'foliage_large', 'dogwood')     # (harness run 1: 'bamboo' also took 4 village bamboo fences / walls; gen 10 render check: + the W door's bushes)
+WET_CLEAR = 4.0            # overhaul 7 round 3: dry-ground plants and rubble stand on ground at least this far over layout.WATER_Z
+SWEEP_MARGIN = 4.0         # overhaul 7 round 3: World.sweep_stone's margin for jungle scatter (see there)
+SWEEP_DROP = [('aztec_tropical_foliage_medium_01', -2875.0, -105.0, 12.0)]   # gen 8: (model key, x, y, r) scatter that World.sweep_stone drops by position
+FOLIAGE_KEYS = ('foliage', 'fern', 'grass', 'reeds', 'rice_clump', 'rice_row', 'taro', 'yucca', 'bush', 'weeds', 'plant', 'palm_tree_small', 'nypa', 'bamboo', 'zone_stake')
 # fix pass (16 Dec): foliage 60-450 u tall (elephant grass, reeds, bushes, bamboo, small palms) can hide a player, so it fades only where
 # the fog has nearly closed (cubemap fog 300-9,000 u, max 0.88: make_map): a door gunner 2,000 u up and 4,800 u out, or a scoped
 # sniper, saw the grass vanish at 5,000-6,000 and the man in it stand on bare ground. Ground cover under 60 u and clutter keep their fade.
@@ -110,12 +132,12 @@ def tri_box(T, lo, hi):
     out = np.ones(len(V), bool)
     for a in range(3): out &= ~((V[:, :, a].min(1) > h[a]) | (V[:, :, a].max(1) < -h[a]))
     E = (V[:, 1] - V[:, 0], V[:, 2] - V[:, 1], V[:, 0] - V[:, 2])
-    n = np.cross(E[0], E[1])
+    n = cross(E[0], E[1])
     out &= np.abs((n * V[:, 0]).sum(1)) <= (np.abs(n) * h).sum(1)
     for e in E:
         for a in range(3):
             ax = np.zeros(3); ax[a] = 1.0
-            Lx = np.cross(ax, e)
+            Lx = cross(ax, e)
             p = (V * Lx[:, None, :]).sum(2); rr = (np.abs(Lx) * h).sum(1)
             out &= ~((p.min(1) > rr) | (p.max(1) < -rr))
     return out
@@ -137,6 +159,7 @@ def local(x, y, yaw, lx, ly):
 # polygon before layout has RING; MV_RING_CANOPY=0 also leaves out the canopy (the bare outer bank then shows from the air).
 RING_LEADA = [(-5800.0, -1500.0), (-3000.0, -4600.0), (5600.0, -4600.0), (5600.0, 1500.0), (3000.0, 4600.0), (-5800.0, 4600.0)]
 BAND_TREE_FADE = (2600.0, 3200.0)   # overhaul 6 W2 fix pass: trees in the freed band behind the foot line (World.ring_keep)
+HIDDEN_PROUD = 4.0                  # overhaul 7 round 4 review: World.hidden_strip leaves out a strip whose top stands at most this over the ground
 RING_CLEAR = 0.5 * float(getattr(L, 'RING_T', 96.0)) + 16.0     # wall half thickness (layout RING_T) + 16: no prop's footprint inside that
 RING_BANK = 100.0                  # canopy trunks stand this far past the moat's outer edge, on the bank, not in the water
 RING_CANOPY_H = 300.0              # tree models at least this tall (bounds x scale) make the canopy; undergrowth goes
@@ -172,6 +195,8 @@ class World:
         self.PL = placer.Placer(bounds=self.B)
         self.count = {}; self.skipped = {}; self.exc = []; self.missing = set(); self.big_skips = []; self.rotors = []; self.rotor_skips = {}; self.bld = []; self.hut_lifts = []
         self.berms = []; self.berm_avoid = False      # overhaul 3: berm arcs (centre, r, half foot, a0, a1); clutter skips them when berm_avoid
+        self.gap_guard = False                         # round 6 F1: clutter keeps out of the gaps between two solids (firebase(); MV_CLUTTER_GAP=0 off)
+        if os.environ.get('MV_PLACES_WRECKS', '1') != '0': self.wrecks = []    # round 6 J8: the burnt wrecks for mv_overlay V9 / mv_dress_mil V10 (dicts model, x, y, yaw)
         self.solids = []; self._solid_cat = None
         # overhaul 6 W4.1 (Playtest 7: "tree stumps inside the large wall around the bridge"): the stone footprint mask (every stone world
         # mesh over the ground, mv_placecheck.StoneMask). Scatter layers keep STONE_MARGIN off it; the walls' own dressing (dressing True:
@@ -187,6 +212,7 @@ class World:
         self.ring = ring_polygon(); self.ring_cut = Counter(); self.ring_canopy = Counter()
         self.foot_cut = Counter(); self.foot_other = Counter()          # overhaul 6 W2 (ring_keep)
         self.foot_band = Counter(); self.band_tree = False               # W2 fix pass: the band dressed again (ring_keep)
+        self.tree_keep = []; self.tree_kept = Counter(); self.gop_doomed = []   # (gen 10) gopura door keep-outs for trees (GOPURA_KEEP, drop_gopura)
         self.sites = dict(kit={}, flagpole={}, mounts=[], racks=dict(ct=[], t=[]), board={}, guns=dict(ct=[], t=[]), pads=dict(ct=[], t=[]),
                           tunnels=[], surfaces=[], fires=[], nonav=[], seeds=[], waypoints=[], landing=[])
 
@@ -231,13 +257,17 @@ class World:
         if d < -(r + RING_CLEAR) and hasattr(L, 'foot_dist') and os.environ.get('MV_FOOT', '1') != '0':
             fd = float(L.foot_dist(x, y))
             if fd > -min(r, 60.0):
-                if tree or any(k in model for k in FOLIAGE_KEYS + ('rock', 'stone_0', 'rubble', 'collapsed', 'stump', 'log')):
+                # (gen 10, gen 9 check_world W-P3) tree_root_cluster (mv_detail_ground ROOTS round the band banyans) is band dressing like a stump
+                if tree or any(k in model for k in FOLIAGE_KEYS + ('rock', 'stone_0', 'rubble', 'collapsed', 'stump', 'log', 'tree_root')):
                     if os.environ.get('MV_FOOT_BAND', 'dress') == 'cut':
                         self.foot_cut[model] += 1
                         return False
                     self.foot_band[model] += 1
                     self.band_tree = bool(tree) and fd > 0.0
                     return True
+                if 'punji' in model:        # (gen 10, gen 9 check_world W-P3) trap patches stay out of the freed band (F4: W.foot_other == 0)
+                    self.foot_cut[model] += 1
+                    return False
                 self.foot_other[model] += 1
         if d < -(r + RING_CLEAR): return True
         moat_out = L.moat_band()[1] if hasattr(L, 'moat_band') else 48.0 + 96.0 + 600.0       # the moat's outer edge from the centre line
@@ -256,6 +286,28 @@ class World:
         xs = [f['c'][0]] + [f['c'][0] + c * sx * hx - s * sy * hy for sx in (-1, 1) for sy in (-1, 1)]
         ys = [f['c'][1]] + [f['c'][1] + s * sx * hx + c * sy * hy for sx in (-1, 1) for sy in (-1, 1)]
         return float(L.height(np.array(xs), np.array(ys)).min())
+
+    def hidden_strip(self, model, x, y, yaw, scale, fit='min', dz=0.0):
+        """overhaul 7 round 4 (gen 7a check_play 6: aztec_wall_stone_05_edge_debris_01 at (-5400, 3268) 'floating' 52.9 u): True when a
+        flat strip laid with fit / dz would have its top under layout.height at its footprint centre AND 60 % out toward each corner
+        (check_play 6's samples). Laid at the lowest ground under it on a slope along its length, such a strip is buried there,
+        and check_play 6 measures it against the next surface down (a wall footing, a tunnel roof) as floating. Gen 7a had 8 such
+        (6 edge debris, 2 rubble_128_edge_02, all non-solid). (review) It is not buried whole: its low end still stands out of the slope (gen 7a,
+        an 11 x 11 grid over the whole footprint: the debris' bounds top 2.7-3.4 u over the ground on 7-18 % of it, the two 128-u
+        strips 16.4 / 16.8 u, a visible block of rubble), so a strip is left out only when its top stands at most HIDDEN_PROUD (4 u)
+        over the ground anywhere on that grid: the 6 debris slivers go, the 2 rubble strips stay (neither was flagged). MV_HIDDEN_STRIPS=0:
+        placed as before"""
+        if os.environ.get('MV_HIDDEN_STRIPS', '1') == '0': return False
+        sc = (scale,) * 3 if isinstance(scale, (int, float)) else tuple(scale)
+        top = self.ground(model, x, y, yaw, sc, fit) + dz + self.B(model)[1][2] * sc[2]
+        f = self.PL.footprint(model, x, y, 0.0, yaw, sc)
+        c, s = math.cos(f['a']), math.sin(f['a']); hx, hy = f['h']
+        xs = [f['c'][0]] + [f['c'][0] + 0.6 * (c * sx * hx - s * sy * hy) for sx in (-1, 1) for sy in (-1, 1)]
+        ys = [f['c'][1]] + [f['c'][1] + 0.6 * (s * sx * hx + c * sy * hy) for sx in (-1, 1) for sy in (-1, 1)]
+        if not (L.height(np.array(xs), np.array(ys)) > top).all(): return False
+        u_, v_ = np.meshgrid(np.linspace(-1.0, 1.0, 11), np.linspace(-1.0, 1.0, 11)); u_ = u_.ravel() * hx; v_ = v_.ravel() * hy
+        g_ = L.height(f['c'][0] + c * u_ - s * v_, f['c'][1] + s * u_ + c * v_)
+        return bool(float((top - g_).max()) <= HIDDEN_PROUD)
 
     def hut_floor(self, hut, x, y, yaw, z):
         """the lowest origin z for a walk-in hut at (x, y): its floor (z + HUT_FLOOR) 4 u over the highest ground inside its walls, and
@@ -282,6 +334,14 @@ class World:
         model = stock or S.mv(name)
         sc = (scale,) * 3 if isinstance(scale, (int, float)) else tuple(scale)
         ring_ok = kw.pop('ring_ok', False)          # overhaul 5: dressing that belongs on or outside the ring wall (gates, moat ghats)
+        gop_ = None
+        if self.tree_keep and not ring_ok and not self.dressing and any(k in model for k in GOPURA_KEEP_KEYS) and 'tree_root' not in model:
+            lo_k, hi_k = self.B(model)
+            r_k = trunk * abs(sc[0]) if trunk is not None else 0.12 * max(hi_k[0] - lo_k[0], hi_k[1] - lo_k[1]) * abs(sc[0])
+            for (gx_, gy_, nx_, ny_) in self.tree_keep:
+                al_ = (x - gx_) * nx_ + (y - gy_) * ny_; la_ = -(x - gx_) * ny_ + (y - gy_) * nx_
+                if abs(al_) <= GOPURA_KEEP[0] + r_k and abs(la_) <= GOPURA_KEEP[1] + r_k:
+                    gop_ = (float(x), float(y), float(r_k), model); break
         if self.ring is not None and not ring_ok and not self.ring_keep(model, x, y, sc, trunk): return None
         if self.ring is not None and not ring_ok and self.band_tree:     # W2 fix pass: a tree in the freed band (see ring_keep)
             kw.update(fademindist='%g' % BAND_TREE_FADE[0], fademaxdist='%g' % BAND_TREE_FADE[1], disableshadows='1'); self.band_tree = False
@@ -291,6 +351,7 @@ class World:
             z = self.ground(model, x, y, yaw, sc, fit)
             if fit != 'o' and abs(z - gz(x, y)) > 6.0 and tag is None: tag = 'slope'
         hut = model.split('/')[-1][:-5] if stock is None and model.split('/')[-1][:-5] in HUTS else None
+        lift_ = None        # (gen 10) the hut_lifts entry, recorded only once the hut stands (gen 9 listed huts the overlap check then refused)
         if hut and z_fit:
             # collision track: a hut on rising ground is lifted until its floor clears the terrain and its doorway the doorstep; when
             # that leaves a step over 16 u or more than the stilts can hide, the door is turned (uphill first) or the hut is not placed
@@ -300,20 +361,25 @@ class World:
             if not ok:
                 self.big_skips.append('%s at (%.0f, %.0f): no door direction with a walkable doorstep (slope)' % (hut, x, y))
                 return None
-            if dyaw: self.hut_lifts.append((hut + ' turned %+.0f' % dyaw, round(x), round(y), round(z2 - z, 1))); yaw = yaw + dyaw
-            elif z2 > z + 0.5: self.hut_lifts.append((hut, round(x), round(y), round(z2 - z, 1)))
+            if dyaw: lift_ = (hut + ' turned %+.0f' % dyaw, round(x), round(y), round(z2 - z, 1)); yaw = yaw + dyaw
+            elif z2 > z + 0.5: lift_ = (hut, round(x), round(y), round(z2 - z, 1))
             if z2 > z + 6.0: tag = tag or 'slope'
             z = z2
+        if name == 'log_fallen' and z_fit and not pitch and not roll:
+            # (24 Dec) a 230-u trunk lies along the slope, sunk a little: level on its middle's height, an end or its root plate stood clear of the ground
+            c_, s_ = math.cos(math.radians(yaw)), math.sin(math.radians(yaw)); h_ = L.height(x + c_ * 95.0 * np.array([-1.0, 0.0, 1.0]), y + s_ * 95.0 * np.array([-1.0, 0.0, 1.0]))
+            pitch = max(-20.0, min(20.0, math.degrees(math.atan2(float(h_[0] - h_[2]), 190.0)))); z = min(float(h_[1]), 0.5 * float(h_[0] + h_[2])) - 3.0
         z += dz
         if dz and tag is None and abs(dz) > 6.0: tag = 'offset'
         stone_rec = None
-        if self.PCK.is_scatter(model) and os.environ.get('MV_STONE_KEEP', '1') != '0':
+        on_stone = kw.pop('on_stone', False)     # overhaul 7 V5: wall ivy hangs on the stone by design (mv_vines)
+        if self.PCK.is_scatter(model) and not on_stone and os.environ.get('MV_STONE_KEEP', '1') != '0':
             # (the walls' own kit, mv_khmer.put / put_ground, passes ring_ok: dressing, core only)
             ok_, r_c, h_c, cs_c = self.stone_keep(model, x, y, z, sc, trunk, dressing=self.dressing or ring_ok, yaw=yaw)
             if not ok_:
                 self.stone_cut[model] += 1
                 return None
-            stone_rec = (model, cs_c, z, r_c, h_c, z + self.B(model)[1][2] * sc[2])
+            stone_rec = (model, cs_c, z, r_c, h_c, z + self.B(model)[1][2] * sc[2], 0.0 if (self.dressing or ring_ok or solid != '0') else SWEEP_MARGIN)
         if trunk is not None:
             lo, hi = self.B(model)
             f = dict(c=(x, y), h=(trunk * sc[0] + pad, trunk * sc[0] + pad), a=0.0, z=(z, z + hi[2] * sc[2]), model=model)
@@ -371,7 +437,10 @@ class World:
         shadows, fade = self.budget(model, sc)
         if 'disableshadows' in kw: shadows = kw.pop('disableshadows')
         if fade is not None and 'fademaxdist' not in kw: kw.update(fademindist=fade[0], fademaxdist=fade[1])
-        e = ent('prop_static', (x, y, z), (pitch, yaw, roll), group=self.group, model=self.lod_swap.get(model, model), rendercolor='255 255 255', skin='default', solid=solid,
+        # overhaul 7 V2: a stone kit piece lying on the ground takes its moss skin (the pale 'default' read as clean stone dropped on the grass)
+        skin0 = kw.pop('skin', 'default')         # (world pass review) a base skin: stone_05 debris has no moss skin, its 'default' is pale
+        skin_ = MOSS.ground_skin(model, skin0) if (tag == 'rock' or model in S.ROCKS) and z < gz(x, y) + 40.0 else skin0
+        e = ent('prop_static', (x, y, z), (pitch, yaw, roll), group=self.group, model=self.lod_swap.get(model, model), rendercolor='255 255 255', skin=skin_, solid=solid,
                 bakelighting='0' if self.probed(model, sc) else '1', disableshadows=shadows, lodlevel='-1', baketoworld='0', rendertocubemaps='1', **kw)
         if sc != (1, 1, 1): e.attr('scales')[2] = tuple(float(v) for v in sc)
         self.count[model] = self.count.get(model, 0) + 1
@@ -383,7 +452,41 @@ class World:
             # check_world 2 / check_play 6 match the entity (the eroded crests on the wall tops read as 812 u off the ground)
             if self.lod_swap.get(model, model) != model: self.exc.append([self.lod_swap[model], round(x, 1), round(y, 1), round(z, 1), tag])
         self.last_z = z
+        self.last_yaw = yaw         # (gen 10) the yaw the prop got (a hut's door may have been turned above): village() records it
+        if lift_ is not None: self.hut_lifts.append(lift_)
+        if gop_ is not None: self.gop_doomed.append((e,) + gop_)
         return e
+
+    GOP_DEPS = ('tree_root', 'roots_edge', 'ground_leaves', 'banyan_medium_roots')
+
+    def drop_gopura(self):
+        """(gen 10) take out the trees recorded in the gopura door keep-outs (GOPURA_KEEP) and what belongs to them: anything at the same
+        origin (the *_vines drape mv_detail_flora put on a banyan), and GOP_DEPS (root clusters, root cards, leaf litter) whose origin is
+        within the trunk radius + 120 u. Called last in build(), so every draw was taken as in gen 9."""
+        import vmaplib as VL
+        if not self.gop_doomed: return 0
+        ids = {id(d[0]) for d in self.gop_doomed}; T_ = [(d[1], d[2], d[3]) for d in self.gop_doomed]
+        drop = []
+        for c in VL.new_children:
+            if getattr(c, 'type', None) != 'CMapEntity': continue
+            try:
+                kv = {a[0]: a[2] for a in c.attr('entity_properties')[2].attrs}
+            except Exception:
+                continue
+            if kv.get('classname') != 'prop_static': continue
+            m = kv.get('model', ''); o = c.attr('origin')[2]
+            if id(c) in ids: drop.append((c, m)); continue
+            for (tx, ty, tr) in T_:
+                d_ = math.hypot(float(o[0]) - tx, float(o[1]) - ty)
+                if d_ <= 4.0 or (d_ <= tr + 120.0 and any(k in m for k in self.GOP_DEPS)):
+                    drop.append((c, m)); break
+        did = {id(c) for c, _ in drop}
+        VL.new_children[:] = [c for c in VL.new_children if id(c) not in did]
+        for c, m in drop:
+            VL.counts['prop_static'] = VL.counts.get('prop_static', 1) - 1
+            self.count[m] = self.count.get(m, 1) - 1
+            self.tree_kept[m] += 1
+        return len(drop)
 
     def sprop(self, logical, x, y, z=None, yaw=0.0, **kw):
         """a piece of dressing from the model table (mv_models.STATIC): the converted model when it is in the addon, else our prop,
@@ -420,13 +523,14 @@ class World:
         px, py = local(x, y, yaw, g['pintle'][0], g['pintle'][1]); seat = local(x, y, yaw, -g['seat_back'], 0.0)
         self.sites['mounts'].append(dict(kind=kind, team=team, pos=(px, py, zz + g['pintle'][2]), yaw=yaw, seat=seat))
         self.keep(seat[0], seat[1], 24.0, z=zz, name='seat')
+        if z is None and team == 'any': self.keep_path([local(x, y, yaw, 90.0, 0.0), local(x, y, yaw, 420.0, 0.0)], 80.0, name='port')      # playtest 9b: nothing optional close in front of it (a log lay in the temple gun's line)
         if cover:
             cm = M.static('sandbag_cover')
-            if cm is not None and g['variant'] == 'ext':
+            if cm is not None and (g['variant'] == 'ext' or g.get('cover') == 'ext'):
                 cx, cy = local(x, y, yaw, 12.0, 0.0)
                 self.prop(None, cx, cy, zz, yaw + 90.0, stock=cm, tag=tag)
             else:
-                self.bag_arc(x, y, g['cover_r'], yaw - 78, yaw + 78, layers=1, model='sandbag_low', z=z)
+                self.bag_arc(x, y, g['cover_r'], yaw - 78, yaw + 78, layers=1, model='sandbag_low', z=z, cap=False)
         return g
 
     def trunk_clip(self, x, y, z, r, h=110.0):
@@ -436,20 +540,23 @@ class World:
     def cap(self, pts, model, layers, z=None):
         """pass 2 review: a player clip over a sandbag wall, from 16 u up to 70 u over its top. The staggered courses made a stair at
         every wall end (18-u steps), so players walked along the wall tops and dropped into gaps they could not climb out of (the
-        firebase pit corners in check_play's pocket list). Bullets and grenades are not stopped by a player clip."""
+        firebase pit corners in check_play's pocket list). Bullets and grenades are not stopped by a player clip.
+        (playtest 10, skink52: "invisible clips all over the US base ... on top of the sandbags": none any more. Simulated without them: nobody is stuck, the
+        reports of that round, lane clips_camps. inner_clip())"""
         lo, hi = self.B(S.mv(model)); hw = (hi[1] - lo[1]) / 2 - 1.0; top = 200.0      # inside the bags' own footprint (no gap gets narrower); 200 u up: no roof is a step onto it
         pts = [tuple(q) for q in pts]
         if len(pts) == 2:      # a straight run: resample so the clip follows the ground
             n_ = max(1, int(math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]) / 48.0))
             pts = [(pts[0][0] + (pts[1][0] - pts[0][0]) * j / n_, pts[0][1] + (pts[1][1] - pts[0][1]) * j / n_) for j in range(n_ + 1)]
         path = [(x, y, (gz(x, y) if z is None else z)) for (x, y) in pts]
-        try: self.clip(P.sweep(path, [(-hw, 16.0), (hw, 16.0), (hw, top), (-hw, top)], mat=TER.CLIP))
+        try: self.inner_clip(P.sweep(path, [(-hw, 16.0), (hw, 16.0), (hw, top), (-hw, top)], mat=TER.CLIP))
         except ValueError: pass
 
     def roof_clip(self, x, y, z, yaw, L_, W_, wall_h=84.0, floor_z=10.0, ridge_k=0.42, overhang=22.0, steep=55.0):
         """overhaul 3 fix pass: a player clip over a gabled hooch roof only (p_village.hut_hulls / roof_hulls geometry, ridge along the
         hut's local x): one convex wedge a side from the roof's outer top line (eave + 2 to ridge + 12, plus 1 u) up to a knife edge
-        over the ridge, its outer face `steep` degrees (over 45: nobody stands on it). The room under the thatch stays open."""
+        over the ridge, its outer face `steep` degrees (over 45: nobody stands on it). The room under the thatch stays open.
+        (playtest 10: off with the other inner clips; who lands on a roof walks down it)"""
         top = floor_z + wall_h; ridge = top + W_ * ridge_k + 12.0 + 1.0; eave = top - 6.0 + 2.0 + 1.0
         span = W_ / 2 + overhang + 2.0; xr = L_ / 2 + overhang + 2.0
         peak = eave + span * math.tan(math.radians(steep))
@@ -458,14 +565,14 @@ class World:
             # sweep along local x at the hut's height: sweep's sideways axis is -y for a +x path, so -sd puts the wedge on side sd
             sec = [(-a, b) for (a, b) in tri]
             sh = P.sweep([(x - xr, y, z), (x + xr, y, z)], sec, mat=TER.CLIP)
-            self.clip(P.rotate_z(sh, yaw, (x, y, 0.0)))
+            self.inner_clip(P.rotate_z(sh, yaw, (x, y, 0.0)))
 
     def clip_footprint(self, f, h=110.0, grow=2.0, z_from=None):
         """a player clip box over a placed footprint (an enclosure nobody should drop into: pig pens); z_from: start this far over the
         footprint's base instead of under it (a roof cap that leaves the walls to the model's own hull)"""
         hx, hy = f['h'][0] + grow, f['h'][1] + grow; cx, cy = f['c']; z0 = f['z'][0]
         b = P.box((cx - hx, cy - hy, z0 - 6.0 if z_from is None else z0 + z_from), (cx + hx, cy + hy, z0 + h), mat=TER.CLIP)
-        self.clip(P.rotate_z(b, math.degrees(f['a']), (cx, cy, 0.0)))
+        self.inner_clip(P.rotate_z(b, math.degrees(f['a']), (cx, cy, 0.0)))
 
     def scan(self, name, cx, cy, rmax, yaws, stock=None, step=40.0, max_slope=10.0, pad=8.0, rmin=0.0, ok=None, **kw):
         """pass 2 review: the first free spot for a prop anywhere in a disc (nearest the centre first, every yaw in turn); -> (x, y, yaw) or None"""
@@ -562,13 +669,20 @@ class World:
 
     def hull_hits(self, x, y, z0, z1, r=16.0):
         """does a player-sized box (x +- r, y +- r, z0..z1) touch any solid world mesh or player clip made so far"""
-        if self._solid_cat is None or self._solid_cat[1] != len(self.solids):
-            T = np.concatenate(self.solids) if self.solids else np.zeros((0, 3, 3))
-            self._solid_cat = (T, len(self.solids), T.min(1), T.max(1))
-        T, _, tmin, tmax = self._solid_cat
+        c = self._solid_cat                      # [box of each solid (lo x y z, hi x y z), how many are in, solid -> (tris, tris' lo, hi)]
+        if c is None: c = self._solid_cat = [np.empty((1024, 6)), 0, {}]
+        n = len(self.solids)
+        if len(c[0]) < n: c[0] = np.concatenate([c[0], np.empty((n + 1024, 6))])
+        for i in range(c[1], n):
+            T = self.solids[i]; c[0][i] = np.concatenate([T.min((0, 1)), T.max((0, 1))]) if len(T) else (np.inf,) * 3 + (-np.inf,) * 3
+        c[1] = n; b = c[0][:n].T
         lo = np.array([x - r, y - r, z0]); hi = np.array([x + r, y + r, z1])
-        c = np.nonzero((tmax >= lo).all(1) & (tmin <= hi).all(1))[0]
-        return bool(len(c)) and bool(tri_box(T[c], lo, hi).any())
+        for i in np.nonzero((b[3] >= lo[0]) & (b[0] <= hi[0]) & (b[4] >= lo[1]) & (b[1] <= hi[1]) & (b[5] >= lo[2]) & (b[2] <= hi[2]))[0].tolist():
+            if i not in c[2]: T = self.solids[i]; c[2][i] = (T, T.min(1), T.max(1))
+            T, tmin, tmax = c[2][i]
+            k = np.nonzero((tmax >= lo).all(1) & (tmin <= hi).all(1))[0]
+            if len(k) and tri_box(T[k], lo, hi).any(): return True
+        return False
 
     def hit_soft(self, f, why=None, tag='', ignore=(), soft=('keepout/',)):
         """overhaul 2: the first recorded footprint f touches, skipping models that start with one of `soft` (placement reservations)
@@ -656,12 +770,19 @@ class World:
 
     def sweep_stone(self):
         """W4.1: after the last stone (mv_ruins' cover comes after the jungle): drop every scatter instance whose core a later stone mesh
-        covers (no margin here: the cover's own overgrowth stays)"""
+        covers (no margin here: the cover's own overgrowth stays). Overhaul 7 round 3: scatter that was placed with the full
+        STONE_MARGIN and has no collision (the jungle layers' plants, not the walls' own dressing, not a solid rock or log: cover
+        stays as it was) is swept with SWEEP_MARGIN (4 u, half a mask cell): gen 5's one
+        check_world 13 plant (aztec_tropical_foliage_medium_01 at (-2875, -105)) had its core 2 u into the corner of a ruin cover slab
+        built after it, a one-cell graze the sweep's mask did not see"""
         import vmaplib as VL
         drop = []; self.lion_swept = Counter(); lion_ids = set()
         for rec in self.scatter_ents:
-            e, model, cs, z, r, h, top = rec
-            if any(self.stone.hit(x, y, r, z, z + h, 0.0) for x, y in cs): drop.append(rec); continue
+            e, model, cs, z, r, h, top = rec[:7]; mg = rec[7] if len(rec) > 7 else 0.0
+            if any(self.stone.hit(x, y, r, z, z + h, mg) for x, y in cs): drop.append(rec); continue
+            # gen 8 (round 5B R10 review): named grazes the mask cannot see (check_world 13 on gen 7a: a plant's core 2 u into a ruin cover
+            # slab's corner, a one-cell graze at margin 0); dropped by position. A spot that no longer matches after a layout change is not hit
+            if cs and any(k_ in model and math.hypot(cs[0][0] - x_, cs[0][1] - y_) <= r_ for k_, x_, y_, r_ in SWEEP_DROP): drop.append(rec); continue
             # W4 fix pass (review W4-R6): a plant placed before a lion pair, standing in its view corridor above the corridor's floor
             for (cx, cy, hx, hy, a, z0, z1) in getattr(self, 'lion_views', ()):
                 if top <= z0 or z >= z1: continue
@@ -696,7 +817,8 @@ class World:
             for j in fc: vf.setdefault(j, []).append(i)
         def key(nn, d): return (int(round(nn[0] * 40)), int(round(nn[1] * 40)), int(round(nn[2] * 40)), int(math.floor(d)))
         def tris(fc): return [np.array([V[fc[0]], V[fc[k]], V[fc[k + 1]]]) for k in range(1, len(fc) - 1)]
-        moved = set(); local = []
+        moved = set(); local = []; LB_ = np.empty((7, nf))         # LB_: d, lo, hi of each face in local, for find's first look
+        def lset(k, e): LB_[0, k] = e[1]; LB_[1:4, k] = e[2]; LB_[4:7, k] = e[3]
         def flat(g):
             q = V[f[g]]
             if len(q) < 4: return True
@@ -722,10 +844,12 @@ class World:
                 for dy in (-1, 0, 1):
                     for dz in (-1, 0, 1):
                         for dd in (-1, 0, 1): cands += reg.get((k0[0] + dx, k0[1] + dy, k0[2] + dz, k0[3] + dd), ())
-            cands += local
+            a0, a1, a2 = (hi + 0.01).tolist(); b0, b1, b2 = (lo - 0.01).tolist()
+            cands = [c for c in cands if abs(c[1] - di) <= 0.5 and not (c[2][0] > a0 or c[2][1] > a1 or c[2][2] > a2 or c[3][0] < b0 or c[3][1] < b1 or c[3][2] < b2)]
+            q = LB_[:, :len(local)]
+            cands += [local[k] for k in np.nonzero((np.abs(q[0] - di) <= 0.5) & (q[1] <= a0) & (q[2] <= a1) & (q[3] <= a2) & (q[4] >= b0) & (q[5] >= b1) & (q[6] >= b2))[0].tolist()]
             for (nn, d, lo2, hi2, T2, *li) in cands:
-                if float(nn @ N[i]) < 0.996 or abs(d - di) > 0.5: continue
-                if (lo2 > hi + 0.01).any() or (hi2 < lo - 0.01).any(): continue
+                if float(nn @ N[i]) < 0.996: continue
                 ov_ = sum(PCK.tri_overlap(a, b, N[i]) for a in Ti for b in T2)
                 if ov_ > 0.5: return True, (li[0] if li else None), ov_, T2
             return False, None, 0.0, None
@@ -767,8 +891,8 @@ class World:
                     else:
                         for k_l, e_l in enumerate(local):
                             if e_l[5] == other:
-                                fo = f[other]; local[k_l] = (N[other], float(N[other] @ V[fo[0]]), V[fo].min(0), V[fo].max(0), tris(fo), other)
-            local.append((N[i], float(N[i] @ V[fc[0]]), lo, hi, Ti, i))
+                                fo = f[other]; local[k_l] = (N[other], float(N[other] @ V[fo[0]]), V[fo].min(0), V[fo].max(0), tris(fo), other); lset(k_l, local[k_l])
+            local.append((N[i], float(N[i] @ V[fc[0]]), lo, hi, Ti, i)); lset(len(local) - 1, local[-1])
         # (overhaul 6 integration: a second pass that re-tested the faces next to a moved face was tried and taken out again: on the
         # ring it pushed bay ends and outer faces round until the inner faces overlapped over 2,100-2,500 u2, out/ov6/integ/placecheck_pass1.json)
         out = (([tuple(map(float, p)) for p in V], f, m) if moved else shape)
@@ -777,10 +901,17 @@ class World:
         for i, fc in enumerate(f):
             if skip_m(m[i]) or float(np.linalg.norm(N[i])) < 0.5: continue
             d = float(N[i] @ V2[fc[0]])
-            reg.setdefault(key(N[i], d), []).append((N[i], d, V2[fc].min(0), V2[fc].max(0), [np.array([V2[fc[0]], V2[fc[k]], V2[fc[k + 1]]]) for k in range(1, len(fc) - 1)]))
+            reg.setdefault(key(N[i], d), []).append((N[i], d, V2[fc].min(0).tolist(), V2[fc].max(0).tolist(), [np.array([V2[fc[0]], V2[fc[k]], V2[fc[k + 1]]]) for k in range(1, len(fc) - 1)]))
         return out
 
-    def shape(self, shape, bake=True, shadows=True, visexclude=False, paint=None, smoothing=40.0):
+    def shape(self, shape, bake=True, shadows=True, visexclude=False, paint=None, smoothing=None, uvmap=None, paint_y=None, gmoss=1.0):
+        """smoothing: an angle (deg) -> smooth vertex normals across faces within it (vmesh.polymesh_open smooth=: CS2 shades a mesh
+        with its stored normals, the node's smoothingAngle is ignored); None = flat, as boxes should be. uvmap: None = Hammer's planar
+        default per face; ('rock', cx, cy, repeat_u) = rock_uvs() on the final mesh (a boulder: no texture seam over its crown).
+        paint_y (round 2): vertex paint .y, the topmoss amount of Valve's 3-layer topmoss blends (mv_moss.TOPMOSS): a number for every
+        vertex or a function of the position; None = mv_moss.topmoss_y (noisy, mossy tops and ledges, clean walk floors) whenever the
+        mesh has a TOPMOSS face (the paint stream is then always written). gmoss (playtest 9): share of the ground moss it takes (steps
+        people walk on stay readable as steps)"""
         probs = P.check(shape)
         if probs: raise ValueError('bad shape: ' + '; '.join(probs[:3]))
         if not visexclude:
@@ -790,6 +921,12 @@ class World:
                 probs = P.check(shape)
                 if probs: raise ValueError('bad shape after the z-fight nudge: ' + '; '.join(probs[:3]))
         v, f, m = shape
+        # overhaul 7 V2: bare grey stone near the ground -> Valve's moss blend of it, sliced low, moss painted up from the ground
+        floor = None
+        v, f, m, mossy = MOSS.prepare(v, f, m) if not visexclude else (v, f, m, False)
+        # overhaul 7 world pass: full-moss slabs -> the moss blend, diced, a noisy moss floor painted (after prepare: both slice, and
+        # floor is per vertex of the final mesh)
+        if not visexclude: v, f, m, floor = MOSS.full_moss(v, f, m)
         n0 = len(self.solids); self.solid_tris(v, f)
         if not visexclude and len(self.solids) > n0: self.view_solids.append(self.solids[-1])      # W4.2: what a lion's view rays test (no clips)
         self.stone_add(v, f, m)
@@ -797,11 +934,47 @@ class World:
         if paint is not None:
             pa = np.array([[float(paint(p)), 0.0, 0.0, 0.0] for p in v]); ti = np.ones((len(v), 4))
             pa[:, 2] = TER.wet_z(np.asarray(v)[:, 0], np.asarray(v)[:, 1], np.asarray(v)[:, 2])     # W6: z = wetness, only near water
-        return vmesh.mesh_node(vmesh.polymesh_open(v, f, m, paint=pa, tint=ti), self.group, bake=bake, shadows=shadows, visexclude=visexclude,
-                               smoothing=smoothing)
+        if mossy:
+            if pa is None:
+                pa = np.zeros((len(v), 4)); ti = np.ones((len(v), 4))
+                pa[:, 2] = TER.wet_z(np.asarray(v)[:, 0], np.asarray(v)[:, 1], np.asarray(v)[:, 2])
+            pa[:, 0] = np.maximum(pa[:, 0], MOSS.ground_moss(v) * gmoss)
+        if floor is not None:
+            if pa is None:
+                pa = np.zeros((len(v), 4)); ti = np.ones((len(v), 4))
+                pa[:, 2] = TER.wet_z(np.asarray(v)[:, 0], np.asarray(v)[:, 1], np.asarray(v)[:, 2])
+            pa[:, 0] = np.maximum(pa[:, 0], floor)
+        # overhaul 7 round 2: topmoss (.y). Valve's topmoss blends grow moss on up-facing stone times .y; .y 0 = the plain -b blend
+        ty = None
+        if paint_y is not None:
+            ty = np.array([float(paint_y(p)) for p in v]) if callable(paint_y) else np.full(len(v), float(paint_y))
+        elif not visexclude:
+            ty = MOSS.topmoss_y(v, f, m, self.sites.get('surfaces', ()) if isinstance(getattr(self, 'sites', None), dict) else ())
+        if ty is not None:
+            if pa is None:
+                pa = np.zeros((len(v), 4)); ti = np.ones((len(v), 4))
+                pa[:, 2] = TER.wet_z(np.asarray(v)[:, 0], np.asarray(v)[:, 1], np.asarray(v)[:, 2])
+            pa[:, 1] = np.clip(ty, 0.0, 1.0)
+        # round 5 R1: macro tint + painted occlusion on the stone (mv_moss.stone_tint; MV_STONE_TINT=0: tint 1 as before)
+        if not visexclude:
+            ti_ = MOSS.stone_tint(v, f, m, ti, self.sites.get('surfaces', ()) if isinstance(getattr(self, 'sites', None), dict) else ())
+            if ti_ is not None and pa is None: pa = np.zeros((len(v), 4))      # paint stream alongside the tint stream (all 0 = as before)
+            ti = ti_
+        sm = smoothing if os.environ.get('MV_MESH_SMOOTH', '1') != '0' else None
+        if callable(uvmap): uvs = uvmap(v, f); uvmap = None        # (round 7 C) the caller's own per-corner uvs (mv_vignette.pit_berm)
+        else: uvs = rock_uvs(v, f, *uvmap[1:]) if uvmap and uvmap[0] == 'rock' and os.environ.get('MV_ROCK_UV', '1') != '0' else None
+        if uvmap and uvmap[0] == 'arc' and os.environ.get('MV_ARC_UV', '1') != '0': uvs = arc_uvs(v, f, *uvmap[1:])
+        return vmesh.mesh_node(vmesh.polymesh_open(v, f, m, paint=pa, tint=ti, smooth=sm, uvs=uvs), self.group, bake=bake, shadows=shadows,
+                               visexclude=visexclude, smoothing=40.0 if smoothing is None else smoothing)
 
     def clip(self, shape):
         return self.shape(shape, bake=False, shadows=False, visexclude=True)
+
+    def inner_clip(self, shape):
+        """(playtest 10) a clip INSIDE the play area: none is written any more. Its volume still counts for what is placed after it (hull_hits), so taking the clips
+        out moves nothing else on the map: every screen, wall and spawn stands where it was tested. MV_INNER_CLIPS=1 writes them again"""
+        if INNER_CLIPS: return self.clip(shape)
+        self.solid_tris(shape[0], shape[1]); return None
 
     def surface(self, x0, y0, x1, y1, z):
         """a walkable top that is not terrain (terrace, deck): spawns and props stand on it"""
@@ -815,6 +988,13 @@ class World:
         """unshadowed baked lamp (CS2 has 4 shadow slots per overlap)"""
         return ent('light_omni2', (x, y, z), (90, 0, 0), group=self.group, brightness_units='1', brightness_lumens=str(int(lumens)), brightness='1',
                    color=color, range='%.0f' % rng_, directlight='3', castshadows='0', colormode='0', enabled='1', bouncescale='1.0', shape='0')
+
+    def fill_light(self, x, y, z, lumens, color='255 208 152', rng_=400.0):
+        """(playtest 10) light that stands in for a bounce the bake cannot find: Static (directlight 1), baked shadows only. It ends up in the
+        lightmap and the light probes; there is no light at run time and no frame cost"""
+        self.fills = getattr(self, 'fills', 0) + 1
+        return ent('light_omni2', (float(x), float(y), float(z)), (90, 0, 0), group=self.group, brightness_units='1', brightness_lumens=str(int(lumens)), brightness='1',
+                   color=color, range='%.0f' % rng_, directlight='1', castshadows='2', colormode='0', enabled='1', bouncescale='1.0', shape='0')
 
     # ---------------------------------------------------------------- sandbags
     # playtest 1 (p3): walls were 2-4 stacked 19-u props of loose pillows, each standing on the ground at its own centre (floating on
@@ -865,7 +1045,7 @@ class World:
             self.cap([(cx + r * math.cos(math.radians(a0 + (a1 - a0) * j / n_)), cy + r * math.sin(math.radians(a0 + (a1 - a0) * j / n_))) for j in range(n_ + 1)],
                      name, layers, z)
 
-    def bag_line(self, p, q, layers=2, model='sandbag_wall', z=None, cap=True):
+    def bag_line(self, p, q, layers=2, model='sandbag_wall', z=None, cap=True, tag='platform'):
         """cap False (overhaul 4 fix pass): no player clip over a wall under the jump height (1-2 courses), as the gun pits"""
         name = self.sb_model(model, layers)
         d = math.hypot(q[0] - p[0], q[1] - p[1]); n = max(1, int(round(d / 80.0)))
@@ -873,19 +1053,23 @@ class World:
         done = 0
         for i in range(n):
             t = (i + 0.5) / n
-            if self.sb_seg(name, p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, yaw, z, sx=d / (n * 80.0), tag=None if z is None else 'platform') is not None: done += 1
+            if self.sb_seg(name, p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, yaw, z, sx=d / (n * 80.0), tag=None if z is None else tag) is not None: done += 1
         if done and cap: self.cap([p, q], name, layers, z)
 
     def berm_arc(self, cx, cy, r, a0, a1, base=56.0, top=20.0, h=34.0, mat=DIRT, seg=14.0, clip=True):
         """earth bank swept along an arc (world geometry): a trapezoid section, ends capped. clip False (overhaul 4: rocket pits): no
         player clip over the crest (it was 14 u to h + 70: an invisible wall twice the jump height over a 34-u bank)"""
+        import mv_vignette as VIG
+        if VIG.ON and mat is DIRT and not clip: return VIG.pit_berm(self, cx, cy, r, a0, a1, base, top, h, seg)      # (round 7 C) the T pits: valley blend, painted foot and crest; MV_VIGNETTE=0 off
         n = max(3, int((a1 - a0) / seg))
         path = []
         for i in range(n + 1):
             c, s = rot(a0 + (a1 - a0) * i / n)
             path.append((cx + r * c, cy + r * s, gz(cx + r * c, cy + r * s)))
         sec = [(-base / 2, -10.0), (base / 2, -10.0), (top / 2, h), (-top / 2, h)]
-        self.shape(P.sweep(path, sec, mat=mat), smoothing=60.0)
+        # round 2: the dirt runs along the bank and over its crest (arc_uvs) instead of the planar default, which seamed every ~45 deg
+        # round the arc where a slope's dominant axis flips (MV_ARC_UV=0: planar)
+        self.shape(P.sweep(path, sec, mat=mat), smoothing=60.0, uvmap=('arc', cx, cy, r, sec, 256.0))
         self.berms.append((cx, cy, r, base / 2, a0, a1))
         if clip:
             try: self.clip(P.sweep(path, [(-base / 2, 14.0), (base / 2, 14.0), (base / 2, h + 70.0), (-base / 2, h + 70.0)], mat=TER.CLIP))   # pass 2 review: nobody walks the crest (cap())
@@ -915,11 +1099,66 @@ class World:
 CLUTTER_RELIEF = 10.0     # overhaul 5 Q1: u of ground relief under a clutter prop's footprint (centre + corners) at most
 
 
+INNER_CLIPS = os.environ.get('MV_INNER_CLIPS', '0') == '1'          # playtest 10 (skink52: "the blocking clips ruin immersion"): no player clip inside the play area
+CLUTTER_POS = os.environ.get('MV_CLUTTER_POS_SEED', '1') != '0'     # round 6 F1: clutter / debris / pots draw from a stream seeded by their spot
+CLUTTER_STORY = os.environ.get('MV_CLUTTER_STORY', '1') != '0'      # round 6 J8 V13: small clutter only within STORY_R of an anchor
+CLUTTER_GAP = os.environ.get('MV_CLUTTER_GAP', '0') == '1'          # round 6 F1: opt-in (MV_CLUTTER_GAP=1): with W.gap_guard, no clutter that narrows a gap
+# between two solids. Measured not needed (the seat keeps alone reopen mv_mountseat_1) and it costs firebase() 26 kit props, so it is off
+STORY_H, STORY_R = 30.0, 60.0       # V13 (A-V8): an item under 30 u tall stands within 60 u of an anchor (a recorded prop 30 u tall or more)
+GAP_W = 34.0                        # F1: a clutter prop keeps this clear of all but one other solid (a 32-u player passes beside it)
+
+
+def spot_rng(salt, cx, cy, *extra):
+    """round 6 F1 (gen 8 review X1): a RandomState seeded by a call site's spot, not by how much of a shared stream ran before it: a
+    keep-out or a placement upstream no longer reshuffles every clutter ring after it"""
+    import zlib
+    return np.random.RandomState(zlib.crc32(('%s|%d|%d|%s' % (salt, int(round(cx)), int(round(cy)), extra)).encode()) & 0x7FFFFFFF)
+
+
+def _anchor_near(x, y, r, min_h, skip=()):
+    """V13: a recorded footprint at least min_h tall (not a keep-out or probe) within r of (x, y)"""
+    f = dict(c=(x, y), h=(r, r), a=0.0, z=(-1e6, 1e6)); PL = W.PL; seen = set()
+    for k in PL._keys(f):
+        for idx in PL.grid.get(k, ()):
+            if idx in seen or idx in skip: continue
+            seen.add(idx); g = PL.items[idx]; m_ = g.get('model', '')
+            if m_.startswith('keepout/') or m_ == 'probe' or g['z'][1] - g['z'][0] < min_h: continue
+            if PL.overlap(f, g, False): return True
+    return False
+
+
+def _gap_closer(f, pad):
+    """F1: does footprint f, grown by pad, touch two or more recorded solids (not keep-outs) that do not touch each other: a prop there
+    narrows the walk between them below a player's width (gen 8: a jerry can closed the gap between the TOC tent and bunker 0, and with
+    it the only way to mv_mountseat_1)"""
+    g_ = dict(f, h=(f['h'][0] + pad, f['h'][1] + pad)); PL = W.PL; seen = set(); hit = []
+    for k in PL._keys(g_):
+        for idx in PL.grid.get(k, ()):
+            if idx in seen: continue
+            seen.add(idx); g = PL.items[idx]; m_ = g.get('model', '')
+            if m_.startswith('keepout/') or m_ == 'probe' or g['z'][1] - g['z'][0] < 8.0: continue
+            if PL.overlap(g_, g, False): hit.append(g)
+    for a in range(len(hit)):
+        for b in range(a + 1, len(hit)):
+            if not PL.overlap(dict(hit[a], h=(hit[a]['h'][0] + 16.0, hit[a]['h'][1] + 16.0)), hit[b], False): return True
+    return False
+
+
+def _kit(e):
+    """(round 7 C) remembers a piece of loose kit: mv_vignette.build moves it into a scene later"""
+    if e is not None: W.__dict__.setdefault('story_kit', []).append(e)
+    return e
+
+
 def clutter(rng, items, cx, cy, r0, r1, tries=8, z=None, face=None, avoid=()):
     """optional small props in a ring around a point: items = [(name, count)]; each tries a few spots and is skipped when blocked;
-    avoid = [(x, y, r)] discs no prop lands in (a walking gap: small props ignore W.keep's walk reservations)"""
-    n = 0
+    avoid = [(x, y, r)] discs no prop lands in (a walking gap: small props ignore W.keep's walk reservations).
+    round 6: rng is replaced by spot_rng (CLUTTER_POS); an item under STORY_H stands within STORY_R of an anchor or of an item this call
+    placed (CLUTTER_STORY, V13 story clusters); with W.gap_guard a spot that narrows a gap between two solids is refused (CLUTTER_GAP)"""
+    if CLUTTER_POS: rng = spot_rng('clutter', cx, cy, r0, r1, tuple(items))
+    n = 0; mine = []
     for name, cnt in items:
+        lo_, hi_ = W.B(S.mv(name)); small = CLUTTER_STORY and (hi_[2] - lo_[2]) < STORY_H
         for _ in range(cnt):
             for _t in range(tries):
                 a = rng.uniform(0, 2 * math.pi); r = rng.uniform(r0, r1)
@@ -930,9 +1169,16 @@ def clutter(rng, items, cx, cy, r0, r1, tries=8, z=None, face=None, avoid=()):
                 yaw_ = rng.uniform(0, 360) if face is None else face + rng.uniform(-25, 25)
                 # overhaul 5 Q1: not across a step (a basket half off the flag A island over the paddy water: check_play 6 corners)
                 if z is None and relief(S.mv(name), x, y, yaw_) > CLUTTER_RELIEF: continue
-                e = W.prop(name, x, y, z, yaw_, check=True, pad=3.0, fit='o')
-                if e is not None: n += 1; break
+                if small and not (any(math.hypot(x - mx_, y - my_) < STORY_R for (mx_, my_) in mine) or _anchor_near(x, y, STORY_R, STORY_H)):
+                    STORY_LOG['drop'] += 1; continue
+                if CLUTTER_GAP and W.gap_guard and _gap_closer(W.PL.footprint(S.mv(name), x, y, gz(x, y), yaw_), GAP_W):
+                    STORY_LOG['gap'] += 1; continue
+                e = _kit(W.prop(name, x, y, z, yaw_, check=True, pad=3.0, fit='o'))
+                if e is not None: n += 1; mine.append((x, y)); break
     return n
+
+
+STORY_LOG = Counter()
 
 
 def rock_z(m, x, y, yaw, sc, k):
@@ -949,12 +1195,27 @@ def rock_z(m, x, y, yaw, sc, k):
     return g - lo[2] * sc * k
 
 
+DEBRIS_RUBBLE = os.environ.get('MV_DEBRIS_RUBBLE', '1') != '0'      # round 6 J8 V13: Valve rubble (moss skin) round the wrecks, not cut blocks
+RUBBLE_BITS = None
+
+
 def debris(rng, x, y, r0, r1, n=8, kit=(('ammo_can', 2), ('jerry_can', 1), ('drum_rust', 1), ('ammo_crate', 1))):
-    """thrown-about small stuff and stones round a wreck"""
+    """thrown-about small stuff and stones round a wreck. round 6 V13 (DEBRIS_RUBBLE): the stones are Valve's rubble edge / corner
+    pieces (moss skin via MOSS.ground_skin), small, 40 % sunk and non-solid (under 30 u: no cover), not the cut wall blocks that read as
+    cubes dropped on the grass; the same draws per stone"""
+    global RUBBLE_BITS
+    if CLUTTER_POS: rng = spot_rng('debris', x, y, r0, r1, n)
     k = clutter(rng, list(kit), x, y, r0, r1)
+    if RUBBLE_BITS is None: RUBBLE_BITS = S.RUBBLE_EDGE_128 + S.RUBBLE_CORNER
     for _ in range(n):
         a = rng.uniform(0, 2 * math.pi); r = rng.uniform(r0, r1); px, py = x + r * math.cos(a), y + r * math.sin(a)
         if float(L.slope(px, py)) > 20.0 or gz(px, py) < L.WATER_Z + 6.0: continue
+        if DEBRIS_RUBBLE:
+            m = RUBBLE_BITS[rng.randint(len(RUBBLE_BITS))]; sc = rng.uniform(0.45, 0.75); lo, hi = W.B(m)
+            yaw_ = rng.uniform(0, 360)
+            zr = rock_z(m, px, py, yaw_, sc, 1.0) - 0.4 * (hi[2] - lo[2]) * sc
+            if W.prop(None, px, py, zr, yaw_, stock=m, scale=sc, check=True, pad=2.0, tag='rock', solid='0') is not None: k += 1
+            continue
         m = S.ROCKS[rng.randint(len(S.ROCKS))]; sc = rng.uniform(0.5, 1.0); lo, hi = W.B(m)
         yaw_ = rng.uniform(0, 360)
         if W.prop(None, px, py, rock_z(m, px, py, yaw_, sc, 0.5) - 2.0, yaw_, stock=m, scale=sc, check=True, pad=2.0, tag='rock') is not None: k += 1
@@ -966,7 +1227,7 @@ def rotor_plan():
     out = []
     for plan, kinds, base in ((L.firebase(), M.HELI_ON_PAD['ct'], L.CT_BASE), (L.camp(), M.HELI_ON_PAD['t'], L.T_BASE)):
         for p, kind in zip(plan['pads'], kinds):
-            h = M.apache() if kind == 'apache' else M.pick(kind)
+            h = M.apache() if kind == 'apache' else M.pick(kind, place=True)
             if h is None: h = dict(rotor_r=303.0, hub=(0.0, 0.0, 156.0))
             hx, hy = local(p[0], p[1], plan['pad_yaw'], h['hub'][0], h['hub'][1])
             inward = math.degrees(math.atan2(base[1] - hy, base[0] - hx)) + (180.0 if plan is not None and base == L.CT_BASE else 0.0)   # the firebase is approached from outside, the camp across its clearing
@@ -1189,6 +1450,48 @@ def _pp_box(P_, fz_, tz_, Hm, pad=56.0):
     hi_[2] = min(hi_[2], float(np.min(Hm(gx_.ravel(), gy_.ravel()))) - 8.0)
     if hi_[2] < float(fz_.max()) + TUN_PP_MIN_H: return None
     return lo_, hi_
+
+
+# (gen 10, round 6 J2 review finding: F5_env_review item 8) the tunnel light probe was one box over the whole system (t['box']: every
+# gallery +- 240 u, from under the floors to the surface): at priority 2 it covered village hooch (-785, 2769) 83 %, hooch (-698, 2046)
+# 47 % and the CT bunker (3042, -2321) 28 %, tied with their room volumes (also 2: undefined), and it flood-filled huts from underground.
+# Now one volume per gallery piece of TUN_PROBE_STEP u, as the exposure volumes are cut: footprint +- TUN_PROBE_PAD, floor - 16 up to the
+# roof + 12, its top clipped 8 u under the lowest ground over it (_pp_box), so no surface (no hut) stands in one; a piece at a mouth,
+# where the ground falls away, gets a box only over the walking width (pad 30) up to its roof; the chamber gets its own. Voxel 32 and
+# level 2 as before; the first keeps the old targetname. MV_TUN_PROBE_TILES=0: the one box
+TUN_PROBE_TILES = os.environ.get('MV_TUN_PROBE_TILES', '1') != '0'
+TUN_PROBE_STEP, TUN_PROBE_PAD = 320.0, 56.0
+
+
+def tunnel_probes(t, G_, Hm):
+    boxes = []; nmouth = 0
+    for G in G_:
+        n_ = len(G['cum'])
+        if n_ < 2: continue
+        s_end = float(G['cum'][-1]); s0 = 0.0
+        while s0 < s_end - 0.5:
+            s1 = min(s_end, s0 + TUN_PROBE_STEP)
+            if s_end - s1 < 0.35 * TUN_PROBE_STEP: s1 = s_end           # no sliver at the end
+            sel = (G['cum'] >= s0 - 4.0) & (G['cum'] <= s1 + 4.0)
+            P_, fz_, tz_ = G['P'][sel], G['f'][sel], (G['f'] + np.maximum(G['top'], G['frtop']))[sel]
+            b_ = _pp_box(P_, fz_, tz_, Hm, pad=TUN_PROBE_PAD)
+            if b_ is None and len(P_):                                  # a mouth piece: the walking width only, up to its roof
+                b_ = (np.array([P_[:, 0].min() - 30.0, P_[:, 1].min() - 30.0, float(fz_.min()) - 16.0]),
+                      np.array([P_[:, 0].max() + 30.0, P_[:, 1].max() + 30.0, float(tz_.max()) + 12.0])); nmouth += 1
+            if b_ is not None: boxes.append(b_)
+            s0 = s1
+    if t.get('chamber') is not None and t.get('f_ch') is not None:
+        cx_, cy_ = t['chamber']; fch_ = float(t['f_ch']); R_ = CH_R + 8.0
+        boxes.append((np.array([cx_ - R_, cy_ - R_, fch_ - 16.0]), np.array([cx_ + R_, cy_ + R_, fch_ + TUN_CH_H + 12.0])))
+    base = 'tunnel_probe' if t['si'] == 0 else 'tunnel_probe_' + t['name']
+    for k, (lo_, hi_) in enumerate(boxes):
+        c_ = (lo_ + hi_) / 2; h_ = (hi_ - lo_) / 2
+        W.clone('env_combined_light_probe_volume', tuple(float(v) for v in c_), box_mins='%g %g %g' % tuple(-h_), box_maxs='%g %g %g' % tuple(h_),
+                voxel_size='32.0', targetname=base if k == 0 else '%s_%d' % (base, k), indoor_outdoor_level='2')
+    t['probe_boxes'] = [(tuple(float(v) for v in lo_), tuple(float(v) for v in hi_)) for lo_, hi_ in boxes]
+    print('tunnels %s: %d light probe volumes (%d mouth pieces), %.0f k u3 (the one box: %.0f k u3)' % (
+        t['name'], len(boxes), nmouth, sum(float(np.prod(hi_ - lo_)) for lo_, hi_ in boxes) / 1e3,
+        (t['box'][3] - t['box'][0]) * (t['box'][4] - t['box'][1]) * (t['box'][5] - t['box'][2] + 16) / 1e3))
 
 
 def tunnel_exposure(t, G_, Hm):
@@ -1545,6 +1848,26 @@ def _log(p0, p1, r, mat=TIMBER, sides=7):
     return P.sweep([p0, p1], sec, mat=mat, up=up)
 
 
+def _timber_uvs(logs, v, f):
+    """(map join) uvs for the tunnels' merged timber: the material is a trim sheet with a blank pale band, planar mapping ran straight over it. As mv_perimeter does:
+    every log and squared timber along one wood strip, a log's cut ends on the end grain. logs: vertices of the round logs, which come first"""
+    import mv_perimeter as MPR
+    V = np.asarray(v, float); n = 0
+    while n < len(f) and max(f[n]) < logs: n += 1
+    out = []; T = MPR.TRIM; E = MPR.TRIM_END; R = MPR.TRIM_END_R
+    for k in range(n):
+        fc = list(f[k]); q = V[fc]; j = min(fc) // 14; lo, hi = T[j % len(T)]; log = V[14 * j:14 * j + 14]; c = log.mean(0)
+        if len(fc) > 4:                                      # a cut end
+            c = q.mean(0); r = max(float(np.linalg.norm(q - c, axis=1).max()), 1e-6); u = (q[0] - c) / np.linalg.norm(q[0] - c); nn = np.cross(q[1] - q[0], q[2] - q[0]); w = np.cross(nn / max(float(np.linalg.norm(nn)), 1e-9), u); e = E[j % len(E)]
+            out.append([(float(e[0] + R * ((p - c) @ u) / r), float(e[1] + R * ((p - c) @ w) / r)) for p in q]); continue
+        ax = log[7:].mean(0) - log[:7].mean(0); ln = float(np.linalg.norm(ax)); ax /= max(ln, 1e-9); r = float(np.linalg.norm(log[0] - log[:7].mean(0))); rep = (hi - lo) * 2 / (2 * math.pi * r)
+        row = []
+        for i, p in zip(fc, q):
+            a = i % 7; t = (0.0, 0.25, 0.5, 0.75, 1.0, 0.67, 0.33)[a]; row.append((float(((p - log[0]) @ ax) * rep + 0.37 * j), float(lo + (hi - lo) * t)))      # seven sides: up in four, down in three, none flat
+        out.append(row)
+    return out + MPR.trim_uvs(v, f[n:])
+
+
 def _beam(c, along, half, mat=TIMBER):
     """a squared timber centred at c: half = (half length along `along`, half width across, half height)"""
     b = P.box((c[0] - half[0], c[1] - half[1], c[2] - half[2]), (c[0] + half[0], c[1] + half[1], c[2] + half[2]), mat=mat)
@@ -1614,6 +1937,7 @@ def _tunnel_system(t, rng):
             # no wetness), so the patch's grass, layer-3 mask and wetness meet the terrain's own values at the cut-out's edge
             dry_ = TER.dry_of(x_, y_, z_)
             w_ = np.clip(w_ + 0.65 * dry_, 0, 1); tint_ = np.clip(tint_ + 0.06 * dry_, 0.55, 1.0)
+            w_, tint_ = TER.finish_paint(x_, y_, z_, w_, tint_, cell=TER.cell_at(x_, y_))   # round 5 R2: meet the terrain's Overlay paint
             reg = t['region']; bx0, by0 = t['reg_origin']
             fine = np.kron(reg, np.ones((4, 4), bool))                                     # the cut-out on an 8-u grid
             edt = ndimage_edt(fine) * 8.0
@@ -1674,8 +1998,8 @@ def _tunnel_system(t, rng):
             tim.append(_log((p[0] - nx_ * hw, p[1] - ny_ * hw, F + 0.6), (p[0] + nx_ * hw, p[1] + ny_ * hw, F + 0.6 + rng.uniform(-0.8, 0.8)), 3.4))
     # one mesh per mouth area and one for the rest (closed shells)
     if tim:
-        sh = P.merge(*tim)
-        W.shape(sh, smoothing=35.0)
+        logs = [s_ for s_ in tim if len(s_[0]) == 14]; sh = P.merge(*(logs + [s_ for s_ in tim if len(s_[0]) != 14]))
+        W.shape(sh, smoothing=35.0, uvmap=(lambda v, f: _timber_uvs(14 * len(logs), v, f)) if os.environ.get('MV_TUNNEL_STRIPS', '1') != '0' else None)
     # ---- lamps (unshadowed, baked): along the galleries, two in the chamber, one under each entrance's inner cap
     for (x, y, z) in t['lamps']: W.lamp(x, y, z, 380, rng_=170.0)
     if HASCH:
@@ -1725,8 +2049,11 @@ def _tunnel_system(t, rng):
         x_, y_ = (i + bx0) * 32.0 + 16.0, (j + by0) * 32.0 + 16.0
         W.keep(x_, y_, 18.0, z=float(Hm(np.array([x_]), np.array([y_]))[0]), name='tunnel')
     x0, y0, z0, x1, y1, z1 = t['box']
-    W.clone('env_combined_light_probe_volume', ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), box_mins='%g %g %g' % (-(x1 - x0) / 2, -(y1 - y0) / 2, -(z1 - z0) / 2 - 8),
-            box_maxs='%g %g %g' % ((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2 + 8), voxel_size='32.0', targetname='tunnel_probe' if t['si'] == 0 else 'tunnel_probe_' + t['name'], indoor_outdoor_level='2')
+    if TUN_PROBE_TILES:
+        tunnel_probes(t, G_, Hm)
+    else:
+        W.clone('env_combined_light_probe_volume', ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), box_mins='%g %g %g' % (-(x1 - x0) / 2, -(y1 - y0) / 2, -(z1 - z0) / 2 - 8),
+                box_maxs='%g %g %g' % ((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2 + 8), voxel_size='32.0', targetname='tunnel_probe' if t['si'] == 0 else 'tunnel_probe_' + t['name'], indoor_outdoor_level='2')
     import vmapgen as VG
     # overhaul 2: Low vis hints per gallery segment (from under its floor to just over its roof) and over each mouth and the chamber, not
     # one box over the whole system: the T system now reaches the village, and a box over it would put 3,000 x 1,300 u of open valley
@@ -1775,7 +2102,7 @@ def sap_positions():
         face = math.degrees(math.atan2(fy - cy, fx - cx))
         W.bag_arc(cx, cy, 118.0, face - 62.0, face + 62.0, layers=2, model='sandbag_wall')
         for nm, off in (('ammo_can', (-40.0, 30.0)), ('rucksack', (-60.0, -34.0))):
-            W.prop(nm, *local(cx, cy, face, *off), None, rng.uniform(0, 360), check=True, pad=2.0)
+            _kit(W.prop(nm, *local(cx, cy, face, *off), None, rng.uniform(0, 360), check=True, pad=2.0))
         W.keep(cx - math.cos(math.radians(face)) * 40.0, cy - math.sin(math.radians(face)) * 40.0, 70.0, name='foxhole')
         n += 1
     print('sap: %d fighting positions beyond the crash-site mouth' % n)
@@ -1788,9 +2115,89 @@ def ndimage_edt(mask):
 
 
 # ================================================================ CT firebase
+# PT9 issue 8 (playtest 9: the "welcome to the valley" board stands in the road): it stood on the gate radial (yaw 162.7) while road 0
+# leaves at 204.8, so the board crossed the road's north half (its north post 10 u off the centre line), placed before the road's
+# keep-out and with no check. Now it stands north of road 0 and the gate track, outside the sandbag wall, facing the arrivals (yaw: road
+# 0's outbound direction - 4), at the first spot of SIGN_SPOTS whose whole board (hull y -84..84) keeps SIGN_ROAD_CLEAR from road 0's
+# centre line and SIGN_TRACK_CLEAR from the gate track's, and that touches nothing recorded (check=True). Spots: (r over the wire,
+# degrees off the gate angle, yaw offset); the first is (2810, -2390), 104 u off road 0 (PT9 signscan2: post ground step 4.6 u, slope
+# 0.2 deg, 184 u to the nearest solid prop); the rest are signscan2's next level spots. None fits: the sign is left out (noted).
+# MV_SIGN_OFFROAD=0: the old spot on the gate radial.
+SIGN_OFFROAD = os.environ.get('MV_SIGN_OFFROAD', '1') != '0'
+SIGN_SPOTS = ((113.4, -7.79, 0.0), (127.4, -6.97, -10.0), (95.1, -9.28, -10.0), (156.2, -5.37, -10.0))
+SIGN_ROAD_CLEAR, SIGN_TRACK_CLEAR, SIGN_HALF = 96.0, 76.0, 86.0
+SIGN_LOG = []
+
+
+def fsb_sign_offroad(fb, c, wr, ga):
+    r0 = L.ROADS[0][1]
+    out_ = math.degrees(math.atan2(r0[1][1] - r0[0][1], r0[1][0] - r0[0][0])) % 360.0       # road 0 outbound (the arrivals walk the other way)
+    for (dr, da, dy) in SIGN_SPOTS:
+        x, y = L.pol(c, wr + dr, ga + da); yaw = out_ - 4.0 + dy
+        lx, ly = -math.sin(math.radians(yaw)), math.cos(math.radians(yaw))                 # the board's long axis (model +y)
+        ks = np.linspace(-SIGN_HALF, SIGN_HALF, 9); px = x + lx * ks; py = y + ly * ks
+        d0 = float(np.min(L.seg_dist(px, py, r0)[0])); di = float(np.min(L.seg_dist(px, py, fb['road_in'])[0]))
+        if d0 < SIGN_ROAD_CLEAR or di < SIGN_TRACK_CLEAR or float(np.min(np.hypot(px - c[0], py - c[1]))) < wr + 40.0: continue
+        if W.prop('fsb_sign', x, y, None, yaw, check=True) is not None:
+            SIGN_LOG.append('fsb_sign at (%.0f, %.0f) yaw %.1f: %.0f u off road 0, %.0f off the gate track' % (x, y, yaw, d0, di)); return True
+    SIGN_LOG.append('fsb_sign: no spot of SIGN_SPOTS clear of the roads and recorded props; left out'); return False
+
+
+FB_SEAT_KEEP = os.environ.get('MV_FB_SEAT_KEEP', '1') != '0'     # round 6 F1: the M2 nests' seats and the gun pits' openings reserved first
+
+
+def free_traps():
+    """(playtest 10) the two gaps in the bases that only a clip kept people out of, opened: one thing in each is moved, so a man walks out
+    (measured with check_play's 4-u player box). Entities found by model and place; nothing there = nothing to do"""
+    import vmaplib
+    for model, x, y, dx, dy in (('nva_ammo_case_open', -3772.0, 3286.0, -26.0, -20.0), ('latrine', 3191.0, -3603.0, 40.0, -20.0)):
+        for e in vmaplib.new_children:
+            if e.type != 'CMapEntity': continue
+            o = e.get('origin'); q = e.get('entity_properties')
+            if math.hypot(o[0] - x, o[1] - y) > 12.0 or not (q.get('model') or '').endswith('/%s.vmdl' % model): continue
+            nx_, ny_ = float(o[0]) + dx, float(o[1]) + dy; e.attr('origin')[2] = (nx_, ny_, float(o[2]) + gz(nx_, ny_) - gz(float(o[0]), float(o[1])))
+            for f in W.PL.items:
+                if f.get('model', '').endswith('/%s.vmdl' % model) and math.hypot(f['c'][0] - o[0], f['c'][1] - o[1]) < 60.0: f['c'] = (f['c'][0] + dx, f['c'][1] + dy)
+            print('  open gap: %s moved from (%.0f, %.0f) by (%.0f, %.0f)' % (model, x, y, dx, dy)); break
+        else: print('  open gap: no %s at (%.0f, %.0f): look at check_play 1 / 1c there' % (model, x, y))
+
+
+def base_flags():
+    """(playtest 10, skink52: "flags aren't dynamic props, where they could be") a flag pole of each side in its own base: the nearest free level spot to the deploy
+    point, out of the walk lanes, the rotor discs and every gun's near field. The entity is mv_entities' (mv_baseflag_t / _ct, no script needed)"""
+    W.sites['baseflag'] = {}; m = S.mv('flag_pole'); mo = [(q['pos'], q['yaw']) for q in W.sites['mounts']]; pads = [p for b in (L.firebase(), L.camp()) for p in b['pads']]
+    # (playtest 10 review) not under a camouflage net: they are not in the placer's list (reg=False), and the US pole stood right through one
+    import vmaplib as VL_
+    nets = []
+    for e in VL_.new_children:
+        ep = e.get('entity_properties') if getattr(e, 'type', None) == 'CMapEntity' else None
+        if ep is not None and (ep.get('model') or '').endswith('/camo_net.vmdl'): nets.append((e.get('origin'), math.radians(float((e.get('angles') or (0, 0, 0))[1])), e.get('scales') or (1, 1, 1)))
+    lo_, hi_ = W.B(S.mv('camo_net'))
+    def under(x, y, pad=34.0):
+        for o, a, s in nets:
+            dx, dy = x - o[0], y - o[1]; u, v = dx * math.cos(a) + dy * math.sin(a), dy * math.cos(a) - dx * math.sin(a)
+            if lo_[0] * s[0] - pad < u < hi_[0] * s[0] + pad and lo_[1] * s[1] - pad < v < hi_[1] * s[1] + pad: return True
+        return False
+    for tg, b, ring in (('ct', L.firebase(), L.firebase()['rack']), ('t', L.camp(), L.camp()['rack'])):
+        best = None; sp = b['spawns']
+        for i in range(-22, 23):
+            for j in range(-22, 23):
+                x, y = ring[0] + 20.0 * i, ring[1] + 20.0 * j; d = math.hypot(x - ring[0], y - ring[1])
+                if not 130.0 < d < 440.0 or (best is not None and d >= best[0]): continue
+                if any(math.dist((x, y), q) < 70.0 for q in sp) or any(math.dist((x, y), q) < 470.0 for q in pads) or not W.rotor_ok(m, x, y): continue
+                if any(math.hypot(x - q[0], y - q[1]) < 420.0 and abs((math.degrees(math.atan2(y - q[1], x - q[0])) - yw + 180.0) % 360.0 - 180.0) < 24.0 for q, yw in mo): continue
+                if under(x, y) or float(L.slope(x, y)) > 5.0 or not W.free_solid(x, y, 30.0, h=420.0): continue
+                f = dict(c=(x, y), h=(30.0, 30.0), a=0.0, z=(gz(x, y) - 4.0, gz(x, y) + 400.0), model='probe')
+                if W.PL.hits(f) is not None or W.hull_hits(x, y, gz(x, y) + 6.0, gz(x, y) + 400.0, r=26.0): continue
+                best = (d, x, y)
+        if best is None: W.big_skips.append('base flag %s: no free spot within 440 u of the deploy point' % tg); continue
+        _, x, y = best; z = gz(x, y); W.sites['baseflag'][tg] = (x, y, z, 24.0); W.PL.add(dict(c=(x, y), h=(24.0, 24.0), a=0.0, z=(z - 6.0, z + 400.0), model=m)); print('  base flag %s at (%.0f, %.0f), %.0f u from the deploy point, %d nets looked at' % (tg, x, y, best[0], len(nets)))
+
+
 def firebase():
     rng = np.random.RandomState(4101)
     fb = L.firebase(); c = fb['centre']; z = fb['z']; wr = fb['wire_r']
+    W.gap_guard = True                  # round 6 F1: the firebase's clutter keeps out of the gaps between two solids (clutter(), CLUTTER_GAP)
     ang = lambda p: math.degrees(math.atan2(p[1] - c[1], p[0] - c[0]))
     # keep-outs first: track, pads, pits, spawns
     W.keep_path(fb['road_in'], 62.0, name='track')
@@ -1800,17 +2207,20 @@ def firebase():
     W.keep(fb['fuel'][0], fb['fuel'][1], 185.0, name='fuel'); W.keep(fb['tower'][0], fb['tower'][1], 135.0, name='tower')
     rx, ry = fb['rack']
     W.prop('arms_rack_ct', rx, ry, None, 90.0); W.sites['kit']['ct'] = (rx, ry, gz(rx, ry))
-    # ---- bunkers on the wall ring, an M2 nest beside three of them
+    # ---- bunkers on the wall ring; the M2 nests where they have a field of fire (playtest 9b: layout.firebase nests; they stood beside the big bunkers)
     gaps = [(fb['gate_angle'], 6.2, 'gate')] + [(a_, 3.3, 'sally') for a_ in fb['sally']]
     for i, (p, a) in enumerate(zip(fb['bunkers'], fb['bunker_angles'])):
         big = i in fb['m2']
         W.prop('bunker_large' if big else 'bunker_small', p[0], p[1], gz(*p), a)
         gaps.append((a, 8.6 if big else 7.6, 'bunker'))
-        if big:
-            na = a + (13.5 if abs((a + 13.5 - fb['gate_angle'] + 180) % 360 - 180) > 14.0 else -13.5); nx_, ny_ = L.pol(c, wr - 6.0, na)
-            gaps.append((na, 3.6, 'nest'))
-            W.mount('m2', 'ct', nx_, ny_, na)
-            for k_ in range(2): W.prop('ammo_can', *L.pol((nx_, ny_), 30.0, na + 150 + 60 * k_), None, rng.uniform(0, 360), check=True)
+    for na, nyaw in fb['nests']:
+        nx_, ny_ = L.pol(c, wr - 6.0, na)
+        gaps.append((na, 3.6, 'nest'))
+        g_m = W.mount('m2', 'ct', nx_, ny_, nyaw)
+        if FB_SEAT_KEEP:            # round 6 F1 (gen 8: mv_mountseat_1 unreachable): the gunner's spot and its back, kept before any clutter
+            sxm, sym = local(nx_, ny_, nyaw, -g_m['seat_back'], 0.0); W.keep(sxm, sym, 48.0, name='walk')
+            W.keep(*local(nx_, ny_, nyaw, -g_m['seat_back'] - 70.0, 0.0), 40.0, name='walk')
+        for k_ in range(2): W.prop('ammo_can', *L.pol((nx_, ny_), 30.0, nyaw + 150 + 60 * k_), None, rng.uniform(0, 360), check=True)
     # ---- the perimeter: three layers of sandbags with a player clip above, open at the gate and two sally gaps
     gaps.sort()
     def in_gap(th):
@@ -1828,32 +2238,26 @@ def firebase():
         if a1 - a0 < 5.0: continue
         W.bag_arc(c[0], c[1], wr, a0, a1 + step, layers=3, model='sandbag_wall_128', seed_rng=rng); nb += 1
     # clip: everywhere except the gate and the sally gaps (the nests and bunkers are not ways in)
-    th = 0.0
+    # (playtest 10: gone. The bags are a wall a man climbs with a crouched jump; the wire in front of them slows and cuts him: LAYOUT.wire)
+    th = 0.0 if INNER_CLIPS else 360.0
     while th < 360.0:
         mid = th + 2.0
         if not any(abs((mid - a + 180) % 360 - 180) < w + 0.4 for a, w, kind in gaps if kind in ('gate', 'sally')):
             p = L.pol(c, wr + 14.0, th); q = L.pol(c, wr + 14.0, th + 4.0)
             TER.clip_slab(p, q, z - 30.0, z + 132.0, W.group, t=8.0)
         th += 4.0
-    # signs outside the wall
-    # pass 2 review: the signs stood every 24 / 45 degrees on exact rings (read as a pattern from the air): uneven spacing, a few missing,
-    # each a little in or out and leaning off square
+    # (playtest 9b, skink52: "the signs honestly are unnecessary") the claymore and mines signs outside the wall went. Their draws stay, so the
+    # base's dressing after them keeps its random sequence
     a = 8.0
     while a < 360.0:
-        if not in_gap(a) and rng.uniform() > 0.2:
-            x, y = L.pol(c, wr + 46.0 + rng.uniform(-10, 18), a); W.prop('claymore_sign', x, y, None, a + 90 + rng.uniform(-14, 14), check=True)
+        if not in_gap(a) and rng.uniform() > 0.2: rng.uniform(-10, 18); rng.uniform(-14, 14)
         a += rng.uniform(16.0, 34.0)
     a = rng.uniform(10.0, 30.0)
-    while a < 360.0:
-        r_ = wr + 150.0 + rng.uniform(-30, 40); ya_ = a + 90 + rng.uniform(-18, 18)
-        # (W2 fix pass, review W2-R7) a sign the foot line's ruins took (two of seven in W2) steps in toward the wire, same draws
-        for dr_ in (0.0, -50.0, -90.0):
-            x, y = L.pol(c, r_ + dr_, a)
-            if W.prop('mines_sign', x, y, None, ya_, check=True) is not None: break
-        a += rng.uniform(32.0, 62.0)
+    while a < 360.0: rng.uniform(-30, 40); rng.uniform(-18, 18); a += rng.uniform(32.0, 62.0)
     # ---- gate: the firebase sign, guard post, sandbag stubs
     ga = fb['gate_angle']
-    W.prop('fsb_sign', *L.pol(c, wr + 60.0, ga + 7.2), None, ga)
+    if SIGN_OFFROAD: fsb_sign_offroad(fb, c, wr, ga)
+    else: W.prop('fsb_sign', *L.pol(c, wr + 60.0, ga + 7.2), None, ga)
     # 12 Nov review: the culvert bunker (266 x 201) is dropped: the gate track, the pits and pad 3's rotor cylinder leave no spot for it inside
     # the wall (40-u grid scan); the gate keeps its sandbag stubs and guard post
     for s in (-1, 1):
@@ -1861,11 +2265,16 @@ def firebase():
         W.bag_line(p, q, layers=2, cap=False)          # (overhaul 4 fix pass: 38 u, under the jump: no invisible wall over it)
     for kind, a in [('sally', a_) for a_ in fb['sally']]:        # a blast wall inside each sally gap (walk round it)
         da0, da1 = (-6.0, -1.2) if abs(a - 236.0) < 1.0 else (-3.6, 3.6)        # the south-west one stops short of the guard tower
-        p = L.pol(c, wr - 80.0, a + da0); q = L.pol(c, wr - 80.0, a + da1); W.bag_line(p, q, layers=3)
+        # gen 10 check (CHECK_spawn S1b): 3 courses (top z 677) let 22 ground cells outside the wire see the CT ring 6 u over the
+        # south-west wall (bearing 233); 4 courses (sandbag_w_h4, top z ~696) take S1b 49 / 28 -> 39 / 22 (check_spawn --walls, simulated)
+        p = L.pol(c, wr - 80.0, a + da0); q = L.pol(c, wr - 80.0, a + da1); W.bag_line(p, q, layers=4 if abs(a - 236.0) < 1.0 else 3)
+    # playtest 9b: a blast wall 90 u behind the two west nests: their horseshoes are 31 u lower than the bag wall they replace, and 20 ground cells
+    # outside looked over them at the spawn ring (lines at z ~673; four courses stand to ~696). Walk round it: 60 u free at its north end, 37 at the quad .50's
+    W.bag_line(L.pol(c, wr - 150.0, 174.5), L.pol(c, wr - 150.0, 182.5), layers=4)
     # ---- gun pits (overhaul 4, OVERHAUL_4 3): ONE course of sandbags (27 u, under the 54-u jump) with no player clip, so the wall that
     # looks jumpable is; two openings, 60 deg toward the base centre and 40 deg at the back (no pit is a dead end). The ready rack
     # stands INSIDE the pit within 90 u of the breech, on the side away from the sight seat (mv_entities mv_gunseat_ct_<k>, ARTY.SEAT_OFF
-    # [-40, 95]); shells and clutter only against the outer face of the wall, never in an opening.
+    # [-30, 112]); shells and clutter only against the outer face of the wall, never in an opening.
     for k, g in enumerate(fb['guns']):
         ea = math.degrees(math.atan2(c[1] - g[1], c[0] - g[0]))
         W.bag_arc(g[0], g[1], fb['pit_r'], ea + 30.0, ea + 160.0, layers=1, seed_rng=rng, cap=False)
@@ -1882,10 +2291,12 @@ def firebase():
             sa = ea + 180.0 + side * 70.0
             for j in range(3):
                 sx, sy = L.pol(g, fb['pit_r'] + 44.0 + 9.0 * j, sa)
-                if float(L.slope(sx, sy)) < 8.0: W.prop('shell_105', sx, sy, gz(sx, sy) + 3.0, sa + 90.0 + rng.uniform(-4, 4), check=True)
-        clutter(rng, [('ammo_crate', 2), ('ammo_can', 2), ('jerry_can', 1)], *L.pol(g, fb['pit_r'] + 60.0, ea + 95.0), 10.0, 50.0)
+                if float(L.slope(sx, sy)) < 8.0: _kit(W.prop('shell_105', sx, sy, gz(sx, sy) + 3.0, sa + 90.0 + rng.uniform(-4, 4), check=True))
         # overhaul 4 fix pass: the openings stay clear of the camp clutter placed after this (a 19.8-u rucksack stood in pit 2's front gap)
-        W.keep(*L.pol(g, fb['pit_r'] + 50.0, ea), 70.0, name='walk'); W.keep(*L.pol(g, fb['pit_r'] + 40.0, ea + 180.0), 50.0, name='walk')
+        # (round 6 F1: and of this pit's own clutter: the keeps go first with FB_SEAT_KEEP)
+        if FB_SEAT_KEEP: W.keep(*L.pol(g, fb['pit_r'] + 50.0, ea), 70.0, name='walk'); W.keep(*L.pol(g, fb['pit_r'] + 40.0, ea + 180.0), 50.0, name='walk')
+        clutter(rng, [('ammo_crate', 2), ('ammo_can', 2), ('jerry_can', 1)], *L.pol(g, fb['pit_r'] + 60.0, ea + 95.0), 10.0, 50.0)
+        if not FB_SEAT_KEEP: W.keep(*L.pol(g, fb['pit_r'] + 50.0, ea), 70.0, name='walk'); W.keep(*L.pol(g, fb['pit_r'] + 40.0, ea + 180.0), 50.0, name='walk')
     # ---- FDC bunker, the plotting table in its porch, antennas
     fx, fy = fb['fdc']; fyaw = fb['fdc_yaw']
     W.prop('fdc_bunker', fx, fy, None, fyaw)
@@ -1929,8 +2340,12 @@ def firebase():
     W.prop('quad50_mount', qx, qy, None, qa)
     # pass 2 review: the mount's 24-u base was the step players dropped off into the gaps round the ring (build 4 pockets); the gunner
     # works it from the seat behind, so its top is clipped (from 20 u up; bullets pass)
-    W.clip(P.rotate_z(P.box((f_['c'][0] - f_['h'][0], f_['c'][1] - f_['h'][1], gz(qx, qy) + 20.0), (f_['c'][0] + f_['h'][0], f_['c'][1] + f_['h'][1], gz(qx, qy) + 200.0), mat=TER.CLIP), math.degrees(f_['a']), (f_['c'][0], f_['c'][1], 0.0)))
+    W.inner_clip(P.rotate_z(P.box((f_['c'][0] - f_['h'][0], f_['c'][1] - f_['h'][1], gz(qx, qy) + 20.0), (f_['c'][0] + f_['h'][0], f_['c'][1] + f_['h'][1], gz(qx, qy) + 200.0), mat=TER.CLIP), math.degrees(f_['a']), (f_['c'][0], f_['c'][1], 0.0)))
     W.bag_arc(qx, qy, 118.0, qa + 200.0 + 0.0, qa + 520.0, layers=2, seed_rng=rng, cap=False)   # open toward the centre (overhaul 4 fix pass: 38 u, no cap clip)
+    # (playtest 10: no clip over the mount any more) two crates of its belts fill the two gaps between it and the bags in which a man could only have jumped about: from a
+    # crate's lid (22 u) he steps over the bags (37 u)
+    for ca, cr in ((-93.0, 79.0), (-57.0, 84.0)):      # (the second stood in the trailer's corner at -46, 74)
+         W.prop('ammo_crate', *L.pol((qx, qy), cr, ca), None, ca + 90.0, reg=False)
     W.sites['mounts'].append(dict(kind='quad50', team='ct', pos=(qx, qy, gz(qx, qy) + 66.0), yaw=qa, seat=local(qx, qy, qa, -150.0, 0.0)))
     W.keep(*local(qx, qy, qa, -150.0, 0.0), 24.0, name='seat')
     # ---- fuel point: two bladders in a sandbag revetment, drums
@@ -1944,13 +2359,21 @@ def firebase():
     W.fit('water_trailer', *L.pol(c, 935.0, 230.0), 135.0, search=300.0, step=30.0, within=(c[0], c[1], wr - 70.0))     # the one free corner (south-west, between pit 3 and pad 1)
     W.fit('latrine', *L.pol(c, 1000.0, 228.0), 48.0, search=120.0, within=(c[0], c[1], wr - 60.0))
     # pass 2 review: the wind sock for the pads, beside the pad cluster but outside every rotor cylinder and off the approach lanes
-    pc = (sum(p[0] for p in fb['pads']) / 3.0, sum(p[1] for p in fb['pads']) / 3.0)
+    pc = (sum(p[0] for p in fb['pads']) / len(fb['pads']), sum(p[1] for p in fb['pads']) / len(fb['pads']))     # (gen 8 / PT9: 2 pads with layout.PT9_PADS)
     ws_ = W.scan('windsock', pc[0], pc[1], 760.0, (200.0,), step=30.0, max_slope=8.0, pad=10.0, ok=lambda x, y: W.rotor_ok(S.mv('windsock'), x, y) and math.hypot(x - c[0], y - c[1]) < wr - 60.0)
     # pass 2 review: the items world review 1 dropped inside the wire, re-tried with a scan of the whole wire disc (30-u grid, four yaws,
     # nearest the base centre first); whatever still finds no spot is listed in big_skips
     inside = lambda x, y: math.hypot(x - c[0], y - c[1]) < wr - 90.0
     yaws4 = tuple(ang((0, 0)) + d_ for d_ in (0.0, 90.0, 45.0, 135.0))
     got_ = {}
+    if getattr(L, 'PT9_PADS', False):
+        # gen 8 (PT9 J5, J2 review): CT's north pad (81.5 deg) went; its freed ~377-u disc inside the wire gets a crew tent and kit, so CT
+        # does not get its own bare patch (T's issue 6). W.fit keeps it out of the two remaining rotor cylinders by itself (prop())
+        nx_, ny_ = L.pol(c, 680.0, 81.5)
+        q_ = W.fit('gp_tent', nx_, ny_, ang((nx_, ny_)) + 90.0, search=240.0, step=30.0, max_slope=9.0, scale=0.85, pad=12.0, within=(c[0], c[1], wr - 120.0))
+        if q_ is not None:
+            clutter(np.random.RandomState(4113), [('cot', 3), ('rucksack', 3), ('ammo_can', 2), ('jerry_can', 1)], q_[0], q_[1], 190.0, 260.0)   # own rng: the firebase keeps its sequence
+        print('firebase (PT9): crew tent in the freed north pad disc %s' % ('at (%.0f, %.0f)' % q_ if q_ is not None else 'NOT placed'))
     # pass 4 review: the deploy point moved west (layout.firebase), which frees the ground between the FDC, pit 3 and pad 1's cylinder.
     # The culvert bunker and the M113 stand at the gate since pass 3 (placed below), so they are no longer tried inside; the second
     # latrine is tried only away from the wall (pass 2: its roof by the wall was the step onto the wall caps)
@@ -1958,7 +2381,13 @@ def firebase():
     inner = lambda x, y: 450.0 < math.hypot(x - c[0], y - c[1]) < wr - 280.0
     # Build 1 of pass 4: the water trailer (first in the scan) took the freed strip by the FDC (190 u wide between the spawn ring and the
     # wind sock: the mast needs 248 with its pad, a crew tent 260), so the latrine goes first and the trailer back to its pass 3 spot
-    for nm_, yw_, kw_, ok_ in (('antenna_mast', yaws4, {}, inside), ('gp_tent', yaws4, dict(scale=0.85), inside), ('latrine', yaws4, {}, inner),
+    # gen 11 G2 (CHECK_spawn S1c CT): the mast (guy footprint 262 x 228) stood 341 u from the CT ring and blocked mv_perimeter.ct_net ('no spot
+    # (in the way: antenna_mast 1769)'). It stands MAST_RING u or more off the ring now (620 leaves it no spot at all, 440 a net at 0.8), on a finer
+    # grid with more yaws; back to the old scan when that finds nothing
+    MAST_RING = float(os.environ.get('MV_MAST_RING', '505'))
+    got_['antenna_mast'] = W.scan('antenna_mast', c[0], c[1], wr - 90.0, tuple(yaws4[0] + 15.0 * k_ for k_ in range(12)), step=20.0, max_slope=9.0, pad=4.0,
+                                  ok=lambda x, y: inside(x, y) and math.hypot(x - rx, y - ry) >= MAST_RING) or W.scan('antenna_mast', c[0], c[1], wr - 90.0, yaws4, step=30.0, max_slope=9.0, pad=10.0, ok=inside)
+    for nm_, yw_, kw_, ok_ in (('gp_tent', yaws4, dict(scale=0.85), inside), ('latrine', yaws4, {}, inner),
                                ('water_trailer', yaws4, {}, inside)):
         if nm_ in ('water_trailer', 'latrine') and W.count.get(S.mv(nm_), 0) >= (1 if nm_ == 'water_trailer' else 2): continue
         got_[nm_] = W.scan(nm_, c[0], c[1], wr - 90.0, yw_, step=30.0, max_slope=9.0, pad=40.0 if nm_ == 'latrine' else 10.0, ok=ok_, **kw_)
@@ -1977,9 +2406,9 @@ def firebase():
     n_v = 0
     # the M113 has no room inside the wire: it stands at the bridge and on the roads
     # 12 Nov review: no jeeps inside the wire either. The only free corner (south-west, between pit 3 and pad 1) holds the water trailer
-    # and the latrine; one M151 is parked beside the spur road below the gate
+    # and the latrine; one M151 is parked beside the spur road below the gate (playtest 9b: north of it, out of the west nests' field of fire)
     W.keep_path(L.ROADS[0][1][:3], L.ROADS[0][0] + 6.0, name='road')
-    if M.is_ext(M.static('jeep_us') or '') and W.park('jeep_us', 2800.0, -2520.0, 200.0, search=360.0, max_slope=8.0) is not None: n_v += 1
+    if M.is_ext(M.static('jeep_us') or '') and W.park('jeep_us', 2640.0, -2470.0, 200.0, search=360.0, max_slope=8.0) is not None: n_v += 1
     # weeds along the foot of the wall outside (the wire is never mown), ration boxes and cans in the lee of the bunkers
     for a in np.arange(3.0, 360.0, 5.0):
         if in_gap(a) or rng.uniform() < 0.3: continue
@@ -2009,8 +2438,8 @@ def firebase():
     for (x0_, y0_, x1_, y1_, z_) in POCKET_FILL:
         # overhaul 4 fix pass: not the cells round the new gun pits (pit 2's ring end of overhaul 3 is gone): there they were 4-u invisible
         # posts 55-90 u outside the pit wall, on the landing of a jump over it (tools/pit_jump_probe.py)
-        if any(math.hypot((x0_ + x1_) / 2.0 - g[0], (y0_ + y1_) / 2.0 - g[1]) < 380.0 for g in fb['guns']): continue
-        W.clip(P.box((x0_ + 6.0, y0_ + 6.0, z_ - 6.0), (x1_ - 6.0, y1_ - 6.0, z_ + 200.0), mat=TER.CLIP))
+        if any(math.hypot((x0_ + x1_) / 2.0 - g[0], (y0_ + y1_) / 2.0 - g[1]) < 380.0 for g in fb['guns']): continue      # (playtest 10: with the caps gone none of them traps anybody but two, free_traps())
+        W.inner_clip(P.box((x0_ + 6.0, y0_ + 6.0, z_ - 6.0), (x1_ - 6.0, y1_ - 6.0, z_ + 200.0), mat=TER.CLIP))
     # pass 3 review: the gate. Two of the items the wire has no room for stand outside it, on the flat apron south of the road where it
     # leaves the gate (the plateau runs 110-240 u past the wire there, z 620): the culvert bunker as the gate's guard bunker and the
     # M113 parked beside the road. Both stay south of the road: the routes out of the gate (check_play 1b) turn north-west. Placed last,
@@ -2019,9 +2448,15 @@ def firebase():
         r_ = math.hypot(x - c[0], y - c[1]); da_ = (ang((x, y)) - ga + 180.0) % 360.0 - 180.0
         return 1140.0 <= r_ <= 1330.0 and lo <= da_ <= hi
     gate_ = {}
-    gate_['culvert_bunker'] = W.scan('culvert_bunker', *L.pol(c, 1220.0, ga + 16.0), 240.0, (ga + 90.0, ga - 90.0, ga, ga + 180.0), step=20.0, max_slope=8.0, pad=10.0, ok=apron)
+    # (playtest 9b: the culvert bunker had found no spot in gen 11; with the signs and the M113 out of the way it did, right in front of the two west
+    # nests' guns and across the wire: it stays out)
     if M.is_ext(M.static('apc') or ''):
-        gate_['m113'] = W.scan(None, *L.pol(c, 1240.0, ga + 30.0), 260.0, (ga, ga + 180.0, ga + 90.0), stock=M.static('apc'), step=20.0, max_slope=7.0, pad=40.0, ok=apron)
+        # (playtest 9b: further out, 1330-1470: it stood in the wire's band and the wire was left out round it)
+        far_ = lambda x, y: max(relief(M.static('apc'), x, y, ga), relief(M.static('apc'), x, y, ga + 90.0)) < 12.0 and 1330.0 <= math.hypot(x - c[0], y - c[1]) <= 1470.0 and 14.0 <= (ang((x, y)) - ga + 180.0) % 360.0 - 180.0 <= 48.0
+        gate_['m113'] = W.scan(None, *L.pol(c, 1370.0, ga + 34.0), 320.0, (ga, ga + 180.0, ga + 90.0), stock=M.static('apc'), step=20.0, max_slope=8.0, pad=40.0, ok=far_)
+        if not gate_['m113']:          # (playtest 9 integration) no level ground there: on the flat south-west of the wire, 70-80 deg round from the gate, clear of the guns' fields
+            sw_ = lambda x, y: relief(M.static('apc'), x, y, ga) < 9.0 and 1315.0 <= math.hypot(x - c[0], y - c[1]) <= 1470.0
+            gate_['m113'] = W.scan(None, *L.pol(c, 1350.0, ga + 75.0), 220.0, (ga, ga + 180.0), stock=M.static('apc'), step=20.0, max_slope=8.0, pad=40.0, ok=sw_)
         if gate_['m113']:          # build 1 of pass 3: its roof was a stuck pocket (nobody climbs the APC): a clip over its footprint
             # overhaul 2 (check_play 12): from the ground up the clip was a wall 2 u outside the APC's bounds, 41 u off its sloped glacis;
             # a roof cap now (from 12 u under its top: nobody stands on it, the hull handles the sides)
@@ -2032,10 +2467,145 @@ def firebase():
     # centre itself is the ammo point's clipped-off yard (POCKET_FILL), and once nothing stood on it the seed landed there, off the nav)
     W.sites['seeds'] += [(c[0] - 100.0, c[1] - 80.0), fb['rack']]
     G.lmres_box((c[0] - 200, c[1] - 200, z, c[0] + 200, c[1] + 200, z + 160), W.group)
+    W.gap_guard = False
     print('firebase: %d wall runs, %d mounts, %d parked vehicles' % (nb, len(W.sites['mounts']), n_v))
 
 
 # ================================================================ T camp
+def cmd_post(cp):
+    """gen 8 (PT9 issue 6, job J5): the T command post and munitions reserve on the old west pad's cleared rotor disc, from the plan in
+    layout.camp()['cmd'] (J2's review layout, checked with real bounds by scratch J2_review/cmd_eval.py): the command hut with a plot table
+    inside, the map table in front under a camo net, an L blast wall (two sandbag_wall_128 legs, two courses), radio, mast, a signals
+    hooch, the POL point, three bermed munition bays (mouths toward the hut) under a second net. Every item is recorded (bay 3 and the
+    bay net reach past keep_r 560). Own rng stream: the camp's dressing keeps its random sequence. Not seen in game."""
+    rng = np.random.RandomState(4111)
+    cm = cp['cmd']; w = L.cmd_world(cm); face = cm['face']; yw = w.get('yaw', {}); sc = w.get('net_scale', {})
+    got = {}
+    hx, hy = w['hut']; hyaw = yw.get('hut', face)
+    got['hut'] = W.prop('camp_hut', hx, hy, None, hyaw, check=True, pad=4.0)
+    if got['hut'] is not None:
+        W.prop('plot_table_t', *local(hx, hy, hyaw, -40.0, 0.0), None, hyaw + 90.0, reg=False)
+        W.keep(*local(hx, hy, hyaw, 190.0, 0.0), 32.0, name='walk')                      # the 64-u lane in front of the hut's open front
+    tx, ty = w['table']
+    got['table'] = W.prop('plot_table_t', tx, ty, None, yw.get('table', face), check=True, pad=2.0)
+    for (bx, by, byaw) in w.get('blast_legs', []):
+        got.setdefault('blast', 0); got['blast'] += W.stack('sandbag_wall_128', bx, by, byaw, 2, check=True)
+    mx, my = w['mast']
+    got['mast'] = W.prop('antenna_mast', mx, my, None, yw.get('mast', face), check=True, pad=4.0)
+    rx, ry = w['radio']
+    if M.is_ext(M.static('comm_station')): got['radio'] = W.park('comm_station', rx, ry, yw.get('radio', face) + 180.0, search=80.0, step=20.0, max_slope=11.0)
+    else: got['radio'] = W.prop('radio_prc25', rx, ry, None, yw.get('radio', face), check=True, pad=2.0)
+    ox, oy = w['hooch']; oyaw = yw.get('hooch', face)
+    got['hooch'] = W.prop('hooch_c', ox, oy, None, oyaw, fit='min', check=True, pad=4.0)
+    if got['hooch'] is not None: clutter(rng, [('cot', 2), ('rucksack', 2), ('radio_prc25', 1)], *local(ox, oy, oyaw, 200.0, 0.0), 10.0, 50.0)
+    px, py = w['pol']; pyaw = yw.get('pol', face)                                          # POL point: drum stacks, loose drums and cans (no tarp model)
+    got['pol'] = 0
+    if os.environ.get('MV_CMD_POL2', '1') != '0':
+        # round 6 F1 (gen 8: 'pol 1'): each stack tries a few spots round the POL point until two stand (the plan's two first)
+        for dx, dys in ((-38.0, (0.0, 30.0, -30.0, 60.0, -60.0)), (38.0, (0.0, 30.0, -30.0, 60.0, -60.0)), (-96.0, (0.0, 40.0, -40.0)), (96.0, (0.0, 40.0, -40.0)),
+                        (-38.0, (95.0, -95.0, 125.0, -125.0)), (-150.0, (0.0, 50.0, -50.0, 100.0, -100.0))):
+            if got['pol'] >= 2: break
+            yw_ = pyaw + rng.uniform(-8, 8)
+            for dy in dys:
+                if W.prop('drum_stack', *local(px, py, pyaw, dx, dy), None, yw_, check=True, pad=2.0) is not None: got['pol'] += 1; break
+    else:
+        for dx in (-38.0, 38.0):
+            if W.prop('drum_stack', *local(px, py, pyaw, dx, 0.0), None, pyaw + rng.uniform(-8, 8), check=True, pad=2.0) is not None: got['pol'] += 1
+    clutter(rng, [('drum_od', 2), ('drum_rust', 1), ('jerry_can', 3)], px, py, 70.0, 110.0)
+    got['bays'] = 0
+    case = M.static('ammo_case_nva')
+    for (bx, by) in w['bays']:
+        ea = math.degrees(math.atan2(hy - by, hx - bx))                                   # the mouth faces the hut
+        import mv_spoil; mv_spoil.bay(W, len(W.berms), (bx, by), cm['bay_r'], ea, cm['bay_berm_h'])      # playtest 9b: was a perfect ring of earth
+        W.stack('rocket_crate', *local(bx, by, ea, -30.0, -18.0), ea + 90.0, 3, check=False)
+        rng.uniform(-6, 6)      # (map join) the draw of a second stack that stood half inside the first: two 86-u crates do not fit end to end in the bay
+        if case is not None:
+            lo_, hi_ = W.B(case)
+            for q in range(2): W.prop(None, *local(bx, by, ea, 18.0, -30.0), gz(*local(bx, by, ea, 18.0, -30.0)) + q * (hi_[2] - 0.5), ea + rng.uniform(-5, 5), stock=case, tag='stack' if q else None)
+        W.keep(bx, by, cm['bay_r'] + 30.0, name='pit'); got['bays'] += 1
+    for nm in ('net_hut', 'net_bays'):                                                    # the nets last: nothing taller stands under them (plan check)
+        nx, ny = w[nm]
+        got[nm] = W.prop('camo_net', nx, ny, None, yw.get(nm, face), scale=sc.get(nm, 1.0), reg=False)
+    print('camp (PT9): command post %s' % ', '.join('%s %s' % (k, v if isinstance(v, int) else ('ok' if v is not None else 'NOT placed')) for k, v in got.items()))
+
+
+POTS3 = os.environ.get('MV_VILLAGE_POTS3', '1') != '0'      # round 6 F1: up to 3 pots a stall (pots before the baskets, 16 tries)
+POTS = [('models/ar_shoots/shoots_pottery_02.vmdl', 1.3), ('models/props/de_dust/hr_dust/dust_pottery/dust_pottery_01.vmdl', 1.15),
+        ('models/props/de_dust/hr_dust/dust_pottery/dust_pottery_04.vmdl', 1.0)]     # PT9 9b (J3): Valve pottery (mv_stock bounds)
+
+
+def pot_stock(rng, cx, cy, r0, r1, n, tries=6):
+    """gen 8 (PT9 9b-C): Valve pottery clutter round a point (stock models at J3's scales; W.prop, since mv_stock.mv() cannot scale)"""
+    k = 0
+    if CLUTTER_POS: rng = spot_rng('pots', cx, cy, r0, r1, n)
+    for _ in range(n):
+        m, s_ = POTS[rng.randint(len(POTS))]
+        for _t in range(tries):
+            a = rng.uniform(0, 2 * math.pi); r = rng.uniform(r0, r1); x, y = cx + r * math.cos(a), cy + r * math.sin(a)
+            if float(L.slope(x, y)) > 14.0 or (W.berm_avoid and W.in_berm(x, y)): continue
+            if W.prop(None, x, y, None, rng.uniform(0, 360), stock=m, scale=s_ * rng.uniform(0.92, 1.08), check=True, pad=3.0) is not None: k += 1; break
+    return k
+
+
+def _pad_pile_spot(cp, p, rr, hip):
+    """(gen 9 review, PLAN_SPAWN L1) the centre of a T pad's drums / cans pile (clutter r 10..80). Tries the pad_yaw spot (120 fwd,
+    rr + 170 to the side), then the gen 8 one (frame yaw 0), then a ring 600-720 u round the pad; takes the first on the pad's outer
+    side (farther from the camp centre than the pad: the pads stand outside the T wall) and clear of the planned T wall (200) and its
+    gates (300), the roads (170), the AA / rocket pits (250), the tunnel portals (200), the rotor cylinder (rr + 154), the parked tail
+    rotor (250) and the foot line (200), on ground that is mostly under 16 deg. At yaw 180 the first spot is pad 1's palisade by AA
+    pit 2 / pad 2's plateau slope; the gen 8 spot keeps pad 1's pile but puts pad 2's in gate G-A's mouth. None clear: the first.
+    MV_CAMP_PAD_PILE_SEARCH=0: the plain pad_yaw spot"""
+    yaw = cp['pad_yaw']
+    cands = [local(p[0], p[1], yaw, 120.0, rr + 170.0), local(p[0], p[1], 0.0, 120.0, rr + 170.0)]
+    if os.environ.get('MV_CAMP_PAD_PILE_SEARCH', '1') == '0': return cands[0]
+    cands += [(p[0] + r_ * math.cos(math.radians(t_)), p[1] + r_ * math.sin(math.radians(t_))) for r_ in (600.0, 640.0, 680.0, 720.0) for t_ in range(0, 360, 10)]
+    wall, gates = [], []
+    try:
+        import layout_perim as LP_
+        if LP_.ON:
+            pl_ = LP_.t_plan(); wall = [q for r_ in pl_['run_pts'] for q in r_]; gates = [g['p'] for g in pl_['gates']]
+    except ImportError:
+        pass
+    wall = np.array(wall, float).reshape(-1, 2)
+    segs = [(np.array(a_, float), np.array(b_, float)) for r_ in L.ROADS for a_, b_ in zip(r_[1][:-1], r_[1][1:])]
+    def road_d(s):
+        s = np.array(s, float); best = 1e18
+        for a_, b_ in segs:
+            e = b_ - a_; t = float(np.clip(np.dot(s - a_, e) / max(float(np.dot(e, e)), 1e-9), 0.0, 1.0)); best = min(best, float(np.linalg.norm(s - a_ - t * e)))
+        return best
+    pits = list(cp['aa']) + list(cp['rockets'])
+    th_ = hip.get('tail_hub'); tail = local(p[0], p[1], yaw, th_[0], th_[1]) if th_ else None
+    c = cp['centre']; rp = math.dist(c, p)
+    ang = np.radians(np.arange(0.0, 360.0, 30.0))
+    for s in cands:
+        if math.dist(c, s) < rp or math.dist(s, p) < rr + 154.0: continue
+        if len(wall) and float(np.min(np.hypot(wall[:, 0] - s[0], wall[:, 1] - s[1]))) < 200.0: continue
+        if any(math.dist(s, g) < 300.0 for g in gates) or any(math.dist(s, q) < 250.0 for q in pits): continue
+        if any(math.dist(s, q) < 200.0 for q in L.TUNNEL_PORTALS) or (tail is not None and math.dist(s, tail) < 250.0): continue
+        if float(L.foot_dist(s[0], s[1])) > -200.0 or road_d(s) < 170.0: continue
+        xs = np.concatenate([[s[0]]] + [s[0] + rad * np.cos(ang) for rad in (40.0, 80.0)]); ys = np.concatenate([[s[1]]] + [s[1] + rad * np.sin(ang) for rad in (40.0, 80.0)])
+        if float(np.mean(np.asarray(L.slope(xs, ys)) > 16.0)) > 0.25: continue
+        return s
+    return cands[0]
+
+
+def zpu4_stand(cp):
+    """playtest 9b: the PAVN anti-air gun (layout.camp zpu4), the US quad .50's counterpart: a mount of kind 'zpu4' when mv_models.GUNS has it and
+    its models are built, else the one-piece ZPU-4 as dressing. No ring: shallow spoil on the valley side, open all round to walk. The mount itself
+    joins W.sites['mounts'] last (mirror_guns), so mv_mount_1..10 keep their numbers"""
+    x, y = cp['zpu4']; yaw = cp['zpu4_yaw']; W.zpu4 = None
+    g = M.GUNS.get('zpu4'); ok = False
+    if g is not None:
+        try: v = M.pick('zpu4'); ok = all(M.have(v[q]) for q in ('stand', 'gun'))
+        except KeyError: ok = False
+    if ok:
+        n = len(W.sites['mounts']); W.mount('zpu4', 't', x, y, yaw, cover=False); W.zpu4 = W.sites['mounts'].pop(n)
+    else:
+        print('camp: WARNING no zpu4 models yet (mv_models.GUNS / out/addon): the ZPU-4 stands as dressing, no gun to man')
+        W.prop(None, x, y, None, yaw, stock=M.static('zpu4'))
+    import mv_spoil; mv_spoil.aa_stand(W, (x, y), yaw)
+
+
 def camp():
     rng = np.random.RandomState(4102)
     W.berm_avoid = True                 # overhaul 3: the camp's dressing keeps off its pit berms (camp only, so no other place reshuffles)
@@ -2046,31 +2616,50 @@ def camp():
     rx, ry = cp['rack']
     W.prop('arms_rack_t', rx, ry, None, 0.0); W.sites['kit']['t'] = (rx, ry, gz(rx, ry))
     # ---- helicopter stands: bare swept earth (no net over a pad: nothing may stand under the rotor disc), drums and cans beside them
-    hip = M.pick('hip'); rr = hip['rotor_r']; hlen = hip['length']
+    hip = M.pick('hip', place=True); rr = hip['rotor_r']; hlen = hip['length']
     for k, p in enumerate(cp['pads']):
         W.sites['pads']['t'].append((p[0], p[1], gz(*p) + 1.0))
+        # gen 8 (PT9 issue 5, J2): the lime-wash H and stone ring (helipad_t, flat, non-solid; its origin on the ground, stones sunk)
+        if getattr(L, 'PT9_PADS', False): W.prop('helipad_t', p[0], p[1], gz(*p) + 0.25, cp['pad_yaw'], reg=False, solid='0')
         for dx in np.arange(-hlen * 0.7 + 60.0, hlen * 0.3 + 1.0, 110.0): W.keep(*local(p[0], p[1], cp['pad_yaw'], dx, 0.0), 120.0, name='pad')
         hx, hy = local(p[0], p[1], cp['pad_yaw'], hip['hub'][0], hip['hub'][1])
         W.keep_disc(hx, hy, rr + 74.0)                                                # the whole rotor cylinder (rotor radius + 60): nothing optional stands in it
-        clutter(rng, [('drum_rust', 2), ('jerry_can', 2), ('rocket_crate', 1)], *local(p[0], p[1], cp['pad_yaw'], 120.0, rr + 170.0), 10.0, 80.0)
+        # (gen 9, PLAN_SPAWN L1 follow-up; gen 9 review) pad_yaw 180 swings this pile to the pad's other side (pad 1's into the palisade
+        # by AA pit 2, pad 2's down the plateau slope), and the gen 8 spot puts pad 2's in gate G-A's mouth: _pad_pile_spot takes the
+        # first clear one (MV_CAMP_PAD_PILE_SEARCH=0: the plain pad_yaw spot)
+        clutter(rng, [('drum_rust', 2), ('jerry_can', 2), ('rocket_crate', 1)], *_pad_pile_spot(cp, p, rr, hip), 10.0, 80.0)
     # ---- keep-outs of everything fixed first (pits, AA pits, the trail south), then the FDC hut, so optional dressing sees them all
     W.keep_path(L.ROADS[6][1][:2], 44.0, name='road')
     for g in cp['rockets']: W.keep(g[0], g[1], cp['pit_r'] + 30.0, name='pit')
-    for a in cp['aa']: W.keep(a[0], a[1], 116.0, name='pit')
+    for a, ay_ in zip(cp['aa'], cp['aa_yaw']):
+        W.keep(a[0], a[1], 60.0, name='pit'); W.keep(*local(a[0], a[1], ay_, -86.0, 0.0), 48.0, name='walk'); W.keep(*local(a[0], a[1], ay_, -160.0, 0.0), 40.0, name='walk')
+    if cp.get('zpu4'): W.keep(*cp['zpu4'], 150.0, name='pit')
     fx, fy = cp['fdc']; fyaw = cp['fdc_yaw']
     W.prop('camp_hut', fx, fy, None, fyaw)
     tx, ty = local(fx, fy, fyaw, -40.0, 0.0)
     W.prop('plot_table_t', tx, ty, None, fyaw + 90.0, reg=False)
     W.sites['board']['t'] = dict(pos=(tx, ty, gz(tx, ty)), yaw=fyaw, seats=[local(fx, fy, fyaw, 196.0 + 46.0 * (j // 4), -90.0 + 60.0 * (j % 4)) for j in range(8)])
     for s_ in W.sites['board']['t']['seats']: W.keep(s_[0], s_[1], 22.0, name='seat')
+    # ---- gen 8 (PT9 issue 6): the command post on the old west pad's disc, then the T wind sock (both before the optional dressing)
+    if cp.get('cmd'): cmd_post(cp)
+    if getattr(L, 'PT9_PADS', False):
+        pc_ = (sum(p[0] for p in cp['pads']) / len(cp['pads']), sum(p[1] for p in cp['pads']) / len(cp['pads']))
+        # gen 11 G2: 80 u off the planned palisade (its pole stood 33 u from the posts, in the inner revetment, the sock through the culms) and
+        # clear of the spawn screen; a finer grid and more yaws, back to the old scan when that finds nothing
+        try: import layout_perim as LPw; _pw = [q for r_ in LPw.t_plan()['run_pts'] for q in r_] if LPw.ON else []
+        except ImportError: _pw = []
+        sock_ = lambda x, y: W.rotor_ok(S.mv('windsock_t'), x, y) and math.hypot(x - c[0], y - c[1]) < L.T_PLATEAU_R - 120.0
+        ws_t = W.scan('windsock_t', pc_[0], pc_[1], 760.0, (200.0, 110.0, 155.0, 245.0), step=20.0, max_slope=8.0, pad=4.0,
+                      ok=lambda x, y: math.hypot(x - rx, y - ry) > 420.0 and all(math.hypot(x - q[0], y - q[1]) >= 80.0 for q in _pw) and sock_(x, y)) or             W.scan('windsock_t', pc_[0], pc_[1], 760.0, (200.0,), step=30.0, max_slope=8.0, pad=10.0, ok=sock_)
+        print('camp (PT9): wind sock %s' % ('at (%.0f, %.0f)' % ws_t[:2] if ws_t else 'NOT placed'))
     # ---- rocket pits (overhaul 4, OVERHAUL_4 3): a 26-u earth berm with no player clip (under the jump, and its sloped face walks), open
     # 64 deg toward the camp centre and 40 deg at the back; the rocket crates (ready rack) inside the pit, away from the sight seat
     # (mv_gunseat_t_<k>, ARTY.SEAT_OFF [-88, 4]) (nothing outside the berm: the walkway and the pad cylinder stay clear)
     for k, g in enumerate(cp['rockets']):
-        ea = math.degrees(math.atan2(c[1] - g[1], c[0] - g[0]))
-        W.berm_arc(g[0], g[1], cp['pit_r'] + 26.0, ea + 32.0, ea + 160.0, h=26.0, clip=False)
-        W.berm_arc(g[0], g[1], cp['pit_r'] + 26.0, ea + 200.0, ea + 328.0, h=26.0, clip=False)
-        yaw = math.degrees(math.atan2(-g[1], -g[0]))
+        ea = math.degrees(math.atan2(c[1] - g[1], c[0] - g[0])); yaw = math.degrees(math.atan2(-g[1], -g[0]))
+        # playtest 9b (skink52: "the mortar mounds are still unnaturally geometric"): no ring any more. What a crew leaves that has dug in for
+        # weeks: uneven heaps of spoil in front and at one side (mv_spoil.py), the gun open at the back and between them
+        import mv_spoil; mv_spoil.launcher_pit(W, k, g, yaw, ea)
         W.sites['guns']['t'].append((g[0], g[1], gz(*g), yaw))
         # (overhaul 4 integration) gun-local (0, -58), turned 180 deg: the crates' far side 6 u clear of the launcher's bounds (y -37..69,
         # x +-60) and their corners inside the berm toe (r 98 < 103); at (-35, -60) they stood 8 u into the launcher (check_world 3)
@@ -2079,11 +2668,9 @@ def camp():
         W.sites['racks']['t'].append((rx, ry, gz(rx, ry)))
         rng.uniform(40, 80)                                     # (the spare crate outside went: it stood in pad t_1's rotor cylinder; the draw keeps the sequence)
     for _ in range(4 - len(cp['rockets'])): rng.uniform(40, 80)   # (four pits drew four times: the camp's dressing after this keeps its old random sequence)
-    # ---- AA pits: DShK on its stand in a small berm
-    for k, a in enumerate(cp['aa']):
-        ea = math.degrees(math.atan2(c[1] - a[1], c[0] - a[0])); yaw = ea + 180.0
-        W.berm_arc(a[0], a[1], 112.0, ea + 36.0, ea + 324.0, base=48.0, top=16.0, h=30.0, clip=False)   # (overhaul 4 fix pass: 30 u, jumpable)
-        W.mount('dshk', 't', a[0], a[1], yaw, cover=False)
+    # ---- the DShKs at their firing ports in the palisade (playtest 9b: mv_perimeter.t_ports builds the port), and the ZPU-4's stand
+    for a, ay_ in zip(cp['aa'], cp['aa_yaw']): W.mount('dshk', 't', a[0], a[1], ay_, cover=False)
+    if cp.get('zpu4'): zpu4_stand(cp)
     # ---- hooches on the north-west side
     nh = 0
     for k, (hx, hy, hyaw) in enumerate(cp['hooches']):
@@ -2110,23 +2697,43 @@ def camp():
             # one, check_play 6 "dressing inside a solid" at (-4207, 3560))
             if W.free(px_, py_, 10.0): W.prop(None, px_, py_, gz(px_, py_) - 1.0, rng.uniform(0, 360), stock=m, solid='0', reg=True, scale=rng.uniform(0.5, 0.8))
         clutter(rng, [('drying_rack', 1), ('fish_trap', 1), ('haystack', 1)], *local(hx, hy, hyaw, -230.0, 0.0), 10.0, 70.0, face=hyaw)
-    for a in cp['aa']: clutter(rng, [('ammo_can', 2), ('ammo_crate', 1)], a[0], a[1], 172.0, 205.0)     # overhaul 3: a little further off the AA berm (foot at 136 u)
+    # (gen 10, gen 9 check_play 6) AA pit 2 stands 192 u inside the palisade (layout_perim T line), and its ring put an ammo_crate 60 % into
+    # the berm at (-2988, 2243): the ring keeps AA_RING_WALL u off the planned run points (16 u apart) within 330 u of the pit (the berm's
+    # inner toe is ~50 u in from the posts: crest 40 / 2 + foot 30). clutter() draws from spot_rng, whose key leaves `avoid` out, so the
+    # other pits' clutter stays put. 90 u (first try, harness run 1) left pit 2 with no ring at all: its far side is taken, every gen 9
+    # ring item stood 26-88 u from the posts. MV_AA_RING_PERIM=0: as gen 9
+    AA_RING_WALL = float(os.environ.get('MV_AA_RING_WALL', '60'))
+    _aw = []
+    if os.environ.get('MV_AA_RING_PERIM', '1') != '0':
+        try:
+            import layout_perim as LP_
+            if LP_.ON: _aw = [q for r_ in LP_.t_plan()['run_pts'] for q in r_]
+        except ImportError:
+            pass
+    # (playtest 10 review) the guns stand 22 u nearer to their ports now: nothing of theirs outside the palisade either (two cans lay on the open ground before the east port)
+    _out = lambda a: [(q[0] + (q[0] - a[0]) * k_, q[1] + (q[1] - a[1]) * k_, 60.0) for q in _aw if math.hypot(q[0] - a[0], q[1] - a[1]) < 230.0 for k_ in (0.35, 0.8, 1.3)]
+    for a in cp['aa']: clutter(rng, [('ammo_can', 2), ('ammo_crate', 1)], a[0], a[1], 172.0, 205.0,     # overhaul 3: a little further off the AA berm (foot at 136 u)
+                               avoid=[(q[0], q[1], AA_RING_WALL) for q in _aw if math.hypot(q[0] - a[0], q[1] - a[1]) < 330.0] + _out(a))
     # ---- ammo point: rocket crates, PAVN ammunition cases; the radio by the FDC hut; cook fires; parked vehicles
     ax, ay = cp['ammo']
-    for (dx, dy, n) in ((0, 0, 3), (60, -30, 2), (-50, 40, 2)): W.stack('rocket_crate', ax + dx, ay + dy, rng.uniform(0, 180), n, jitter=rng)
+    # gen 10 (TRIAGE B3 #17): the point moved north of the lane 1 strip (layout.camp), into a gap between rocket pits 2 / 3 and the
+    # north hooch, so the dump is laid out 0.7x and mirrored north-south (its open cases away from the hooch). The same draws in the same
+    # order. MV_T_AMMO_V10=0: the gen 9 layout (as layout.camp's own switch)
+    AK_ = (0.7, -0.7) if os.environ.get('MV_T_AMMO_V10', '1') != '0' else (1.0, 1.0)
+    for (dx, dy, n) in ((0, 0, 3), (60, -30, 2), (-50, 40, 2)): W.stack('rocket_crate', ax + dx * AK_[0], ay + dy * AK_[1], rng.uniform(0, 180), n, jitter=rng)
     # overhaul 4 (track A): the fourth stack (20, 70) went. It used to be blocked by the old rocket pits' dressing; with those gone it stood
     # and closed a stuck pocket among the ammo cases and baskets (check_play on the scratch build, (-4160, 2920)). Its two draws are kept.
     rng.uniform(0, 180); rng.uniform(-6, 6)
     case = M.static('ammo_case_nva')
     for (dx, dy, n) in ((-120, -60, 3), (-150, 20, 2), (110, 60, 2), (130, -80, 3)):
-        lo_, hi_ = W.B(case); yw = rng.uniform(0, 180)
+        lo_, hi_ = W.B(case); yw = rng.uniform(0, 180); dx, dy = dx * AK_[0], dy * AK_[1]
         for q in range(n):
             if W.prop(None, ax + dx, ay + dy, gz(ax + dx, ay + dy) + q * (hi_[2] - 0.5), yw + rng.uniform(-5, 5), stock=case, check=q == 0, pad=1.0,
                       tag='stack' if q else None) is None: break
-    W.sprop('ammo_case_nva_open', ax + 40.0, ay - 110.0, None, rng.uniform(0, 360), check=True, pad=2.0)
-    W.sprop('ammo_case_nva_open', ax - 60.0, ay + 120.0, None, rng.uniform(0, 360), check=True, pad=2.0)
+    W.sprop('ammo_case_nva_open', ax + 40.0 * AK_[0], ay - 110.0 * AK_[1], None, rng.uniform(0, 360), check=True, pad=2.0)
+    W.sprop('ammo_case_nva_open', ax - 60.0 * AK_[0], ay + 120.0 * AK_[1], None, rng.uniform(0, 360), check=True, pad=2.0)
     if M.is_ext(M.static('comm_station')): W.park('comm_station', *local(fx, fy, fyaw, 30.0, 150.0), fyaw + 180.0, search=300.0, step=20.0, max_slope=11.0)
-    clutter(rng, [('ammo_crate', 3), ('ammo_can', 3), ('rice_basket', 2)], ax, ay, 60.0, 190.0)
+    clutter(rng, [('ammo_crate', 3), ('ammo_can', 3), ('rice_basket', 2)], ax, ay, 60.0 * AK_[0], 190.0 * AK_[0])
     for (x, y) in cp['fires']:
         if W.prop('cook_fire', x, y, None, rng.uniform(0, 360), check=True, pad=6.0) is None: continue
         W.particle(x, y, gz(x, y) + 10.0, FIRE); W.sites['fires'].append((x, y, gz(x, y) + 10.0))
@@ -2134,13 +2741,14 @@ def camp():
     n_v = 0
     # overhaul 4 fix pass: the parked vehicles keep 64 u clear of the rocket pits' berm toe (r pit_r + 54); the BM21 stood 9 u past pit 2's
     for g in cp['rockets']: W.keep_disc(g[0], g[1], cp['pit_r'] + 118.0, name='pit')
-    for nm, dx, dy, yw in (('bm21', 760.0, 60.0, 187.0), ('truck_nva', 900.0, -230.0, 172.0), ('jeep_nva', -560.0, 60.0, 20.0), ('jeep_nva', 260.0, -140.0, 172.0),
-                           ('zpu4', -450.0, -700.0, 250.0)):
+    # playtest 9b: and out of the ground between gate G-A and the spawn screen, where launcher 1 stood (a jeep took it and kept two pieces of the screen out)
+    W.keep_disc(c[0] - 120.0, c[1] - 330.0, cp['pit_r'] + 118.0, name='pit')
+    for nm, dx, dy, yw in (('bm21', 760.0, 60.0, 187.0), ('truck_nva', 900.0, -230.0, 172.0), ('jeep_nva', -560.0, 60.0, 20.0), ('jeep_nva', 260.0, -140.0, 172.0)):      # (playtest 9b: the parked ZPU-4 is a gun now: zpu4_stand)
         if M.is_ext(M.static(nm) or '') and W.park(nm, c[0] + dx, c[1] + dy, yw, search=700.0, within=(c[0], c[1], L.T_PLATEAU_R - 220.0)) is not None: n_v += 1
     for (dx, dy, yaw) in ((170, 70, 80.0), (-620, 300, 20.0), (780, 70, 170.0)):
         W.prop('propaganda_board', c[0] + dx, c[1] + dy, None, yaw, check=True, pad=4.0, fit='min')       # (overhaul 5 Q1: one leg hung 18 u on the slope)
     for a in (100.0, 200.0, 260.0, 330.0):
-        clutter(rng, [('drum_rust', 1), ('rocket_crate', 1), ('rucksack', 2), ('rice_basket', 1), ('bamboo_fence', 1)], *L.pol(c, 520.0, a), 20.0, 120.0)
+        clutter(rng, [('drum_rust', 1), ('rocket_crate', 1), ('rucksack', 2), ('rice_basket', 1)], *L.pol(c, 520.0, a), 20.0, 120.0)
     for a in (20.0, 65.0, 140.0, 180.0, 230.0, 295.0):                # the lived-in look: more of everything between the pits
         clutter(rng, [('rice_basket', 2), ('water_jar', 1), ('rucksack', 2), ('ammo_can', 2), ('cot', 1), ('log_fallen', 1), ('jerry_can', 1)], *L.pol(c, rng.uniform(250.0, 760.0), a), 20.0, 130.0)
     if cp['fires']: W.particle(cp['fires'][0][0], cp['fires'][0][1], gz(*cp['fires'][0]) + 40.0, SMOKESTACK)
@@ -2206,7 +2814,7 @@ ZONE_STEP = 15.0            # degrees between the capture-zone stakes
 
 
 AID_MARK = 'weapons/models/healthshot/weapon_healthshot.vmdl'
-AID_TOP = 45.0          # the supply crate's top crate (p_jungle.supply_crate; its bounds reach 88 with the tarp)      # CS2's own medi-shot model (stock), laid on the crate as the readable marker
+AID_TOP = 21.1          # the lower chest's lid (tools/p_station.py aid_post; playtest 9b: the aid posts have a model of their own, they shared the kit stations' supply_crate)
 
 
 def aid_stations():
@@ -2215,12 +2823,14 @@ def aid_stations():
     with a clear standing spot 52 u in front of the crate for the USE prompt. The entities (mv_aid_<l>: the medi-shot marker on the
     crate lid; mv_aid_<l>_use: where a player stands) are made by mv_entities from W.sites['aid']. Nearest to r 200 first."""
     rng = np.random.RandomState(4160)
-    lo, hi = W.B(S.mv('supply_crate'))
+    lo, hi = W.B(S.mv('aid_post'))
     W.sites['aid'] = {}
     if os.environ.get('MV_AID_DUMP'):                                  # debug: the placer state here, for tools-side iteration
         import pickle
         try: pickle.dump(dict(items=W.PL.items, sites=W.sites), open(os.environ['MV_AID_DUMP'], 'wb'))
         except Exception as e_: print('aid dump failed: %s' % e_)
+    # playtest 9b: A and B keep the spots their posts had (with the smaller model the search put B's on the bridge deck, in the way)
+    for l_, q_ in (('a', (-2473.5, -1383.3)), ('b', (226.5, -162.8))): W.sites.setdefault('aid_pref', {}).setdefault(l_, [q_])
     for letter, (px, py, pz, pyaw) in sorted(W.sites['flagpole'].items()):
         # overhaul 5 track D: a flag may name preferred spots first (W.sites['aid_pref'][letter]: temple D's in its roofed west gallery)
         cands = [(x_, y_, math.hypot(x_ - px, y_ - py)) for (x_, y_) in W.sites.get('aid_pref', {}).get(letter, [])]
@@ -2249,13 +2859,13 @@ def aid_stations():
 
 
 def _aid_try(letter, px, py, pz, pyaw, x, y, z, yaw, on_plat, hi, why):
-    try: cloth_clear(letter, px, py, pz, pyaw, x, y, z, yaw)
+    try: cloth_clear(letter, px, py, pz, pyaw, x, y, z, yaw, model='aid_post')
     except RuntimeError: why['cloth'] += 1; return None
     fx_, fy_ = local(x, y, yaw, hi[0] + 36.0, 0.0)              # the standing spot in front of the lid
     zf_ = surf_z(fx_, fy_)
     if abs(zf_ - z) > 8.0: why['step at prompt'] += 1; return None
     if (not on_plat and gz(fx_, fy_) < L.WATER_Z + 6.0) or not W.free_solid(fx_, fy_, 18.0, zf_, why=why, ignore=('truss_span',)): why['prompt not free'] += 1; return None
-    fc_ = W.PL.footprint(S.mv('supply_crate'), x, y, 0.0, yaw, (1.0, 1.0, 1.0), 6.0); fc_['z'] = (-1e6, 1e6)
+    fc_ = W.PL.footprint(S.mv('aid_post'), x, y, 0.0, yaw, (1.0, 1.0, 1.0), 6.0); fc_['z'] = (-1e6, 1e6)
     # the crate may stand in a soft reservation (the flag's zone, a nav seed, a tunnel gallery under it, a foxhole's back) but not on a
     # road, a spawn, a seat, a pad, a ladder foot or a stair, and not in another prop (any height: the old W.taken test)
     if W.hit_soft(fc_, why, 'crate: ', ignore=('truss_span',),             # the bridge truss's box covers the deck it frames
@@ -2273,7 +2883,7 @@ def _aid_try(letter, px, py, pz, pyaw, x, y, z, yaw, on_plat, hi, why):
         c_, s_ = math.cos(fc_['a']), math.sin(fc_['a']); hx_, hy_ = fc_['h']
         if any(abs(surf_z(fc_['c'][0] + c_ * sx * hx_ - s_ * sy * hy_, fc_['c'][1] + s_ * sx * hx_ + c_ * sy * hy_) - z) > 2.0 for sx in (-1, 1) for sy in (-1, 1)):
             why['crate off the platform'] += 1; return None
-    if W.prop('supply_crate', x, y, z, yaw, check=False, pad=4.0, tag='platform' if on_plat else None, _quiet=True) is None: why['crate prop refused'] += 1; return None
+    if W.prop('aid_post', x, y, z, yaw, check=False, pad=4.0, tag='platform' if on_plat else None, _quiet=True) is None: why['crate prop refused'] += 1; return None
     return (x, y, z, yaw, fx_, fy_, zf_)
 
 
@@ -2400,6 +3010,32 @@ def paddies():
     W.sites['nonav'] += []
 
 
+def paddy_cover():
+    """playtest 9 (skink52: "people wouldnt build a rice paddy around wall sized rocks", "things being in the paddies makes sense in war"): the
+    cover the five stone pieces in the paddies gave (mv_ruins.COVER, moved to the bunds' outside), made of what the war put there:
+    sandbag walls on top of the dikes (57 u over the dike: standing cover from the water behind it, crouching cover on the dike), two
+    ox carts broken down in the mud, and four more straw stacks where the stones had hidden a head (check_play 13 / 14 with them in,
+    simulated on a scratch build: flag A 16 head-height pieces and 6 sniper lanes, the paddies' ground at most 244 u from cover). (group: 0 = flag A's field, 1 = the north field; along: 'x' on a row dike, 'y' on a column dike;
+    n: which dike line; a, b: from .. to along it, x for a row, y over the river's centre line for a column)"""
+    n = 0
+    for (grp, along, k, a, b) in ((0, 'x', 1, -3335.0, -3175.0), (0, 'x', 1, -2085.0, -1925.0), (0, 'x', 2, -2005.0, -1845.0), (1, 'y', 1, 806.0, 966.0)):
+        x0, yr0, cx_, cy_ = (L.PADDY_X0, L.PADDY_YR0, L.PADDY_CELL_X, L.PADDY_CELL_Y) if grp == 0 else (L.PADDY2_X0, L.PADDY2_YR0, L.PADDY2_CELL_X, L.PADDY2_CELL_Y)
+        if along == 'x': p, q = [(t, float(L.river_y(t)) + yr0 + k * cy_) for t in (a, b)]
+        else: p, q = [(x0 + k * cx_, float(L.river_y(x0 + k * cx_)) + t) for t in (a, b)]
+        n0 = sum(W.count.values()); W.bag_line(p, q, layers=3, tag='slope'); n += sum(W.count.values()) - n0
+    for (x, y, yaw, roll, pitch) in ((-1948.0, -1372.0, 158.0, 10.0, 5.0), (-668.0, 958.0, 32.0, -11.0, 4.0)):
+        # the axle's lower wheel to its hub in the mud, the higher one's rim 8 u under the cell's floor
+        sink = 39.7 * math.sin(math.radians(abs(roll))) + 8.0
+        for (dx, dy) in ((0, 0), (-30, 0), (30, 0), (0, 40), (0, -40), (-60, 0), (60, 0), (-60, 40), (60, -40)):
+            if W.prop('ox_cart', x + dx, y + dy, gz(x + dx, y + dy) - sink, yaw, roll=roll, pitch=pitch, check=True, tag='water', _quiet=True) is not None: n += 1; break
+        else: W.big_skips.append('paddy cover: ox_cart near (%.0f, %.0f)' % (x, y))
+    for (x, y, yaw) in ((-1882.0, -1620.0, 20.0), (-1880.0, -1100.0, 80.0), (-3262.0, -1680.0, 140.0), (-1090.0, 600.0, 10.0)):
+        for (dx, dy) in ((0, 0), (0, -40), (0, 40), (-40, 0), (40, 0), (0, -80)):          # a dike's sandbags or a bamboo clump may be there first
+            if W.prop('haystack', x + dx, y + dy, gz(x + dx, y + dy) - 3.0, yaw, scale=0.92, check=True, pad=2.0, tag='water', _quiet=True) is not None: n += 1; break
+    print('paddy cover (playtest 9): %d pieces on the dikes and in the cells' % n)
+    return n
+
+
 def bridge():
     rng = np.random.RandomState(4112)
     bx, by = L.BRIDGE_X, L.BRIDGE_Y; dz = L.BRIDGE_DECK_Z; half = L.BRIDGE_LEN / 2; ramp = L.BRIDGE_RAMP
@@ -2446,15 +3082,22 @@ def bridge():
     W.prop('french_bunker', bx - 300.0, by - half - 150.0, None, 90.0, fit='min', dz=1.5)     # W4.3: its floor lay in the terrain's plane (14,056 u2 z-fight)
     W.mount('m2', 'any', mx, my, myaw)
     # the burnt truck: run off the road south of the ramp (too wide for the deck), clear of the gun pit and the spawns
-    tp_ = W.park('truck_us', bx + 330.0, by - half - ramp - 220.0, 62.0, search=320.0, max_slope=10.0)
+    # playtest 10 ("it's too stuck ... too deep in dirt"): it lay across a 45-u dip with both ends in the banks (park() asked only for four level corners).
+    # It is bogged down in the dip now: on its wheels, to the hubs, turned and tilted as the ground is (mv_bogged.py; its wheels: mv_m35_wheels.py)
+    import mv_bogged; tp_ = mv_bogged.place(W, 'truck_us', bx + 330.0, by - half - ramp - 220.0, 62.0)
+    if tp_ is None: q_ = W.park('truck_us', bx + 330.0, by - half - ramp - 220.0, 62.0, search=320.0, max_slope=10.0); tp_ = q_ and (q_[0], q_[1], 62.0)
     if tp_ is not None:
+        wreck(M.static('truck_us'), tp_[0], tp_[1], tp_[2])
         debris(rng, tp_[0], tp_[1], 150.0, 260.0)            # overhaul 1: no dark smoke over the burnt truck at the bridge (3 -> 2)
-    W.prop('checkpoint', bx, by + half + ramp + 150.0, None, 90.0, fit='min', dz=2.0)        # 12 Nov review: the ramp's blend poked 1.5 u through its floor
+    if W.prop('checkpoint', bx, by + half + ramp + 150.0, None, 90.0, fit='min', dz=2.0) is not None: W.sites['ropes'] = [(bx, by + half + ramp + 150.0, W.last_z, 90.0)]      # (playtest 10: its pull rope is a prop of its own and swings)
+           # 12 Nov review: the ramp's blend poked 1.5 u through its floor
     W.sprop('apc', bx - 300.0, by + half + 250.0, None, 35.0, fit='min', check=True)
-    W.prop('mines_sign', bx + 130.0, by + half + ramp + 240.0, None, 0.0, check=True)
     for s in (-1, 1):
         clutter(rng, [('drum_rust', 2), ('ammo_crate', 2), ('log_fallen', 1), ('rice_basket', 1)], bx + s * 220.0, by + s * (half + ramp), 20.0, 150.0)
     W.sites['seeds'] += [(bx, by - half - ramp - 150.0), (bx, by + half + ramp + 150.0)]
+
+
+HUT_YAW = os.environ.get('MV_VILLAGE_HUT_YAW', '1') != '0'      # (gen 10) village() lays a hut's yard out on the yaw the hut got (doorstep turn); 0: the asked yaw
 
 
 def village():
@@ -2482,7 +3125,7 @@ def village():
         for (x, y, yaw, nm) in lst:
             yaw += rng.uniform(-8, 8)
             if nh >= 10 or math.hypot(x - c[0], y - c[1]) > 700.0 or W.prop(nm, x, y, None, yaw, fit='min', check=True, pad=4.0) is None: continue
-            nh += 1; placed.append((x, y, yaw))
+            nh += 1; placed.append((x, y, W.last_yaw if HUT_YAW else yaw))
     put_huts(huts)
     # pass 2 review: the yard re-planned. Its own pieces go right after the designed huts (before the extra huts take the room), at
     # designed spots: the spirit house on the open north side between the school and the west road, the market stalls along the
@@ -2498,14 +3141,18 @@ def village():
     if sh_ is not None:          # offerings on the ground in front of the spirit house (it faces 292 deg: its front is local +x)
         for (fw_, lt_, nm_) in ((52.0, -18.0, 'rice_basket'), (50.0, 20.0, 'water_jar')):
             W.prop(nm_, *local(sh_[0], sh_[1], 292.0, fw_, lt_), None, rng.uniform(0, 360), check=True, pad=2.0)
-    nst = 0
+    nst = 0; rng_pot = np.random.RandomState(4127); npot = 0           # gen 8 (PT9 9b-C): pottery by each stall, own rng stream
     for (q, t, lat, flip) in ((leg_e, 240.0, 132.0, 0.0), (leg_e, 300.0, -132.0, 180.0), (leg_e, 380.0, 132.0, 0.0), (leg_e, 440.0, -132.0, 180.0),
                               (leg_s, 250.0, -132.0, 180.0), (leg_w, 250.0, 132.0, 0.0)):
         if nst >= 3: break
         x_, y_, yw_ = road_pt(q, t, lat)
         if W.fit('market_stall', x_, y_, yw_ + flip + 180.0, search=60.0, step=15.0, pad=4.0, within=(c[0], c[1], 700.0)) is not None:
             nst += 1
+            if POTS3:      # round 6 F1 (gen 8: 2 pots for 3 stalls): the pots first, closer in, more tries; then the baskets round them
+                npot += pot_stock(rng_pot, *road_pt(q, t, lat + (40.0 if lat > 0 else -40.0))[:2], 30.0, 110.0, 3, tries=16)
             clutter(rng, [('rice_basket', 3), ('water_jar', 1), ('fish_trap', 1)], *road_pt(q, t, lat + (40.0 if lat > 0 else -40.0))[:2], 20.0, 70.0)
+            if not POTS3: npot += pot_stock(rng_pot, *road_pt(q, t, lat + (40.0 if lat > 0 else -40.0))[:2], 50.0, 95.0, 3)
+    print('village (PT9 9b-C): %d pots by the stalls' % npot)
     x_, y_, yw_ = road_pt(leg_w, 330.0, -150.0)
     W.fit('ox_cart', x_, y_, yw_ + 170.0, search=200.0, step=30.0, within=(c[0], c[1], 760.0))
     # two drying platforms at eave height beside huts (posts, a deck, a ladder, a rail): the "roof access" of the design. A hut's own
@@ -2552,7 +3199,7 @@ def village():
         q = None
         for yw_ in (yaw, yaw + 90.0):        # gable end or eave to the yard, whichever fits
             q = W.fit('hooch_b', x, y, yw_, search=180.0, step=30.0, max_slope=12.0, fit='min', pad=8.0, within=(c[0], c[1], 780.0))
-            if q is not None: yaw = yw_; break
+            if q is not None: yaw = W.last_yaw if HUT_YAW else yw_; break
         if q is not None: placed.append((q[0], q[1], yaw))
     # pass 4 review: the 9th hut. The list above leaves 8 since pass 3 (the market lane and the second platform took one hut's room);
     # one more ring of spots on the terrace edge (not 195-285 deg: T-54, thicket), each at least 300 u from every hut already standing
@@ -2567,8 +3214,35 @@ def village():
             q = None
             for yw_ in (yaw, yaw + 90.0):
                 q = W.fit('hooch_b', x, y, yw_, search=60.0, step=30.0, max_slope=14.0, fit='min', pad=24.0, within=(c[0], c[1], 790.0))
-                if q is not None: yaw = yw_; break
+                if q is not None: yaw = W.last_yaw if HUT_YAW else yw_; break
             if q is not None: placed.append((q[0], q[1], yaw)); print('village: 9th hut at (%.0f, %.0f), r %.0f' % (q[0], q[1], math.hypot(q[0] - c[0], q[1] - c[1])))
+    # F1 review (round 6): the spot-seeded clutter (CLUTTER_POS) no longer draws from this function's rng, so the hut yaw jitter above
+    # shifted and the ring found no 6th hut (harness: 6 -> 5 huts, the hut at (389, 2398) lost). When fewer than VILLAGE_HUT_MIN stand,
+    # one more ring pass: 240 u apart, a 90-u search, the same two yaws and terrace limits. Never runs when the huts are already there,
+    # so it changes nothing otherwise. MV_VILLAGE_HUT_MIN=0 off
+    hut_min = int(os.environ.get('MV_VILLAGE_HUT_MIN', '6'))
+    if os.environ.get('MV_VILLAGE_HUT_G8', '1') != '0' and hut_min > len(placed):
+        # (gen 10, gen 9 check_play PL-P5) gen 8's sixth hut: hooch_b at (389, 2398), asked at yaw 164 and turned +180 by the doorstep
+        # rule (World.prop). Gen 9 lost it when the clutter rng change moved the hut jitter. Tried first, as gen 8 placed it (prop with
+        # check: a blocked try is listed in big_skips with what blocks it), then within 60 u. MV_VILLAGE_HUT_G8=0: as gen 9
+        q = (389.0, 2398.0) if W.prop('hooch_b', 389.0, 2398.0, None, 164.0, fit='min', check=True, pad=4.0) is not None else \
+            W.fit('hooch_b', 389.0, 2398.0, 164.0, search=60.0, step=15.0, max_slope=14.0, fit='min', pad=4.0, within=(c[0], c[1], 790.0))
+        if q is not None:
+            placed.append((q[0], q[1], W.last_yaw if HUT_YAW else 164.0))
+            print('village: hut %d at the gen 8 spot (%.0f, %.0f), yaw %.0f' % (len(placed), q[0], q[1], placed[-1][2]))
+        else:
+            print('village: the gen 8 hut spot (389, 2398) is blocked (see "did not fit")')
+    for r_ in (600.0, 640.0, 680.0, 720.0, 760.0):
+        for a_ in np.arange(5.0, 360.0, 10.0):
+            if len(placed) >= hut_min: break
+            if 195.0 < a_ < 285.0: continue
+            x, y = L.pol(c, r_, a_)
+            if min(math.hypot(x - p[0], y - p[1]) for p in placed) < 240.0: continue
+            yaw = a_ + 180.0; q = None
+            for yw_ in (yaw, yaw + 90.0):
+                q = W.fit('hooch_b', x, y, yw_, search=90.0, step=30.0, max_slope=14.0, fit='min', pad=16.0, within=(c[0], c[1], 790.0))
+                if q is not None: yaw = W.last_yaw if HUT_YAW else yw_; break
+            if q is not None: placed.append((q[0], q[1], yaw)); print('village: hut %d (MV_VILLAGE_HUT_MIN) at (%.0f, %.0f), r %.0f' % (len(placed), q[0], q[1], math.hypot(q[0] - c[0], q[1] - c[1])))
     platforms([(c[0] + r_ * math.cos(math.radians(a_)), c[1] + r_ * math.sin(math.radians(a_)), a_ + 90.0, True) for r_ in (330.0, 400.0, 470.0, 540.0, 610.0)
                for a_ in np.arange(5.0, 360.0, 12.0) if not 195.0 < a_ < 285.0])
     # pass 2 review: three cook fires in front of huts (the yard ones were crowded out), each with its pots and a smoke column on one
@@ -2638,6 +3312,12 @@ def temple():
     return mv_temple.build()
 
 
+def wreck(model, x, y, yaw):
+    """round 6 J8 (PLAN_R6 V9 / V10 hook): a burnt wreck mv_overlay scorches round and mv_dress_mil gives tracks; W.wrecks is set only
+    with MV_PLACES_WRECKS (else they fall back to their own heuristic)"""
+    if hasattr(W, 'wrecks') and model: W.wrecks.append(dict(model=model, x=float(x), y=float(y), yaw=float(yaw)))
+
+
 def crash_site():
     rng = np.random.RandomState(4115)
     c = L.CRASH; z = gz(*c)
@@ -2647,22 +3327,24 @@ def crash_site():
     flag_site('e', c[0] + 60.0, c[1] - 130.0, crate=(c[0] + 190.0, c[1] - 230.0), crate_yaw=60.0)
     # the C-123: fuselage north of the road, a wing torn off behind it, an engine further along the slide, burning
     fx, fy, fyaw = L.C123                                   # layout flattens the ground under its cargo floor
-    W.prop('c123_fuselage', fx, fy, None, fyaw, fit='min', dz=-2.0)      # W4 fix pass: 2 u lower (aimed at check 15's ground hug, 1,598 u2; that turned out to be the curved hull crossing the flat ground, not a face lying in it: the check now tests the face's tilt against the ground)
+    W.prop('c123_fuselage', fx, fy, None, fyaw, fit='min', dz=-2.0); wreck(S.mv('c123_fuselage'), fx, fy, fyaw)      # W4 fix pass: 2 u lower (aimed at check 15's ground hug, 1,598 u2; that turned out to be the curved hull crossing the flat ground, not a face lying in it: the check now tests the face's tilt against the ground)
     # the torn wing: on the flattest free spot of the slide (12 Nov review: on a slope fit='min' buried half of it; a wing is 20 u thick)
     cand = sorted(((relief(S.mv('c123_wing'), *local(fx, fy, fyaw, wx_, wy_), fyaw + 64.0), wx_, wy_) for wx_ in (-360.0, -260.0, -160.0, -60.0) for wy_ in (480.0, 560.0, 640.0, 720.0, 800.0)))
     for (rl_, wx_, wy_) in cand:
         if rl_ > 12.0: break
-        if W.prop('c123_wing', *local(fx, fy, fyaw, wx_, wy_), None, fyaw + 64.0, fit='min', check=True, _quiet=True) is not None: break
+        if W.prop('c123_wing', *local(fx, fy, fyaw, wx_, wy_), None, fyaw + 64.0, fit='min', check=True, _quiet=True) is not None:
+            wreck(S.mv('c123_wing'), *local(fx, fy, fyaw, wx_, wy_), fyaw + 64.0); break
     else: W.big_skips.append('c123_wing: no free spot with under 12 u of relief')
     ex, ey = local(fx, fy, fyaw, 470.0, -150.0)
     if W.prop('c123_engine', ex, ey, None, fyaw + 30.0, fit='min', check=True) is not None:
+        wreck(S.mv('c123_engine'), ex, ey, fyaw + 30.0)
         W.particle(ex, ey, gz(ex, ey) + 30.0, FIRE); W.particle(ex, ey, gz(ex, ey) + 60.0, SMOKE_DARK)
     W.particle(*local(fx, fy, fyaw, -300.0, 0.0), z + 120.0, SMOKESTACK)
     slide = [local(fx, fy, fyaw, t, 0.0) for t in (-900.0, -500.0, 0.0, 500.0)]      # the swath it cut through the trees
     for (dx, dy) in ((-160, -230), (200, -250), (-330, 40), (330, 60), (-60, 480), (420, 330)):
         if W.prop('cargo_pallet', c[0] + dx, c[1] + dy, None, rng.uniform(0, 360), check=True, pad=4.0) is not None and rng.uniform() < 0.7:
             W.prop('parachute_silk', c[0] + dx + rng.uniform(-90, 90), c[1] + dy + rng.uniform(60, 120), None, rng.uniform(0, 360), check=True, solid='0')
-    clutter(rng, [('supply_crate', 3), ('ammo_crate', 3), ('drum_od', 2), ('rucksack', 3), ('jerry_can', 2)], c[0], c[1], 90.0, 420.0)
+    clutter(rng, [('supply_stack', 3), ('ammo_crate', 3), ('drum_od', 2), ('rucksack', 3), ('jerry_can', 2)], c[0], c[1], 90.0, 420.0)
     debris(rng, fx, fy, 200.0, 420.0, n=14, kit=(('ammo_can', 3), ('ammo_crate', 2), ('drum_od', 1), ('rucksack', 2), ('jerry_can', 2)))
     debris(rng, ex, ey, 60.0, 170.0, n=8, kit=(('drum_rust', 1), ('ammo_can', 1)))
     for t_ in (-380.0, -620.0, -840.0):                      # the swath: splintered trunks along the slide
@@ -2684,6 +3366,152 @@ def crash_site():
 
 
 # ================================================================ waterfall, marsh, karst, roads, craters
+def foreground(X, Y, road=280.0):
+    """(overhaul 7 V4) where players walk and look at plants up close: within `road` of a road's edge, 900 u of a flag, the two
+    bases' working areas and temple D's courts -> bool array"""
+    X = np.asarray(X, float); Y = np.asarray(Y, float)
+    rd, hw = L.road_dist(X, Y)
+    m = (rd - hw) < road
+    for _, _, (fx, fy) in L.FLAGS: m |= np.hypot(X - fx, Y - fy) < 900.0
+    m |= np.hypot(X - L.CT_BASE[0], Y - L.CT_BASE[1]) < 1300.0
+    m |= np.hypot(X - L.T_BASE[0], Y - L.T_BASE[1]) < 1000.0
+    m |= np.hypot(X - L.TEMPLE[0], Y - L.TEMPLE[1]) < L.TEMPLE_FOOT + 300.0
+    m |= np.hypot(X - L.FALL_X, Y - float(L.river_y(L.FALL_X))) < 900.0      # the falls: a play spot (gen-2 review: reed cards in shot)
+    return m
+
+
+def round_box(shape, c, hxy, z0, z1, R):
+    """(overhaul 7 V3) every vertex of a (subdivided) box moved onto the rounded box with the same extents: edges and corners become
+    quarter rounds of radius R (the bottom, z0, stays square: it is buried)"""
+    v, f, m = shape
+    V = np.asarray(v, float).copy()
+    cz = (z0 + z1) / 2.0; h = np.array([hxy[0], hxy[1], (z1 - z0) / 2.0])
+    R = min(R, *(h * 0.95))
+    q = V - np.array([c[0], c[1], cz])
+    inner = h - R
+    k = np.clip(q, -inner, inner)
+    d = q - k
+    dn = np.linalg.norm(d, axis=1)
+    top = q[:, 2] > -inner[2]                                        # not on the bottom band: rounded in 3D
+    ok = (dn > 1e-6) & top
+    q[ok] = k[ok] + d[ok] / dn[ok, None] * R
+    # the bottom band (buried, and the first few u over the ground): vertical edges rounded in plan only, so the sides run straight down
+    lo = ~top
+    d2 = d[:, :2]; dn2 = np.linalg.norm(d2, axis=1); ok2 = lo & (dn2 > 1e-6)
+    q[ok2, :2] = k[ok2, :2] + d2[ok2] / dn2[ok2, None] * R
+    V = q + np.array([c[0], c[1], cz])
+    return ([tuple(p) for p in V], f, m)
+
+
+# overhaul 7 world pass (audit offender 7: the falls boulders read as laid-stone "pills" with a texture seam over the crown):
+# Valve's natural rock face (de_ancient ground_rock_04: strata, not ground_rock_01's cobbles) with its moss blend, wrapped round the
+# boulder (rock_uvs), a few fracture facets and a second, finer noise octave, normals smoothed. MV_BOULDER_V2=0 = the old boulders.
+BOULDER_MAT = 'materials/de_ancient/hr_ancient_blend_groundrock04-groundmoss02-wet-b.vmat'
+vmesh.TEX_SIZE.setdefault(BOULDER_MAT, (1024, 1024))
+BOULDER_V2 = os.environ.get('MV_BOULDER_V2', '1') != '0'
+
+
+def rock_uvs(v, f, cx, cy, rep=320.0):
+    """per face corner uvs (texture repeats) for a rock round a vertical axis at (cx, cy): u = angle x horizontal radius (arc length
+    round the rock), v = z + (r_max - r) (up the side, then on inward over the crown), so the picture runs on over the top without
+    the planar default's seam where a face's dominant axis changes; the strata of a rock texture stay level. rep: world u per repeat"""
+    V = np.asarray(v, float)
+    dx, dy = V[:, 0] - cx, V[:, 1] - cy
+    r = np.hypot(dx, dy); a = np.arctan2(dy, dx); rmax = float(r.max())
+    rm = max(float(np.median(r[V[:, 2] < np.median(V[:, 2])])), 1.0)     # one radius for the whole rock: u is the same at a shared corner
+    out = []
+    for fc in f:
+        ang = a[fc].copy(); a0 = ang[0]
+        ang = a0 + (ang - a0 + np.pi) % (2 * np.pi) - np.pi          # unwrapped round the face's first corner (the one seam: angle +-pi)
+        rr = r[fc]
+        out.append([(float(ang[k] * rm / rep), float((V[i, 2] + (rmax - rr[k])) / rep)) for k, i in enumerate(fc)])
+    return out
+
+
+def arc_uvs(v, f, cx, cy, r, sec, rep=256.0):
+    """per face corner uvs (repeats) for a section swept along a circle arc round (cx, cy) at radius r (berm_arc): u = arc length at
+    radius r, v = the distance along the section's outline (each corner's nearest section corner, the section's y over the ground of
+    its path point), so the texture follows the bank and runs on over the crest without a seam. A face whose corners share one angle
+    (an end cap) gets planar uvs in its own plane (radial offset, z)"""
+    V = np.asarray(v, float)
+    dx, dy = V[:, 0] - cx, V[:, 1] - cy
+    rr = np.hypot(dx, dy); a = np.arctan2(dy, dx)
+    # review fix: unwrap round the arc's middle (the circular mean), so u runs on without a jump where atan2 wraps at +-180 deg (an
+    # arc of 128-288 deg often crosses it: the faces either side differed by 2 pi r / rep repeats there)
+    am = math.atan2(float(np.sin(a).sum()), float(np.cos(a).sum())); a = am + (a - am + np.pi) % (2 * np.pi) - np.pi
+    gp = L.height(cx + r * np.cos(a), cy + r * np.sin(a))                  # ground at the path point the corner was swept from
+    S_ = np.asarray(sec, float)
+    # the section runs foot - foot - crest - crest: measure the outline from the first foot the other way round, up over the crest
+    order = [0] + list(range(len(S_) - 1, 0, -1))
+    cum2 = np.zeros(len(S_)); acc = 0.0
+    for k in range(1, len(order)):
+        acc += float(np.hypot(*(S_[order[k]] - S_[order[k - 1]]))); cum2[order[k]] = acc
+    loc = np.stack([rr - r, V[:, 2] - gp], 1)
+    near = np.argmin(((loc[:, None, :] - S_[None, :, :]) ** 2).sum(2), 1)
+    vv = cum2[near]
+    out = []
+    for fc in f:
+        ang = a[fc].copy(); a0 = ang[0]
+        ang = a0 + (ang - a0 + np.pi) % (2 * np.pi) - np.pi
+        if np.ptp(ang) * r < 0.5:                                           # an end cap
+            out.append([(float((rr[i] - r) / rep), float(V[i, 2] / rep)) for i in fc])
+        else:
+            out.append([(float(ang[k] * r / rep), float(vv[i] / rep)) for k, i in enumerate(fc)])
+    return out
+
+
+def facet(shape, c, seed, n=3, depth=0.22, size=100.0):
+    """fracture facets: n random tilted planes through the rock's upper half; vertices past a plane are pulled most of the way onto it
+    (topology kept, so the mesh stays closed), which reads as a broken flat face once the normals are smoothed"""
+    v, f, m = shape
+    V = np.asarray(v, float).copy(); rr = np.random.RandomState(9100 + seed)
+    for _ in range(n):
+        az = rr.uniform(0, 2 * np.pi); tilt = math.radians(rr.uniform(30, 65))
+        nv = np.array([math.cos(az) * math.sin(tilt), math.sin(az) * math.sin(tilt), math.cos(tilt)])
+        d = V @ nv; w = d.max() - depth * size * rr.uniform(0.6, 1.0)
+        over = np.maximum(d - w, 0.0)
+        V -= np.outer(over * 0.85, nv)
+    return ([tuple(p) for p in V], f, m)
+
+
+# fix round 23 Dec 2026 (our look list: "rock towers at the falls too alike"): the six rocks round the fall were one rounded box each with a
+# little noise, all with the same round mossy cap. Each now has a build of its own before the facets and the noise: 1 a tower split by a
+# deep cleft, its outer half broken off lower; 2 a leaning slab with a sloping crest; 3 a low block on a wide ledge; 4 a bare, pointed
+# stump turned on its corner; 7 ribs with a stepped crown; 8 a stack of three blocks, undercut at the joints. Nothing reaches outside the
+# old footprint (parts only move inward and down), so the clearances to the lip, the gate and the walkway stay. MV_FALLS_ROCKS=0: as before
+FALLS_ROCKS = os.environ.get('MV_FALLS_ROCKS', '1') != '0'
+FALLS_MOSS = {1: 0.9, 2: 0.55, 3: 1.1, 4: 0.30, 7: 0.75, 8: 1.0}
+
+
+def falls_rock(shape, c, hxy, z0, z1, k):
+    """the build of falls boulder k (1, 2, 3, 4, 7, 8): shape = the subdivided box pulled onto its rounded box"""
+    v, f, m = shape; V = np.asarray(v, float).copy(); hx, hy = hxy; rr = np.random.RandomState(9700 + k)
+    X, Y = (V[:, 0] - c[0]) / hx, (V[:, 1] - c[1]) / hy; T = np.clip((V[:, 2] - z0) / (z1 - z0), 0.0, 1.0); H = z1 - z0
+    S = lambda a, b, q: (lambda t: t * t * (3.0 - 2.0 * t))(np.clip((q - a) / (b - a), 0.0, 1.0))
+    up = S(0.30, 0.55, T)                                  # the buried foot stays as it is
+    a = np.arctan2(Y, X); dz = np.zeros(len(V)); s = np.ones(len(V)); sx = np.zeros(len(V)); sy = np.zeros(len(V)); out = 1.0 if c[1] > L.river_y(c[0]) else -1.0      # out: away from the water
+    if k == 1:
+        q = Y * out - 0.12 + 0.35 * X + 0.10 * np.sin(5.0 * T); cleft = np.exp(-(q / 0.13) ** 2) * up
+        dz = -0.34 * H * S(0.0, 0.16, q) * S(0.45, 1.0, T) - 0.20 * H * cleft * S(0.6, 1.0, T); s = 1.0 - 0.30 * cleft - 0.10 * S(0.5, 1.0, T)
+    elif k == 2:
+        s = 1.0 - 0.36 * S(0.35, 1.0, T); sy = out * 0.30 * hy * S(0.35, 1.0, T); sx = -0.16 * hx * S(0.35, 1.0, T)
+        dz = -0.30 * H * np.clip(0.5 - 0.5 * Y * out + 0.25 * X, 0.0, 1.2) * S(0.55, 1.0, T)      # the crest runs down toward the water
+    elif k == 3:
+        s = 1.0 - 0.36 * S(0.50, 0.60, T) * (0.75 + 0.25 * np.sin(2.0 * a + 0.8)); dz = -0.16 * H * S(0.62, 1.0, T) - 0.05 * H * np.sin(3.0 * a) * up; sx = -0.14 * hx * S(0.50, 0.60, T)
+    elif k == 4:
+        sq = 1.0 / np.maximum(np.abs(np.cos(a - 0.6)) + np.abs(np.sin(a - 0.6)), 1.0); s = (1.0 + (1.30 * sq - 1.0) * up * 0.8) * (1.0 - 0.52 * S(0.40, 1.0, T)); s = np.minimum(s, 1.0)
+        sx = 0.12 * hx * S(0.45, 1.0, T); dz = -0.10 * H * (0.5 + 0.5 * np.sin(a * 2.0 + 1.0)) * S(0.6, 1.0, T)
+    elif k == 7:
+        rib = 0.5 + 0.5 * np.cos(5.0 * a + 0.9 + 0.8 * np.sin(4.0 * T)); s = 1.0 - (0.20 * (1.0 - rib) ** 1.5 + 0.12 * S(0.55, 1.0, T)) * up
+        st = np.floor((a + np.pi) / (2 * np.pi) * 5.0 + 0.2) % 5; dz = -H * np.array([0.02, 0.22, 0.10, 0.30, 0.15])[st.astype(int)] * S(0.55, 1.0, T)
+    elif k == 8:
+        for t0_, w, off, tw in ((0.58, 0.035, (-0.07, 0.10 * out), 0.10), (0.79, 0.030, (0.10, -0.02 * out), 0.16)):
+            s = s * (1.0 - 0.17 * np.exp(-((T - t0_ - 0.03 * np.sin(2.0 * a + 9.0 * t0_)) / w) ** 2)) * (1.0 - tw * S(t0_, t0_ + 0.03, T)); sx = sx + off[0] * hx * S(t0_, t0_ + 0.03, T); sy = sy + off[1] * hy * S(t0_, t0_ + 0.03, T)
+        dz = -0.10 * H * (0.5 + 0.5 * np.cos(a - 2.2)) * S(0.8, 1.0, T)
+    P_ = np.stack([c[0] + np.clip(X * s + sx / hx, -1.0, 1.0) * hx, c[1] + np.clip(Y * s + sy / hy, -1.0, 1.0) * hy, V[:, 2] + dz], 1)
+    return ([tuple(p) for p in P_], f, m)
+
+
 def waterfall():
     import mv_waterfall as WF
     rng = np.random.RandomState(4121)
@@ -2694,8 +3522,12 @@ def waterfall():
     # wide over a 432-u lip, scrolling up) are gone; tools/mv_waterfall.py builds the fall (three layered sheets over the full lip width,
     # from the lip water to under the pool, foam ring, stock particles, sound, wet lip rocks) after the lip below. Its numbers live there.
     CUR = WF.CUR
+    # fix round 24 Dec (skink52: "the sides of the waterfall float", "it's not dirt the waterfall falls off, it's solid stone"): one modelled
+    # rock from bank to bank (tools/mv_falls_rock.py) stands for the slab, the curbs and boulders 1-4; MV_FALLS_BEDROCK=0: as before
+    import mv_falls_rock as FRK
     slab, curbs = WF.lip_shapes(P, ME, TER.BLEND_ROCK)       # the rock lip under the lip water and its two side curbs (overhaul 6 W5: moved there)
-    W.shape(slab, paint=lambda p: 0.15)
+    if FRK.ON: FRK.build(W); curbs = []
+    else: W.shape(slab, paint=lambda p: 0.15)
     WF.lip_water(W.group, TER.WATER)       # the lip's water, from the upper river's slanted end line to the lip edge (W5)
     for cb in curbs:                       # rock curbs along both sides of the lip: the sheet's long edges end in them, not in the air
         W.shape(cb, paint=lambda p: 0.2)
@@ -2705,10 +3537,11 @@ def waterfall():
     W.shape(P.box((x + 22.0, y - 240.0, L.WATER_Z - L.CHANNEL_D - 50.0), (x + 100.0, y + 240.0, shelf_z), mat=TER.BLEND_ROCK), paint=lambda p: 0.3)
     W.surface(x + 22.0, y - 240.0, x + 100.0, y + 240.0, shelf_z)
     W.sites['waypoints'].append(('behind the waterfall', x + 62.0, y, shelf_z))
-    for dy in (-280.0, 280.0): W.prop(None, x + 60.0, y + dy, gz(x + 60.0, y + dy) - 1.0, rng.uniform(0, 360), stock=S.FERNS[rng.randint(len(S.FERNS))], solid='0', reg=False, scale=1.3)      # at the shelf ends, not under the lip
+    for dy in (() if FRK.ON else (-280.0, 280.0)): W.prop(None, x + 60.0, y + dy, gz(x + 60.0, y + dy) - 1.0, rng.uniform(0, 360), stock=S.FERNS[rng.randint(len(S.FERNS))], solid='0', reg=False, scale=1.3)      # at the shelf ends, not under the lip
     # boulders flanking the fall and in the pool: noise-deformed blocks with the rock / moss blend painted by height
     for (dx, dy, sx, sy, sh, seed) in ((-40, -372, 230, 190, 230, 1), (-30, 382, 250, 180, 260, 2), (200, -330, 150, 130, 120, 3), (210, 340, 140, 150, 110, 4),
                                        (-200, -340, 260, 200, 280, 7), (-210, 350, 240, 220, 300, 8)):
+        if FRK.ON and seed <= 4: W.keep(x + dx, y + dy, max(sx, sy) * 0.6, name='boulder'); continue      # part of the bedrock now
         # (overhaul 6 final fix) 5 and 6, the two pool boulders at (260, -60) / (330, 120), are gone: the river rocks below stand there
         # (moved onto the bank in the 21 Dec generation they read as flat mossy boxes in the falls shot; out/ov6/fixfinal/patch_boulders.py)
         cx, cy = x + dx, y + dy; zb = min(gz(cx - sx / 2, cy), gz(cx + sx / 2, cy), gz(cx, cy)) - 50.0
@@ -2735,11 +3568,49 @@ def waterfall():
                 # pool rocks are placed after this loop
                 continue
             sh = L.WATER_Z - 18.0 - zb - 50.0         # the noised block below stays as their footing, 18 u under the water (its noise +-16)
-        b = ME.noise(ME.subdivide(P.box((cx - sx / 2, cy - sy / 2, zb), (cx + sx / 2, cy + sy / 2, zb + sh + 50.0), mat=TER.BLEND_ROCK), 4 if pool else 3),
-                     min(sx, sy) * (0.2 if pool else 0.11), 60.0 if pool else 80.0, seed)
+        b = ME.subdivide(P.box((cx - sx / 2, cy - sy / 2, zb), (cx + sx / 2, cy + sy / 2, zb + sh + 50.0), mat=TER.BLEND_ROCK), 4 if pool else 3)
+        # overhaul 7 V3 (skink52: "the blocks next to the waterfall have heavy green blends on their sides but the top is cut squarely ...
+        # just a hard 90 degrees"): the subdivided box is pulled onto a rounded box (radius 38 % of its smaller side; the buried bottom
+        # stays square) before the noise, one more subdivision, so the crown rolls over into the sides
+        if not pool and os.environ.get('MV_ROUND_BOULDERS', '1') != '0':
+            b = round_box(ME.subdivide(P.box((cx - sx / 2, cy - sy / 2, zb), (cx + sx / 2, cy + sy / 2, zb + sh + 50.0), mat=TER.BLEND_ROCK), 10),
+                          (cx, cy), (sx / 2, sy / 2), zb, zb + sh + 50.0, (0.26 if FALLS_ROCKS else 0.38) * min(sx, sy))
+            if FALLS_ROCKS: b = falls_rock(b, (cx, cy), (sx / 2, sy / 2), zb, zb + sh + 50.0, seed)
+        b = ME.noise(b, min(sx, sy) * (0.2 if pool else 0.09), 60.0 if pool else 80.0, seed)
         zt = zb + sh + 50.0
+        uvm = None
+        if not pool and BOULDER_V2:
+            b = facet(b, (cx, cy), seed, n=3, size=min(sx, sy))
+            b = ME.noise(b, min(sx, sy) * 0.025, 26.0, seed + 50)          # a finer octave: chips and lumps on the facets
+            b = (b[0], b[1], [BOULDER_MAT if mm == TER.BLEND_ROCK else mm for mm in b[2]])
+            uvm = ('rock', cx, cy, 320.0)
+            Vb = np.asarray(b[0], float); zt = float(Vb[:, 2].max())         # the facets lowered the crown: moss follows the real top
         if pool: W.shape(b, paint=lambda p, zt=zt: max(0.0, min(0.55, 0.55 * (p[2] - (zt - 18.0)) / 18.0)), smoothing=70.0)
+        elif uvm:
+            # moss on the crown and the up-facing facets only (fBm-broken edge), wet bare rock down the sides
+            W.shape(b, paint=lambda p, zt=zt, sh=sh, sd=seed: max(0.0, min(1.0, (1.15 * FALLS_MOSS.get(sd, 1.0) if FALLS_ROCKS else 1.15) * (p[2] - (zt - sh * 0.42)) / (sh * 0.42)
+                                                                          + 0.35 * float(fbm(p[0] * 0.02, p[1] * 0.02, p[2] * 0.02, 2, seed=sd)))),
+                    smoothing=70.0, uvmap=uvm)
         else: W.shape(b, paint=lambda p, zt=zt, sh=sh: max(0.0, min(1.0, 0.25 + 0.75 * (p[2] - (zt - sh * 0.5)) / (sh * 0.5))), smoothing=70.0)
+        if uvm and os.environ.get('MV_BOULDER_RUBBLE', '1') != '0':
+            # fallen chips round the foot (Valve's rubble edge strips, moss skin, no collision): the rock sheds onto the bank instead of
+            # standing on it like a placed block. Origin just inside the rounded footprint, +y out
+            rr_ = np.random.RandomState(9300 + seed)
+            for k_ in range(2):
+                ph = rr_.uniform(0, 2 * np.pi); c_, s_ = math.cos(ph), math.sin(ph)
+                rad = 1.0 / max(((abs(c_) / (sx / 2)) ** 4 + (abs(s_) / (sy / 2)) ** 4) ** 0.25, 1e-6) - 14.0
+                px_, py_ = cx + c_ * rad, cy + s_ * rad
+                mdl = S.RUBBLE_EDGE_128[rr_.randint(2)] if k_ else S.EDGE_DEBRIS[0]      # (the 256-u strips run straight past a round rock's foot)
+                if WF and np.hypot(px_ - (L.FALL_X + 150.0), py_ - y) < 260.0: continue     # not into the plunge pool / the curtain
+                # overhaul 7 round 3 (gen 5, check_play 6: two strips under water at (-5628, -521) / (-5690, -507)): on dry ground only,
+                # the carved ground (layout.height: the river carve and the plunge basin) WET_CLEAR over the water (water_z: these two
+                # were by the boulder upstream of the fall, under UPPER_WATER_Z)
+                if gz(px_, py_) <= water_z(px_) + WET_CLEAR: continue
+                # (round 4) not where the slope along it would bury it whole (World.hidden_strip: gen 7a's (-5519, 176) / (-5334, 111))
+                if W.hidden_strip(mdl, px_, py_, math.degrees(ph) - 90.0, 1.0, 'min', -2.0): continue
+                # (review) fit 'min': the lowest ground under the strip's footprint, so its outer end never floats on a sloping bank
+                W.prop(None, px_, py_, None, math.degrees(ph) - 90.0, stock=mdl, solid='0', reg=False, tag='rock', fit='min', dz=-2.0,
+                       skin='default' if k_ else 'grey_wet', fademindist='2600', fademaxdist='3200')
         W.keep(cx, cy, max(sx, sy) * 0.6, name='boulder')
         # overhaul 6 W5: the boulders join the stone mask (W4.1), so sweep_stone() drops scatter the wall dressing put where a boulder
         # now stands (W4 fix pass: check_world 13's one hit was an edge-cluster fern at (-5712, 154) inside boulder 2)
@@ -2751,14 +3622,47 @@ def waterfall():
     # fall's foot) two rounded wet river rocks (de_aztec aztec_river_rock_03, the lip's kind) at 2.3 x, level, their tops 26 / 34 u over
     # the pool, bottoms under its bed, where the pool boulders 5 / 6 stood; those two noised blocks moved onto the bank (above). In the
     # 21 Dec map these two came by patch (out/ov6/fixfinal/patch_pool.py: the generation had moved the boulders without them)
+    # overhaul 7 round 3 (gen 5, check_world 3 / 15: both pool rocks interpenetrating and z-fighting another aztec_river_rock_03 at the
+    # same spot): out/ov6/fixfinal/patch_pool.py added these two to the 21 Dec map in vis group 'gen', not ours (mv_gen), so every
+    # generation since keeps that copy from the source map as user content and places its own on top of it. The copy is dropped from
+    # the source map here (same model within 2 u of a rock this code places, outside our group); MV_POOL_DEDUPE=0 keeps it
+    if os.environ.get('MV_POOL_DEDUPE', '1') != '0':
+        W.pool_dupes = drop_template_copies(W.d, W.group, [(m_, x_, y_) for (m_, x_, y_, *_r) in WF.pool_rocks()])
+        if W.pool_dupes: print('  waterfall: %d stale template cop%s of the pool rocks dropped from the source map' % (W.pool_dupes, 'y' if W.pool_dupes == 1 else 'ies'))
     for (model_, px_, py_, pz_, yaw_, sc_) in WF.pool_rocks():
         W.prop(None, px_, py_, pz_, yaw_, stock=model_, scale=sc_, solid='6', reg=False, tag='water', ring_ok=True)
     for _ in range(40):
         fx, fy = x + rng.uniform(-300, 520), y + rng.choice([-1, 1]) * rng.uniform(230, 520)
         m = (S.FERNS + S.TROPICAL_M)[rng.randint(len(S.FERNS) + 2)]
-        if float(L.slope(fx, fy)) < 38.0 and W.free(fx, fy, 14.0): W.prop(None, fx, fy, gz(fx, fy) - 2.0, rng.uniform(0, 360), stock=m, solid='0', reg=False, scale=rng.uniform(1.0, 1.7))
+        if float(L.slope(fx, fy)) < 38.0 and gz(fx, fy) > L.WATER_Z + 4.0 and W.free(fx, fy, 14.0): W.prop(None, fx, fy, gz(fx, fy) - 2.0, rng.uniform(0, 360), stock=m, solid='0', reg=False, scale=rng.uniform(1.0, 1.7))
     TER.clip_box(x - 60.0, y - 260.0, wz - 24.0, x - 34.0, y + 260.0, wz + 200.0, W.group)      # nobody walks up the river from the lip
     W.sites['nonav'].append((x - 400.0, y - 500.0, x + 60.0, y + 500.0))
+
+
+def water_z(x):
+    """(overhaul 7 round 3) the river's water level at x: UPPER_WATER_Z above the fall, WATER_Z below (as mv_detail_ground)"""
+    return L.UPPER_WATER_Z if x < L.FALL_X else L.WATER_Z
+
+
+def drop_template_copies(d, group, targets, tol=2.0):
+    """(overhaul 7 round 3) remove from the source map's world every prop entity outside `group` whose model and origin (within tol u)
+    match one of targets [(model, x, y)]: a patched-in copy of something the generator now places itself. -> the number removed"""
+    import vmapgen as VG
+    world = VG.world_of(d); n = [0]
+
+    def strip(node):
+        ca = node.attr('children')
+        if ca is None or not ca[2]: return
+        keep = []
+        for c in ca[2]:
+            if c.type == 'CMapEntity' and c.get('customVisGroup', '') != group:
+                ep = VG.props_of(c); o = c.get('origin') or (0.0, 0.0, 0.0)
+                mdl = (ep.get('model') if ep is not None else '') or ''
+                if any(mdl == m_ and abs(o[0] - x_) <= tol and abs(o[1] - y_) <= tol for (m_, x_, y_) in targets): n[0] += 1; continue
+            strip(c); keep.append(c)
+        ca[2] = keep
+    strip(world)
+    return n[0]
 
 
 def marsh():
@@ -2806,6 +3710,15 @@ def marsh():
     print('marsh: %d reeds, %d dead trees, %d mangroves / nypa palms' % (n, nd, nm_))
 
 
+def rock_clip(kx, ky, kr, ks, z0, z1):
+    """(playtest 10) the tower's clip on the rock's own outline (mv_rockclip): the old cylinder stood up to 130 u in front of it, from 40 u over the ground"""
+    import mv_karst, mv_rockclip
+    q = mv_karst._SPOTS.get(ks)
+    if INNER_CLIPS or q is None: return P.cylinder((kx, ky), kr * 1.13, z0, z1, sides=16, mat=TER.CLIP)
+    c_ = P.cylinder((kx, ky), kr * 1.13, z0, z1, sides=16, mat=TER.CLIP); W.solid_tris(c_[0], c_[1])      # (the old volume still counts for the placing: nothing else moves)
+    return mv_rockclip.fit(q['V'], q['F'], kx, ky, z0, z1, edge=kr * 1.13)
+
+
 def karst_dressing():
     """player clips round every tower (cylinders: nobody climbs the walls; the landable crowns stay open) and the sniper nests"""
     rng = np.random.RandomState(4123)
@@ -2813,7 +3726,7 @@ def karst_dressing():
         land = ks in L.KARST_LANDABLE
         z0 = kk['z0'] + 110.0
         if land:
-            W.clip(P.cylinder((kx, ky), kr * 1.13, z0, kk['z0'] + 70.0 + kh * 0.86, sides=16, mat=TER.CLIP))
+            W.clip(rock_clip(kx, ky, kr, ks, z0, kk['z0'] + 70.0 + kh * 0.86))
             # 12 Nov review: the nest ringed the middle of the crown (a crate at the centre, bags at 140 u, four of them past the rim in
             # the air): a helicopter had nowhere to put down. The nest is a crescent at the rim on the valley side; the landing disc
             # (150 u) is the rest of the crown.
@@ -2824,16 +3737,21 @@ def karst_dressing():
                 zs_ = [cz_(*L.pol((kx, ky), ra + 12.0, face + a_)) for a_ in (a0_, a0_ + 14.0, a0_ + 28.0)]
                 W.bag_arc(kx, ky, ra, face + a0_, face + a0_ + 28.0, layers=2, model='sandbag_low', z=min(zs_) - 1.5)
             cx_, cy_ = kx + fc * (rm - 120.0), ky + fs * (rm - 120.0)         # clear of the bag crescent (check_world: crate in the bags)
-            W.prop('supply_crate', cx_, cy_, cz_(cx_, cy_) - 1.0, face + 90.0, tag='karst')
+            W.prop('supply_stack', cx_, cy_, cz_(cx_, cy_) - 1.0, face + 90.0, tag='karst')
             for (nm, df, dl) in (('radio_prc25', -8.0, 84.0), ('rucksack', 4.0, -84.0), ('ammo_can', -20.0, 104.0), ('ammo_crate', -24.0, -104.0)):
                 px_, py_ = cx_ + fc * df - fs * dl, cy_ + fs * df + fc * dl
                 W.prop(nm, px_, py_, cz_(px_, py_), rng.uniform(0, 360), tag='karst')
             dl_ = max(0.0, min(rm - 156.0, 60.0))
             W.sites['landing'].append((kx - fc * dl_, ky - fs * dl_, kk['top'], ks))
         else:
-            W.clip(P.cylinder((kx, ky), kr * 1.13, z0, kk['top'] + 260.0, sides=16, mat=TER.CLIP))
+            W.clip(rock_clip(kx, ky, kr, ks, z0, kk['top'] + 260.0))
         W.keep(kx, ky, kr * 1.05, z=kk['z0'], h=kh + 200.0, name='karst')
         W.sites['nonav'].append((kx - kr * 1.3, ky - kr * 1.3, kx + kr * 1.3, ky + kr * 1.3))
+
+
+# playtest 10 integration: the M113 at flag B's south side stays where it was tested (the truck beside it was turned, so the search found an earlier free spot 400 u
+# east and the scene of kit round the M113 lost its anchor). Tried first, then the search as before
+WRECK_AT = {('apc', 0): (-270.38, -1167.64)}
 
 
 def roads_and_craters():
@@ -2849,9 +3767,10 @@ def roads_and_craters():
             lo_, hi_ = W.B(M.static(nm)); off = math.copysign(max(abs(off), L.ROADS[k][0] + 30.0 + math.hypot(hi_[0] - lo_[0], hi_[1] - lo_[1]) / 2), off)
         for t_ in [t + d_ for d_ in (0.0, 0.03, -0.03, 0.06, -0.06, 0.09, -0.09, 0.12, -0.12, 0.15, -0.15, 0.18, -0.18, 0.21, -0.21)] + [t + 0.5 * d_ for d_ in (0.03, -0.03, 0.09, -0.09)]:       # slide along the road until the spot is level and free
             placed_ = False
-            for offk in (1.0, 1.4, -1.0, -1.4):                      # either side of the road, nearer or further off it
+            for offk in (1.0, 1.4, -1.0, -1.4) if (nm, k) not in WRECK_AT or t_ != t else (0.0,) + (1.0, 1.4, -1.0, -1.4):      # either side of the road, nearer or further off it
                 s_ = t_ * cum[-1]; i = max(0, min(int(np.searchsorted(cum, s_) - 1), len(seg) - 1)); u = (Pp[i + 1] - Pp[i]) / seg[i]
                 q = Pp[i] + u * (s_ - cum[i]) + np.array([-u[1], u[0]]) * off * offk
+                if offk == 0.0: q = np.array(WRECK_AT[nm, k])
                 yw = math.degrees(math.atan2(u[1], u[0])) + 168.0 if yaw is None else yaw      # the knocked-out tank, slewed off the road, still pointing down it
                 if float(L.slope(q[0], q[1])) >= 12.0: continue              # burial is judged by the relief under the footprint below
                 if relief(M.static(nm) if nm in M.STATIC else S.mv(nm), q[0], q[1], yw) > 26.0: continue      # (14 lost all four wrecks)
@@ -2859,6 +3778,7 @@ def roads_and_craters():
                 if e is None: continue
                 if nm == 't54': W.particle(q[0], q[1], gz(q[0], q[1]) + 110.0, SMOKE_DARK)
                 if nm != 'ox_cart': debris(rng, q[0], q[1], 130.0, 230.0, n=7)
+                if nm != 'ox_cart': wreck(M.static(nm) if nm in M.STATIC else S.mv(nm), q[0], q[1], yw)
                 placed_ = True; break
             if placed_: break
         else: print('  road wreck %s on road %d: no level free spot' % (nm, k))
@@ -2906,6 +3826,231 @@ def band_dist(X, Y):
     return np.minimum(d, L.water_dist(X, Y) - 200.0)
 
 
+CANOPY_FROZEN = os.environ.get('MV_JUNGLE_FROZEN', '1') != '0'      # round 6 F1: per-candidate banyan draws from a table (canopy_draws)
+CANOPY_VARIETY = os.environ.get('MV_JUNGLE_VARIETY', '1') != '0'    # round 6 J8 V21: large / medium banyan variety on the far slopes
+# The rotor plan rng 4131's stream was last consumed under (gen 7a: three pads a side, layout.PT9_PADS off): (hub x, hub y, rotor r + 60,
+# lane directions, pad z), as rotor_plan() gave it with MV_PT9_PADS=0. Only the order of the draws reads it; where a tree may stand is
+# decided by the live W.rotors as before. Do not change it: changing it re-rolls the forest
+CANOPY_STREAM_ROTORS = [(4463.746, -3280.251, 363.4, [315.0, 0.0, 270.0], 620.0), (4523.601, -2628.851, 363.4, [45.0, 0.0, 90.0], 620.0),
+                        (4000.51, -2227.469, 363.4, [90.0, 45.0, 135.0], 620.0), (-4770.0, 2470.0, 478.0, [45.0, 0.0, 315.0], 300.0),
+                        (-3750.0, 1950.0, 478.0, [90.0, 135.0, 45.0], 300.0), (-2915.0, 3074.0, 478.0, [180.0, 225.0, 270.0], 300.0)]
+VARIETY_SCALE = (1.5, 1.8)          # V21: a far-slope large banyan's medium stand-in at this scale (B-V13); their LOD chains exist (perf r1)
+VARIETY_HMAX = 1100.0              # F1 review: a V21 tree is no taller than this (the large banyan it stands in for is 830-1035 u; medium_02 at
+# 1.6 was 1,720-1,770 u, its top past the valley probe volume's z 2000: check_world 8); MV_JUNGLE_VARIETY_HCAP=0 leaves the scale
+
+
+def _hash01(*v):
+    """a deterministic number in [0, 1) from a few integers (grid index, salt): draws that depend on no stream"""
+    import zlib
+    return (zlib.crc32(('%s' % (v,)).encode()) & 0xFFFFFF) / float(0x1000000)
+
+
+def canopy_draws(rng, X, Y, Z, sl, ok, inside, thin, band=None):
+    """round 6 F1: the canopy's model, scale and yaw for every candidate, drawn from rng 4131 BEFORE any placement test, replaying the
+    order gen 7a drew them in: u, the model pick and the scale for every candidate; the yaw only where the old loop reached the prop()
+    call (not an edge cut, not in the river, rotor_ok under CANOPY_STREAM_ROTORS). The real loop then takes D[i] whatever W says, so a
+    new keep-out drops only the trees it touches. A yaw the old loop never drew (its tree was in a rotor lane of a pad that has since
+    gone) is hashed from the grid index. -> {i: (model, scale, yaw, variety)}; variety: V21 changed the pick (CANOPY_VARIETY)"""
+    live = W.rotors; W.rotors = CANOPY_STREAM_ROTORS
+    out = {}
+    try:
+        for i in np.nonzero(ok)[0]:
+            i = int(i); u = rng.uniform(); s_ = float(sl[i])
+            if u < 0.13 and s_ < 13.0: m = S.BANYAN_L[0]; sc = rng.uniform(0.8, 1.0)
+            elif u < 0.62 and s_ < 22.0: m = S.BANYAN_M[rng.randint(3)]; sc = rng.uniform(0.85, 1.2)
+            else: m = S.BANYAN_S[rng.randint(2)]; sc = rng.uniform(0.9, 1.35)
+            m_ = m
+            if not inside[i]:
+                if thin[i] < 0.4: out[i] = (m, sc, 0.0, False); continue
+                if m_ not in S.BANYAN_S: m_ = S.BANYAN_S[i % 2]
+            yaw = None
+            if float(Z[i]) >= L.WATER_Z + 8.0 and W.rotor_ok(m_, float(X[i]), float(Y[i]), sc): yaw = float(rng.uniform(0, 360))
+            out[i] = (m, sc, yaw if yaw is not None else 360.0 * _hash01(i, 4133), False)
+    finally:
+        W.rotors = live
+    if CANOPY_VARIETY and band is not None:
+        # V21 (B-V13): the one large banyan model repeats exactly across the far slopes. Past BAND_FAR (where nobody walks: the cover and
+        # sightline trees near play keep their gen 7a picks) every other large one, by a grid-index hash, becomes a medium banyan at
+        # VARIETY_SCALE, and a medium whose nearest earlier far candidate (within 420 u) has the same model takes the next medium model
+        far = [i for i in out if inside[i] and band[i] > BAND_FAR]
+        for i in far:
+            m, sc, yaw, _ = out[i]
+            if m == S.BANYAN_L[0] and _hash01(i, 4134) < 0.5:
+                out[i] = (S.BANYAN_M[int(_hash01(i, 4135) * 3) % 3], VARIETY_SCALE[0] + (VARIETY_SCALE[1] - VARIETY_SCALE[0]) * _hash01(i, 4136), yaw, True)
+        fx = np.array([X[i] for i in far]); fy = np.array([Y[i] for i in far])
+        for k, i in enumerate(far):
+            m, sc, yaw, v = out[i]
+            if m not in S.BANYAN_M or k == 0: continue
+            d = np.hypot(fx[:k] - X[i], fy[:k] - Y[i]); j = int(np.argmin(d))
+            if d[j] < 420.0 and out[far[j]][0] == m:
+                out[i] = (S.BANYAN_M[(S.BANYAN_M.index(m) + 1) % 3], sc, yaw, True)
+        if os.environ.get('MV_JUNGLE_VARIETY_HCAP', '1') != '0':
+            for i in far:       # F1 review: the height cap on every changed pick (a swap to medium_02 kept a scale meant for medium_01)
+                m, sc, yaw, v = out[i]
+                if v: h_ = float(W.B(m)[1][2]); out[i] = (m, min(sc, VARIETY_HMAX / h_), yaw, v) if h_ > 1.0 else out[i]
+    return out
+
+
+RICE_ROWS = os.environ.get('MV_RICE_ROWS', '1') != '0'        # round 6 E3: transplanted rows and bund tufts (rice_rows); 0 = the 50-u grid
+RICE_ROW_DV, RICE_ROW_DU = (27.0, 3.0), (22.0, 4.0)            # E3 (PLAN_SPAWN 4.2): rows 27 +- 3 u apart, a clump every 22 +- 4 along a row
+RICE_EDGE = 30.0                                               # E3: off the dike centre line (the toe is at PADDY_DIKE_HW + 10 = 28)
+RICE_GAP = 0.08                                                # E3: missing hills
+RICE_THIN_A = (600.0, 0.4)                                     # E3: 40 % fewer inside flag A's disc (r 600): its dike lanes stay readable
+RICE_TOP = 46.0                                                # E3: under the crouch eye (visual only: not in check_play's soft grid)
+TUFT_STEP = (60.0, 90.0)                                       # E3: bund tufts every 60-90 u on the dike tops, under 20 u
+TUFT_H = 20.0
+BUND_TUFT_MESH = os.environ.get('MV_BUND_TUFT_MESH', '1') != '0'     # (gen 10) bund tufts on the terrain mesh's low split (rice_rows)
+# E3 prop budget: single hills on the plan's spacing are ~1,800 props (gen 8: 308 clumps, 8,089 prop_static against check_world's 9,000).
+# 'strip' (the default until round 7 K1) puts one rice_clump_b per run of about 4-5 hills, stretched along the row (x RICE_STRIP_SX ~ 100 u) and narrowed
+# across it (y RICE_STRIP_SY ~ 25 u), the stand-in for PLAN_SPAWN's merged rice_row mesh (a p_rice.py, not this job's); 'hills' = one
+# clump per hill (MV_RICE_MODE=hills)
+# (round 7 K1) 'row' (default): the merged rows of p_rice.py, rice_row_a / b (five hills, ~108 u) and rice_row_c (three, ~71 u, where the row's
+# end, the island or a bund leaves no room for five), at one uniform scale, so they instance (the strips never did). Without the models in
+# the addon and in out/props.json: 'strip'
+RICE_MODE = os.environ.get('MV_RICE_MODE', 'row')
+RICE_ROW_M, RICE_ROW_SHORT = ('rice_row_a', 'rice_row_b'), 'rice_row_c'
+RICE_ROW_SC, RICE_ROW_GAP = (0.95, 1.05), (-6.0, 0.0)          # uniform scale; between two props' bounds (the end leaves of two hills cross)
+RICE_ROW_TOP = 33.0                                            # no rice_row top over this (u over the floor under it)
+RICE_STRIP_SX, RICE_STRIP_SY, RICE_STRIP_GAP = (1.30, 1.55), 0.38, (4.0, 12.0)
+# (gen 10, gen 9 render review M: the rows read too sparse from mid distance, every strip the same model) wider strips (y 0.38 -> 0.55:
+# 25 -> 36 u across a row, still well inside the 27-u row pitch plus the hills' own gaps) with shorter gaps (4-12 -> 2-8 u), and
+# RICE_STRIP_A of the strips (picked from the strip's own draws: no new draw, nothing else moves) planted as two rice_clump_a hills,
+# each half the strip long and as wide as a strip, for a second silhouette in the rows. MV_RICE_STRIP_V10=0: the gen 9 strips
+if os.environ.get('MV_RICE_STRIP_V10', '1') != '0':
+    RICE_STRIP_SY, RICE_STRIP_GAP = 0.55, (2.0, 8.0)
+    RICE_STRIP_A = float(os.environ.get('MV_RICE_STRIP_A', '0.3'))
+else:
+    RICE_STRIP_A = 0.0
+
+
+def rice_rows(cnt):
+    """round 6 E3 (PLAN_SPAWN 4.2): paddy rice as transplanted hills, rows along each cell's long axis (x), 27 +- 3 u apart with a 1-2
+    degree wobble per row, a hill every 22 +- 4 u, 8 % gaps, 30 u off the dike centre lines; 40 % thinner within 600 u of flag A. The
+    floor test is the old one (not on the island or a dike). Non-solid, unrecorded, every hill under RICE_TOP: no cover, no sightline.
+    Small grass tufts (under TUFT_H) on the dike tops every 60-90 u where nothing recorded stands (W.free: the flag A haystack, cart and
+    crates keep their fits). Each cell and each dike run draws from its own spot_rng, so nothing else moves"""
+    fa = L.FLAGS[0][2]
+    lo_a, hi_a = W.B(S.mv('rice_clump_a')); lo_b, hi_b = W.B(S.mv('rice_clump_b'))
+    zmax = 14.0 + 8.0 * 3 + 1.5 * 4 + 6.0
+    cnt['rice'] = 0; cnt['rice_thin_a'] = 0; cnt['bund_tufts'] = 0
+    mode = RICE_MODE
+    if mode == 'row' and not all(n_ in W.built and os.path.isfile(os.path.join(W.out, S.mv(n_).replace('/', os.sep))) for n_ in RICE_ROW_M + (RICE_ROW_SHORT,)):
+        print('rice_rows: no rice_row models (build_all_props.py rice_row_a rice_row_b rice_row_c): strips instead'); mode = 'strip'
+
+    def row_fit(px, py, yw, hl):
+        """(round 7 K1) lowest floor under a merged row's middle and end hills, None where one of them is not on open paddy floor"""
+        c_, s_ = math.cos(math.radians(yw)), math.sin(math.radians(yw)); zs = []
+        for t_ in (0.0, -1.0, 1.0):
+            qx, qy = px + t_ * hl * c_, py + t_ * hl * s_; g_ = gz(qx, qy)
+            if g_ > zmax or not W.free(qx, qy, 10.0): return None
+            zs.append(g_)
+        return min(zs) if max(zs) - min(zs) <= 4.0 else None
+    tuft = S.WEEDS[1]; lo_t, hi_t = W.B(tuft); st_max = TUFT_H / max(hi_t[2] - lo_t[2], 1.0)
+    for (x0, x1, yr0, yr1, cx, cy) in ((L.PADDY_X0, L.PADDY_X1, L.PADDY_YR0, L.PADDY_YR1, L.PADDY_CELL_X, L.PADDY_CELL_Y),
+                                       (L.PADDY2_X0, L.PADDY2_X1, L.PADDY2_YR0, L.PADDY2_YR1, L.PADDY2_CELL_X, L.PADDY2_CELL_Y)):
+        ncx = int(round((x1 - x0) / cx)); ncy = int(round((yr1 - yr0) / cy))
+        for a in range(ncx):
+            for b in range(ncy):
+                ux0, vy0 = x0 + a * cx, yr0 + b * cy
+                rr = spot_rng('rice', ux0, vy0)
+                v = vy0 + RICE_EDGE + rr.uniform(0.0, 6.0)
+                while v <= vy0 + cy - RICE_EDGE:
+                    wob = math.radians(rr.uniform(1.0, 2.0)) * (1.0 if rr.uniform() < 0.5 else -1.0)
+                    u = ux0 + RICE_EDGE + rr.uniform(0.0, 10.0)
+                    if mode == 'row':
+                        end = ux0 + cx - RICE_EDGE; lc_, hc_ = W.B(S.mv(RICE_ROW_SHORT))
+                        # what the row cannot fill (under one short model) is split between its two ends, by the draw u was made with
+                        lf_ = W.B(S.mv(RICE_ROW_M[0])); lf_ = lf_[1][0] - lf_[0][0] - 3.0; sl_ = (end - ux0 - RICE_EDGE) % lf_; sl_ -= (hc_[0] - lc_[0]) if sl_ >= hc_[0] - lc_[0] else 0.0
+                        u = ux0 + RICE_EDGE + (u - ux0 - RICE_EDGE) / 10.0 * sl_
+                        while True:
+                            w_ = rr.uniform(size=7); sc = RICE_ROW_SC[0] + (RICE_ROW_SC[1] - RICE_ROW_SC[0]) * float(w_[2])
+                            nm_ = RICE_ROW_M[int(w_[1] * 2.0) % 2]; lo_, hi_ = W.B(S.mv(nm_)); ln = (hi_[0] - lo_[0]) * sc; lnc = (hc_[0] - lc_[0]) * sc
+                            if u + ln > end:
+                                if u + lnc > end: break
+                                nm_, ln = RICE_ROW_SHORT, lnc
+                            mu = u + ln / 2.0; u += ln + RICE_ROW_GAP[0] + (RICE_ROW_GAP[1] - RICE_ROW_GAP[0]) * float(w_[4])
+                            if w_[0] < RICE_GAP: continue
+                            def put(m_, d_, l_):
+                                # one row model d_ along from the run's middle; False when its hills are not all on open floor
+                                px = mu + d_; py = v + (px - (ux0 + cx / 2.0)) * math.tan(wob) + (w_[5] - 0.5) * 3.0 + float(L.river_y(px))
+                                yw = math.degrees(math.atan2(float(L.river_y(px + 20.0)) - float(L.river_y(px - 20.0)), 40.0) + wob) + (180.0 if w_[6] < 0.5 else 0.0)
+                                z_ = row_fit(px, py, yw, l_ / 2.0 - 12.0)
+                                if z_ is None: return False
+                                if math.hypot(px - fa[0], py - fa[1]) < RICE_THIN_A[0] and w_[3] < RICE_THIN_A[1]: cnt['rice_thin_a'] += 1; return True
+                                if W.prop(m_, px, py, z_ - 1.0, yw, solid='0', reg=False, scale=min(sc, (RICE_ROW_TOP + 1.0) / W.B(S.mv(m_))[1][2])) is not None:
+                                    cnt['rice'] += 1; cnt[m_] = cnt.get(m_, 0) + 1
+                                return True
+                            # five hills where they fit; else three at each end of the run that is on open floor
+                            if put(nm_, 0.0, ln): continue
+                            ok_ = [put(RICE_ROW_SHORT, d_, lnc) for d_ in ((lnc - ln) / 2.0, (ln - lnc) / 2.0)] if nm_ != RICE_ROW_SHORT else [False]
+                            if not any(ok_): cnt['rice_no_room'] = cnt.get('rice_no_room', 0) + 1
+                        v += RICE_ROW_DV[0] + RICE_ROW_DV[1] * (2.0 * rr.uniform() - 1.0)
+                        continue
+                    if mode == 'strip':
+                        while u <= ux0 + cx - RICE_EDGE - 30.0:
+                            w_ = rr.uniform(size=7)
+                            sx = RICE_STRIP_SX[0] + (RICE_STRIP_SX[1] - RICE_STRIP_SX[0]) * float(w_[2]); ln = (hi_b[0] - lo_b[0]) * sx
+                            ln = min(ln, ux0 + cx - RICE_EDGE - u); sx = ln / (hi_b[0] - lo_b[0])
+                            mu = u + ln / 2.0; u += ln + RICE_STRIP_GAP[0] + (RICE_STRIP_GAP[1] - RICE_STRIP_GAP[0]) * float(w_[4])
+                            if w_[0] < RICE_GAP or sx < 0.5: continue
+                            pr = v + (mu - (ux0 + cx / 2.0)) * math.tan(wob) + (w_[5] - 0.5) * 3.0
+                            py = pr + float(L.river_y(mu)); px = mu - (lo_b[0] + hi_b[0]) / 2.0 * sx
+                            if math.hypot(px - fa[0], py - fa[1]) < RICE_THIN_A[0] and w_[3] < RICE_THIN_A[1]: cnt['rice_thin_a'] += 1; continue
+                            g_ = gz(px, py)
+                            if g_ > zmax or not W.free(px, py, 10.0): continue
+                            # the row runs along x in the cell's own frame; the river bend tilts it in the world by d(river_y)/dx
+                            yw = math.degrees(math.atan2(float(L.river_y(mu + 20.0)) - float(L.river_y(mu - 20.0)), 40.0) + wob) + (180.0 if w_[6] < 0.5 else 0.0)
+                            sz = min(0.85 + 0.3 * float(w_[1]), (RICE_TOP - 1.0) / (hi_b[2] + 1.0))
+                            if RICE_STRIP_A > 0.0 and (2.0 * float(w_[6])) % 1.0 < RICE_STRIP_A:
+                                # (gen 10) two rice_clump_a hills over the strip's length, the strip's width across the row
+                                sxa = (ln / 2.0) / (hi_a[0] - lo_a[0]); sya = (hi_b[1] - lo_b[1]) * RICE_STRIP_SY / (hi_a[1] - lo_a[1])
+                                sza = min(0.85 + 0.3 * float(w_[1]), (RICE_TOP - 1.0) / (hi_a[2] + 1.0))
+                                ca_, sa_ = math.cos(math.radians(yw)), math.sin(math.radians(yw))
+                                for k_ in (-1.0, 1.0):
+                                    qx = mu + k_ * ln / 4.0 * ca_ - (lo_a[0] + hi_a[0]) / 2.0 * sxa; qy = py + k_ * ln / 4.0 * sa_
+                                    if not W.free(qx, qy, 10.0): continue
+                                    W.prop('rice_clump_a', qx, qy, gz(qx, qy) - 1.0, yw, solid='0', reg=False, scale=(sxa, sya, sza)); cnt['rice'] += 1
+                                    cnt['rice_a'] = cnt.get('rice_a', 0) + 1
+                                continue
+                            W.prop('rice_clump_b', px, py, g_ - 1.0, yw, solid='0', reg=False, scale=(sx, RICE_STRIP_SY, sz)); cnt['rice'] += 1
+                        v += RICE_ROW_DV[0] + RICE_ROW_DV[1] * (2.0 * rr.uniform() - 1.0)
+                        continue
+                    while u <= ux0 + cx - RICE_EDGE:
+                        w_ = rr.uniform(size=7)
+                        pr = v + (u - (ux0 + cx / 2.0)) * math.tan(wob) + (w_[5] - 0.5) * 4.0; px = u + (w_[6] - 0.5) * 4.0
+                        u += RICE_ROW_DU[0] + RICE_ROW_DU[1] * (2.0 * w_[4] - 1.0)
+                        if w_[0] < RICE_GAP or not (vy0 + RICE_EDGE - 2.0 <= pr <= vy0 + cy - RICE_EDGE + 2.0): continue
+                        py = pr + float(L.river_y(px))
+                        if math.hypot(px - fa[0], py - fa[1]) < RICE_THIN_A[0] and w_[3] < RICE_THIN_A[1]: cnt['rice_thin_a'] += 1; continue
+                        g_ = gz(px, py)
+                        if g_ > zmax or not W.free(px, py, 10.0): continue
+                        b_ = w_[1] < 0.25; lo_, hi_ = (lo_b, hi_b) if b_ else (lo_a, hi_a)
+                        sc = min(0.9 + 0.35 * float(w_[2]), (RICE_TOP - 1.0) / (hi_[2] + 1.0))
+                        W.prop('rice_clump_' + ('b' if b_ else 'a'), px, py, g_ - 1.0, 360.0 * float(w_[3]), solid='0', reg=False, scale=sc); cnt['rice'] += 1
+                    v += RICE_ROW_DV[0] + RICE_ROW_DV[1] * (2.0 * rr.uniform() - 1.0)
+        # bund tufts along every dike line of this paddy (the cell edges), on the crown only
+        lines = [((x0 + a * cx, yr0), (x0 + a * cx, yr1)) for a in range(ncx + 1)] + [((x0, yr0 + b * cy), (x1, yr0 + b * cy)) for b in range(ncy + 1)]
+        for (pa, pb) in lines:
+            rt = spot_rng('bund', pa[0], pa[1], pb[0], pb[1])
+            dl = math.hypot(pb[0] - pa[0], pb[1] - pa[1]); ux, uy = (pb[0] - pa[0]) / dl, (pb[1] - pa[1]) / dl
+            t = rt.uniform(20.0, 60.0)
+            while t < dl - 20.0:
+                w_ = rt.uniform(size=4)
+                qx = pa[0] + ux * t - uy * (w_[0] - 0.5) * 10.0; qr = pa[1] + uy * t + ux * (w_[0] - 0.5) * 10.0
+                t += TUFT_STEP[0] + (TUFT_STEP[1] - TUFT_STEP[0]) * float(w_[3])
+                qy = qr + float(L.river_y(qx)); g_ = gz(qx, qy)
+                # the crown: well over the cell floor 40 u either side (across the dike)
+                fl = min(gz(qx - uy * 45.0, qy + ux * 45.0), gz(qx + uy * 45.0, qy - ux * 45.0))
+                if g_ - fl < 14.0 or not W.free(qx, qy, 12.0): continue
+                # (gen 10, gen 9 check_play 6: 2 tufts 6.5 / 7.7 u over the ground at (-1244, 898) / (-1163, 930)) the dike crown is 12 u
+                # wide and the terrain mesh's 32-u cells cut under it, up to ~8 u below layout.height: set on the mesh's low split
+                # (TER.mesh_low), never over the smooth field. MV_BUND_TUFT_MESH=0: on layout.height as gen 9
+                gm_ = min(g_, float(TER.mesh_low(qx, qy)[0])) if BUND_TUFT_MESH else g_
+                # (tag: under layout.height on purpose, so check_world 2's analytic ground test lists it as an exception, as the crest tufts)
+                W.prop(None, qx, qy, gm_ - 1.0, 360.0 * float(w_[1]), stock=tuft, solid='0', reg=False, scale=0.7 * st_max + 0.3 * st_max * float(w_[2]),
+                       tag='rock' if g_ - gm_ > 4.0 else None); cnt['bund_tufts'] += 1
+
+
 def jungle():
     rng = np.random.RandomState(4131)
     cnt = dict(canopy=0, under=0, fern=0, grass=0, rice=0, palm=0, bamboo=0, small_tree=0, ravine=0)
@@ -2943,11 +4088,20 @@ def jungle():
     band = band_dist(X, Y)
     thin = np.random.RandomState(4132).uniform(size=X.shape)
     cnt.update(canopy_far=0, canopy_edge_cut=0)
+    # round 6 F1 (gen 8 review X1): the per-tree draws come from a table made before any placement test (canopy_draws), so a keep-out
+    # or footprint added upstream no longer re-rolls every later banyan (gen 8: 204 of 575 same-spot banyans changed model). The table
+    # replays rng 4131 as gen 7a consumed it, so the trees come back to their gen 7a models / scales / yaws. MV_JUNGLE_FROZEN=0: old loop
+    D_ = canopy_draws(rng, X, Y, Z, sl, ok, inside, thin, band) if CANOPY_FROZEN else None
+    if D_ is not None: cnt['canopy_variety'] = sum(1 for v in D_.values() if v[3])
     for i in np.nonzero(ok)[0]:
-        u = rng.uniform(); s_ = float(sl[i])
-        if u < 0.13 and s_ < 13.0: m = S.BANYAN_L[0]; sc = rng.uniform(0.8, 1.0)
-        elif u < 0.62 and s_ < 22.0: m = S.BANYAN_M[rng.randint(3)]; sc = rng.uniform(0.85, 1.2)
-        else: m = S.BANYAN_S[rng.randint(2)]; sc = rng.uniform(0.9, 1.35)
+        s_ = float(sl[i])
+        if D_ is None:
+            u = rng.uniform()
+            if u < 0.13 and s_ < 13.0: m = S.BANYAN_L[0]; sc = rng.uniform(0.8, 1.0)
+            elif u < 0.62 and s_ < 22.0: m = S.BANYAN_M[rng.randint(3)]; sc = rng.uniform(0.85, 1.2)
+            else: m = S.BANYAN_S[rng.randint(2)]; sc = rng.uniform(0.9, 1.35)
+        else:
+            m, sc, yaw_d, _v = D_[int(i)]
         if not inside[i]:
             if thin[i] < 0.4: cnt['canopy_edge_cut'] += 1; continue
             if m not in S.BANYAN_S: m = S.BANYAN_S[int(i) % 2]    # small only, no rng draw (a medium grew past the far probe volume's top)
@@ -2958,7 +4112,8 @@ def jungle():
         far_ = (not inside[i]) or band[i] > BAND_FAR
         kw_ = dict(disableshadows='1', fademindist='6500', fademaxdist='7500') if far_ and inside[i] else dict(disableshadows='1') if far_ else {}
         if not kw_ and band[i] > BAND_SHADOW: kw_ = dict(disableshadows='1'); cnt['canopy_noshadow'] = cnt.get('canopy_noshadow', 0) + 1
-        if W.prop(None, float(X[i]), float(Y[i]), float(Z[i]) - min(sink, 8.0) if sink <= 8.0 else float(Z[i]) - sink, rng.uniform(0, 360), stock=m, trunk=tr,
+        yaw_ = rng.uniform(0, 360) if D_ is None else yaw_d
+        if W.prop(None, float(X[i]), float(Y[i]), float(Z[i]) - min(sink, 8.0) if sink <= 8.0 else float(Z[i]) - sink, yaw_, stock=m, trunk=tr,
                   check=True, pad=22.0, scale=sc, tag='tree' if sink > 8.0 else None, **kw_) is not None:
             cnt['canopy'] += 1; cnt['canopy_far'] += int(far_)
     # overhaul 5 (integration, track K's request): the band beyond the moat out to the terrain edge (the grid above stops at MAP + 380,
@@ -3100,9 +4255,17 @@ def jungle():
     idx = np.nonzero(ok)[0]
     if len(idx) > 2300: idx = rng.choice(idx, 2300, replace=False)
     gr_ = rows(5148, len(idx), 8)
+    fg_ = foreground(X[idx], Y[idx]); fgi = dict(zip(idx.tolist(), fg_.tolist())); cnt['grass_to_shrub'] = 0
     for i in idx:
         u = next(gr_)
         if not W.free(float(X[i]), float(Y[i]), 20.0, float(Z[i])): continue
+        # overhaul 7 V4: where people walk the flat grass cards read badly up close: a Valve 3D shrub (dogwood) or a big tropical plant
+        # stands there instead (the same draws, so nothing else moves)
+        if fgi[int(i)] and u[7] < 0.85:
+            sh_ = (S.DOGWOOD * 2 + S.TROPICAL_L)[I(u[4], 2 * len(S.DOGWOOD) + len(S.TROPICAL_L))]
+            W.prop(None, float(X[i]), float(Y[i]), float(Z[i]) - 3.0, U(u[2], 0, 360), stock=sh_, solid='0', reg=False, scale=U(u[5], 0.85, 1.15))
+            cnt['grass'] += 1; cnt['grass_to_shrub'] += 1
+            continue
         # overhaul 1: uniform scales only. A non-uniformly scaled static prop is not instanced (the compile made 1,412 unique fragments of
         # rs_elephant_grass, 109 MB of the map's 206 MB of vertex data): the 2 - 2.5 x height is baked into two pre-scaled copies
         # (mv_models.ensure_tall_grass: x 1.7 and x 2.1 in z) and the copy nearest the old height / width ratio is placed at the old
@@ -3125,8 +4288,26 @@ def jungle():
             if u[0] < 0.3 or abs(x - L.BRIDGE_X) < 130.0: continue
             px = x + U(u[1], -18, 18); py = float(L.river_y(px)) + s * (L.RIVER_HW + U(u[2], -22.0, 34.0)); g_ = gz(px, py)
             if not (L.WATER_Z - 14.0 < g_ < L.WATER_Z + 12.0) or not W.free(px, py, 14.0): continue
+            if bool(foreground(np.array([px]), np.array([py]), 200.0)[0]):
+                # overhaul 7 V4: by the fords, bridges and bank paths the reed cards give way to taro (Valve's 3D leaf plants) or nothing
+                if u[0] < 0.62: continue
+                # overhaul 7 round 3 (gen 5, check_play 6: 30 taro / leaf plants under water, the reed spots in the new plunge basin):
+                # taro is a dry-bank plant: from a wet reed spot it moves up the bank (away from the river, 8-u steps, up to 64 u) to
+                # the first ground WET_CLEAR over the water, or the spot stays bare
+                if g_ <= water_z(px) + WET_CLEAR:
+                    py2 = None
+                    for k_ in range(1, 9):
+                        if gz(px, py + s * 8.0 * k_) > water_z(px) + WET_CLEAR: py2 = py + s * 8.0 * k_; break
+                    if py2 is None or not W.free(px, py2, 14.0): cnt['reeds_wet_bare'] = cnt.get('reeds_wet_bare', 0) + 1; continue
+                    py = py2; g_ = gz(px, py); cnt['taro_up_bank'] = cnt.get('taro_up_bank', 0) + 1
+                W.prop(None, px, py, g_ - 2.0, U(u[3], 0, 360), stock=S.TARO[I(u[4], len(S.TARO))], solid='0', reg=False, scale=U(u[4], 1.0, 1.4)); cnt['reeds_to_taro'] = cnt.get('reeds_to_taro', 0) + 1
+                continue
             W.prop('reeds', px, py, g_ - 2.0, U(u[3], 0, 360), solid='0', reg=False, scale=U(u[4], 0.9, 1.35)); cnt['reeds'] += 1
     # ---- rice in the paddy cells (in the water, off the dikes)
+    if RICE_ROWS:
+        rice_rows(cnt)
+        print('jungle:', cnt)
+        return cnt
     for (x0, x1, yr0, yr1, cx, cy) in ((L.PADDY_X0, L.PADDY_X1, L.PADDY_YR0, L.PADDY_YR1, L.PADDY_CELL_X, L.PADDY_CELL_Y),
                                        (L.PADDY2_X0, L.PADDY2_X1, L.PADDY2_YR0, L.PADDY2_YR1, L.PADDY2_CELL_X, L.PADDY2_CELL_Y)):
         xs_c = np.arange(x0 + 20.0, x1 - 19.0, 50.0); ys_c = np.arange(yr0 + 20.0, yr1 - 19.0, 50.0)
@@ -3151,7 +4332,23 @@ def weather():
         z = surf_z(c[0], c[1]) + 420.0
         fxkit.weather_tiles(((c[0] - 400.0, c[1] - 400.0, z - 400.0), (c[0] + 400.0, c[1] + 400.0, z)), kind='particles/rain_fx/rain_storm_outer.vpcf' if False else 'rain',
                             name='mv_rain_%d' % (k + 1), tile=1024.0, start=True, group=W.group)
-    fxkit.lightning('mv_lightning', (0.0, 0.0, 2600.0), interval=38.0, duration=0.35, thunder=None, start=True, group=W.group, alpha=26)
+    storm = os.environ.get('MV_STORM_LIGHTNING', '1') != '0'
+    lt = fxkit.lightning('mv_lightning', (0.0, 0.0, 2600.0), interval=38.0, duration=0.35, thunder=None, start=True, group=W.group, alpha=13 if storm else 26)
+    if storm:
+        # round 6 J8 V20 (B-V7b): the flash comes from the sky edge. Valve's storm-cloud lightning (de_train's storm set, pak01) at three
+        # points past the play edge at z 3,000, fired by the same timer (one after another) and stopped 2.5 s later; the screen flash is
+        # halved (alpha 26 -> 13). MV_STORM_LIGHTNING=0: the old flash only. Fill cost: in game, cl_showfps facing the horizon
+        # on an ellipse just past the play edge (inside the terrain skirt), at 140 / 205 / 270 degrees: the sun (mv_env, light yaw 205)
+        # stands at azimuth 25, so the bolts are on the far side of the sky from it (the flash reads against the darker half)
+        x_e = min(L.MAP_X + 900.0, L.TERRAIN_X - 300.0); y_e = min(L.MAP_Y + 900.0, L.TERRAIN_Y - 300.0)
+        spots = [(x_e * math.cos(math.radians(a_)), y_e * math.sin(math.radians(a_))) for a_ in STORM_AZ]
+        timer = lt['nodes'][0]
+        for k, (x, y) in enumerate(spots):
+            nm = 'mv_storm_%d' % (k + 1)
+            W.particle(x, y, 3000.0, STORM_FX[0], name=nm, active=False)
+            if k == 0: W.particle(x, y, 3000.0, STORM_FX[1], name=nm, active=False)        # its branch bolts (same name: one Start)
+            P.connect(timer, 'OnTimer', nm, 'Start', delay=0.45 * k, check_output=False)
+            P.connect(timer, 'OnTimer', nm, 'Stop', delay=0.45 * k + 2.5, check_output=False)
 
 
 # ================================================================ build
@@ -3166,8 +4363,11 @@ def mirror_guns():
     win rate 33 % -> 40-45 %, emplaced-gun deaths even (sim_balance, 40 seeds)."""
     (_, k0, (bx_, by_), byaw), (_, k1, (tx_, ty_), tyaw) = L.mounted_guns()
     cx, cy = L.BRIDGE_X, L.BRIDGE_Y
-    wants = [('m2', (2 * cx - bx_, 2 * cy - by_), (byaw + 180.0) % 360.0, L.FLAGS[1][2], 'bridge north'),
-             ('dshk', (-tx_, -ty_), (tyaw + 180.0) % 360.0, L.FLAGS[0][2], 'flag A')]
+    # playtest 9b (skink52: "aims straight into a sandbag"): the north gun's mirror point is behind the north bank's 4-course bag wall and beside
+    # the truss (0 deg of free arc). It stands on level ground west of that wall now, looking down the river side of the bridge: 1,080 ground cells
+    # in reach, the south gun has 1,200 (tools/mv_gunsight.py, scan of the whole north head)
+    wants = [('m2', (-352.0, 502.0), 240.0, L.FLAGS[1][2], 'bridge north'),
+             ('dshk', (-(L.TEMPLE[0] + 112.0), -(L.TEMPLE[1] - 110.0)), 130.0, L.FLAGS[0][2], 'flag A')]      # (playtest 9b: the point it always had; the temple gun itself moved)
     SEARCH, TIE = 520.0, 1050.0
     for kind, (wx, wy), yaw, (fx, fy), what in wants:
         best = None
@@ -3181,7 +4381,8 @@ def mirror_guns():
                 if bool(L.in_paddies(np.array([x]), np.array([y]))[0]) and math.hypot(x - L.ISLAND[0], y - L.ISLAND[1]) > L.ISLAND[2]: continue
                 if abs(surf_z(x, y) - z) > 2.0: continue                       # not on a platform / deck
                 # the stand, the gunner behind it and the sandbag horseshoe in front: a 90-u disc, man height, free of everything
-                if not W.free(x, y, r=90.0, h=90.0): continue
+                # (playtest 9b: the wish itself was measured: solids only, 76 u)
+                if not (W.free(x, y, r=90.0, h=90.0) or r == 0.0 and W.free_solid(x, y, 76.0, h=90.0)): continue
                 g_ = M.pick(kind); sx_, sy_ = local(x, y, yaw, -g_['seat_back'], 0.0)
                 if not W.free(sx_, sy_, r=24.0, h=72.0) or float(L.slope(sx_, sy_)) > 12.0: continue
                 best = (x, y); break
@@ -3191,6 +4392,9 @@ def mirror_guns():
         W.mount(kind, 'any', best[0], best[1], yaw)
         print('  mirror gun %s (%s): (%.0f, %.0f) yaw %.0f, %.0f u from the wish, %.0f u from its flag' % (
             kind, what, best[0], best[1], yaw, math.hypot(best[0] - wx, best[1] - wy), math.hypot(best[0] - fx, best[1] - fy)))
+
+    if getattr(W, 'zpu4', None): W.sites['mounts'].append(W.zpu4); print('  zpu4: mount %d' % len(W.sites['mounts']))      # playtest 9b: last, so the others keep their numbers
+
 
 # ---------------------------------------------------------------- overhaul 5 (track W): the walled valley
 def walls():
@@ -3205,6 +4409,71 @@ def walls():
     return mv_khmer.build(W)
 
 
+def gopura_keepouts():
+    """(gen 10) W.tree_keep: (x, y, nx, ny) per B-court land gate (layout.court_gates, the door axis = the side's inward normal)"""
+    if os.environ.get('MV_GOPURA_KEEP', '1') == '0' or not hasattr(L, 'court_gates'): return
+    nrm = {s_: n_ for s_, a_, b_, n_ in L.court_sides()}
+    for nm, p, sd, kind in L.court_gates():
+        if kind != 'land': continue
+        W.tree_keep.append((float(p[0]), float(p[1]), float(nrm[sd][0]), float(nrm[sd][1])))
+
+
+def detail_pass():
+    """overhaul 7 round 3: the detail modules, each build(W) -> stats, in this order (each switch off with its own env flag). A module
+    that is not there is skipped with a note; errors inside one are not caught."""
+    for name in ('mv_detail_flora', 'mv_detail_ground', 'mv_atmos', 'mv_dress_mil', 'mv_dress_temple', 'mv_tint'):
+        try:
+            mod = __import__(name)
+        except ImportError as e:
+            if getattr(e, 'name', None) not in (None, name): raise
+            print('  %s: not found, skipped' % name); continue
+        st = mod.build(W)
+        print('  %s: %s' % (name, st))
+
+
+def overlay_pass():
+    """overhaul 7 round 2: tools/mv_overlay.build(W) -> stats dict, after the vines (every stone mesh and prop is in). Skipped with a
+    note when the module or its build() is missing; an error inside build() is not swallowed. MV_OVERLAY=0 skips it."""
+    if os.environ.get('MV_OVERLAY', '1') == '0':
+        print('  overlays (round 2): off (MV_OVERLAY=0)'); return None
+    try:
+        import mv_overlay
+    except ImportError as e:
+        if getattr(e, 'name', None) not in (None, 'mv_overlay'): raise       # mv_overlay exists but one of ITS imports failed: report it
+        print('  overlays (round 2): tools/mv_overlay.py not found, skipped'); return None
+    if not callable(getattr(mv_overlay, 'build', None)):
+        print('  overlays (round 2): mv_overlay has no build(W), skipped'); return None
+    st = mv_overlay.build(W)
+    print('  overlays (round 2): %s' % (st,))
+    return st
+
+
+# playtest 10: the thatched huts were almost black inside. Measured in the baked map: 0.003-0.008 on their inner walls against 0.06-0.12 outside, and the
+# exposure cannot open further with a bright doorway in view. Two of the three huts have an oil lamp on the table (p_village_tv.household) and the camp
+# huts a storm lantern under the ridge, none of them gave light; hooch_c gets the stock lantern under its loft's edge. One small warm light at each, as the tunnels'
+# lamps are: Stationary, no shadow, range 190 u, so hands and weapons take it too. They bring the inner walls to 0.025-0.04, a third to a half of the shade outside (55 L / (4 pi d2), mv_khmer.GATE_FILL). OFF (24 Dec: skink52 was asked about the dark huts and wants no change for its own sake): MV_HUT_LAMPS=1 puts them in. {model: ((x, y, z) in the model, lumens, lantern prop?)}.
+HUT_LAMPS = {'hooch_a': ((22.0, 29.0, 58.0), 140, False), 'hooch_b': ((6.0, 41.0, 58.0), 110, False), 'hooch_c': ((-14.0, 34.0, 70.0), 160, True), 'camp_hut': ((20.0, 0.0, 104.0), 140, False)}
+
+
+def hut_lamps():
+    """(playtest 10) -> how many lights"""
+    if os.environ.get('MV_HUT_LAMPS', '0') == '0': return 0
+    n = 0; seen = set()
+    for f in W.bld:
+        nm = f.get('model', '').split('/')[-1][:-5]
+        if nm not in HUT_LAMPS or (nm, round(f['c'][0]), round(f['c'][1])) in seen: continue
+        seen.add((nm, round(f['c'][0]), round(f['c'][1])))
+        (lx, ly, lz), lm, prop_ = HUT_LAMPS[nm]; lo, hi = W.B(f['model']); a = f['a']; c_, s_ = math.cos(a), math.sin(a)
+        bx, by = (lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0                            # the footprint's middle is the bounds' middle, not the origin
+        ox, oy, oz = f['c'][0] - (c_ * bx - s_ * by), f['c'][1] - (s_ * bx + c_ * by), f['z'][0] - lo[2]
+        x, y, z = ox + c_ * lx - s_ * ly, oy + s_ * lx + c_ * ly, oz + lz
+        if prop_:                                                                        # its bail (13 u over the origin) on the joist at 92 u
+            W.prop(None, x, y, oz + 79.0, math.degrees(a), stock='models/props/cs_italy/it_lantern1.vmdl', solid='0', reg=False, check=False, tag='hang', disableshadows='1', ring_ok=True)
+        W.lamp(x, y, z, lm, color='255 180 104', rng_=190.0); n += 1
+    print('  hut lamps (playtest 10): %d' % n)
+    return n
+
+
 def build(d, group, out, T, karst, clone):
     global W
     W = World(d, group, out, T, karst, clone)
@@ -3213,6 +4482,7 @@ def build(d, group, out, T, karst, clone):
         W.keep_disc(kx, ky, kr * 1.12, z=kk['z0'], name='karst', h=kh + 400.0)
     W.dressing = True                                # overhaul 6 W4.1: the walls' own dressing (core out of the stone, no margin)
     walls()                                          # overhaul 5 (track W): the ring, the B court, their gopuras and the causeway
+    gopura_keepouts()                                # (gen 10) no tree in front of a court gopura door (GOPURA_KEEP)
     ruins = None
     if os.environ.get('MV_RUINS', '1') != '0' and getattr(L, 'RING', None) is not None:
         import mv_ruins as ruins                     # overhaul 6 W2: the foot line (rubble, collapsed walls, clips) and the sightline breakers
@@ -3223,8 +4493,10 @@ def build(d, group, out, T, karst, clone):
     tunnels()
     firebase()
     camp()
+    import mv_perimeter; mv_perimeter.build(W)       # PLAN_SPAWN SP3: T palisade + gates, spawn screens, net, CT-R / CT-G / CT-S (before dressing)
+    base_flags()                                     # playtest 10: each side's own flag, flying
     W.dressing = True; temple(); W.dressing = False      # platforms before the flag keep-outs that stand on them (W4.1: its dressing)
-    paddies(); bridge(); village(); crash_site()
+    paddies(); paddy_cover(); bridge(); village(); crash_site()
     waterfall(); marsh(); karst_dressing()
     roads_and_craters()
     aid_stations()                                   # overhaul 2: before the jungle and the stakes take the flat spots
@@ -3234,9 +4506,28 @@ def build(d, group, out, T, karst, clone):
     if ruins is not None:
         W.dressing = True; ruins.build_cover(W); W.dressing = False   # overhaul 6 W2: stone cover where check_play 13 found none within 256 u
     nsw = W.sweep_stone()                            # overhaul 6 W4.1: scatter a later stone mesh covered (+ fix pass: plants in a lion's view)
+    import mv_vines; mv_vines.build(W)               # overhaul 7 V5: wall ivy and liana ropes, read off the finished stone mask
+    # (playtest 9 integration) the one real trap on the map, in gen 11 too: a man who jumps in between the rocket crates and the open case in the PAVN camp cannot get
+    # out (check_play 1, -3736 3320): filled with player clip
+    # (playtest 10: no clip; the case and the latrine behind the south-west bunker are moved apart instead)
+    if INNER_CLIPS: W.clip(P.box((-3748.0, 3308.0, 294.0), (-3724.0, 3332.0, 500.0), mat=TER.CLIP))
+    else: free_traps()
+    import mv_strips; mv_strips.build(W)             # pt9: the root curtains and bundles onto the real stone, none past a wall's end; MV_STRIPS=0 off
+    import mv_vignette; mv_vignette.build(W)         # round 7 C: the loose kit into story clusters (after all stone, before overlays and detail); MV_VIGNETTE=0 off
+    overlay_pass()                                   # overhaul 7 round 2: tools/mv_overlay.py (decals / ground-border strips); MV_OVERLAY=0 off
+    detail_pass()                                    # overhaul 7 round 3: flora / ground / atmos / military / temple dressing modules
+    import mv_litter; print('  mud fans (round 5 R8c): %s' % {k: v for k, v in mv_litter.build_mud(W).items() if not k.startswith('_')})
+    print('  ground moss (overhaul 7 V2): %s' % MOSS.STATS)
     print('  lion views (W4 fix pass): %d plants placed before a lion pair dropped from its view corridor (%s)' % (
         sum(W.lion_swept.values()), ', '.join('%s %d' % (m.split('/')[-1][:-5], n) for m, n in W.lion_swept.most_common(6))))
     weather()
+    hut_lamps()                                      # playtest 10: the huts' oil lamps give light
+    W.drop_gopura()                                  # (gen 10) the trees in front of the court gopura doors, last (no draw changes)
+    import mv_wallevents; print('  wall events (round 7 D): %s' % mv_wallevents.build(W))      # banyan roots, slumps and creepers on the ring / court walls; own streams, no footprints. MV_WALL_R7=0 off
+    import mv_village_life; print('  village life: %s' % mv_village_life.build(W))      # shrines, wells, small civilian scenes; after every other pass (nothing else moves); MV_VILLAGE_LIFE=0 off
+    import mv_village_life as VLF; print('  zone stakes in later kit: %d moved' % VLF.free_stakes(W))
+    import mv_nearfield; mv_nearfield.build(W, late=True)      # round 7 R7-B: weeds, scraps and trodden soil where people stand (no props); after the village scenes, whose worn earth it keeps off; MV_NEARFIELD=0 off
+    import mv_chickens; print('  chickens: %s' % mv_chickens.build(W))      # fix round 24 Dec: CS2's own chicken entities by the village and the paddies; MV_CHICKENS=0 off
     print('  stone footprints (W4.1): %d scatter props kept off the stone (%s); %d swept after the cover (%s); %d nodraw undersides over the ground given stone (W4.4)' % (
         sum(W.stone_cut.values()), ', '.join('%s %d' % (m.split('/')[-1][:-5], n) for m, n in W.stone_cut.most_common(8)),
         nsw, ', '.join('%s %d' % (m.split('/')[-1][:-5], n) for m, n in W.stone_swept.most_common(6)), getattr(W, 'under_fixed', 0)))
@@ -3255,6 +4546,8 @@ def build(d, group, out, T, karst, clone):
         print('  foot line (W2): %d props left out of the freed band (%s); not cut, in the band: %s' % (
             sum(W.foot_cut.values()), ', '.join('%s %d' % (m.split('/')[-1][:-5], n) for m, n in W.foot_cut.most_common(6)),
             ', '.join('%s %d' % (m.split('/')[-1][:-5], n) for m, n in W.foot_other.most_common(10)) or 'nothing'))
+    if W.tree_kept: print('  gopura doors (gen 10): %d trees out of the %d door keep-outs, %d props in all with their drapes / roots / litter (%s)' % (
+        len(W.gop_doomed), 2 * len(W.tree_keep), sum(W.tree_kept.values()), ', '.join('%s %d' % (m.split('/')[-1][:-5], n) for m, n in W.tree_kept.most_common(8))))
     if W.hut_lifts: print('  huts lifted / turned on rising ground (floor over the terrain, doorway clear): ' + ', '.join('%s (%d, %d) +%.0f u' % h for h in W.hut_lifts))
     if W.rotor_skips: print('  kept out of the rotor cylinders: ' + ', '.join('%s %d' % kv for kv in sorted(W.rotor_skips.items(), key=lambda kv: -kv[1])))
     print('places: %d prop_static (%d models), %d skipped for overlap, %d exceptions; props not built yet: %s' % (

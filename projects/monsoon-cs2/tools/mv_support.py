@@ -8,8 +8,8 @@ at least SUPPORT (80 %) of the side it rests on:
     at most GAP (6 u) behind the sample point.
 Friezes (HANG_TOP, crown_02) are also judged on each end fifth of their length (an end in the air past a short face fails), and a piece
 is never supported by another copy of its own model (W3 review fix, 20 Dec 2026).
-A sample point also counts as supported when it is inside a closed world mesh or a prop's collision hull (set into a body: odd number of
-crossings straight up), or under the terrain. Support = world meshes, terrain, the collision hulls of solid props and the render meshes of the other props
+A sample point also counts as supported when it is inside a closed world mesh or a prop's collision hull (set into a body: generalised
+winding number over 0.5 for any one solid, round 4; was an odd number of crossings straight up), or under the terrain. Support = world meshes, terrain, the collision hulls of solid props and the render meshes of the other props
 touching it (not foliage), never the piece itself. Samples: up to NS points per instance on those triangles, area weighted (seeded).
 
 usage: python mv_support.py <map.vmap> [--only key,key] [--all]   -> out/support_placed.json; exit 1 when an instance is under SUPPORT
@@ -17,6 +17,7 @@ AI-generated (Claude) for skink52, 19 Dec 2026. Unit tested on the generated map
 import os, sys, json, math, time
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
+from noise import cross
 OUT = os.path.join(HERE, '..', 'out')
 
 SUPPORT = 0.80
@@ -35,7 +36,13 @@ HANG_TOP = ('crown_02',)        # a frieze course: stands on a ledge (a tier, a 
 SPAN = ('wall_02_trim_03_',)    # balustrade rails between posts: judged on their two end fifths (what bears on the posts)        # set on a face over a passage (mv_khmer minor gopura) or laid in rubble (temple bays): its back or its bottom
 
 
+_WRAP = {}
+
+
 def tested(model):
+    if '/stock_lod/' in model:                          # (map join) our LOD wrapper of a stock piece: judged by the stock path (else lod_banyan --stock2 hides 571 pieces)
+        if not _WRAP: import lod_banyan as LB; _WRAP.update({LB.stock_lod_model(m): m for m in LB.STOCK_HEAVY + LB.STOCK_2})
+        model = _WRAP.get(model, model)
     return any(k in model for k in TEST) and not any(k in model for k in SKIP)
 
 
@@ -72,8 +79,31 @@ def samples(T, mask, n, rng):
     return (1 - r1)[:, None] * Tm[k, 0] + (r1 * (1 - r2))[:, None] * Tm[k, 1] + (r1 * r2)[:, None] * Tm[k, 2]
 
 
-def instance(r, T, near_sup, near_solid, front, rng, height=None, either=False, solid_src=None, span=False, hang_top=False):
-    """-> dict(bottom=(supported, n), back=(supported, n), frac) for one placed instance (model triangles T in model space)"""
+WINDING = os.environ.get('MV_SUPPORT_WINDING', '1') != '0'
+# round 4 (check_world 12 in gen 7a: 86 pilasters; round 3c's 8 leftovers): the inside test counted crossings straight up PER MESH, so a
+# point inside two overlapping closed boxes of ONE mesh (a wall's footing box and the buttress box over it, both in the same world
+# mesh) crossed 2 faces and read as outside. MV_SUPPORT_WINDING=1 (default): inside = the generalised winding number of that mesh's
+# whole triangle set (as mv_placecheck.Winding) > 0.5: 1 in one box, 2 where two overlap, 0 outside, so a mesh of overlapping boxes
+# counts as the union of its boxes. MV_SUPPORT_WINDING=0: the old parity test.
+
+
+def winding(P, T):
+    """generalised winding number of the points P (n, 3) against the triangles T (m, 3, 3) (Van Oosterom-Strackee solid angles)"""
+    out = np.zeros(len(P))
+    if not len(T) or not len(P): return out
+    step = max(1, 400000 // len(T))
+    for c0 in range(0, len(P), step):
+        A = T[None, :, 0] - P[c0:c0 + step, None]; B = T[None, :, 1] - P[c0:c0 + step, None]; C = T[None, :, 2] - P[c0:c0 + step, None]
+        la, lb, lc = (np.sqrt((X * X).sum(2)) for X in (A, B, C))
+        num = (A * cross(B, C)).sum(2)
+        den = la * lb * lc + (A * B).sum(2) * lc + (A * C).sum(2) * lb + (B * C).sum(2) * la
+        out[c0:c0 + step] = np.arctan2(num, den).sum(1) / (2.0 * math.pi)
+    return out
+
+
+def instance(r, T, near_sup, near_solid, front, rng, height=None, either=False, solid_src=None, span=False, hang_top=False, solid_tris=None):
+    """-> dict(bottom=(supported, n), back=(supported, n), frac) for one placed instance (model triangles T in model space).
+    solid_tris: sid -> every triangle of that solid (the winding test, WINDING); None = the parity test on near_solid"""
     import check_play as CP
     R = CP.rot_matrix(r['a']); s = np.array(r['s'], float); o = np.array(r['o'], float)
     Tw = (T * s) @ R.T + o
@@ -94,7 +124,14 @@ def instance(r, T, near_sup, near_solid, front, rng, height=None, either=False, 
         if not len(P): return np.zeros(0, bool)
         a = seg_hits(P + d * 1.0, P - d * (DROP if d[2] > 0.5 else GAP), near_sup)
         ins = np.zeros(len(P), bool)
-        if len(near_solid):                                 # inside a closed mesh: odd crossings straight up, counted per mesh (two
+        if len(near_solid) and WINDING and solid_tris is not None:
+            # inside any one solid over the footprint (a solid holding the point has a face over it): winding number of its whole
+            # triangle set, so overlapping boxes of one mesh count as their union (round 4)
+            for sid in np.unique(solid_src):
+                todo = ~ins
+                if not todo.any(): break
+                ins[todo] |= np.abs(winding(P[todo], solid_tris(int(sid)))) > 0.5
+        elif len(near_solid):                               # inside a closed mesh: odd crossings straight up, counted per mesh (two
             for sid in np.unique(solid_src):                # overlapping bodies, a pilaster set into a wall and a tower, are each odd)
                 ins |= seg_hits(P + 0.01, P + np.array([0.0, 0.0, 6000.0]), near_solid[solid_src == sid], count=True) % 2 == 1
         bur = height(P[:, 0], P[:, 1]) > P[:, 2] + 1.0 if height is not None else np.zeros(len(P), bool)
@@ -149,6 +186,15 @@ def check(vmap, only=None, verbose=True, scene=None):
     sup_mask = (k_ == CP.K_WORLD) | (k_ == CP.K_TERRAIN) | (k_ == CP.K_HULL)
     idx_sup = np.nonzero(sup_mask)[0]
     TI = OE.TriIndex(sc['tris'][idx_sup]); src_sup = srcs[idx_sup]; kind_sup = k_[idx_sup]
+    # round 4: every triangle of each solid (world mesh / prop hull), for the winding-number inside test
+    _so = np.argsort(srcs, kind='stable'); _ss = srcs[_so]; _solid_cache = {}
+    solid_ok = (k_ == CP.K_WORLD) | (k_ == CP.K_HULL)
+    def solid_tris(sid):
+        if sid not in _solid_cache:
+            i0, i1 = np.searchsorted(_ss, sid), np.searchsorted(_ss, sid, side='right'); ii = _so[i0:i1]
+            _solid_cache[sid] = sc['tris'][ii[solid_ok[ii]]]
+            if len(_solid_cache) > 4096: _solid_cache.pop(next(iter(_solid_cache)))
+        return _solid_cache[sid]
     # the TriIndex keeps its own order: map back through the ids it returns
     rng = np.random.RandomState(1203)
     out = []; per = {}
@@ -181,7 +227,7 @@ def check(vmap, only=None, verbose=True, scene=None):
         # the inside test casts straight up: every solid triangle over the footprint, however high (a wall's top is far over its trims)
         ids2 = _near_ids(TI, lo, np.array([hi[0], hi[1], 1e6])); ids2 = ids2[(src_sup[ids2] != me) & (kind_sup[ids2] != CP.K_TERRAIN)]
         solid = TI.T[ids2]; solid_src = src_sup[ids2]
-        res = instance(r, T, near, solid, front_of(r['model']), rng, height=lambda x, y: L.height(x, y), either=any(k in r['model'] for k in EITHER), solid_src=solid_src, span=any(k in r['model'] for k in SPAN), hang_top=any(k in r['model'] for k in HANG_TOP))
+        res = instance(r, T, near, solid, front_of(r['model']), rng, height=lambda x, y: L.height(x, y), either=any(k in r['model'] for k in EITHER), solid_src=solid_src, span=any(k in r['model'] for k in SPAN), hang_top=any(k in r['model'] for k in HANG_TOP), solid_tris=solid_tris)
         pm = per.setdefault(r['model'], [0, 0, 1.0]); pm[0] += 1; pm[2] = min(pm[2], res['frac'])
         if res['frac'] < SUPPORT:
             pm[1] += 1

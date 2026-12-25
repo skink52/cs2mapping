@@ -8,6 +8,23 @@
 CONFIG.HELI.PER_SIDE = 1;
 CONFIG.HELI.PREFER = { 2: ["hip_gun", "hip"], 3: ["apache"] };
 CONFIG.HELI.RESPAWN = 60;
+// ---- the second helicopter (PT9 issue 7, skink52 22 Dec: "when a team's OWN remaining tickets fall below 200, that team gets a second
+// helicopter"; each side on its own count, no dependence on the other side). With SECOND.ON, loadHelis builds one more airframe a side
+// on a pad beyond PER_SIDE (the reserve: SECOND.PAD[team] when that pad has its prop, else the spare whose airframe comes first in
+// SECOND.PREFER, then by pad number), measures it and parks its props out of the world, locked: not in helis[] / allHelis, no damage,
+// no sound. tickSecondHeli (90_main think) unlocks it once game.tickets[team] < BELOW in the battle phase, latched for the round:
+// respawned on its pad (waiting while another airframe stands on that pad), into the side's lists, an ANNOUNCE s banner for the side
+// and a feed line for both. relockSecond (90_main resetRound, and tickSecondHeli itself when game.round changes) parks it again. It uses
+// the normal RESPAWN and costs no tickets (LOSS_TICKETS 0). AI: the AI director wants one more AI pilot for the side while it is up.
+// PAD: pad 2 on both sides. PT9 layout (tools/layout.py PT9_PADS, mv_models.HELI_ON_PAD): T pad 1 east (the live Mi-8TV), pad 2 south
+// (the second, a Mi-8TV too), CT ct_1 live and ct_2 the second (AH-64s): both sides get a second gunship of their own type. On the
+// 3-pad layout of the ov6 / 7a builds T pad 2 is the south pad with a slick Mi-8: the rule still works there, only the airframe differs.
+// Sound: the reserve binds only a per-pad set mv_heli_<tag>_snd_<role> (tools/mv_entities.py, PT9), never the side's set, which stays on
+// the first airframe; with no per-pad set it falls back on the legacy per-pad emitters (rotor loop and guns, no start / spool / warnings).
+// BEHIND (skink52, 22 Dec: 100): a side more than this many tickets behind gets its second early too, whatever its own count (the leader still needs
+// BELOW; 0 = this rule off). It is not latched: while the gap stays over BEHIND - BEHIND_HYST a lost one is replaced as usual; once the gap
+// has closed further the airframe in the game stays until it is lost and is then not replaced, until the gap passes BEHIND again.
+CONFIG.HELI.SECOND = { ON: true, BELOW: 200, BEHIND: 100, BEHIND_HYST: 20, AI: true, ANNOUNCE: 6, PAD: { 2: 2, 3: 2 }, PREFER: { 2: ["hip_gun", "hip"], 3: ["apache"] } };
 
 // ---- the pilot's kit outside the airframe (bail-out, landing): a better pistol than the side's default, and once a life a medi-shot.
 // Given in leaveHeli to anyone in the "air" role (30_heli pilotKit); the game track gives the same at a pilot deploy (equip).
@@ -37,7 +54,8 @@ CONFIG.HELI_MODELS.hip_gun.CAM = { BACK: 800, BACK_FAST: 940, LIFT: 180, LIFT_FA
 // (fix pass) the engine states follow the engine command: the rotor loop starts START_LOOP s after the 4.5 s turbine start (its last 1.2 s
 // fade, docs/SOUNDS.md); on a shutdown on the ground it ends STOP_OVERLAP s into the 7 s stop (which carries the blades running down).
 // ROTOR_OFF: airborne without the engine (autorotation) the loop runs while the rotor is above it. ROTOR_ON is no longer used.
-CONFIG.HELI.SOUND = { ON: true, ROTOR_ON: 0.3, ROTOR_OFF: 0.15, START_LOOP: 3.0, STOP_OVERLAP: 0.35, SPOOL: { DTQ: 0.25, WIN: 0.6, GAP: 2.5 }, WARN_HOLD: 0.4 };
+// (PT9 issue 4) START_LOOP 3.0 -> 2.0 with the faster spool (01_cfg_heli.js CONFIG.HELI.SPOOL 2.0): the loop comes in at the new lift-off.
+CONFIG.HELI.SOUND = { ON: true, ROTOR_ON: 0.3, ROTOR_OFF: 0.15, START_LOOP: 2.0, STOP_OVERLAP: 0.35, SPOOL: { DTQ: 0.25, WIN: 0.6, GAP: 2.5 }, WARN_HOLD: 0.4 };
 // which emitter set a model's guns sound on: the Apache's GUN is the chin M230 (role gun); the Mi-8's GUN is the PK in the door (door)
 CONFIG.HELI_MODELS.apache.GUN.snd = "gun";
 CONFIG.HELI_MODELS.hip.GUN.snd = "door";
@@ -82,6 +100,10 @@ CONFIG.HELI_MODELS.hip_gun.PILOT_GUN = Object.assign({}, CONFIG.HELI_MODELS.hip.
 // (S5 round 3) RTB_HP 60: half the AH-64's 120 hp (HELI_MODELS.apache.HEALTH 100 -> 120), where CONFIG.AI.RTB_HP 50 had put it at 100. Left
 // at 50 the tougher AI AH-64 stayed out to 42 % and the bots set went to T 44 % (-32 +- 13); at 60: 51 % (-13 +- 13).
 CONFIG.HELI_MODELS.apache.AI = { HELI_GUNNER: false, PILOT_GUN: true, RTB_HP: 60 };
+// (balance, 22 Dec) small games: with at most LOW_MEN players on each side, a bot-flown AH-64's chin gun does LOW_GUN of its damage to men
+// (nothing changes against helicopters, for a human pilot, or in a bigger game). LOW_MEN 0 = off. design/monsoon_script/REPORT.md "12 players" (8 -> 11 after the mv-1.7 sweep)
+CONFIG.HELI_MODELS.apache.AI.LOW_GUN = 0.6;
+CONFIG.AI.LOW_MEN = 11;
 // (S5 balance pass) the AI Mi-8s go home hurt nearer the AH-64's share of its health: CONFIG.AI.RTB_HP 50 is half the 100 hp AH-64 but
 // under a third of the 160 / 170 hp Mi-8s, so the AI Mi-8TV stayed out until it was nearly gone (bots set, AH-64 M230 at 36: T airframe
 // life median 59 s, under the 60-180 s target). Half (80 / 85) was measured too far the other way (bots 4 x 40: T 44 %, life 86 s):

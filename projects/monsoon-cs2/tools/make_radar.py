@@ -208,9 +208,9 @@ def rect_pts(x, y, w, d, yaw):
 # their textures, outlined, with drop shadows by height), and one crown per tree the map places.
 WORLD = {}
 TREE_KEYS = ('banyan', 'jungle_tree', 'palm', 'rubber_tree', 'mangrove', 'nypa', 'coconut', 'bamboo_bundle')
-SKIP_KEYS = ('fern', 'grass', 'reeds', 'rice_clump', 'bush', 'taro', 'yucca', 'tropical_foliage', 'roots_edge', 'weeds', 'vine', 'zone_stake',
-             'flag_pole', 'water_jar', 'jerry_can', 'ammo_can', 'rucksack', 'shell_105', 'mv_tracer', 'heli_wreck_dyn', 'rocket_122', 'marker',
-             'apache', 'heli_hip', 'rotor_hip', 'tailrotor_hip', 'hip_rotor', 'hip_tail', 'rotor_huey', 'tailrotor_huey', 'mv_rocket', 'mv_pip')   # (they fly)
+SKIP_KEYS = ('fern', 'grass', 'reeds', 'rice_clump', 'rice_row', 'bush', 'taro', 'yucca', 'tropical_foliage', 'roots_edge', 'weeds', 'vine', 'zone_stake',
+             'flag_pole', 'water_jar', 'jerry_can', 'ammo_can', 'rucksack', '/vg_', 'shell_105', 'mv_tracer', 'heli_wreck_dyn', 'rocket_122', 'marker',
+             'apache', 'heli_hip', 'rotor_hip', 'tailrotor_hip', 'hip_rotor', 'hip_tail', 'rotor_huey', 'tailrotor_huey', 'mv_rocket', 'mv_pip', 'chute_canopy', 'recon_plane', 'med_box', 'hip_doorgun')   # (they fly)
 _TEXMEAN = {}
 
 
@@ -240,13 +240,14 @@ def use_world(vmap):
     if not vmap or not os.path.exists(vmap): return False
     import mv_shots as SH
     sc = SH.load_scene(vmap)
-    T, C = [], []
+    import radar_map as RM
+    T, C, K = [], [], []                                        # K: structure class per triangle (radar_map: stone, rock, building, earthwork, metal, bridge)
     for mat, rows in sc['groups'].items():
-        if any(k in mat for k in ('mv_blend_mud_grass', 'mv_blend_rock_moss', 'mv_ground_mud_03', 'mv_fall_')): continue
+        if any(k in mat for k in ('mv_blend_mud_grass', 'mv_blend_rock_moss', 'mv_ground_mud_03', 'mv_fall_', 'overlay_ground_nf_')): continue
         info = SH.vmat_info(mat)
         col = _tex_mean(info['layers'][0]['c'] if info['layers'] else None)
         if 'stone' in mat or 'roof' in mat: col = col * 0.55 + np.array([0.60, 0.58, 0.52]) * 0.45      # stone reads light on the radar
-        T.append(rows[:, :, :3].astype(np.float64)); C.append(np.tile(col, (len(rows), 1)))
+        T.append(rows[:, :, :3].astype(np.float64)); C.append(np.tile(col, (len(rows), 1))); K.append(np.full(len(rows), RM.cls_material(mat), np.uint8))
     trees = []
     nprop = 0
     for p in sc['props']:
@@ -265,17 +266,16 @@ def use_world(vmap):
         for (Pp, N, UV, key, alpha, tint) in parts:
             if alpha: continue
             W = (Pp * s_) @ R.T + o
-            T.append(W); C.append(np.tile(_tex_mean(key), (len(W), 1)))
+            T.append(W); C.append(np.tile(_tex_mean(key), (len(W), 1))); K.append(np.full(len(W), RM.cls_model(nm), np.uint8))
         nprop += 1
     fl = {}
-    ej = os.path.join(os.path.dirname(os.path.abspath(vmap)), '..', '..', 'entities.json')       # out/entities.json beside out/addon/maps
-    if not os.path.exists(ej): ej = os.path.join(HERE, '..', 'out', 'entities.json')
+    ej = os.path.join(HERE, '..', 'out', 'entities.json')       # (gen 10) make_map.json_out(): out/entities.json for any output vmap (dirname(vmap)/../.. was the root copy for an out/ov7 vmap)
     if os.path.exists(ej):
         for e in json.load(open(ej)):
             if re.fullmatch(r'mv_flag_[a-e]', e.get('name', '')): fl[e['name'][-1]] = (float(e['origin'][0]), float(e['origin'][1]))
     G_ = np.concatenate([r[:, :, :3] for k, r in sc['groups'].items() if 'mv_fall_' not in k]).astype(np.float64)
     WORLD.clear()
-    WORLD.update(T=np.concatenate(T), C=np.concatenate(C), trees=trees, vmap=vmap, props=nprop, flags=fl, ground=G_, water=sc['water'].astype(np.float64))
+    WORLD.update(T=np.concatenate(T), C=np.concatenate(C), K=np.concatenate(K), trees=trees, vmap=vmap, props=nprop, flags=fl, ground=G_, water=sc['water'].astype(np.float64))
     print('radar world: %s, %d structure triangles (%d props), %d trees' % (os.path.basename(vmap), len(WORLD['T']), nprop, len(trees)), flush=True)
     return True
 
@@ -483,6 +483,31 @@ def render_sat(v, ss=2, labels=True, grid=True, dim_outside=True, flag_badges=Tr
     for r_, colr, wd in ((fb['wire_r'] + 18, (40, 38, 34, 255), 1), (fb['wire_r'], (196, 186, 150, 255), 2), (fb['wire_r'] - 20, (40, 38, 34, 255), 1)):
         P = [(c[0] + r_ * math.cos(t), c[1] + r_ * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 73)]
         dr.line([px(*p) for p in P], fill=colr, width=wd * lw)
+    # PLAN_SPAWN SP3: the T palisade, spawn screens, CT-R / CT-G AS BUILT (out/perimeter.json, written by mv_perimeter.build);
+    # the planned lines (tools/layout_perim.py) only when the json is not there
+    _pj = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'out', 'perimeter.json')
+    try:
+        PB = json.load(open(_pj)) if os.path.isfile(_pj) else None
+    except (OSError, ValueError):
+        PB = None
+    if PB is not None:
+        for run_ in PB['t_runs']:
+            dr.line([px(*p) for p in run_], fill=(46, 36, 24, 255), width=3 * lw)
+            dr.line([px(*p) for p in run_], fill=(164, 132, 82, 255), width=lw)
+        for pc_ in PB['pieces']:
+            colr_ = {'CT-R': (150, 140, 110, 255), 'CT-G': (186, 168, 128, 255)}.get(pc_['kind'], (120, 96, 60, 255))
+            dr.line([px(*pc_['a']), px(*pc_['b'])], fill=colr_, width=2 * lw)
+    else:
+        try:
+            import layout_perim as LPm
+        except ImportError:
+            LPm = None
+        if LPm is not None and LPm.ON:
+            ex = LPm.export()
+            for run_ in ex['t']['runs']:
+                dr.line([px(*p) for p in run_], fill=(46, 36, 24, 255), width=3 * lw)
+                dr.line([px(*p) for p in run_], fill=(164, 132, 82, 255), width=lw)
+            gw_ = ex['ct']['gate_wall']; dr.line([px(*gw_[0]), px(*gw_[1])], fill=(186, 168, 128, 255), width=2 * lw)
     pr = fb.get('pit_r', 110.0)
     for g_ in fb['guns']:
         gx_, gy_ = g_[0], g_[1]
@@ -508,20 +533,37 @@ def render_sat(v, ss=2, labels=True, grid=True, dim_outside=True, flag_badges=Tr
             for k_ in range(4):
                 P = rect_pts(LY.FARM[0] + (k_ % 2) * 230 - 115, LY.FARM[1] + (k_ // 2) * 190 - 95, 170, 110, 20 + 50 * k_); sh_poly(P, 24, 150)
                 poly(P, fill=(164, 138, 84, 255), outline=(70, 56, 34, 255), width=lw)
-    # T camp: rocket pits, pads under netting, hooches
+    # T camp: rocket pits, pads (PT9: marked H, no netting), the command post, hooches
     cp = LY.camp(); c2 = cp['centre']
     for g_ in cp['rockets']:
         gx_, gy_ = g_[0], g_[1]
         disc(gx_, gy_, cp.get('pit_r', 74.0), fill=(112, 96, 68, 255), outline=(60, 50, 36, 255), width=lw)
         a = math.atan2(LY.CT_BASE[1] - gy_, LY.CT_BASE[0] - gx_)
         dr.line([px(gx_ - 40 * math.cos(a), gy_ - 40 * math.sin(a)), px(gx_ + 60 * math.cos(a), gy_ + 60 * math.sin(a))], fill=(40, 44, 34, 255), width=max(2, int(plen(10))))
+    # PT9 issue 5: the T pads as they are built (tools/p_base.py helipad_t): swept earth, the lime-washed H with its strokes along the
+    # helicopter's axis (pad_yaw), whitewashed stones in a ring at r 212 (was netting hatch: no pad has ever had a net over it)
+    pyaw = math.radians(cp.get('pad_yaw', 0.0)); cy_, sy_ = math.cos(pyaw), math.sin(pyaw)
     for q_ in cp['pads']:
         qx, qy = q_[0], q_[1]
-        disc(qx, qy, 300, fill=(104, 92, 66, 255), outline=(66, 76, 46, 255), width=lw)
-        for k in range(-7, 8):                                # camouflage netting hatch
-            hw_ = math.sqrt(max(300.0 ** 2 - (k * 40.0) ** 2, 0.0))
-            dr.line([px(qx - hw_, qy + k * 40), px(qx + hw_, qy + k * 40)], fill=(70, 90, 50, 200), width=lw)
-            dr.line([px(qx + k * 40, qy - hw_), px(qx + k * 40, qy + hw_)], fill=(70, 90, 50, 200), width=lw)
+        loc = lambda a, b: (qx + cy_ * a - sy_ * b, qy + sy_ * a + cy_ * b)
+        disc(qx, qy, 236, fill=(150, 128, 92, 255))
+        for (x0_, y0_, x1_, y1_) in ((-140, 60, 140, 120), (-140, -120, 140, -60), (-25, -60, 25, 60)):
+            poly([loc(x0_, y0_), loc(x1_, y0_), loc(x1_, y1_), loc(x0_, y1_)], fill=(236, 232, 214, 255))
+        for k in range(28):
+            t_ = 2 * math.pi * k / 28; disc(qx + 212 * math.cos(t_), qy + 212 * math.sin(t_), 11, fill=(232, 228, 210, 255))
+    # PT9 issue 6: the command post and munitions reserve on the old west pad (layout.camp()['cmd'])
+    cw_ = LY.cmd_world(cp.get('cmd')) if hasattr(LY, 'cmd_world') else {}
+    if cw_:
+        fa = cp['cmd']['face']
+        for (b_x, b_y) in cw_['bays']:
+            disc(b_x, b_y, cp['cmd']['bay_r'] + 26, fill=(128, 108, 76, 255), outline=(66, 54, 38, 255), width=lw); disc(b_x, b_y, cp['cmd']['bay_r'] - 10, fill=(100, 84, 60, 255))
+        if not W_:                                             # (the hut, hooch and nets come from the map in world mode)
+            ya_ = cw_.get('yaw', {}); ns_ = cw_.get('net_scale', {})       # (PT9 review: the real footprints, camp_hut 316 x 244, hooch_c 308 x 237)
+            for key, w_, d_, colr in (('hut', 316, 244, (150, 128, 80, 255)), ('hooch', 308, 237, (150, 128, 80, 255)), ('pol', 140, 90, (120, 110, 90, 255))):
+                P = rect_pts(cw_[key][0], cw_[key][1], w_, d_, ya_.get(key, fa)); sh_poly(P, 22, 140); poly(P, fill=colr, outline=(70, 56, 34, 255), width=lw)
+            for key in ('net_hut', 'net_bays'):
+                s_ = ns_.get(key, 1.0)
+                poly(rect_pts(cw_[key][0], cw_[key][1], 560 * s_, 420 * s_, ya_.get(key, fa)), fill=(70, 90, 50, 150), outline=(50, 64, 36, 255), width=lw)
     if not W_:
         for h_ in cp['hooches']:
             hx, hy = h_[0], h_[1]
@@ -630,7 +672,10 @@ def render_sat(v, ss=2, labels=True, grid=True, dim_outside=True, flag_badges=Tr
         pf = np.clip(-fd / 90.0 + 0.5, 0, 1)[..., None]              # 1 inside the foot area
         pr_ = np.clip(-rd_ / 90.0 + 0.5, 0, 1)[..., None]            # 1 inside the ring wall's centre line
         lum = o.mean(-1, keepdims=True)
-        band = (o * 0.80 + lum * 0.20) * 0.80
+        # (round 6 J1) the corner cuts made the band 3.6 M u2 bigger and it is heli-only: a little darker, and the FOOT line's dashes
+        # brighter, so the edge of the foot area reads at a glance on the HUD radar. MV_RADAR_BAND=0: the W7 look (0.80, alpha 170)
+        band_on = os.environ.get('MV_RADAR_BAND', '1') != '0'
+        band = (o * 0.80 + lum * 0.20) * (0.68 if band_on else 0.80)
         dim = (o * 0.55 + lum * 0.45) * 0.58
         o = o * pf + band * (1 - pf) * pr_ + dim * (1 - pf) * (1 - pr_)
         out = Image.fromarray(o.clip(0, 255).astype(np.uint8)).convert('RGBA')
@@ -640,7 +685,7 @@ def render_sat(v, ss=2, labels=True, grid=True, dim_outside=True, flag_badges=Tr
             n = max(1, int(math.hypot(b_[0] - a_[0], b_[1] - a_[1]) / (12 * ss)))
             for k in range(0, n, 2):
                 dr.line([(a_[0] + (b_[0] - a_[0]) * k / n, a_[1] + (b_[1] - a_[1]) * k / n), (a_[0] + (b_[0] - a_[0]) * (k + 1) / n, a_[1] + (b_[1] - a_[1]) * (k + 1) / n)],
-                        fill=(236, 214, 150, 170), width=lw)
+                        fill=(236, 214, 150, 235 if band_on else 170), width=lw)
     clean = out.copy()
     ov = Image.new('RGBA', (M, Hh), (0, 0, 0, 0)); dr = ImageDraw.Draw(ov)
     ink = (236, 226, 192)
@@ -1059,11 +1104,19 @@ def main(argv):
     x0_, y0_, sc_, need = fit_square()
     print('radar square: x / y in [-%d, %d], pos %d %d, scale %.2f (the play space needs %d: ring, foot area, helicopter box)' % (EXT, EXT, x0_, y0_, sc_, need))
     v = View(X0, Y0, SCALE, OUT_N, OUT_N)
-    final, clean = render_sat(v, ss=2, radar=True)
+    # round 9 (skink52: "minimap should be higher quality"): the new picture (radar_map.py: how CS2 draws it, why its shapes are this big). MV_RADAR_OLD=1: the picture before.
+    # MV_RADAR_PX=2048: the largest size CS2's own maps use; only a 4K screen at cl_radar_scale 1 gains from it, at 1080p it crawls more (one mip, no filtering)
+    import radar_map as RM
+    n_ = int(os.environ.get('MV_RADAR_PX', OUT_N)); sc_ = 2 * EXT / n_
+    if WORLD and os.environ.get('MV_RADAR_OLD', '0') != '1': final, clean = RM.render(sys.modules[__name__], View(X0, Y0, sc_, n_, n_))
+    else: n_, sc_ = OUT_N, SCALE; final, clean = render_sat(v, ss=2, radar=True)
     dst = os.path.join(out, 'panorama/images/overheadmaps'); os.makedirs(dst, exist_ok=True)
     final.save(os.path.join(dst, MAP + '_radar_psd.png'), optimize=True)
-    open(os.path.join(dst, MAP + '_radar_psd.vtex'), 'w', newline='\n').write(VTEX % dict(map=MAP))
-    od = os.path.join(HERE, '..', 'out')
+    open(os.path.join(dst, MAP + '_radar_psd.vtex'), 'w', newline='\n').write((VTEX % dict(map=MAP)).replace('"int" "1024"', '"int" "%d"' % n_))
+    if RM.ALL and os.environ.get('MV_RADAR_OLD', '0') != '1':      # (25 Dec) both letterings, to compare in CS2: tools/radar_pick.py puts one or the other in place
+        import radar_pick; radar_pick.keep(RM.ALL, (VTEX % dict(map=MAP)).replace('"int" "1024"', '"int" "%d"' % n_), MAP)
+    # (round 6 J1) MV_RADAR_OD: where radar_clean / radar_preview / radar_region go (default ../out), so a job can stage a radar elsewhere
+    od = os.environ.get('MV_RADAR_OD') or os.path.join(HERE, '..', 'out'); os.makedirs(od, exist_ok=True)
     clean.save(os.path.join(od, 'radar_clean.png')); final.save(os.path.join(od, 'radar_preview.png'))
 
     def frac(x, y): return (x - X0) / (2 * EXT), (Y0 - y) / (2 * EXT)
@@ -1075,7 +1128,7 @@ def main(argv):
 	"material"	"overviews/%s_radar"	// texture file
 	"pos_x"		"%d"	// upper left world coordinate
 	"pos_y"		"%d"
-	"scale"		"%.2f"
+	"scale"		"%.4f"
 	"rotate"	"0"
 	"zoom"		"1.0"
 
@@ -1085,13 +1138,13 @@ def main(argv):
 	"TSpawn_x"	"%.2f"
 	"TSpawn_y"	"%.2f"
 }
-''' % (MAP, MAP, MAP, X0, Y0, SCALE, ctx, cty, tx, ty))
-    json.dump(dict(x0=X0, y0=Y0, span=2 * EXT, scale=SCALE, size=OUT_N, grid=GRID_N), open(os.path.join(od, 'radar_region.json'), 'w'))
+''' % (MAP, MAP, MAP, X0, Y0, sc_, ctx, cty, tx, ty))
+    json.dump(dict(x0=X0, y0=Y0, span=2 * EXT, scale=sc_, size=n_, grid=GRID_N), open(os.path.join(od, 'radar_region.json'), 'w'))
     # self-check: the flags must land where the overview says they are
     for l, name, (fx, fy) in flag_points():
         u, w_ = (fx - X0) / SCALE, (Y0 - fy) / SCALE
         assert 0 <= u < OUT_N and 0 <= w_ < OUT_N, 'flag %s is off the radar' % l
-    print('radar: %s (pos %d %d, scale %.2f, %d px) + overview -> %s' % (dst, X0, Y0, SCALE, OUT_N, game))
+    print('radar: %s (pos %d %d, scale %.2f, %d px) + overview -> %s' % (dst, X0, Y0, sc_, n_, game))
     if cmp_ and WORLD: compare(vmap, os.path.join(HERE, '..', 'out', 'ov6', 'w7', 'radar'))
 
 

@@ -58,7 +58,7 @@ EXT_BOUNDS = {
 # ---------------------------------------------------------------- helicopters (seat / exit / pod / gun offsets in the model's nose frame)
 _PK = dict(name='PK DOOR GUN', yaw=90, cone=60, up=25, down=60)
 HELIS = {
-    # Mi-8 slick (T pads 1, 2): pilot in the left cockpit seat, the PK in the open left door, four riders on the cabin floor
+    # Mi-8 slick (T pads 1, 2 of the old three; no pad carries it with PT9_PADS): pilot in the left cockpit seat, the PK in the open left door, four riders on the cabin floor
     'hip': dict(
         ext=dict(body=ext('hip_slick'), rotor=ext('hip_rotor', 'hip'), tail=ext('hip_tail', 'hip'), nose_yaw=0.0, rotor_r=418.0,
                  hub=(0.0, 0.0, 149.46), tail_hub=(-513.2, 22.21, 157.27), length=741.0,
@@ -72,7 +72,7 @@ HELIS = {
                          ('rider', (-40.0, 22.0, 46.0)), ('rider', (-40.0, -22.0, 46.0))],
                   exits=[(128.0, 130.0, 0.0), (60.0, 130.0, 0.0), (190.0, 130.0, 0.0), (0.0, 130.0, 0.0), (-60.0, 130.0, 0.0), (-120.0, 130.0, 0.0)],
                   pods=[], gun=dict(_PK, muzzle=(128.0, 62.0, 80.0), cam=(128.0, 40.0, 96.0)))),
-    # Mi-8 gunship (T pad 3): six UB-16 pods on outriggers, the same left door gun, two riders
+    # Mi-8 gunship (T pad 3 of the old three; both T pads with PT9_PADS): six UB-16 pods on outriggers, the same left door gun, two riders
     'hip_gun': dict(
         ext=dict(body=ext('hip_upper', 'hip'), rotor=ext('hip_rotor', 'hip'), tail=ext('hip_tail', 'hip'), nose_yaw=0.0, rotor_r=418.0,
                  hub=(0.0, 0.0, 149.46), tail_hub=(-513.2, 22.21, 157.27), length=741.0,
@@ -84,25 +84,33 @@ HELIS = {
                   hub=(-30.0, 0.0, 173.84), tail_hub=(-541.2, 16.0, 160.72), length=871.0,
                   seats=[('pilot', (215.0, 22.0, 52.0)), ('gunner', (128.0, 34.0, 46.0)), ('rider', (40.0, 22.0, 46.0)), ('rider', (40.0, -22.0, 46.0))],
                   exits=[(128.0, 130.0, 0.0), (60.0, 130.0, 0.0), (190.0, 130.0, 0.0), (0.0, 130.0, 0.0)],
-                  pods=[(74.0, 95.0, 80.0), (74.0, -95.0, 80.0), (74.0, 125.0, 80.0), (74.0, -125.0, 80.0)],
+                  pods=[(74.0, 77.0, 80.4), (74.0, -77.0, 80.4), (74.0, 98.4, 80.4), (74.0, -98.4, 80.4)],      # (map join) where the mesh has them: were 95 / 125
                   gun=dict(_PK, muzzle=(128.0, 62.0, 80.0), cam=(128.0, 40.0, 96.0)))),
 }
-HELI_ON_PAD = dict(t=['hip', 'hip', 'hip_gun'], ct=['apache', 'apache', 'apache'])
+# playtest 9 (issues 5-7): two pads a side, the second helicopter (CONFIG.HELI.SECOND: a side whose own tickets fall below 200) is the
+# same airframe as the side's first, so both sides get a second gunship (T Mi-8TV, CT AH-64). T pad 1 is the east pad (the live
+# Mi-8TV's old spot), pad 2 the south pad (layout._T_PADS). PT9_PADS follows layout.PT9_PADS (MV_PT9_PADS)
+# PT9 review: read from layout (one switch, layout.PT9_PADS), so the pad count and the airframes on them can never disagree
+import layout as _L
+PT9_PADS = _L.PT9_PADS
+HELI_ON_PAD = dict(t=['hip_gun', 'hip_gun'], ct=['apache', 'apache']) if PT9_PADS else dict(t=['hip', 'hip', 'hip_gun'], ct=['apache', 'apache', 'apache'])
 APACHE_MODEL = 'models/vehicles/apache/apache.vmdl'
 
 # ---------------------------------------------------------------- guns: carriage / stand (static part) + the part the script turns
 GUNS = {
     # trunnion: where the tube's origin sits on the carriage; muzzle: distance from the trunnion to the muzzle along the bore
-    'howitzer': dict(ext=dict(carriage=ext('m101'), tube=ext('m101_gun'), trunnion=(-18.73, 0.0, 40.22), muzzle=99.0, rest_pitch=-8.0, label='M101 105 MM'),
-                     proc=dict(carriage=mv('howitzer_m102'), tube=mv('howitzer_m102_gun'), trunnion=(0.0, 0.0, 44.0), muzzle=152.0, rest_pitch=-8.0, label='M102 105 MM')),
-    'rocket': dict(proc=dict(carriage=mv('rocket_tripod'), tube=mv('rocket_rail'), round=mv('rocket_122'), trunnion=(0.0, 0.0, 46.0), round_up=8.0, muzzle=60.0,
-                             rest_pitch=-20.0, label='GRAD-P 122 MM')),
+    'howitzer': dict(ext=dict(carriage=ext('m101'), tube=ext('m101_gun'), trunnion=(-18.73, 0.0, 40.22), muzzle=99.0, rest_pitch=-28.0, label='M101 105 MM'),
+                     proc=dict(carriage=mv('howitzer_m102'), tube=mv('howitzer_m102_gun'), trunnion=(0.0, 0.0, 44.0), muzzle=152.0, rest_pitch=-28.0, label='M102 105 MM')),
+    'rocket': dict(proc=dict(carriage=mv('rocket_tripod'), tube=mv('rocket_rail'), round=mv('rocket_122'), trunnion=(0.0, 0.0, 46.0), round_up=0.0, muzzle=94.0,
+                             rest_pitch=-34.0, label='GRAD-P 122 MM')),      # (playtest 9b: 20 up went into the palisade in front; the howitzers' 8 up into the gate wall and the hill's own outcrops: at rest they stand as they do laid on a flag, 24-38 up)
     # pintle: the gun part's origin on its stand; seat_back: where the gunner stands behind the pintle; muzzle: pintle to muzzle
     'm2': dict(ext=dict(stand=ext('m2_tripod'), gun=ext('m2_gun'), pintle=(0.0, 0.0, 62.9), muzzle=44.5, seat_back=60.0, cover_r=56.0),
-               proc=dict(stand=mv('m3_tripod'), gun=mv('m2_gun'), pintle=(0.0, 0.0, 30.0), muzzle=64.0, seat_back=58.0, cover_r=56.0)),
+               proc=dict(stand=mv('m63_mount'), gun=mv('m2_gun'), pintle=(0.0, 0.0, 62.9), muzzle=64.0, seat_back=60.0, stand_back=52.0, cam_back=51.0, cover_r=56.0, cover='ext')),     # the low m3_tripod (pintle 30) is for a kneeling gunner
     'dshk': dict(ext=dict(stand=ext('dshk_tripod'), gun=ext('dshk_gun'), pintle=(-4.06, 0.0, 48.77), muzzle=48.3, seat_back=60.0, cover_r=56.0),
-                 proc=dict(stand=mv('dshk_mount'), gun=mv('dshk_gun'), pintle=(0.0, 0.0, 58.0), muzzle=82.0, seat_back=86.0, cover_r=76.0)),
+                 proc=dict(stand=mv('dshk_mount'), gun=mv('dshk_gun'), pintle=(0.0, 0.0, 58.0), muzzle=82.0, seat_back=86.0, stand_back=56.0, cam_back=56.0, cover_r=76.0)),
     'quad50': dict(proc=dict(stand=mv('quad50_mount'), gun=mv('quad50_gun'), pintle=(0.0, 0.0, 66.0), muzzle=64.0, seat_back=150.0, cover_r=118.0)),
+    # round 9: the PAVN's counterpart (tools/p_zpu.py), used wherever quad50 is. Bores at y +-17, z +9 / -8 off the pintle
+    'zpu4': dict(proc=dict(stand=mv('zpu4_mount'), gun=mv('zpu4_gun'), pintle=(0.0, 0.0, 66.0), muzzle=78.0, seat_back=150.0, cover_r=118.0)),
 }
 
 # ---------------------------------------------------------------- static dressing: logical name -> (ext model or None, procedural prop or None, note)
@@ -145,10 +153,27 @@ def have(model, addon=None):
     return os.path.isfile(os.path.join(addon or ADDON, model.replace('/', os.sep)))
 
 
-def pick(name, addon=None):
-    """the active variant dict of a helicopter or gun (ext when all its models are in the addon, else procedural), with 'variant'"""
+OURS = tuple(q for q in os.environ.get('MV_OURS', 'm2' if os.environ.get('MV_GUNS2', '1') != '0' else '').split(',') if q)      # guns that use our own models although converted ones exist (MV_OURS= : none; none too with MV_GUNS2=0: m63_mount has no old version).
+# 'howitzer' not yet (map join): the M102's trail is 200 u long and turns with the aim, through the drum wall that hides the US spawn behind gun 1 (the
+# M101 ends at 150, clear of it). MV_OURS=m2,howitzer: the M102; mv_perimeter.ct_screen then keeps that wall out of its way and puts up M102_COVER instead
+# 'dshk' not yet: at the temple the prasat's plinth is 44 u behind the pintle and our gunner stands 56 behind it
+
+
+# vehicles (map join; all OFF by default until they have been seen beside the converted ones: design/monsoon_join/VEHICLES.md). MV_OURS names:
+#   mi8          the flyable Mi-8, body + both rotors. Everything is still PLACED by the converted one's sizes (pick(place=True))
+#   wreck_hip,wreck_huey   the two crash hulks, only together: the script turns both by one yaw (models.wreck.yaw)
+#   m113_hulk, truck_wreck   the knocked-out vehicles beside the roads and the burnt truck at the bridge (mv_ours.py: swapped where they stand);
+#                parked, whole vehicles stay the converted ones. pbr_wreck: nothing to replace, no PBR stands on the map today
+OUR_VEHICLES = ('mi8', 'wreck_hip', 'wreck_huey', 'm113_hulk', 'truck_wreck', 'pbr_wreck')
+if ('wreck_hip' in OURS) != ('wreck_huey' in OURS): print('mv_models: MV_OURS wreck_hip and wreck_huey only go together (one yaw for both in the script): left out')
+OUR_WRECKS = 'wreck_hip' in OURS and 'wreck_huey' in OURS
+
+
+def pick(name, addon=None, place=False):
+    """the active variant dict of a helicopter or gun (ext when all its models are in the addon, else procedural), with 'variant'. place: for laying
+    out the pads: MV_OURS=mi8 does not count, so nothing moves"""
     e = HELIS.get(name) or GUNS[name]
-    v = e.get('ext')
+    v = None if name in OURS or (name in HELIS and 'mi8' in OURS and not place) else e.get('ext')
     if v is not None and all(have(m, addon) for m in v.values() if isinstance(m, str) and m.endswith('.vmdl')):
         return dict(v, variant='ext')
     if 'proc' not in e: raise KeyError('%s: converted model missing and no procedural fallback' % name)
@@ -158,6 +183,7 @@ def pick(name, addon=None):
 def static(name, addon=None):
     """model path for a piece of static dressing, or None when neither variant exists (the caller skips it)"""
     e, p, _ = STATIC[name]
+    if OUR_WRECKS and name in ('wreck_t', 'wreck_ct'): return p
     if e is not None and have(e, addon): return e
     return p
 
@@ -279,7 +305,7 @@ def export(addon=None, out=None):
         v = pick(k, addon); d = dict(variant=v['variant'], muzzle=v['muzzle'])
         for key in ('trunnion', 'pintle'):
             if key in v: d[key] = r3(v[key])
-        for key in ('seat_back', 'rest_pitch', 'round_up', 'label'):
+        for key in ('seat_back', 'stand_back', 'cam_back', 'rest_pitch', 'round_up', 'label'):      # stand_back / cam_back: 50_mounted.js mountGeom
             if key in v: d[key] = v[key]
         d['model'] = v.get('tube') or v.get('gun'); d['base'] = v.get('carriage') or v.get('stand')
         m[k] = d

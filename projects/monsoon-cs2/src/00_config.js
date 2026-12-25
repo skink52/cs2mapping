@@ -1,11 +1,19 @@
 // mg_monsoon - Conquest in a monsoon valley: infantry kits, helicopters you fly and ride, a howitzer battery against a rocket
-// battery, five flags, tickets. cs_script, with the optional MonsoonMode server plugin (plugin/MonsoonMode; everything works without it). Rules: docs/DESIGN.md 3; names: docs/CONTRACT.md; HUD ids: docs/SCRIPT.md.
+// battery, five flags, tickets. cs_script, with an optional server plugin (WarfareMode: 27_server.js, 29_shop.js; without it no armory and no shop). Rules: docs/DESIGN.md 3; names: docs/CONTRACT.md; HUD ids: docs/SCRIPT.md.
 // Every tunable is in CONFIG. Units: Hammer units (40 u = 1 m), seconds, degrees.
 
-const VERSION = "mv-1.4 (21 Dec 2026, overhaul 6 complete: S1-S4 plugin bridge, points + unlocks, four classes, crates, stealing, no knife aboard, skin gate; S5 balance; integration: flag B on the moved bridge, foot-line rule, stock vdata; final fix: unit-agnostic crate refill, CT-hill outcrops in the AI height grid)";
+const VERSION = "mv-2.3 (25 Dec 2026, evening: recon run for 3 kills, a Support can blow up his own crate; mv-2.2, playtest 11: the recon run is a killstreak, boxes can be destroyed, the period guns' names, M14 in the FAMAS slot; mv-2.1: after our own look in CS2: a kit word in the field changes the class too, one recon mark that sweeps over the enemies; mv-2.0: playtest 10: HOLD E is the one ability key on foot, a MEDIC with a health box, the SNIPER's recon run, fire missions for INFANTRY only; mv-1.9: playtest 9: parachutes for helicopter passengers, helicopter guns that turn, the ZPU-4, all-round anti-air guns, no answer to unknown ! words, no round carrying, no bipod, flags go to the side with more men; mv-1.8: single grenades for round points (WarfareMode 1.3), the frag pouch is gone; mv-1.7.1: the WARFARE HUD, the guns ready for the M102, nobody put into another man; mv-1.7: half the engine calls, combat effects, an early second helicopter for the side behind, a weaker bot gunship in small games; mv-1.6: the armory and the shop looks are the server's alone (WarfareMode), no plugin = starting kits; overhaul 7: helicopter picks and class menu (PT9), fire mission killstreak, PILOT at a pad, safe spawns)";
 
 const CONFIG = {
   HUD: "mv_hud", PARAMS: "mv_params",
+  // (PT9 / perf B2, 22 Dec) CS2 packs a custom_hud_layout into one ~16 KB buffer (every player's switched-on classes and texts plus the
+  // id / class-name tables); one layout for every player passed it at about 9-12 humans (EncodeField overflowed / PackEntity: the
+  // server crashes; docs/reference/cs2-gotchas.md). The map carries HUD_COPIES copies of the layout: mv_hud, mv_hud_2 .. mv_hud_<N>
+  // (tools/make_map.py), every one on the same xml; a player uses copy (slot % copies found). A map with fewer copies uses what it has
+  // (the copies are counted once when the HUD is first found: mv_hud_2, _3 .. until one is missing). HUD_PACK_BUDGET: the script's
+  // estimate of a copy's packed size (strings + 2, a switched-on class 4, a text + 4) is logged once when a copy passes it, and shown
+  // in the perf line; test/mock.mjs fails a run whose fullest copy passes it.
+  HUD_COPIES: 8, HUD_PACK_BUDGET: 12500,
   LOBBY_FIRST: 10, LOBBY_RESPAWN: 5,     // seconds in the briefing room (first spawn / round start, later respawns)
   STATION_RADIUS: 80,                    // E range of kit racks, ammo racks, board seats
   PARK_XY: { x: 0, y: 0 },               // pooled props are parked at LAYOUT.map.park_z under this point
@@ -17,8 +25,21 @@ const CONFIG = {
   // a karst top outside it) counts as outside too. FOOT_M 200: behind the clip a standing man reaches at most 167 u past the line (at
   // the mitred corners; 154 on the straight runs), so nobody at the rubble is told. The ring rule stays for the river notches (there the
   // FOOT line runs on the ring's centre line) and for a map without map.foot.
-  RING: { OUT_M: 120, OUT_S: 3, EVERY: 8, FOOT_M: 200 },
+  // Round 6 J1 (PLAN_R6 1): the SW and NE corners (no base there) are cut in by 3 FOOT vertices each, out to the karst bastions
+  // (layout.py FOOT, MV_FOOT_CORNERS); the band behind them is heli-only (the karst crowns 4 and 6 stay landing spots). The new
+  // edges keep the clip reach at 146-180 u, so FOOT_M 200 still holds. EXIT_GUARD 1: an E press that would put a man on foot
+  // outside (playOut at the door, under the seat for a rope, along the track for a jump) is refused with "NO EXIT HERE - OUTSIDE
+  // THE PLAY AREA" (30_heli exitRefused; never from a crashing airframe, never a forced exit). 0: exits anywhere, as before.
+  // (r6b review) EXIT_M 140: the exit guard refuses a door / rope / jump spot more than 140 u past the FOOT line (the clip_line's inner
+  // face is 162 u out, less a 16 u hull): 146-200 u out a man was teleported into the player clip or behind it, under FOOT_M, stuck.
+  // (24 Dec 2026) 140 -> 40: measured on the map (check_play 1c), 50-140 u behind the line about 2,600 spots (16 u) have no way back on foot, 0-50 u nine.
+  RING: { OUT_M: 120, OUT_S: 3, EVERY: 8, FOOT_M: 200, EXIT_GUARD: 1, EXIT_M: 40 },
   BASE_RADIUS: 1700,                     // "at the base" for an immediate role change (elsewhere a role request waits for the next deploy)
+  // (21 Dec, skink52: "!pilot pulls the player straight to the heli pad even if they're alive") the PILOT class (!pilot, !air, !class
+  // pilot, the armory's pilot seat) is taken only when dead / in the briefing room (applies at the next deploy, at the pad), or alive within
+  // PAD_RADIUS (2D) and PAD_Z of one of his side's pads and not hurt or shooting for COMBAT s. Elsewhere it is refused: no charge, no class
+  // change. 700 covers the pad apron, not the base spawns (662-969 u from the nearest pad).
+  PILOT_SWITCH: { PAD_RADIUS: 700, PAD_Z: 300, COMBAT: 4 },
   AFK: { TIME: 120, MOVE: 48, EVERY: 1.0 },   // a human with no key, no look and no step for TIME s frees their seat and stops counting
   FEED: { LINES: 3, TIME: 6, UNDER_ATTACK: 20, TICKETS_LOW: [100, 50, 20] },   // event feed (HUD additions, pass 1); toasts stand in without it
   // chat. Server chat lines go out one per SAY_GAP s (CS2's flood limit). `say` is server-wide, so since overhaul 1 per-player things
@@ -28,7 +49,22 @@ const CONFIG = {
   // the custom HUD: a call that throws makes the script wait BACKOFF s (doubling up to BACKOFF_MAX), forget what it believed was on screen
   // and send it all again; it never gives up for the map (pass 1 switched the HUD off for good after 20 throws). A client is sent HUD
   // calls only once it is ready: OnPlayerActivate, or READY s after the script first saw it (a listen-server host can miss the event).
-  HUDRUN: { BACKOFF: 1, BACKOFF_MAX: 8, READY: 4 },
+  // (PT9 1b) READY 4 -> 2: at map load the class card waited 4 s of a 10 s prep for a host that missed OnPlayerActivate
+  HUDRUN: { BACKOFF: 1, BACKOFF_MAX: 8, READY: 2 },
+  // (PT9 issue 1a, 22 Dec) the mode config (gamemode_casual.cfg: mp_freezetime 5, mp_warmuptime 60) is applied AFTER the map's
+  // OnActivate and reset mp_freezetime, so the briefing ran inside a 5 s freeze in which the class keys were dropped, and warmup end
+  // restarted the round again. ENFORCE: read back (Console.GetConvarNumber) and set again at OnActivate, at every round start, every
+  // CHECK_EVERY s for CHECK_FOR s after OnActivate and for ROUND_FOR s after each round start (a late mode cfg or a plugin); each fix is
+  // one console line "[mv] cvar ... set". END_WARMUP: a warmup still running 1 s after OnActivate is ended (GameRules.EndWarmup), so its
+  // restart lands before anyone's HUD is up. An operator who wants a freeze or a warmup: END_WARMUP false and an empty ENFORCE.
+  ROUNDCFG: { ENFORCE: { mp_freezetime: 0, mp_team_intro_time: 0 }, END_WARMUP: true, CHECK_EVERY: 2, CHECK_FOR: 45, ROUND_FOR: 6 },
+  // (PT9 perf B4, 22 Dec) server-side particle gating: the waterfall spray (mv_falls_fx_*, tools/mv_falls_fx.py) and the river fog
+  // (mv_atmos_fog_*, tools/mv_atmos.py) emitters are stopped while no living human is within RADIUS (2D) and started again inside
+  // RADIUS - HYST. Found once by class (Entities.FindByClass info_particle_system) and name prefix; checked every EVERY s, at most
+  // PER_TICK inputs a tick. Saves client particle work only while nobody is near; a map without the emitters does nothing.
+  // (round 7 K3) mv_rain_*: the seven rain columns at the flags and bases spawn 1,750 particles / s each and have no draw distance of
+  // their own; NEAR gives a prefix its own radius (a 120-u column of thin streaks is nothing to see past 1,800 u)
+  FXGATE: { ON: true, PREFIX: ["mv_falls_fx_", "mv_atmos_fog_", "mv_rain_"], NEAR: { mv_rain_: 1800 }, RADIUS: 3000, HYST: 500, EVERY: 1.0, PER_TICK: 24 },
 
   // ---- roles. Overhaul 4: every human is "infantry" (classes differ in kit only; PILOT is a class: 03_cfg_game.js CLASSES). The
   // artillery and air roles remain for the AI director's bots only; the role draws (ARTY_CHANCE, AIR_*) went with the human roles.
@@ -40,15 +76,20 @@ const CONFIG = {
   // from the addon's scripts/weapons.vdata (tools/mv_weapons.py), never from the script. One class = one model for both sides.
   PISTOL: { 2: "weapon_glock", 3: "weapon_hkp2000" },
   PISTOL_NAME: { 2: "TT-33", 3: "M1911A1" },
-  // `unlock`: the upgrade (CONFIG.UNLOCKS id) a kit needs, requisitioned this round (WEAPONS.md "Earned upgrades"; REQ / UNLOCKS below).
-  // Overhaul 6 (S2, Playtest 7): everyone starts on the weaker rifle (Galil AR / FAMAS) and the sniper on the SSG 08; points unlock the
+  // `unlock`: the upgrade (CONFIG.UNLOCKS id) a kit needs, bought this round in the server's armory (docs/WEAPONS.md; UNLOCKS below).
+  // Overhaul 6 (S2, Playtest 7): everyone starts on the weaker rifle (Galil AR / FAMAS) and the sniper on the SSG 08; the server's armory sells the
   // AK-47 / M4A4 or M4A1-S (the US player picks: two kits under one unlock) and the AWP. Stock names: the feedback asked for them by name.
   // (The marksman SKS / M14 and the shotgun went: weapon_galilar is the T rifle now. Integration S2-A1: tools/mv_weapons.py leaves the
   // Galil AR, FAMAS, SSG 08, M4A4, M4A1-S and AWP stock, and checks it; docs/WEAPONS.md "Stats".)
   KITS: {
     rifle:    { label: "RIFLEMAN",       weapon: { 2: "weapon_galilar", 3: "weapon_famas" }, name: { 2: "GALIL AR", 3: "FAMAS" } },
     // (S3) max = a fixed limit per side (the class's: SUPPORT 4, SNIPER 5); per / share = a share of the side
-    mg:       { label: "MACHINE GUNNER", weapon: { 2: "weapon_negev", 3: "weapon_m249" },  name: { 2: "RPD", 3: "M60" }, max: 4 },
+    // (PT9 issue 3, 22 Dec) both sides' SUPPORT carries the M249 (the T Negev was very inaccurate until it had fired a while); one
+    // vdata entry (tools/mv_weapons.py weapon_m249: 35 damage, 100 rounds, 600 rpm, 190 u/s) for both, the world model is the M249
+    mg:       { label: "MACHINE GUNNER", weapon: { 2: "weapon_m249", 3: "weapon_m249" },  name: { 2: "M249", 3: "M249" }, max: 4 },
+    // (playtest 10, 24 Dec) the MEDIC's sub-machine gun: the MAC-10 (1964) and the MP5-SD (the MP5 of 1964), under their CS2 names like the other
+    // kits. Both stock (tools/mv_weapons.py STOCK): 29 damage, 30 rounds, 800 rpm against 28, 30, 750: the same gun in a fight
+    smg:      { label: "MEDIC",          weapon: { 2: "weapon_mac10", 3: "weapon_mp5sd" }, name: { 2: "MAC-10", 3: "MP5-SD" }, max: 4 },
     // (S3) the launcher is the AI's only: ANTI-TANK left the classes (Playtest 7 "no need for anti-tank"); no rack issues it, the
     // AT bots (CONFIG.AI.AT_BOTS) keep their scripted rockets at flying helicopters (85_ai), which the balance runs are tuned with
     at:       { label: "ANTI-TANK",      weapon: { 2: "weapon_taser", 3: "weapon_taser" }, name: { 2: "RPG-7", 3: "M79" }, share: 0.25, aiOnly: true },
@@ -58,7 +99,7 @@ const CONFIG = {
     awp:      { label: "AWP",            weapon: { 2: "weapon_awp", 3: "weapon_awp" },     name: { 2: "AWP", 3: "AWP" }, max: 5, unlock: "awp" },
     // (S3: the ASSAULT class's carbine went with the class)
   },
-  KIT_ORDER: ["rifle", "ak", "m4s", "mg", "scout", "awp"],
+  KIT_ORDER: ["rifle", "ak", "m4s", "mg", "smg", "scout", "awp"],
   INF_ARMOR: 50, INF_HELMET: true,
   // the launcher (the Zeus is its trigger). AT_TEAM overrides per side: the US grenadier's M79 lobs a 40 mm grenade at its real 76 m/s
   // (3040 u/s) under real gravity (392 u/s2) and reloads in seconds; the NVA's RPG-7 flies flat and hits harder but reloads slowly
@@ -69,41 +110,35 @@ const CONFIG = {
   // rifles, and with the starters at 1.2 the bots-set helicopter life median fell from 61-65 s to 49-50 s in sim_balance; the SSG 08 both
   // sides 2.5 (the old M21 figure); the AWP 2 (review S2-A3: at 3 the bots-set helicopter life averaged 54.5 s over 4 seed sets
   // against 59.3 s before S2; at 2 it is 59.8 s))
-  BULLET_VS_HELI: { DEFAULT: 1.2, weapon_galilar: 1.0, weapon_famas: 1.0, weapon_m249: 3, weapon_negev: 3, weapon_scar20: 2, weapon_g3sg1: 2.5, weapon_ssg08: 2.5, weapon_awp: 2, weapon_nova: 0.6, weapon_mac10: 0.9, weapon_mp7: 0.9 },
+  BULLET_VS_HELI: { DEFAULT: 1.2, weapon_galilar: 1.0, weapon_famas: 1.0, weapon_m249: 3, weapon_negev: 3, weapon_scar20: 2, weapon_g3sg1: 2.5, weapon_ssg08: 2.5, weapon_awp: 2, weapon_nova: 0.6, weapon_mac10: 0.9, weapon_mp7: 0.9, weapon_mp5sd: 0.9 },
 
-  // ---- score points and the armory (docs/WEAPONS.md). Points for what helps the side, spent on optional upgrades that last the round.
-  // Overhaul 6 (S2, Playtest 7): the score IS the currency, on a small scale: kill 2, assist 1, capture 4, defence 2 (CONFIG.GAME.DEFEND_REQ),
-  // helicopter 6, resupply given 1; the knocked-out gun / mission assist / repair / bounty scaled the same way (old / 5). Unlocks: the
-  // rifle 10, the pilot seat 12, the AWP 14. The catch-up multiplier keeps the remainder (p.rqFrac, hundredths) so x1.3 is x1.3 on a
-  // 2-point kill, not x1.5 by rounding. Unlocks end with the round; the points reset at a map change (a new script / plugin start).
+  // ---- deeds and the armory (docs/WEAPONS.md). The points, the prices and the purchases are the server's (a plugin with the feature
+  // `economy`, 27_server.js); without it there is no armory and everyone plays with his class's starting kit. No amount is kept here.
   REQ: {
-    ON: true,
-    KILL: 2, ASSIST: 1, ASSIST_DMG: 30, ASSIST_TIME: 10, CAPTURE: 4, BOUNTY: 1, HELI: 6, GUN: 2, FO_ASSIST: 1, REPAIR: 1, RESUPPLY: 1,
-    CAP: 30,                             // balance ceiling: no hoarding a war chest (the dearest unlock is 14)
-    CARRY: 6,                            // what a player keeps into the next round on this map (the unlocks themselves end with the round)
-    BEHIND: 60, BEHIND_MULT: 1.3,        // the side this many tickets behind earns x BEHIND_MULT (catch-up, no snowball)
-    KEEP: 900,                           // a disconnected player's points and unlocks wait this long for him under his name
-    // (overhaul 6, S3) the PILOT seat lasts "until death or round end"; a flag capture earns it free. The plugin gets both rules in
-    // `hello` (its Economy.LifeUnlocks / GrantOn, when its own config leaves them empty) so the two keep the same account
+    ASSIST_DMG: 30, ASSIST_TIME: 10,     // an assist: this much damage in the last ASSIST_TIME s to a man someone else kills
+    // (overhaul 6, S3) unlocks that last "until death or round end"; the plugin hears of them in `hello` (its Economy.LifeUnlocks)
     LIFE_UNLOCKS: ["pilot"],
-    GRANT_ON: { capture: "pilot" },
+    // (PT9 decision, 22 Dec) the PILOT seat a flag capture earns (25_weapons grantSeat; the map's own, with or without a plugin) survives
+    // this many deaths: the PILOT keeps the class through his next death and deploys at the pad as PILOT (he can only take the class alive at
+    // his pad, so a capture far from it was almost never usable); his following death ends it. A BOUGHT seat, and 0 here: his next death.
+    GRANT_GRACE: 1,
     SHOW_EVERY: 8,                       // ticks between "upgrade ready" checks
   },
-  // id -> { cost, kit (a primary upgrade: the kit it opens; `alt` = the other kit the same unlock opens, the US M4A1-S) | perk | cls (a
-  // class it opens), labels }. `!armory <id>`; aliases name the weapons. `sold: false` = never in the armory (a class's free grant).
+  // id -> { kit (a primary upgrade: the kit it opens; `alt` = the other kit the same unlock opens, the US M4A1-S) | cls (a class it opens) |
+  // nade (one grenade: the server's plugin checks, charges and hands it out itself, WarfareMode 1.3), labels }. The server's c1 says which are sold here and for how much. `!armory <id>`; aliases name the weapons.
   UNLOCKS: {
-    rifle:    { cost: 10, kit: "ak", alt: "m4s", label: "RIFLE" },
-    pilot:    { cost: 12, cls: "pilot", label: "PILOT", name: { 2: "PILOT SEAT", 3: "PILOT SEAT" } },
-    awp:      { cost: 14, kit: "awp", label: "AWP" },
-    grenades: { cost: 6, perk: true, label: "FRAG POUCH", name: { 2: "RGD-5 + SMOKE", 3: "M26 + SMOKE" }, give: ["weapon_hegrenade", "weapon_smokegrenade"] },
+    rifle:    { kit: "ak", alt: "m4s", label: "RIFLE" },
+    pilot:    { cls: "pilot", label: "PILOT", name: { 2: "PILOT SEAT", 3: "PILOT SEAT" } },
+    awp:      { kit: "awp", label: "AWP" },
+    smoke:    { nade: true, label: "SMOKE", name: { 2: "RDG-2 SMOKE", 3: "M18 SMOKE" } },
+    fire:     { nade: true, label: "FIRE", name: { 2: "MOLOTOV", 3: "AN-M14 INCENDIARY" } },
+    frag:     { nade: true, label: "FRAG", name: { 2: "RGD-5 FRAG", 3: "M26 FRAG" } },
   },
-  UNLOCK_ORDER: ["rifle", "pilot", "awp", "grenades"],
+  UNLOCK_ORDER: ["rifle", "pilot", "awp", "smoke", "fire", "frag"],
   UNLOCK_ALIAS: { ak: "rifle", ak47: "rifle", m4: "rifle", m4a4: "rifle", m4a1: "rifle", m4s: "rifle", m4a1s: "rifle", silencer: "rifle", upgrade: "rifle",
-                  nades: "grenades", frags: "grenades", pouch: "grenades", sniper: "awp", scope: "awp", seat: "pilot", heli: "pilot", fly: "pilot" },
+                  nades: "frag", frags: "frag", pouch: "frag", grenades: "frag", he: "frag", molotov: "fire", incendiary: "fire", incgrenade: "fire", sniper: "awp", scope: "awp", seat: "pilot", heli: "pilot", fly: "pilot" },
   // the alias words that pick the US M4A1-S (the rifle unlock's `alt` kit) rather than the M4A4
   UNLOCK_ALT_WORDS: ["m4s", "m4a1s", "silencer"],
-  // bots buy one thing when they deploy with enough points: their slot picks from PICKS; at most SNIPERS bot AWPs per side
-  BOT_BUY: { ON: true, PICKS: ["rifle", "grenades", "rifle", "rifle", "grenades", "rifle", "awp", "rifle"], SNIPERS: 1 },
 
   // ---- (overhaul 6, S3) the SUPPORT class's ammo crate (src/28_crate.js). One alive per soldier and the cooldown: CONFIG.SERVER
   // CRATES_ALIVE / CRATE_COOLDOWN (45 s; the plugin's Economy rule in server mode). AHEAD: put down this far in front of him (pulled in
@@ -112,7 +147,7 @@ const CONFIG = {
   // The prop: a map pool POOL<k> (k 1..POOL_MAX; none yet), else Entities.Spawn of CLASS with the side's MODEL (both already in the map:
   // the NVA ammo case, the US ammo crate) and KEYVALUES (massScale: heavy, so walking teammates do not shove it about). BOTS: bots
   // put none down (their ammo is the CS2 bot's own).
-  // PAY_ROUND (S5): resupply points a SUPPORT can earn a round (one a teammate per AGAIN s, for a primary short of MIN_ROUNDS)
+  // PAY_ROUND (S5): resupplies that count for a SUPPORT in a round (one a teammate per AGAIN s, for a primary short of MIN_ROUNDS)
   CRATE: { ON: true, AHEAD: 56, STEP: 48, LIFE: 120, REFILLS: 12, RADIUS: 110, Z: 90, MIN_ROUNDS: 10, MIN_FRAC: 0.2, AGAIN: 30, EVERY: 0.5, BOTS: false, PAY_ROUND: 8,
            POOL: "mv_crate_", POOL_MAX: 8, SPAWN: true, PRECACHE: true, CLASS: "prop_physics_override", KEYVALUES: { massScale: 6 },
            MODEL: { 2: "models/mv/ext/nva_ammo_case/nva_ammo_case.vmdl", 3: "models/mv/ammo_crate/ammo_crate.vmdl" } },
@@ -141,6 +176,9 @@ const CONFIG = {
     // holding BLEED_FLAGS+ bleeds 1 ticket / BLEED_SECONDS per flag over 2. 500 / 6 s is the simulated tuning (review pass 1; DESIGN 3.4
     // records it since overhaul 1: the design's 400 / 3 s gave 8 min rounds). Per-flag need / time, phases, waves: CONFIG.GAME (03_cfg_game)
     TICKETS: 500, DEATH_COST: 1, BLEED_FLAGS: 3, BLEED_SECONDS: 6, NEUTRAL_FIRST: false,
+    // (balance, 22 Dec) longer rounds on a full server: with more than ABOVE players on the two sides (bots count) a round starts with
+    // FULL.TICKETS. Counted at the round start and again when the battle begins; it then holds for the round. OFF: design/monsoon_script/REPORT.md
+    FULL: { ON: false, ABOVE: 40, TICKETS: 900 },
     ROUND_SECONDS: 1200, CAPTURE_SECONDS: 15, CAPTURE_MAX: 3, DECAY: 0.05, CAP_HEIGHT: 260,
     // the flag on its pole (models/mv/flag_pole: poses flag_00 = at the foot .. flag_20 = at the top, tools/mv_flag_anim.py) follows the
     // capture: the owner's flag comes down over the first half, the taker's goes up over the second, it reaches the top at the flip.
@@ -258,17 +296,31 @@ const CONFIG = {
     SALVO_INTERVAL: 0.8, COOLDOWN: 1.5,
     LAY_MIN: 0.5, LAY_MAX: 3, LAY_RATE: 40,              // seconds = angle change / LAY_RATE, clamped
     ELEV_MIN: 12, ELEV_MAX: 62, RANGE_MAX: 13000, RECOIL: 26, RECOIL_TIME: 0.7,
-    BREECH_RADIUS: 110, CARRY_SPEED: 0.75, RUN_SPEED: 250, RACK_NEAR: 40,     // RACK_NEAR (fix pass): the crates' E reach while nobody else is at the sight
+    BREECH_RADIUS: 110,
     // overhaul 4: a manned gun loads itself, one round per AUTO_LOAD s (T launcher 4 s a rocket up to MAX_LOAD 4, CT howitzer 5 s a
-    // shell); a second soldier's hand load (rack -> breech) is instant. SEAT_OFF = the sight seat in the gun's frame [forward, left, up]
+    // shell). SEAT_OFF = the sight seat in the gun's frame [forward, left, up]
     // when the map has no mv_gunseat_<tg>_<k> (beside the breech, outside the carriage's trail)
     // (overhaul 4 fix pass, review 4: T 3 s put about twice the HE of the CT battery on target; sim_balance bots, 4 seed sets x 40:
     // T 3 s 55-63 %, 4 s 60 / 33 / 48 / 57 % (mean 50), 4.5 s 45 / 28 / 50 / 48 %, 6 s 38 %: 4 s)
-    AUTO_LOAD: { 2: 4, 3: 5 }, SEAT_OFF: { 2: [-88, 4, 0], 3: [-40, 95, 0] },      // SEAT_OFF = tools/mv_entities.py GUNSEAT_OFF
+    AUTO_LOAD: { 2: 4, 3: 5 }, SEAT_OFF: { 2: [-88, 4, 0], 3: [-30, 112, 0] },      // SEAT_OFF = tools/mv_entities.py GUNSEAT_OFF (23 Dec: 17 u out, clear of the turned M102)
+    // (23 Dec) the world yaws a gun is SEEN to turn to, [from, to]: past them the M102's trail went through its own ammo rack and a wall. Looks
+    // only: the shell still lands where it was aimed. All flags lie inside. A side without an entry turns freely
+    ARC: { 3: [85, 194] }, ARC_RATE: 90,
     DISABLE_RADIUS: 260, DISABLE_TIME: 40, REPAIR_HOLD: 6, DISABLE_PUFF: 4, REPAIR_GRACE: 15,   // GRACE: a gun just back in action can't be silenced again
     FLASH_DELAY: 3, FLASH_TIME: 12, FLASH_MAX: 4,
-    MISSION: { HOLD: 1.2, MIN_DIST: 400, MAX_DIST: 9000, TIME: 45, PER_TEAM: 5, ASSIST_RADIUS: 320, ASSIST_TIME: 15, LOCK_RADIUS: 200 },
-    SHARE_MIN: 55, SHARE_FRAC: 0.4,                       // loader / observer non-lethal share (assist), as mg_trenchwarfare
+    // (21 Dec, skink52: "fire mission is available from the start - overpowered, it should be a killstreak; the target remains on the
+    // ground for a long time") TIME 45 -> 20: the most an unanswered crew mark shows. Since the change every player mission is a STREAK one.
+    MISSION: { MIN_DIST: 400, MAX_DIST: 9000, TIME: 20, PER_TEAM: 5, ASSIST_RADIUS: 320, ASSIST_TIME: 15, LOCK_RADIUS: 200 },
+    // the fire mission killstreak: KILLS enemy kills in one life earn a token (at most MAX; while one is held the streak does not grow;
+    // kept through death until used or the round ends, as the helicopter barrage). Kills by NO_COUNT sources never chain it (the guns'
+    // own, and the helicopter's: those feed the barrage). BOTS: bots earn none (their artillery stays the AI crew). Only INFANTRY earns and calls them (24 Dec, CONFIG.ABILITY.CLASS). Holding E on open
+    // ground with a token: the side's battery fires a scripted salvo whether or not anyone crews it: from TNOW + WARN, round k of gun g at
+    // + k x GAP + g x GUN_STAGGER, ROUNDS[team] rounds from every gun in action and in range (T 3 launchers x 2 = 6, CT 2 howitzers x 3 HE
+    // = 6). The ring on the ground goes MARK_AFTER s after the last impact. Enemies within INCOMING_RADIUS of the mark get "INCOMING".
+    // Nothing fires (every gun out or out of range): the token comes back.
+    STREAK: { ON: true, KILLS: 5, MAX: 1, BOTS: false, WARN: 2.0, ROUNDS: { 2: 2, 3: 3 }, GAP: 0.8, GUN_STAGGER: 0.25, MARK_AFTER: 2.0,
+              INCOMING_RADIUS: 700, NO_COUNT: ["arty", "heligun", "helirocket", "helimissile", "helibarrage"] },
+    SHARE_MIN: 55, SHARE_FRAC: 0.4,                       // the observer's non-lethal share (assist), as mg_trenchwarfare
     IMPACTS_SHOWN: 3,
   },
   BOARD: { EXT: 6400, STEPS: 160, SPEED: 44, FINE: 10, CEP_STEP: 60, CEP_MAX: 8 },   // reticle steps per second
@@ -293,8 +345,11 @@ const CONFIG = {
 
   // ---- bots and AI (low population). CS2 bots are players: the script cannot steer their legs, so infantry bots are placed
   // (deploy point, leash) and the vehicle / battery roles are simulated by the script while the bot's pawn sits in the seat.
-  BOTS_ON: true, BOT_QUOTA: 10, BOT_QUOTA_MAX: 24, BOT_QUOTA_MODE: "fill", BOTS_CHAT: true, BOT_KITS: true,
-  BOTS_VOTE: 30,                         // !bots <n>: more than half of the humans must ask for the same n within this many s (one human alone: at once)
+  // (skink52, 23 Dec) the map brings no bots: they are the server's (bot_add, bot_quota, its cfg). CS2's own mode files bring ten, which nobody asked for:
+  // tickBotCfg (90_main) takes those back at map start. A number set with `bot_quota_mode normal` stays (but 10, CS2's own). The map looks at every
+  // round start whether there are any (game.ai, 60_conquest botRoles): then they get the roles below for that round. A bot that joins a round
+  // which began without bots is a plain soldier until the next
+  BOT_KITS: true,
   AI: {
     MIN_HUMANS_FOR_ROLES: 4,             // a team with fewer humans than this gets AI pilots / gunners / crews
     PILOTS: 1, GUNNERS: 2, CREWS: 1,     // how many of each per team (bots permitting)
@@ -318,14 +373,19 @@ const CONFIG = {
   },
 
   // ---- ambience: cosmetic bursts far from every player
-  AMBIENT: { ON: true, MIN: 14, MAX: 40, CLEAR: 1500 },
+  AMBIENT: { ON: true, MIN: 14, MAX: 40, CLEAR: 1500,
+             STAND: { ON: true, WAIT: 1.5 } },     // the standing sounds started again WAIT s into every round (80_ambient.js standAgain)
 
-  HUDCFG: { ASI_MAX_KMH: 100, OBJ_EVERY: 0.25, STATUS_EVERY: 16 },   // STATUS_EVERY: ticks between status-box rebuilds
+  HUDCFG: { OBJ_EVERY: 0.25, STATUS_EVERY: 16 },   // STATUS_EVERY: ticks between status-box rebuilds
   PERF_LOG: 60,                          // seconds between script-time lines in the console
   PERF_MODULES: true,                    // (overhaul 6, S1) time each module of the think (stats.mod; the perf line's "top"); false = off
 
   CVARS: ["mp_respawn_on_death_t 1", "mp_respawn_on_death_ct 1", "mp_respawn_immunitytime 0", "mp_respawnwavetime_t 0", "mp_respawnwavetime_ct 0",
-          "mp_freezetime 0", "mp_roundtime 21", "mp_ignore_round_win_conditions 1", "mp_buy_anywhere 0", "mp_buytime 0",
+          "mp_freezetime 0", "mp_team_intro_time 0", "mp_roundtime 21", "mp_ignore_round_win_conditions 1", "mp_buy_anywhere 0", "mp_buytime 0",
           "mp_death_drop_gun 0", "mp_weapons_allow_map_placed 1", "mp_free_armor 0", "mp_solid_teammates 1", "mp_give_player_c4 0",
           "mp_playercashawards 0", "mp_teamcashawards 0", "mp_startmoney 0", "mp_maxmoney 0", "mp_afterroundmoney 0", "mp_autoteambalance 1"],
+  // OFF: true sends bot_path_require_reachable_goal 0 at map start. The nav build knows only what it reached from a player start, and ours stand in
+  // closed briefing rooms, so bots refuse some paths outside (Trench Warfare in CS2: 11 of 24 bots walked, 20 with it). But single paths then cost
+  // 30 to 45 ms (Coldfront in CS2, 47 bots, 23 Dec: 10 s of game took 36 to 52). Not on Valve's Workshop list either: local tests only
+  BOT_PATH_FREE: false,
 };

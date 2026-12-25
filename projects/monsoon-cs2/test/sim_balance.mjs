@@ -6,10 +6,20 @@
 //     ttk=<s> engage=<u> helihits=<n>   the infantry stand-in's rates (see mock.mjs FIGHT)
 //     label=<text>          printed in the header        md=1   print the table as markdown
 //     fwd=<0-1>             share of the mixed set's human deploys made at the front flag (default 0 = always the base, as before; 0.6 = a forward-deploying crowd)
+//     guns=1                the mock adds the PAVN's ZPU-4 when the entity list has none (without it a balance run flies the map as it is)
 //     world=<dir>           layout.json / entities.json / hud.json from that folder (a snapshot; the script= build must carry the same layout)
 //     seed0=<n>             first seed (default 101; seeds are seed0 + 7 i): a second seed set to check a tuning on
 //     script=<file>         run that built script (e.g. out/review3/before_review3.js) instead of building src/
 //     workers=<n>           parallel matches (default cpus - 2, at most 10; the shared PC: 6)
+//     plugin=1              the stand-in server plugin (test/mock_plugin.mjs): the humans of the mixed set earn round points and buy with them.
+//                           Without it there is no armory (mv-1.6): everybody plays his starting kit and the rows about points read "-"
+//     humans=<n>            humans in the mixed set (default 22 of 32, rounded). At 20, 24 and 28 players an odd number gives one side a bot more:
+//                           use an even one (24: 16 or 18) for a balance question (REPORT.md "24 players, mixed")
+//     wounds=1              three hits to kill instead of one roll, so that healing counts (medi-shots, aid stations, the MEDIC's box). reconedge=<x> (1.2):
+//                           how much faster a man on his enemies' radar dies to humans (the recon run). Both ASSUMPTIONS, mock.mjs fight()
+//     flip=1                the sides swapped: the first man, and the odd one, is on CT    jobs=inf   humans: a pilot, an observer, the rest infantry (jobs=all: with gun crew, for humans=<players>: no bots)
+//                           It adds the rows "minute 5 / 10 / 15": how many men could have paid for a rifle, an AWP or a seat by then, had they spent
+//                           nothing, and what was bought by then. The men are the test's models, not people: they say what a price does to them
 //     raw=<file>            also write every match's JSON result line to that file (one line each), for later analysis
 //     mock=<file>           run that copy of the mock instead of test/mock.mjs (it must sit in test/; name it test/_run*.mjs, which git
 //                           ignores: fix pass 2 used one that split "AI pilot time by state" per side, docs/SCRIPT.md "Fix pass 2 balance")
@@ -23,17 +33,18 @@ import path from 'node:path';
 import os from 'node:os';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { COSTS, NADES } from './mock_plugin.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2), pos = argv.filter((a) => !a.includes('=')), opt = Object.fromEntries(argv.filter((a) => a.includes('=')).map((a) => { const i = a.indexOf('='); return [a.slice(0, i), a.slice(i + 1)]; }));
 const SEEDS = +(pos[0] || 40), N = +(pos[1] || 32);
-const pass = Object.entries(opt).filter(([k]) => k.startsWith('cfg.') || k.startsWith('move.') || k.startsWith('spawnflip.') || ['ttk', 'engage', 'helihits', 'helisize', 'heliaim', 'script', 'fwd', 'world'].includes(k)).map(([k, v]) => k + '=' + v);
+const pass = Object.entries(opt).filter(([k]) => k.startsWith('cfg.') || k.startsWith('move.') || k.startsWith('spawnflip.') || ['ttk', 'engage', 'helihits', 'helisize', 'heliaim', 'script', 'fwd', 'world', 'plugin', 'flip', 'jobs', 'guns', 'wounds', 'reconedge'].includes(k)).map(([k, v]) => k + '=' + v);
 const sets = (opt.set || 'both') === 'both' ? ['bots', 'mixed'] : [opt.set];
 const SRC = ['rifle', 'mg', 'at', 'heligun', 'helirocket', 'arty', 'mount'];
 
 function run(set, seed) {
   return new Promise((resolve) => {
-    const args = [path.join(here, opt.mock ? path.basename(opt.mock) : 'mock.mjs'), String(N), '1500', 'mode=balance', 'json=1', 'seed=' + seed, 'humans=' + (set === 'bots' ? 0 : Math.round(N * 22 / 32)), 'tag=_bal_' + set + seed + '_' + process.pid, ...pass];
+    const args = [path.join(here, opt.mock ? path.basename(opt.mock) : 'mock.mjs'), String(N), '1500', 'mode=balance', 'json=1', 'seed=' + seed, 'humans=' + (set === 'bots' ? 0 : +(opt.humans || Math.round(N * 22 / 32))), 'tag=_bal_' + set + seed + '_' + process.pid, ...pass];
     const ch = spawn(process.execPath, args, { stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '', err = '';
     ch.stdout.on('data', (d) => { out += d; }); ch.stderr.on('data', (d) => { err += d; });
@@ -45,6 +56,12 @@ const q = (a, f) => { if (!a.length) return NaN; const s = a.slice().sort((x, y)
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN);
 const mm = (s) => (Number.isFinite(s) ? Math.floor(s / 60) + ':' + ('0' + Math.round(s % 60)).slice(-2) : '-');
 const pc = (x) => (Number.isFinite(x) ? (x * 100).toFixed(0) + ' %' : '-');
+
+// (plugin=1) f(the looks at minute m of the rounds that lasted so long) for m = 5, 10, 15
+const atMinutes = (ok, f) => (ok.some((r) => r.purse && r.humans) ? [5, 10, 15].map((m) => f(ok.flatMap((r) => (r.purse || []).filter((p) => p.min === m)))).join(' / ') : '-');
+const menIn = (L) => L.reduce((n, p) => n + p.men.length, 0), shareOf = (L, f) => pc(menIn(L) ? L.reduce((n, p) => n + f(p), 0) / menIn(L) : NaN);
+const canPay = (ok, more) => atMinutes(ok, (L) => ['rifle', 'awp', 'pilot'].map((id) => shareOf(L, (p) => p.men.filter((n) => n + more >= COSTS[id]).length)).join(' '));
+const CARRY = 6;
 
 const rows = [];
 const verdicts = [];
@@ -100,10 +117,18 @@ for (const set of sets) {
     'guns knocked out per round': (sum((r) => r.gunsDisabled) / ok.length).toFixed(1),
     'AI role uptime pilot flying / gunner seated / crew at gun': set === 'bots' ? [ai('pilot'), ai('gunner'), ai('crew')].map(pc).join(' / ') : 'n/a (enough humans)',
     'AI pilot time by state, both sides (share of side-seconds)': set === 'bots' ? (() => { const t = {}; for (const r of ok) for (const [k, v] of Object.entries(r.pilotWhy || {})) t[k] = (t[k] || 0) + v; const n = Object.values(t).reduce((a, b) => a + b, 0) || 1; return Object.entries(t).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + pc(v / n)).join(', '); })() : 'n/a',
-    // (overhaul 6, S2) the score currency: points earned a player a round, how much ran into the cap, what was bought a round
-    'points earned per player per round, share lost to the cap': (sum((r) => (r.req ? r.req.earned : 0)) / Math.max(1, sum((r) => r.players))).toFixed(1) + ', ' + pc(sum((r) => (r.req ? r.req.capped : 0)) / Math.max(1, sum((r) => (r.req ? r.req.earned + r.req.capped : 0)))),
-    'points earned by reason (share)': (() => { const t = {}; for (const r of ok) for (const [k, v] of Object.entries((r.req && r.req.by) || {})) t[k] = (t[k] || 0) + v; const n = Object.values(t).reduce((a, b) => a + b, 0) || 1; return Object.entries(t).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + pc(v / n)).join(', ') || '-'; })(),
-    'upgrades bought per round (by id; bots of them)': (() => { const t = {}; for (const r of ok) for (const [k, v] of Object.entries((r.req && r.req.unlockBy) || {})) t[k] = (t[k] || 0) + v; return Object.entries(t).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + (v / ok.length).toFixed(1)).join(', ') + '; bots ' + (sum((r) => (r.req ? r.req.botBuys : 0)) / ok.length).toFixed(1); })(),
+    // (overhaul 6, S2) the round's points, with plugin=1 only: earned a human a round, how much ran into the cap, the deeds, what was bought
+    'points earned per human per round, share lost to the cap': sum((r) => r.req.earned) ? (sum((r) => r.req.earned) / Math.max(1, sum((r) => r.humans))).toFixed(1) + ', ' + pc(sum((r) => r.req.capped) / Math.max(1, sum((r) => r.req.earned + r.req.capped))) : '-',
+    'deeds reported by reason (share)': (() => { const t = {}; for (const r of ok) for (const [k, v] of Object.entries((r.req && r.req.by) || {})) t[k] = (t[k] || 0) + v; const n = Object.values(t).reduce((a, b) => a + b, 0) || 1; return Object.entries(t).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + pc(v / n)).join(', ') || '-'; })(),
+    'upgrades bought per round (by id)': (() => { const t = {}; for (const r of ok) for (const [k, v] of Object.entries((r.req && r.req.unlockBy) || {})) t[k] = (t[k] || 0) + v; return Object.entries(t).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + (v / ok.length).toFixed(1)).join(', ') || '-'; })(),
+    // (23 Dec, with the prices x 1.5) rounds that are over by that minute don't count for it. A match here is one round: nobody carries points in
+    'minute 5 / 10 / 15 of the battle: rounds that lasted so long': atMinutes(ok, (L) => L.length + ' of ' + ok.length),
+    'points earned by then, nothing spent, no cap (p25 median p75)': atMinutes(ok, (L) => { const a = L.flatMap((p) => p.men); return a.length ? [0.25, 0.5, 0.75].map((f) => q(a, f)).join(' ') : '-'; }),
+    ['men who could have paid by then: rifle ' + COSTS.rifle + ', AWP ' + COSTS.awp + ', seat ' + COSTS.pilot]: canPay(ok, 0),
+    ['the same, had each carried in ' + CARRY + ' points (the most)']: canPay(ok, CARRY),
+    'men who had bought by then: rifle, AWP, seat (a gift)': atMinutes(ok, (L) => ['rifle', 'awp', 'pilot'].map((id) => shareOf(L, (p) => p.buyers[id] || 0)).join(' ')),
+    'grenades bought by then, all men, a round': atMinutes(ok, (L) => (L.length ? (L.reduce((n, p) => n + Object.keys(NADES.costs).reduce((k, id) => k + (p.bought[id] || 0), 0), 0) / L.length).toFixed(1) : '-')),
+    'bought by bots (asked for)': ok.some((r) => r.purse) ? sum((r) => (r.req && r.req.botBuys) || 0) : '-',
     'script ms/tick avg, worst max': mean(ok.map((r) => r.perf.avg)).toFixed(3) + ', ' + Math.max(...ok.map((r) => r.perf.max)).toFixed(1),
   };
   rows.push(R);
@@ -114,6 +139,7 @@ for (const set of sets) {
   for (const k of SRC) if (!(set === 'bots' && k === 'at' && !share[k])) v('kills by ' + k + ' in 3-40 %', share[k] >= 0.03 && share[k] <= 0.4, pc(share[k]));
   v('helicopter life median 60-180 s', q(lives, 0.5) >= 60 && q(lives, 0.5) <= 180, q(lives, 0.5) + ' s');
   if (set === 'bots') v('AI roles up at least half the time', ai('pilot') >= 0.5 && ai('gunner') >= 0.5 && ai('crew') >= 0.5, [ai('pilot'), ai('gunner'), ai('crew')].map(pc).join(' / '));
+  if (sum((r) => (r.req && r.req.botBuys) || 0)) verdicts.push('ERR  ' + set + ': a bot asked to buy');
   for (const b of bad.slice(0, 3)) verdicts.push('ERR  ' + set + ' seed ' + b.seed + ': ' + (b.crash || (b.fails || []).join('; ')));
 }
 console.log('mg_monsoon balance: ' + SEEDS + ' seeds x ' + sets.join(' + ') + ', ' + N + ' players' + (opt.label ? ' [' + opt.label + ']' : '') + (pass.length ? '  overrides: ' + pass.join(' ') : ''));
@@ -121,4 +147,6 @@ const keys = Object.keys(rows[0]).filter((k) => k !== 'set');
 if (opt.md) { console.log('| | ' + rows.map((r) => r.set).join(' | ') + ' |\n|---|' + rows.map(() => '---').join('|') + '|'); for (const k of keys) console.log('| ' + k + ' | ' + rows.map((r) => r[k]).join(' | ') + ' |'); }
 else for (const k of keys) console.log('  ' + k.padEnd(62) + rows.map((r) => String(r[k]).padEnd(46)).join(''));
 for (const s of verdicts) console.log(s);
+if (rows.some((r) => r['minute 5 / 10 / 15 of the battle: rounds that lasted so long'] !== '-')) console.log('NOTE the rows about minute 5 / 10 / 15 are about the mock\'s human MODELS, not people: they never stop, shoot by a rate and buy from a fixed list every 20 s.'
+  + ' A seat is bought by the pilot drivers alone, with points the test gives them (not counted as earned). Simulated.');
 process.exit(verdicts.some((s) => s.startsWith('ERR')) ? 1 : 0);

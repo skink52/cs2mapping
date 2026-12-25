@@ -190,7 +190,11 @@ def fdc_bunker(lod=0, seed=62):
 
 def psp_pad(lod=0, seed=63, size=600):
     """pierced steel planking helipad with a painted H. 12 Nov review: the wind sock pole stood inside the rotor cylinder (check_play
-    check 4); it is its own prop now (windsock), placed outside the cylinder"""
+    check 4); it is its own prop now (windsock), placed outside the cylinder.
+    Round 9 (skink52: "the helicopter pads pop quite badly"): LOD0's plank tops took a tilted normal from their 0.2-u bevels (a cushion on every
+    plank), and lod_decimate's clustered steps, from 100 on, lost it and moved plank corners and uvs. Now the tops are flat, and lod 1 is the same
+    planks as single quads with the same uvs and normals plus a skirt: only the bevels are missing, a tenth of a pixel wide at the switch. Do not run
+    lod_decimate.py on it"""
     p = geo.frame(seed=seed)
     m = geo.Mesh()
     # overhaul 2 (AAA pass): the planks are laid as real PSP is, side by side with the ends staggered half a plank between neighbours
@@ -201,14 +205,21 @@ def psp_pad(lod=0, seed=63, size=600):
         x0 = -size / 2 + i * 38
         cuts = sorted({-size / 2, size / 2} | {float(c) for c in np.arange(-size / 2 + (60.0 if i % 2 else 120.0), size / 2, 120.0)})
         for y0, y1 in zip(cuts[:-1], cuts[1:]):
-            if y1 - y0 > 1.0: m.add(MG.box(x0, y0, 0, x0 + 38, y1, 1.6, 'psp', p, r=0.2))
+            if y1 - y0 <= 1.0: continue
+            if lod == 0: m.add(MG.box(x0, y0, 0, x0 + 38, y1, 1.6, 'psp', p, r=0.2)); continue
+            m.add(geo.surface(np.array([[(x0, y0, 1.6), (x0, y1, 1.6)], [(x0 + 38, y0, 1.6), (x0 + 38, y1, 1.6)]]), 'psp', p))
+    if lod:
+        xa, xb, yb = -size / 2, -size / 2 + n * 38, size / 2; q = [(xa, -yb), (xb, -yb), (xb, yb), (xa, yb)]
+        for a, b in zip(q, q[1:] + q[:1]): m.add(geo.surface(np.array([[(*a, 0.0), (*a, 1.6)], [(*b, 0.0), (*b, 1.6)]]), 'psp', p))
     PSP_S = 228.0
     fp = np.array([m.charts[c]['mat'] == 'psp' for c in m.FC]) if len(m.FC) else np.zeros(0, bool)
     vs = np.unique(m.F[fp].ravel())
     m.T[vs] = np.stack([(m.V[vs, 0] + size / 2) / PSP_S, (m.V[vs, 1] + size / 2) / PSP_S], 1)
     H = MG.text_img(['H'], 256, 256, color=(0.9, 0.88, 0.8), fonts=MG.SANS, size=230)
     m.add(geo.decal('H', (-110, -130, 1.6), (1, 0, 0), (0, 1, 0), (220, 260), lift=1.0))     # overhaul 6 W4.3: 0.06 u over the planks z-fought (check_world 15); fix pass (review W4-R2): 0.5 sat on check 15's 0.5-u limit, 1.0 u (the plan's 1-2 u)
-    m.recompute_normals(angle=50)
+    m.recompute_normals(angle=30)
+    top = np.flatnonzero(m.face_normals()[:, 2] > 0.99); v = m.F[top].ravel(); k = len(m.V)          # round 9: the tops get corners of their own, straight up
+    m.V, m.T, m.N = np.vstack([m.V, m.V[v]]), np.vstack([m.T, m.T[v]]), np.vstack([m.N, np.tile([0.0, 0.0, 1.0], (len(v), 1))]); m.F = m.F.copy(); m.F[top] = k + np.arange(len(v)).reshape(-1, 3)
     return m, dict(H=H)
 
 
@@ -221,6 +232,208 @@ def windsock(lod=0, seed=63):
     m.add(MG.solidify(geo.tube([(0, 0, 128), (-30, -10, 124), (-60, -24, 118)], [7, 6, 4], sides=10, mat='canvas_or', part=p, caps=False), 0.6))   # W1: open sock, cloth both sides
     m.recompute_normals(angle=50)
     return m
+
+
+# ---------------------------------------------------------------- playtest 9 (issue 5): the T helicopter pad marking and its wind sock
+def _stone(c, size, yaw, rng, mat, part, sides=7, sink=1.5, lod=0):
+    """one field stone, an irregular flattened boulder (origin on the ground, `sink` u of it buried), closed top and bottom.
+    c (x, y); size (sx, sy, sz) of the part above the ground. lod 1 / 2 (round 9): the same stone, vertices, charts and uvs with fewer faces (the
+    rows under the ground and the middle ones left out; 2: also every other column)"""
+    sx, sy, sz = size
+    th = np.linspace(0, 2 * np.pi, sides + 1) + rng.uniform(0, 2 * np.pi)
+    jr = 1.0 + rng.uniform(-0.28, 0.2, sides); jr = np.append(jr, jr[0])           # per-column radius jitter (seam closed): angular
+    jz = 1.0 + rng.uniform(-0.25, 0.12, sides); jz = np.append(jz, jz[0])
+    prof = [(0.90, -sink / max(sz, 1e-3)), (1.0, 0.22), (0.92, 0.62), (0.6, 0.92), (0.2, 1.0)]     # (radius, height) fractions: a flat-topped field stone
+    P = np.zeros((sides + 1, len(prof), 3))
+    for j, (rf, zf) in enumerate(prof):
+        P[:, j, 0] = np.cos(th) * sx * 0.5 * rf * jr
+        P[:, j, 1] = np.sin(th) * sy * 0.5 * rf * jr
+        P[:, j, 2] = zf * sz * (jz if zf > 0 else 1.0)
+    m = geo.surface(P, mat, part)
+    fn = m.face_normals(); cen = m.V[m.F].mean(1); radial = cen.copy(); radial[:, 2] = 0
+    if np.einsum('ij,ij->i', fn, radial).mean() < 0: m.F = m.F[:, ::-1]
+    if lod:
+        flip = not np.array_equal(m.F[0], geo.surface(P, mat, part).F[0]); nr = len(prof); rows = (0, 1, 2, 4) if lod == 1 else (0, 1, 4)
+        cols = list(range(sides + 1)) if lod == 1 else list(range(0, sides, 2)) + [sides]; F = []
+        for i, i2 in zip(cols[:-1], cols[1:]):
+            for j, j2 in zip(rows[:-1], rows[1:]): a, b, c_, d = i * nr + j, i2 * nr + j, i2 * nr + j2, i * nr + j2; F += [(a, b, c_), (a, c_, d)]
+        m.F = np.array(F, np.int64)[:, ::-1] if flip else np.array(F, np.int64); m.FC = np.zeros(len(F), np.int64); m.FP = np.zeros(len(F), np.int64)
+    top = P[:-1, -1]; m.add(geo.disk(top.mean(0), top, (0, 0, 1), mat, part))
+    bot = P[:-1, 0]; b_ = geo.disk(bot.mean(0), bot, (0, 0, -1), mat, part)
+    if lod: b_.F, b_.FC, b_.FP = b_.F[:1], b_.FC[:1], b_.FP[:1]          # one face stays under the ground: an empty part would drop its chart from the list
+    m.add(b_)
+    m.transform(geo.rot('z', yaw), (c[0], c[1], 0.0))
+    return m
+
+
+def _lime_h_img(w=1536, h=1792, seed=141):
+    """the lime-wash H (RGBA 0..1): two strokes along the image's y (the helicopter's axis once laid), a cross bar, brushed on with a
+    wide broom: streaks along each stroke, ragged edges, bare patches, drips and splashes past the edge, boot and wheel scuffs.
+    Proportions on the ground: 240 u across, 280 u along, strokes 60 u wide, the bar 50 u deep (see helipad_t)"""
+    from PIL import Image, ImageDraw, ImageFilter
+    rng = np.random.RandomState(seed)
+    su, sv = w / 240.0, h / 280.0                       # px per unit across / along
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    k = 768.0 / w; xn, yn = xx * k, yy * k             # noise, blur and splash sizes were tuned at 768 px across (3.2 px/u)
+    def mask_of(rects, blur):
+        im = Image.new('L', (w, h), 0); d = ImageDraw.Draw(im)
+        for r in rects: d.rectangle(r, fill=255)
+        return np.asarray(im.filter(ImageFilter.GaussianBlur(blur)), np.float32) / 255.0
+    strokes = [(0, 0, 60 * su, h), (180 * su, 0, w, h)]
+    bar = [(60 * su - 4, (140 - 25) * sv, 180 * su + 4, (140 + 25) * sv)]
+    ms = mask_of([(x0 + 3 * su, y0 + 4 * sv, x1 - 3 * su, y1 - 4 * sv) for (x0, y0, x1, y1) in strokes], 5.0 / k)
+    mb = mask_of([(x0, y0 + 3 * sv, x1, y1 - 3 * sv) for (x0, y0, x1, y1) in bar], 5.0 / k)
+    # broom marks: soft, a little longer along the stroke (image y for the strokes, image x for the bar) than across it; powdery mottle
+    st_s = fbm(xn * 0.035, yn * 0.012, 0.3, 4, seed=seed + 1)
+    st_b = fbm(xn * 0.012, yn * 0.035, 0.7, 4, seed=seed + 2)
+    m = np.maximum(ms, mb)
+    streak = np.where(ms >= mb, st_s, st_b)
+    mott = fbm(xn * 0.08, yn * 0.08, 1.7, 4, seed=seed + 5)
+    edge = fbm(xn * 0.03, yn * 0.03, 1.1, 4, seed=seed + 3)
+    a = (m + 0.30 * edge) > 0.55                                                       # ragged outline
+    bare = fbm(xn * 0.02, yn * 0.02, 2.3, 4, seed=seed + 4) + 0.25 * mott
+    a &= bare < 0.58                                                                   # worn-through patches (blotches, not lines)
+    # splashes and drips just past the edges
+    im = Image.new('L', (w, h), 0); d = ImageDraw.Draw(im)
+    for (x0, y0, x1, y1) in strokes + bar:
+        for _ in range(26):
+            side = rng.randint(4)
+            if side < 2: x = rng.uniform(x0, x1); y = (y0 if side == 0 else y1) + rng.uniform(-18, 18) / k
+            else: y = rng.uniform(y0, y1); x = (x0 if side == 2 else x1) + rng.uniform(-18, 18) / k
+            r = rng.uniform(1.5, 6.0) / k; d.ellipse([x - r, y - r * rng.uniform(0.6, 1.4), x + r, y + r], fill=255)
+    a |= np.asarray(im, np.float32) > 128
+    # colour: lime white, greyed and earth-stained where the coat is thin, wheel / boot scuffs across it
+    thin = np.clip(0.35 - 0.6 * streak - 0.3 * mott, 0, 1)
+    lime = np.array([0.91, 0.90, 0.86], np.float32); dirt = np.array([0.56, 0.47, 0.37], np.float32)
+    col = lime[None, None] * (0.94 + 0.06 * mott[..., None])
+    col = col * (1 - 0.4 * thin[..., None]) + dirt[None, None] * 0.4 * thin[..., None]
+    scuff = np.zeros((h, w), np.float32)
+    for _ in range(9):
+        cx, cy = rng.uniform(0, w), rng.uniform(0, h); r = rng.uniform(10, 34) * su; ang = rng.uniform(0, np.pi)
+        dx, dy = xx - cx, yy - cy; u_ = dx * np.cos(ang) + dy * np.sin(ang); v_ = -dx * np.sin(ang) + dy * np.cos(ang)
+        scuff = np.maximum(scuff, np.clip(1 - (u_ / (r * 2.2)) ** 2 - (v_ / (r * 0.5)) ** 2, 0, 1))
+    col = col * (1 - 0.3 * scuff[..., None]) + dirt[None, None] * 0.3 * scuff[..., None]
+    rgba = np.zeros((h, w, 4), np.float32); rgba[..., :3] = np.clip(col, 0, 1); rgba[..., 3] = a.astype(np.float32)
+    return rgba
+
+
+def helipad_t(lod=0, seed=141, ring_r=212.0, n_ring=28):
+    """PT9 issue 5: the PAVN field LZ marking for the T pads. Flat (top <= 6 u), non-solid, origin on the ground at the pad centre:
+    a lime-washed H laid on the swept earth (decal 1.25 u over the origin), its outline picked out in whitewashed field stones, and an
+    outer ring of them at ring_r (r 212: 23 u inside road 1's edge at the east pad). The H's strokes run along +x, the helicopter's axis
+    at pad_yaw 0, so it reads upright from the cockpit on the parked heading. The Mi-8's main wheels (track about 180 u) land on the
+    strokes, the nose wheel ahead of the bar: no stone under a wheel. Round 9: every LOD has every stone in its own shape and
+    texels (lod 1 rolled the dice differently: half the stones went and the rest changed shape and showed other stones' texels)"""
+    p = geo.frame(seed=seed)
+    rng = np.random.RandomState(seed)
+    m = geo.Mesh()
+    m.add(geo.decal('H', (-140.0, 120.0, 0.0), (0, -1, 0), (1, 0, 0), (240.0, 280.0), lift=1.25))   # u across (y), v along (x)
+    # the H outline (counter-clockwise), stones 9 u outside it, every ~25 u, none closer than 15 u to another
+    H = [(-140, -120), (140, -120), (140, -60), (25, -60), (25, 60), (140, 60), (140, 120), (-140, 120), (-140, 60), (-25, 60), (-25, -60), (-140, -60)]
+    pts = []
+    for k in range(len(H)):
+        a = np.array(H[k], float); b = np.array(H[(k + 1) % len(H)], float); d = b - a; L_ = float(np.linalg.norm(d))
+        nrm = np.array([d[1], -d[0]]) / L_
+        for t in np.arange(12.0, L_ - 6.0, 25.0):
+            q = a + d * (t / L_) + nrm * 9.0
+            if all(np.hypot(*(q - o)) >= 15.0 for o in pts): pts.append(q)
+    ring = [np.array([ring_r * np.cos(t), ring_r * np.sin(t)]) for t in np.linspace(0, 2 * np.pi, n_ring, endpoint=False) + rng.uniform(0, 0.2)]
+    for i, q in enumerate(pts + ring):
+        big = i >= len(pts)
+        size = (rng.uniform(16, 23), rng.uniform(11, 15), rng.uniform(4.0, 5.2)) if big else (rng.uniform(12, 18), rng.uniform(8, 12), rng.uniform(3.4, 4.8))
+        jit = rng.uniform(-3, 3, 2); yaw = rng.uniform(0, 360); m.add(_stone(q + jit, size, yaw, rng, 'lime' if rng.uniform() > 0.12 else 'stone', p, lod=lod))
+    m.recompute_normals(angle=34)          # crisp stone facets (the decal is one flat quad)
+    return m, dict(H=_lime_h_img(seed=seed))
+
+
+def _ring_path(c, ax, ay, n=10, plane='xy'):
+    """closed ellipse path (n + 1 points, first repeated) round c, semi-axes ax / ay, in plane 'xy' or 'yz'"""
+    t = np.linspace(0, 2 * np.pi, n + 1)
+    c = np.asarray(c, float)
+    if plane == 'xy': return c + np.stack([ax * np.cos(t), ay * np.sin(t), np.zeros_like(t)], 1)
+    return c + np.stack([np.zeros_like(t), ax * np.cos(t), ay * np.sin(t)], 1)
+
+
+def _up_frame(seed, tone=0.6):
+    """part frame with local x up the world z (the bamboo shader lays its nodes along local x)"""
+    return geo.frame(R=np.array([[0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0]]), seed=seed, tone=tone)
+
+
+def windsock_t(lod=0, seed=142):
+    """PT9 issue 5: the T pads' wind sock, field-made (origin at the pole foot, sock streaming to -x): two bamboo culms lashed where
+    they overlap (152 u to the top), a rattan hoop on a short arm, a sock sewn from five bands of faded red and white parachute
+    cloth drooping in a light wind, three guy ropes to bamboo pegs at r 42, a few stones round the foot"""
+    rng = np.random.RandomState(seed)
+    m = geo.Mesh()
+    sd = 7 if lod == 0 else 5
+    m.add(geo.tube([(0, 0, -8), (0, 0, 45), (0, 0, 98)], [2.7, 2.6, 2.4], sides=sd + 1, mat='bamboo', part=_up_frame(seed, 0.55)))
+    m.add(geo.tube([(0, 4.6, 82), (0, 4.6, 118), (0, 4.6, 152)], [2.0, 1.9, 1.7], sides=sd, mat='bamboo', part=_up_frame(seed + 1, 0.75)))
+    rope = geo.frame(seed=seed + 2)
+    for z in ((86.0, 94.0, 122.0) if lod == 0 else (90.0, 122.0)):
+        if z < 100: m.add(geo.tube(_ring_path((0, 2.3, z), 3.4, 5.6, n=10), 0.75, sides=5, mat='rope', part=rope, caps=False))
+        else: m.add(geo.tube(_ring_path((0, 4.6, z), 2.6, 2.6, n=8), 0.6, sides=4, mat='rope', part=rope, caps=False))
+    # the arm and the hoop (the sock's mouth faces +x, into the wind)
+    hc = np.array([-12.0, 4.6, 147.0])
+    m.add(MG.cyl((0, 4.6, 147.0), (hc[0] + 7.5, hc[1], hc[2]), 1.0, 'bamboo', geo.frame(seed=seed + 3, tone=0.7), sides=5))
+    m.add(geo.tube(_ring_path(hc, 7.6, 7.6, n=14 if lod == 0 else 10, plane='yz'), 0.6, sides=5, mat='rope', part=rope, caps=False))
+    # PT9 review: the arm stopped 7.5 u short of the hoop's plane (the sock floated off the pole in the close shots): a fork of two
+    # split-bamboo rods from the arm's end to the hoop's top and bottom carries it
+    for dz in (7.6, -7.6):
+        m.add(MG.cyl((hc[0] + 7.5, hc[1], hc[2]), (hc[0] + 0.3, hc[1], hc[2] + dz * 0.97), 0.75, 'bamboo', geo.frame(seed=seed + 4, tone=0.7), sides=5))
+    # the sock: a drooping path, five bands
+    path = np.array([[0.0, 0.0, 0.0], [-16.0, -2.5, -3.5], [-32.0, -5.5, -8.0], [-47.0, -8.0, -13.5], [-61.0, -10.0, -19.5], [-73.0, -11.0, -25.0]]) + hc
+    rad = np.array([7.4, 6.7, 5.9, 5.1, 4.3, 3.5])
+    cut = np.linspace(0, 1, 6)
+    s_ = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]); s_ /= s_[-1]
+    for b in range(5):
+        tt = np.linspace(cut[b], cut[b + 1], 3)
+        pp = np.stack([np.interp(tt, s_, path[:, k]) for k in range(3)], 1); rr = np.interp(tt, s_, rad)
+        rr = rr * (1.0 + np.array([0.0, 0.05, 0.0]) * (lod == 0))               # a little belly between the seams
+        mat = 'canvas_red' if b % 2 == 0 else 'canvas_wh'
+        m.add(MG.solidify(geo.tube(pp, rr, sides=12 if lod == 0 else 8, mat=mat, part=geo.frame(seed=seed + 10 + b), caps=False), 0.5))
+    # guy ropes to pegs, a slight sag
+    top = np.array([0.0, 4.6, 122.0])
+    for k, a in enumerate((30.0, 150.0, 270.0)):
+        pr = np.radians(a); peg = np.array([42.0 * np.cos(pr), 42.0 * np.sin(pr), 4.0])
+        mid = (top + peg) / 2 - np.array([0, 0, 2.5])
+        m.add(geo.tube([top, mid, peg], 0.32, sides=4, mat='rope', part=rope, caps=False))
+        m.add(MG.cyl(peg * np.array([1.0, 1.0, 0.0]) + np.array([0, 0, -7.0]), peg * np.array([1.04, 1.04, 0.0]) + np.array([0, 0, 6.0]), 0.9, 'bamboo',
+                     _up_frame(seed + 20 + k, 0.4), sides=5, r1=0.7))
+    if lod == 0:
+        for k in range(5):
+            a = 2 * np.pi * k / 5 + rng.uniform(-0.3, 0.3); r = rng.uniform(6.5, 9.0)
+            m.add(_stone((r * np.cos(a), 2.3 + r * np.sin(a)), (rng.uniform(7, 10), rng.uniform(5, 7), rng.uniform(3.5, 5.5)), rng.uniform(0, 360), rng, 'stone', rope, sides=6, sink=1.0))
+    m.recompute_normals(angle=50)
+    return m
+
+
+def _lime(ctx):
+    """whitewash on field stones: lime white, flaked off to the grey stone on the edges and in patches, mud splashed up the foot"""
+    from shaders import _c, mix, mud_layer, ao_tint
+    from noise import smoothstep
+    P = ctx.P
+    n = fbm(P[:, 0] * 0.21, P[:, 1] * 0.21, P[:, 2] * 0.21, 4, seed=811)
+    fl = fbm(P[:, 0] * 0.11, P[:, 1] * 0.11, P[:, 2] * 0.11, 4, seed=812) * 0.5 + 0.5
+    flake = np.clip(smoothstep(0.58, 0.72, fl) + ctx.edge * 0.5 * smoothstep(0.45, 0.6, fl), 0, 1)
+    col = mix(_c(0.86, 0.85, 0.80) * (0.93 + 0.08 * n[:, None]), _c(0.44, 0.42, 0.38) * (0.9 + 0.15 * n[:, None]), flake * 0.85)
+    h = 0.25 * n - 0.35 * flake
+    rough = 0.82 + 0.1 * flake
+    col, rough, h, _ = mud_layer(ctx, col, rough, h, top=1.6, amount=0.75, splash=0.35)
+    return dict(color=np.clip(ao_tint(col, ctx, 0.5), 0, 1), rough=np.clip(rough, 0, 1), height=h)
+
+
+def _field_stone(ctx):
+    """bare field stone (grey-brown, lichen spots, damp foot)"""
+    from shaders import _c, mix, mud_layer, ao_tint
+    from noise import smoothstep
+    P = ctx.P
+    n = fbm(P[:, 0] * 0.15, P[:, 1] * 0.15, P[:, 2] * 0.15, 5, seed=821)
+    li = smoothstep(0.62, 0.75, fbm(P[:, 0] * 0.3, P[:, 1] * 0.3, P[:, 2] * 0.3, 3, seed=822) * 0.5 + 0.5)
+    col = mix(_c(0.44, 0.41, 0.36), _c(0.33, 0.30, 0.26), np.clip(n * 0.6 + 0.5, 0, 1)[:, None])
+    col = mix(col, _c(0.62, 0.62, 0.50), li * 0.5)
+    h = 0.35 * n
+    col, rough, h, _ = mud_layer(ctx, col, np.full(ctx.n, 0.86, np.float32), h, top=1.6, amount=0.7, splash=0.3)
+    return dict(color=np.clip(ao_tint(col, ctx, 0.55), 0, 1), rough=rough, height=h)
 
 
 def gp_tent(lod=0, seed=64):
@@ -607,7 +820,11 @@ def _sh():
             'wood': M.wood, 'wood_dark': M.wood_dark, 'earth': M.earth, 'psp': M.psp, 'interior': M.interior, 'canvas': lambda c: S.canvas(c),
             'canvas_or': lambda c: S.canvas(c, base=S._c(0.85, 0.40, 0.10), mud_top=0.0, stains=0.3), 'tent': M.tarp, 'rope': M.rope,
             'brass': M.brass, 'galv': S.galvanised, 'paint_white': lambda c: S.painted_steel(c, S._c(0.8, 0.8, 0.76), chip=0.15), 'burlap': S.burlap,
-            'seat': M.seat_canvas}
+            'seat': M.seat_canvas,
+            # PT9 (helipad_t / windsock_t)
+            'lime': _lime, 'stone': _field_stone, 'bamboo': M.bamboo,
+            'canvas_red': lambda c: S.canvas(c, base=S._c(0.56, 0.17, 0.12), mud_top=0.5, stains=0.5),
+            'canvas_wh': lambda c: S.canvas(c, base=S._c(0.80, 0.78, 0.70), mud_top=0.5, stains=0.6)}     # mud_top 0 divides by zero in mud_layer
 
 
 # chart material -> tiling material for the big firebase surfaces (playtest 1, finding 16): timbers on CS2's de_train boards
@@ -633,7 +850,7 @@ def _specs():
         'bunker_large': lambda: _two(bunker, 2048, hulls=bunker_hulls('large', 61), kind='large', gun=True, stock=BSTOCK),
         'bunker_small': lambda: _two(bunker, 2048, hulls=bunker_hulls('small', 62), kind='small', gun=False, seed=62, stock=BSTOCK),
         'fdc_bunker': lambda: _two(fdc_bunker, 2048, hulls=[MG.pts_box(-120, -52, 0, 44, 52, 92), MG.pts_box(40, -66, 0, 176, -50, 96), MG.pts_box(40, 50, 0, 176, 66, 96), MG.pts_box(36, -68, 88, 176, 68, 96)], metal=True, stock=BSTOCK),
-        'psp_pad': lambda: _two(psp_pad, 2048, hulls=[MG.pts_box(-300, -300, 0, 300, 300, 1.6)], metal=True, stock={'psp': 'mv_psp'}),
+        'psp_pad': lambda: _two(psp_pad, 2048, thr=25.0, hulls=[MG.pts_box(-300, -300, 0, 300, 300, 1.6)], metal=True, stock={'psp': 'mv_psp'}),
         'windsock': lambda: _two(windsock, 512, metal=True, hulls=[MG.pts_box(-3, -3, 0, 3, 3, 130)]),
         'gp_tent': lambda: _two(gp_tent, 2048, hulls=gp_tent_hulls(), stock=BSTOCK),
         'conex': lambda: _two(conex, 1024, metal=True),
@@ -658,6 +875,9 @@ def _specs():
         'lz_sign': lambda: _two(lz_sign, 512, hulls=[MG.pts_box(-2, -2, 0, 2, 2, 66)]),
         'culvert_bunker': lambda: _two(culvert_bunker, 2048, hulls=culvert_hulls(), stock=BSTOCK),
         'cot': lambda: _two(cot, 256),
+        # PT9 issue 5: the T pad marking (flat, placed non-solid: the hull is a 1-u plate under the stones' tops) and its wind sock
+        'helipad_t': lambda: (lambda q: dict(q, decal_size=2048, lods=q['lods'] + [helipad_t(2)[0]], lod_thresholds=[0.0, 80.0, 400.0]))(_two(helipad_t, 1024, hulls=[MG.pts_box(-215, -215, -2, 215, 215, 1.0)])),     # the H at ~7 px/u (one decal, two pads)
+        'windsock_t': lambda: _two(windsock_t, 512, hulls=[MG.pts_box(-3.5, -3.5, 0, 3.5, 8.0, 154)], stock={'bamboo': 'mv_bamboo'}),
     }
 
 
@@ -667,5 +887,14 @@ FIT_HULLS = {'culvert_bunker': {'max': 96}, 'arms_rack_ct': 'fit', 'arms_rack_t'
 
 
 def specs():
-    import hull_fit
-    return hull_fit.fitted(_specs(), FIT_HULLS)
+    """the props of this file. MV_TV_BASE=0 is the one switch back to the old models; otherwise the rebuilt ones of p_base_tv.py (22 Dec 2026)
+    take their place under the same names, with the old models' hulls (fitted to the OLD mesh, so nothing a player walks into moves)"""
+    import os, hull_fit
+    sp = hull_fit.fitted(_specs(), FIT_HULLS)
+    if os.environ.get('MV_TV_BASE', '1') != '0':
+        import p_base_tv
+        sp.update(p_base_tv.specs(sp))
+    if os.environ.get('MV_GUNS2', '1') != '0':      # 22 Dec 2026 rebuild (p_arty2.py); MV_GUNS2=0 = the crate of the lines above. After p_base_tv: both rebuilt it, this one was tested on the map
+        import p_arty2
+        sp['ammo_crate'] = p_arty2.specs()['ammo_crate']
+    return sp

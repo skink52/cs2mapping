@@ -112,7 +112,7 @@ def visual(p):
         d = os.path.join(CP.ADDON, 'models', 'mv', name)
         fs = sorted(glob.glob(os.path.join(d, name + '_lod*.smd')))
         if fs: path = fs[-1]
-    if path is not None and not any(k in model for k in ('elephant_grass', 'rice_clump', 'reeds', 'rubber_tree', 'bamboo_clump', 'dead_tree', 'vine_curtain')):
+    if path is not None and not any(k in model for k in ('elephant_grass', 'rice_clump', 'rice_row', 'reeds', 'rubber_tree', 'bamboo_clump', 'dead_tree', 'vine_curtain')):
         T, C = smd_mesh(path)
         R = CP.rot_matrix((0.0, p['yaw'], 0.0))
         W = (T * sc) @ R.T + o

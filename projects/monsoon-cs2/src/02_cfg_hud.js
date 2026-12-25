@@ -23,7 +23,7 @@ CONFIG.HUDCFG.HELP_SECS = 12;
 // ---- overhaul 2 (hud track, 16 Dec 2026). CLS: the class popup (classPopup; mv_hud.py CLS_LINES / CLS_CHARS): LINES lines of at most
 // CHARS characters (longer ones end in ".."), the title and footer likewise. MSL_STALE: a missile cue nobody redrew for this long is
 // cleared. (Overhaul 4: the aid pill and its AID_STALE are gone: everyone deploys with a medi-shot, CS2's weapon bar shows it.)
-CONFIG.HUDCFG.CLS = { LINES: 6, CHARS: 56, TITLE_CHARS: 34, FOOT_CHARS: 72 };
+CONFIG.HUDCFG.CLS = { LINES: 6, CHARS: 54, TITLE_CHARS: 34, FOOT_CHARS: 60 };
 CONFIG.HUDCFG.MSL_STALE = 0.6;
 // ---- overhaul 4 (HUD track, 17 Dec 2026; docs/OVERHAUL_4.md R2). One centre message at a time, short words, no standing instructions.
 // ROUND_SECS: "ROUND n" in the centre for this long (not the whole prep: the briefing card's countdown carries the prep).
@@ -32,6 +32,19 @@ CONFIG.HUDCFG.MSL_STALE = 0.6;
 // WORDS: the R2 limits tools/hud_check.py --script-words checks the source strings against (prompt = words after the key token).
 CONFIG.HUDCFG.ROUND_SECS = 4;
 CONFIG.HUDCFG.TOAST_SECS = 2.5;
+// (playtest 10) the class tag under the radar (class and points) comes up for this long at a deploy and when one of them changes, else it is gone
+CONFIG.HUDCFG.TAG_SECS = 6;
 CONFIG.HUDCFG.HINT_GAP = 9;
-CONFIG.HUDCFG.HINTS = { help: "!HELP: COMMANDS AND KEYS", mission: "HOLD E: CALL ARTILLERY", aid: "FLAG CRATES REFILL YOUR MEDI-SHOT" };
+CONFIG.HUDCFG.HINTS = { keys: "!controls  YOUR KEYS" };
 CONFIG.HUDCFG.WORDS = { TOAST: 5, PROMPT: 3, HOLD: 2, HINT: 7, ANN_TITLE: 3, ANN_SUB: 8 };
+// (perf pass) ticks between: a side's objective strip being worked out (its clock and counts are up to 7 ticks late); the briefing card's lines;
+// the artillery board while its gunner presses nothing. 1 = every tick, as before (test/perf.mjs same ... cfg.HUDCFG.STRIP_EVERY=1 proves equal screens).
+CONFIG.HUDCFG.STRIP_EVERY = 8;
+CONFIG.HUDCFG.BRIEF_EVERY = 4;
+CONFIG.HUDCFG.BOARD_EVERY = 4;
+// ticks between redraws of a helicopter pilot's / gunner's sight marks (the helmet sight's attitude, ATT_EVERY, and MOUNT_SIGHT_EVERY are 2 too)
+CONFIG.HUDCFG.SIGHT_EVERY = 2;
+// (perf pass) how many players' screens one tick may write a centre announcement to (70_hud announce); the others follow in the next ticks
+CONFIG.HUDCFG.ANNOUNCE_A_TICK = 8;
+// (perf pass) a player who presses nothing and has nothing running gets his full look every this many ticks (90_main isQuiet): 8 or 4 (1 = always)
+CONFIG.HUDCFG.QUIET_EVERY = 8;

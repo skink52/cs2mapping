@@ -129,13 +129,17 @@ def audit_tris(T, is_hull=False, far=False):
     return r
 
 
+# round 7 R7-E (p_crowns.cards_mesh): a leaf card is two single-sided quads back to back with one soft normal, so half of them face away from it on purpose
+PAIRED = ('rubber_tree_cut.vmat', 'rubber_tree_b_cut.vmat', 'bamboo_clump_cut.vmat')
+
+
 def two_sided(addon, txt):
     """SMD material names whose vmat renders back faces (F_RENDER_BACKFACES 1: leaf cards, nets, fx): their faces are left out of the
     winding checks (a card's normals are bent on purpose)"""
     out = set()
     for frm, to in re.findall(r'from = "([^"]+)"\s*to = "([^"]+)"', txt):
         p = os.path.join(addon, to)
-        if os.path.isfile(p) and re.search(r'F_RENDER_BACKFACES\s+1', open(p, errors='replace').read()):
+        if os.path.isfile(p) and (re.search(r'F_RENDER_BACKFACES\s+1', open(p, errors='replace').read()) or os.path.basename(to) in PAIRED):
             out.add(frm); out.add(frm[:-5] if frm.endswith('.vmat') else frm)
     return out
 
@@ -154,14 +158,14 @@ def audit_vmdl(addon, vmdl):
         if rs is None: continue
         mats, T = rs
         sel = np.array([m not in ts and os.path.splitext(m)[0] not in ts for m in mats], bool) if len(mats) else np.zeros(0, bool)
-        far = bool(re.search(r'_lod[34]d?\.smd$', base))
+        far = bool(re.search(r'_(lod[34]d?|q[3-9])\.smd$', base))
         r = audit_tris(T[sel] if len(T) else T, is_hull='hull' in base, far=far)
         r['two_sided_tris'] = int((~sel).sum())
         if 'hull' not in base and r['tris'] + r['two_sided_tris'] == 0: r['bad'] = ['no triangles']
         if r['two_sided_tris'] and not r['tris']: r['bad'] = [b for b in r['bad'] if b != 'no triangles']
         out[base] = r
         if 'hull' in base: continue
-        m = re.search(r'_lod(\d)', base)
+        m = re.search(r'_(?:lod|q)(\d)', base)               # _qN: mv_lodfar.py's
         if m and m.group(1) != '0': lods += 1
         elif not m or m.group(1) == '0': lod0 = max(lod0, r['tris'])
     has_lodgroup = 'LODGroup' in txt or 'm_flSwitchThreshold' in txt or 'switch_threshold' in txt

@@ -37,6 +37,7 @@ from vmaplib import ent
 from dmx import T_STRING
 import layout as LY
 import make_skybox as MS
+import mv_vista as VI                                      # the composed big views (MV_VISTA=0: off)
 from noise import fbm
 
 CONF = json.load(open(os.path.join(HERE, 'toolkit.json'))).get('skybox', {})
@@ -99,9 +100,24 @@ TEMPLES = [(BLDG % 'a', '-y', 62.0, 2600.0, 1000.0), (BLDG % 'b', '+x', 34.0, 33
            (BLDG % 'b', '+x', 12.0, 4600.0, 1350.0), (BLDG % 'c', '+x', 47.0, 6800.0, 1600.0)]
 BLDG_H = {'a': 658.0, 'b': 694.0, 'c': 1215.0}              # model heights (sky_cache meshes, z range)
 ROCKWALL = SB + 'aztec_skybox_rockwall_01.vmdl'            # 675 x 217 x 194, front +y: a scree band round the moved karst feet
-# the main map's sun and sky (make_map.py stage 2), so the horizon is lit like the valley
-SUN = dict(angles=(28.0, 205.0, 0.0), color='255 232 196', brightness='1.9', skycolor='170 186 205', skyintensity='1.5')
-SKY = dict(skyname='materials/skybox/sky_overcast_01.vmat', tint_color='226 206 180', brightnessscale='1.05')
+# the main map's sun and sky (make_map.py stage 2), so the horizon is lit like the valley. Round 6 J2 (V3 + V19): both read
+# tools/mv_env.py (MV_SKY / MV_SUN presets, MV_ENV_V3 colour family), so they cannot drift apart; the defaults are the round-5 sun and
+# sky: pitch 28 / yaw 205, brightness 1.9, sky_overcast_01 tinted 226 206 180 x 1.05 (the ambient colour is V3's)
+import mv_env
+ENV = mv_env.env()
+SUN = dict(angles=tuple(float(v) for v in ENV['sun']['angles']), color=ENV['sun']['color'], brightness=ENV['sun']['brightness'],
+           skycolor=ENV['sun']['skycolor'], skyintensity=ENV['sun']['skyintensity'])
+SKY = dict(ENV['sky'])
+# perf A10 (PERF_REPORT 21 Dec 2026): the skybox world is all static (every prop baked, disableshadows 1; terrain and karst meshes baked),
+# so its sun needs no runtime light. MV_SKY_SUN picks how the template's Stationary sun (directlight 3: dynamic direct light, baked
+# shadows) is written:
+#   static   (default) directlight 1, Static: direct light and shadows both baked into the skybox lightmap, no runtime sun light or shadow
+#            map in the skybox at all. castshadows stays 1, so the karst towers and the hills still bake their shadows onto the far
+#            terrain (castshadows 0 would drop those from the bake too). Lost: the sun's dynamic specular glint, at 1/16 scale behind haze.
+#   noshadow castshadows 0, directlight 3 as before (the report's literal A10: no runtime shadow, and no baked cast shadows either)
+#   keep     the template's sun as it is (directlight 3, castshadows 1: before 22 Dec 2026)
+SKY_SUN = os.environ.get('MV_SKY_SUN', 'static')
+SUN_MODE = {'static': dict(directlight='1', castshadows='1'), 'noshadow': dict(castshadows='0'), 'keep': {}}[SKY_SUN]
 
 
 def set_key(ep, k, v):
@@ -118,6 +134,7 @@ def retune_lights(d):
         if cls == 'light_environment':
             c.attr('angles')[2] = SUN['angles']
             for k in ('color', 'brightness', 'skycolor', 'skyintensity'): set_key(ep, k, SUN[k])
+            for k, v in SUN_MODE.items(): set_key(ep, k, v)              # perf A10 (MV_SKY_SUN)
             n += 1
         elif cls == 'env_sky':
             for k, v in SKY.items(): set_key(ep, k, v)
@@ -127,6 +144,9 @@ def retune_lights(d):
 
 def karst(kx, ky, r, h, seed, z0, n_th=28, n_t=10):
     """a far limestone tower at 1/16 scale: fluted polar sheet with a domed, mossy crown (mv_terrain.karst_mesh, simplified)"""
+    if os.environ.get('MV_KARST_V2', '1') != '0':           # round 7 A: the main map's storeyed limestone (tools/mv_karst.py); 0 = the plain bullet below
+        import mv_karst
+        return mv_karst.sky(kx, ky, r, h, seed, z0, n_th, n_t, back_cull, GROUP, K)
     th = np.linspace(0, 2 * np.pi, n_th, endpoint=False); t = np.linspace(0, 1, n_t + 1)
     TH, Tt = np.meshgrid(th, t, indexing='ij')
     prof = 1.0 - 0.20 * Tt + 0.08 * np.exp(-((Tt - 0.5) / 0.22) ** 2) - 0.22 * np.clip((Tt - 0.7) / 0.3, 0, 1) ** 2
@@ -299,6 +319,157 @@ def prop(model, x, y, z, yaw, sc, color='255 255 255'):
     t.attr('scales')[2] = (sc, sc, sc)
 
 
+# ---------------------------------------------------------------- round 6 J2 (V4): horizon life
+# A battle valley with nothing alive on its horizon (VIS_HUNT_B V6 / V7a, hunt A V3). Skybox only, all non-solid:
+#   smoke     SMOKE: 5 stock smoke columns on the plain and the far ridge, all on the side away from the sun (mv_env sun bearing +- 70
+#             deg: backlit smoke against the bright sky washes out), two of them dark (burning) over a stock fire at their foot. At the
+#             skybox's 16x a smokestack becomes a column a kilometre or two high, fogged by distance (VIS_HUNT_B V7a).
+#   mist      rings of soft cards round the karst towers at 45-65 % of their height, the Ha Long look (cloud wrapped round the middle
+#             of the limestone, tops showing above): 3-5 arcs a tower, only on the side the map sees, nearest towers first
+#   clouds    one low band of soft cards along the far hills (the ground there + 700 to 1,500 u), with gaps
+#   cap       MIST_CAP + CLOUD_CAP = 120 cards (an arc of 6 quads is one card); translucent overdraw is bounded by it
+# Material: materials/mv/sky/mv_sky_mist.vmat and mv_sky_cloud.vmat, csgo_unlitgeneric translucent (F_BLEND_MODE 1), fog on, no
+# collision (the waterfall sheets' form, seen in game), coloured by mv_env's mist colour (the fog's hue, lighter), textures
+# generated here (fBm wisps in a soft band) into the addon the skybox map is written to (<addon>/maps/<out>).
+# Switches: MV_SKY_V4=0 (all), MV_SKY_SMOKE=0, MV_SKY_MIST=0, MV_SKY_CLOUDS=0. Not seen in game: the particles' fill cost at both
+# bases (cl_showfps) and whether stock smoke reads at 16x are in-game checks.
+SKY_MAT = {'mist': 'materials/mv/sky/mv_sky_mist.vmat', 'cloud': 'materials/mv/sky/mv_sky_cloud.vmat'}
+SMOKE_FX = {'grey': 'particles/ambient_fx/ambient_smokestack.vpcf', 'italy': 'particles/maps/cs_italy/italy_smokestack.vpcf',
+            'dark': 'particles/burning_fx/barrel_burning_engine_smoke_dark.vpcf', 'fire': 'particles/burning_fx/env_fire_large.vpcf'}
+# (bearing offset from the anti-sun direction, distance past the shell, smoke kind, fire at its foot)
+SMOKE = ((-62.0, 2600.0, 'dark', True), (-30.0, 7200.0, 'grey', False), (4.0, 3400.0, 'dark', True), (33.0, 9800.0, 'italy', False),
+         (66.0, 5400.0, 'grey', False))
+MIST_CAP, CLOUD_CAP, MIST_MIN_H = 84, 36, 1600.0
+
+
+def _on(name):
+    return os.environ.get(name, '1') != '0'
+
+
+def sky_materials(addon):
+    """write the mist and cloud textures and vmats into addon -> files written"""
+    from PIL import Image
+    d = os.path.join(addon, 'materials', 'mv', 'sky'); os.makedirs(d, exist_ok=True)
+    W_, H_ = 512, 128
+    u = np.linspace(0, 1, W_)[None, :]; v = np.linspace(0, 1, H_)[:, None]
+    files = []
+    for kind, (amax, lump, seed) in (('mist', (0.75, 0.45, 71)), ('cloud', (0.80, 0.60, 73))):
+        n = fbm(np.cos(u * 2 * np.pi) * 2.0 + v * 0.0, np.sin(u * 2 * np.pi) * 2.0, v * 2.5, 4, seed=seed)       # tiles across u
+        band = np.sin(np.pi * np.clip(v + 0.18 * lump * n, 0, 1)) ** 1.6                    # soft top and bottom, wavy edges
+        if kind == 'cloud': band = band * (0.6 + 0.4 * np.clip(1.0 - v * 1.2, 0, 1))         # denser at the top: a cloud deck's flat base below
+        a = np.clip(band * (0.55 + lump * n) * amax / 0.8, 0, 1)
+        a = a * (np.sin(np.pi * u) ** 0.6)                                                   # each arc fades out at its ends
+        Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8), 'L').save(os.path.join(d, 'mv_sky_%s_trans.png' % kind))
+        c = np.clip(0.92 + 0.08 * n, 0, 1)[..., None] * np.ones(3)
+        Image.fromarray((c * 255).astype(np.uint8), 'RGB').save(os.path.join(d, 'mv_sky_%s_color.png' % kind))
+        t = ENV['mist']
+        txt = ('// mg_monsoon 3D skybox %s cards (tools/make_sky.py V4, AI-generated): unlit, translucent, fog on, no collision; tint = '
+               'mv_env mist (sky %s)\nLayer0\n{\n\tshader "csgo_unlitgeneric.vfx"\n\tF_BLEND_MODE 1\n\tg_bFogEnabled 1\n'
+               '\tTextureColor "materials/mv/sky/mv_sky_%s_color.png"\n\tTextureTranslucency "materials/mv/sky/mv_sky_%s_trans.png"\n'
+               '\tg_vColorTint "[%.3f %.3f %.3f 0.000]"\n\tAttributes\n\t{\n\t\tmapbuilder.nonsolid "1"\n\t}\n}\n') % (
+                   kind, ENV['sky_key'], kind, kind, t[0], t[1], t[2])
+        open(os.path.join(addon, SKY_MAT[kind].replace('/', os.sep)), 'w', newline='\n').write(txt)
+        files += [SKY_MAT[kind], 'materials/mv/sky/mv_sky_%s_color.png' % kind, 'materials/mv/sky/mv_sky_%s_trans.png' % kind]
+        vmesh.TEX_SIZE[SKY_MAT[kind]] = (W_, H_)
+    return files
+
+
+def _arc(cx, cy, R, a0, a1, z0, z1, mat, nseg=6, inward=False):
+    """an open arc strip round (cx, cy), radius R (world), angles a0..a1 (rad), z0..z1, faces outward (inward: toward the centre); 1/16 scale mesh, non-solid,
+    vis-excluded, unbaked, no shadows; u across the arc 0..1, v 0 at the top -> quads"""
+    th = np.linspace(a0, a1, nseg + 1)
+    V_ = [(cx + R * math.cos(t), cy + R * math.sin(t), z) for z in (z0, z1) for t in th]
+    n = nseg + 1; F_ = []; UV = []
+    for i in range(nseg):
+        F_.append([i, i + 1, n + i + 1, n + i]); UV.append([(i / nseg, 1.0), ((i + 1) / nseg, 1.0), ((i + 1) / nseg, 0.0), (i / nseg, 0.0)])
+    P = np.array(V_, float)
+    a, b, c = P[F_[0][0]], P[F_[0][1]], P[F_[0][2]]
+    if (np.cross(b - a, c - a) @ np.array([a[0] - cx, a[1] - cy, 0.0]) < 0) != inward:
+        F_ = [f[::-1] for f in F_]; UV = [u_[::-1] for u_ in UV]
+    m = vmesh.polymesh_open(P / K, F_, [mat] * len(F_), uvs=UV)
+    vmesh.mesh_node(m, GROUP, bake=False, shadows=False, visexclude=True, physics='none')
+    return len(F_)
+
+
+def _rock_hit(towers, cx, cy, R, a0, a1, z0, z1, own=None, n=25):
+    """review of round 6 J2: True if the arc (cx, cy, R, a0..a1, z0..z1) passes inside any karst tower's rock (but `own`): the tower's
+    radius at that height is karst()'s profile x 1.12 (its lumps and flutes add at most 1.108, sampled over seeds 100-140 / 200-240) +
+    24 u. A translucent card through opaque rock shows a hard seam where it enters the rock (gen-8 review: 32 of 90 mist arcs crossed a
+    neighbouring tower of their group, 12 of 30 cloud cards a tower in the band). MV_SKY_CARD_CLEAR=0: no test (the builder's cards)"""
+    th = np.linspace(a0, a1, n); X = cx + R * np.cos(th); Y = cy + R * np.sin(th)
+    for (x, y, r, h, tz0) in towers:
+        if own is not None and (x, y) == own: continue
+        if z1 < tz0 or z0 > tz0 + 1.1 * h: continue
+        d = np.hypot(X - x, Y - y)
+        if d.min() > r * 1.12 + 24.0: continue
+        tt = np.clip((np.array([z0, (z0 + z1) / 2, z1]) - tz0) / h, 0.0, 1.0)
+        prof = 1.0 - 0.20 * tt + 0.08 * np.exp(-((tt - 0.5) / 0.22) ** 2) - 0.22 * np.clip((tt - 0.7) / 0.3, 0, 1) ** 2
+        if d.min() < r * float(prof.max()) * 1.12 + 24.0: return True
+    return False
+
+
+def horizon_life(towers, height, shell_dist, blocked, gz, addon):
+    """V4 (see above) -> stats dict"""
+    st = dict(smoke=[], fires=0, mist_cards=0, mist_towers=0, cloud_cards=0, quads=0, materials=[], rock_skipped=0)
+    if not _on('MV_SKY_V4'): return dict(off=True)
+    clear_on = _on('MV_SKY_CARD_CLEAR')
+    if (_on('MV_SKY_MIST') or _on('MV_SKY_CLOUDS')) and not VI.on('MIST'): st['materials'] = sky_materials(addon)
+    anti = math.radians(ENV['sun_bearing'] + 180.0)
+    if _on('MV_SKY_SMOKE'):
+        for off, dist, kind, fire in [q for q in SMOKE if q[2] != 'grey' or not VI.on('THIN')]:
+            b = anti + math.radians(off); ux, uy = math.cos(b), math.sin(b); s_ = 1000.0
+            while shell_dist(ux * s_, uy * s_) < dist: s_ += 50.0
+            for _ in range(20):                                   # off the karst feet and the temple silhouettes
+                if not blocked(ux * s_, uy * s_): break
+                s_ += 250.0
+            x, y = ux * s_, uy * s_; z = gz(x, y)
+            ent('info_particle_system', (x / K, y / K, z / K), group=GROUP, targetname='mv_sky_smoke_%d' % len(st['smoke']), effect_name=SMOKE_FX[kind],
+                start_active='1')
+            if fire:
+                ent('info_particle_system', (x / K, y / K, (z + 8.0) / K), group=GROUP, targetname='mv_sky_fire_%d' % st['fires'], effect_name=SMOKE_FX['fire'],
+                    start_active='1')
+                st['fires'] += 1
+            st['smoke'].append(dict(kind=kind, x=round(x), y=round(y), z=round(z), bearing=round(math.degrees(b) % 360), past_shell=round(shell_dist(x, y)), fire=fire))
+    rng = np.random.RandomState(SEED + 61)
+    if _on('MV_SKY_CLOUDS') and not VI.on('MIST'):
+        R = math.hypot(*SHELL) + 6500.0; nb = CLOUD_CAP
+        for i in range(nb):
+            if rng.rand() < 0.22: continue                       # gaps in the deck
+            a0 = 2 * math.pi * i / nb; a1 = a0 + 2 * math.pi / nb * rng.uniform(0.9, 1.25)
+            am = (a0 + a1) / 2; rr = R * rng.uniform(0.92, 1.1)
+            g = float(height(np.array([rr * math.cos(am)]), np.array([rr * math.sin(am)]))[0])
+            zb = g + 700.0 + 300.0 * math.sin(3 * am + 1.1) + rng.uniform(0, 200); hb = rng.uniform(450.0, 800.0)
+            if clear_on:                                         # review: off any tower's rock (nudge the ring in or out, else a gap)
+                for f_ in (1.0, 0.96, 1.04, 0.92, 1.08):
+                    if not _rock_hit(towers, 0.0, 0.0, rr * f_, a0, a1, zb, zb + hb): rr = rr * f_; break
+                else:
+                    st['rock_skipped'] += 1; continue
+            st['quads'] += _arc(0.0, 0.0, rr, a0, a1, zb, zb + hb, SKY_MAT['cloud'], nseg=3, inward=True)     # faces the map
+            st['cloud_cards'] += 1
+    if _on('MV_SKY_MIST') and not VI.on('MIST'):
+        tall = sorted([t for t in towers if t[3] >= MIST_MIN_H], key=lambda t: shell_dist(t[0], t[1]))
+        cap = MIST_CAP + (CLOUD_CAP - st['cloud_cards'])
+        for (x, y, r, h, z0) in tall:
+            if st['mist_cards'] >= cap: break
+            face = math.atan2(-y, -x)                              # toward the map
+            k_ = min(rng.randint(3, 6), cap - st['mist_cards'])
+            for j in range(k_):
+                t = rng.uniform(0.45, 0.65)
+                prof = 1.0 - 0.20 * t + 0.08 * math.exp(-((t - 0.5) / 0.22) ** 2)
+                R = r * prof * 1.3 + 40.0
+                c = face + math.radians(-80.0 + 160.0 * (j + rng.uniform(0.2, 0.8)) / k_); span = math.radians(rng.uniform(45.0, 70.0))
+                zc = z0 + t * h; hb = h * rng.uniform(0.10, 0.16)
+                if clear_on and _rock_hit(towers, x, y, R, c - span / 2, c + span / 2, zc - hb / 2, zc + hb / 2, own=(x, y)):
+                    st['rock_skipped'] += 1; continue           # review: the arc would run through a neighbouring tower
+                st['quads'] += _arc(x, y, R, c - span / 2, c + span / 2, zc - hb / 2, zc + hb / 2, SKY_MAT['mist'])
+                st['mist_cards'] += 1
+            st['mist_towers'] += 1
+    print('horizon life (V4): %d smoke columns (%s), %d fires, %d mist cards on %d towers, %d cloud cards (%d quads, cap %d); %d cards left out off the rock' % (
+        len(st['smoke']), ', '.join('%s %d deg' % (s['kind'], s['bearing']) for s in st['smoke']), st['fires'], st['mist_cards'], st['mist_towers'],
+        st['cloud_cards'], st['quads'], MIST_CAP + CLOUD_CAP, st['rock_skipped']))
+    return st
+
+
 def main(argv):
     args = [a for a in argv if not a.startswith('--')]
     src = args[0] if len(args) > 0 else os.path.join(HERE, '..', 'out', 'sky_template.vmap')
@@ -337,6 +508,8 @@ def main(argv):
         while shell_dist(ux * s_, uy * s_) < r_ * 1.3 + 300.0: s_ += 50.0
         ksky.append((ux * s_, uy * s_, r_, h_, ks))
 
+    vtw = []                                                  # mv_vista: its massifs take the place of these three and of the horizon groups below
+    if VI.on('KARST'): ksky = []
     # ---- trees. Front band: full banyans on a 560 grid. Behind and between them: tree cards facing the play space,
     # small banyans where a ground player sees their crown, palms; nothing past CARD_E1. Clearings: the same fbm mask for all.
     global MS_RING
@@ -344,12 +517,14 @@ def main(argv):
     def clearing(x, y): return fbm(x / 3000.0, y / 3000.0, 9.1, 2, seed=45 + NS) < -0.38
     def blocked(x, y):                                    # the moved karst feet and the temple silhouettes keep their ground clear
         return any(math.hypot(x - a, y - b) < r_ * 1.3 + 150.0 for a, b, r_, _, _ in ksky) or \
-               any(math.hypot(x - a, y - b) < rr for a, b, rr in temple_feet)
+               any(math.hypot(x - a, y - b) < rr for a, b, rr in temple_feet) or \
+               any(math.hypot(x - t[0], y - t[1]) < t[2] * 1.3 + 100.0 for t in vtw)
     temple_feet = []
     for model, front, bear, dist, ht in TEMPLES:
         ux, uy = math.cos(math.radians(bear)), math.sin(math.radians(bear)); s_ = 1000.0
         while shell_dist(ux * s_, uy * s_) < dist: s_ += 50.0
         temple_feet.append((ux * s_, uy * s_, 0.6 * ht * 1512.0 / 658.0))          # 0.6 x the drawn width (about 2.3 x the height)
+    if VI.on('KARST'): vtw = VI.towers(shell_dist, temple_feet)
     def spots(step, e0, e1, rs, jit):
         for gx in np.arange(-ring + 300, ring - 300, step):
             for gy in np.arange(-ring + 300, ring - 300, step):
@@ -362,7 +537,21 @@ def main(argv):
     # wall, 700+ u away) where the copy is in the addon; MV_SKY_BANYAN_LODS=0 keeps the stock ones. Placement and every draw are unchanged.
     import lod_banyan as LB
     swap = LB.swap_table() if os.environ.get('MV_SKY_BANYAN_LODS', '1') != '0' else {}
+    # round 6 J2 (V16, the "skybox seam"): round 5's mv_tint (R3) gives every in-map tree value 0.94 x (1 +- 8 %) and a small warm /
+    # green hue jitter, hashed from its origin, so the near canopy came out darker and greener than its skybox copies just past the
+    # shell. The skybox banyans and palms now take the same function (mv_tint.tint_all, family 'tree', read-only), and the cards'
+    # CARD_TINT is multiplied by it too (its mean 0.94: about 197 201 188, jittered). MV_SKY_TINT=0: the round-5 colours.
+    tint_on = os.environ.get('MV_SKY_TINT', '1') != '0'
+    TREE_KINDS = ('banyan front', 'banyan front (heli only)', 'banyan small', 'palm')
+    card_rgb = tuple(float(v) for v in CARD_TINT.split())
+    tinted = {}
+    def tree_tint(x, y, base=(255.0, 255.0, 255.0)):
+        import mv_tint as MT
+        c = MT.tint_all([dict(fam='tree', x=float(x), y=float(y), z=0.0, h=1000.0, gz=0.0, model='banyan')])[0]
+        return '%d %d %d' % tuple(int(round(b * v)) for b, v in zip(base, c))
     def put(kind, model, x, y, z, yaw, sc, color='255 255 255'):
+        if tint_on and kind in TREE_KINDS: color = tree_tint(x, y); tinted[kind] = tinted.get(kind, 0) + 1
+        elif tint_on and kind == 'card': color = tree_tint(x, y, card_rgb); tinted[kind] = tinted.get(kind, 0) + 1
         model = swap.get(model, model)
         prop(model, x, y, z, yaw, sc, color); used.add(model); count[kind] = count.get(kind, 0) + 1
     wn = np.cumsum(NEAR_W) / sum(NEAR_W); wc = np.cumsum(CARDS_W) / sum(CARDS_W)
@@ -386,6 +575,7 @@ def main(argv):
         vis = sight(np.array([cand[i][0] for i in mid]), np.array([cand[i][1] for i in mid]), np.array([gz(cand[i][0], cand[i][1]) + 400.0 for i in mid]))
         small = {i for i, v in zip(mid, vis) if v}
     hidden = len(mid) - len(small)
+    if VI.on('THIN'): small = set()                           # 65 small banyans, 900-2,600 u past the shell: cards like their neighbours
     for i, (x, y, e, r) in enumerate(cand):
         z = gz(x, y) - 12
         if i in small:
@@ -401,7 +591,8 @@ def main(argv):
 
     # ---- karst on the horizon: groups of towers in the hills, taller with distance (they read as silhouettes in the haze)
     nk = 0; ktris = 0; krng = np.random.RandomState(SEED + 7)
-    for g in range(11):
+    towers = []                                           # (x, y, r, h, z0) of every tower built: the V4 mist rings
+    for g in range(0 if VI.on('KARST') else 11):
         ang = 2 * math.pi * (g + krng.uniform(-0.3, 0.3)) / 11
         dist = krng.uniform(1800, 11000)
         cx = (SHELL[0] + dist) * math.cos(ang) * 1.05; cy = (SHELL[1] + dist) * math.sin(ang) * 1.05
@@ -410,7 +601,7 @@ def main(argv):
             if shell_dist(x, y) < 900: continue
             r = krng.uniform(380, 760) * (1 + dist / 16000.0); h = krng.uniform(1100, 2300) * (1 + dist / 14000.0)
             z0 = float(height(np.array([x]), np.array([y]))[0]) - 160.0
-            ktris += karst(x, y, r, h, 100 + nk, z0); nk += 1
+            ktris += karst(x, y, r, h, 100 + nk, z0); nk += 1; towers.append((x, y, r, h, z0))
 
     # ---- overhaul 5: the main map's outside towers (KARST_SKY), denser columns than the horizon groups (they are the nearest), with
     # 5-7 stock rock walls (scree, front +y) leaning on the foot, each turned to face out from the tower
@@ -420,12 +611,15 @@ def main(argv):
         th = np.linspace(0, 2 * np.pi, 24, endpoint=False)
         z0 = float(height(x + 1.35 * r_ * np.cos(th), y + 1.35 * r_ * np.sin(th)).min()) - 60.0
         ktris += karst(x, y, r_, h_ + (gz(x, y) - z0), 200 + ks, z0, n_th=36, n_t=12); nk += 1
+        towers.append((x, y, r_, h_ + (gz(x, y) - z0), z0))
         rs = np.random.RandomState(SEED + 300 + ks)
         for a in np.sort(rs.uniform(0, 360, rs.randint(5, 8))):
             ca, sa = math.cos(math.radians(a)), math.sin(math.radians(a)); px, py = x + ca * r_ * 1.02, y + sa * r_ * 1.02
             sc = rs.uniform(0.9, 1.4)
             put('karst scree', ROCKWALL, px, py, gz(px, py) - 30.0 * sc, math.degrees(math.atan2(-ca, sa)), sc / K, '200 200 190')
         moved.append(dict(seed=ks, x=round(x), y=round(y), r=round(r_), h=round(h_), past_shell=round(shell_dist(x, y))))
+    if VI.on('KARST'):
+        nk, ktris, towers = VI.build_karst(vtw, height, GROUP, back_cull, lambda x, y, z, ht: put('card', CARDS[0], x, y, z, face_play(x, y), ht / CARD_H[0] / K, CARD_TINT))
     # ---- overhaul 5: Angkor plain. Temple silhouettes beyond the jungle front to the north and east, facing the map, on the lowest
     # ground under their footprint (so no corner hangs over a slope), slightly darkened like the far trees
     temples = []
@@ -438,13 +632,19 @@ def main(argv):
         put('temple', model, x, y, z, yaw, sc / K, '196 192 180')
         temples.append(dict(model=model.split('/')[-1], x=round(x), y=round(y), height=ht, past_shell=round(shell_dist(x, y))))
     nt = sum(count.values())
+    # ---- round 6 J2 (V4): horizon life (smoke columns, base fires, karst mist rings, a low cloud band); MV_SKY_V4=0 leaves it out
+    life = horizon_life(towers, height, shell_dist, blocked, gz, os.path.dirname(os.path.dirname(os.path.abspath(out))))
+    if VI.ON: life['vista'] = VI.air(towers, height, shell_dist, os.path.dirname(os.path.dirname(os.path.abspath(out))), ENV['mist'], ENV['horizon_far'] if os.environ.get('MV_VISTA_DRAWN', '1') != '0' else ENV['horizon_lin'], GROUP)      # (23 Dec) the sky as it is drawn
+    if tint_on: print('sky tint (V16): %s' % ', '.join('%s %d' % kv for kv in tinted.items()))
 
     nmesh = MS.plain_save(d, out, GROUP, used)
     info = dict(out=os.path.abspath(out), terrain_meshes=nm, karst_towers=nk, karst_triangles=ktris, trees=nt, tree_counts=count,
                 small_banyan_spots_hidden=hidden, models=sorted(used), group=GROUP,
-                half=HALF, shell=SHELL, lights_retuned=nl, mb=round(os.path.getsize(out) / 1e6, 1),
+                half=HALF, shell=SHELL, lights_retuned=nl, sun_mode=SKY_SUN, mb=round(os.path.getsize(out) / 1e6, 1),
                 ring=RING, ring_h=RING_H, karst_moved=moved, temples=temples, front_seen_from_ground=int(sum(1 for v in fvis if v)),
-                front_heli_only=int(sum(1 for v in fvis if not v)))
+                front_heli_only=int(sum(1 for v in fvis if not v)),
+                env=dict(sky=ENV['sky_key'], sun=ENV['sun_key'], v3=ENV['v3'], skycolor=SUN['skycolor'], fog=ENV['fog']),
+                tinted=tinted, horizon_life=life)
     print('skybox: %d terrain sheets, %d karst towers (%d triangles), %d trees, %d meshes in the map -> %s (%.1f MB)' % (nm, nk, ktris, nt, nmesh, out, info['mb']))
     # the record: ../out/sky.json for the map's own skybox, <out>.sky.json beside any other output (scratch runs leave the record alone)
     default_out = os.path.abspath(os.path.join(HERE, '..', 'out', 'addon', 'maps', 'mg_monsoon_3dskybox.vmap'))

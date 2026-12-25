@@ -18,9 +18,18 @@ mkdir -p $P/out/logs
 $WD --label "mv props" --expect 2400 --heartbeat 120 --stall 600 --max 7200 --log $P/out/logs/wd_props.log -- python -u build_all_props.py
 python p_jungle.py                         # flag_pole with skins, after flag_pole_n/_t/_ct
 python mv_flag_anim.py ../out/addon        # at once: p_jungle rewrites flag_pole.vmdl without the capture rig (flag_00..20)
-python lod_decimate.py ../out/addon ../out/addon mv/bunker_large mv/bunker_small mv/cargo_pallet mv/checkpoint mv/culvert_bunker \
-  mv/fdc_bunker mv/fuel_bladder mv/gp_tent mv/guard_tower mv/truss_span \
+python p_karst.py ../out/addon             # round 7 A: the three karst plants share one material (they merge)
+python p_vignette.py                       # round 7 C: the 22 scene models with their LODs (6 min; one missing = no scenes)
+python lod_decimate.py ../out/addon ../out/addon mv/bunker_large mv/bunker_small mv/cargo_pallet mv/culvert_bunker \
+  mv/fdc_bunker mv/fuel_bladder mv/guard_tower \
   mv/sandbag_w_h1 mv/sandbag_w_h2 mv/sandbag_w_h3 mv/sandbag_w_h4 mv/sandbag_a118_h1 mv/sandbag_a118_h2 mv/sandbag_a232_h1 mv/sandbag_a232_h2
+#   (never psp_pad or helipad_t: round 9, their own LODs, lod_decimate made the pads pop)
+python mv_lodfar.py --write                # right after lod_decimate; leaves props with their own LODs (guns, artillery, crates) alone
+python heli_guns.py split ../out/addon; python heli_guns.py check ../out/addon   # after mv_lodfar and apache_setup
+python mv_lookfix.py ../out/addon          # taro, banyan roots
+python mv_m35_wheels.py ../out/addon       # playtest 10: ten wheels for the M35 (the converted body had none)
+python mv_rope_anim.py ../out/addon        # playtest 10: the checkpoint's pull rope as a model that swings
+$WD --label "mv stock2" --expect 600 --heartbeat 60 --stall 600 --max 3600 --log $P/out/logs/wd_stock2.log -- python -u lod_banyan.py --stock2   # 12 stone pieces; never run yet: read its audit lines
 python prop_lint.py                        # 0 bad expected
 ```
 Overhaul 5: `guardian_statue` / `guardian_statue_l` are the stone lion (DailyArt, CC BY-NC 4.0; `out/scratch_ov5/stonelion/`, its own 3 LODs):
@@ -47,6 +56,7 @@ python -I gmod_assets.py report
 ## 4. Map (3-8 min)
 
 ```sh
+python mv_combatfx.py models ../out/addon      # crater, muzzle flash, flares (2 s); without them make_map leaves those pools out and says so
 # first time:  IN=../out/template.vmap      later:  IN=<the live content\csgo_addons\mg_monsoon\maps\mg_monsoon.vmap>, PREV=<last generated vmap>
 $WD --label "mv map" --expect 450 --heartbeat 60 --stall 600 --max 1500 --log $P/out/logs/wd_map.log -- \
   python -u make_map.py ../out/template.vmap ../out/addon/maps/mg_monsoon.vmap ../out/addon
@@ -118,5 +128,5 @@ materials, `Charting N unique meshes`, `Packing N UV charts`, `OUT OF MEMORY`, t
 cs2.exe -addon mg_monsoon -tools -steam -retail -insecure -noassetbrowser -vulkan
 map mg_monsoon
 ```
-Console must show `[mv] mg_monsoon script mv-0.1 ... - flags 5, bots on (quota 10)` and no `[mv] missing entity`. Then
+Console must show `[mv] mg_monsoon script mv-0.1 ... - flags 5` and no `[mv] missing entity`. Then
 [../docs/TESTING_MONSOON.md](../docs/TESTING_MONSOON.md).

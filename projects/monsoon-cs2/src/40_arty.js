@@ -3,7 +3,7 @@
 // sight (mv_gunseat_<tg>_<k>; a point beside the breech until the map has it): the map of THIS gun, WASD moves the reticle, R jumps to
 // the next mark, MOUSE1 lays the gun on it and fires as soon as it is laid (the T launcher ripples its rail), MOUSE2 switches HE /
 // SMOKE on the howitzer (beehive is chosen by itself at short range) or leaves the T launcher, E leaves. While someone sits at the
-// sight the gun loads itself from its ready rack (ARTY.AUTO_LOAD); a second soldier loads by hand at once (E TAKE ROUND, E LOAD).
+// sight the gun loads itself (ARTY.AUTO_LOAD). (23 Dec, skink52: rounds are no longer picked up and carried by hand.)
 // The FDC tables are set dressing. Bots: the AI director's crewman (role "artillery", aiRole "crew") works the same loop.
 const guns = { 2: [], 3: [] };
 const missions = { 2: [], 3: [] };     // fire missions called by that team's players
@@ -11,6 +11,7 @@ const flashes = { 2: [], 3: [] };      // enemy gun flashes that team's board sh
 const shells = [];
 const boardPos = { 2: undefined, 3: undefined };
 let missionSeq = 0;
+const streakOrders = [];               // (fire mission killstreak) the scripted salvo's rounds still to leave: { g, at, m, slot, x, y, z }
 const BOARD_EXT = Number.isFinite(HUDDATA.board_ext) ? HUDDATA.board_ext : CONFIG.BOARD.EXT;
 const BOARD_STEPS = Number.isFinite(HUDDATA.board_steps) ? HUDDATA.board_steps : CONFIG.BOARD.STEPS;
 
@@ -26,24 +27,28 @@ function loadGuns() {
       const pos = car ? car.GetAbsOrigin() : v3(lay.guns[k] ? lay.guns[k][0] : lay.centre[0], lay.guns[k] ? lay.guns[k][1] : lay.centre[1], lay.z);
       const yaw0 = car ? car.GetAbsAngles().yaw : Math.atan2(-pos.y, -pos.x) * R2D;
       const gm = LAYOUT.models && LAYOUT.models[team === T ? "rocket" : "howitzer"];      // the map's gun model (tools/mv_models.py)
+      const rest = gm && Number.isFinite(gm.rest_pitch) ? -gm.rest_pitch : 0;            // a gun that has not fired stands as the map draws it (level, its barrel lay in the wall in front)
       let tubeOff = gm && Array.isArray(gm.trunnion) && gm.trunnion.length === 3 && gm.trunnion.every(Number.isFinite) ? gm.trunnion : [0, 0, 40];
       if (tube) { const o = toLocal(pos, angleBasis({ pitch: 0, yaw: yaw0, roll: 0 }), tube.GetAbsOrigin()); if (Math.hypot(o[0], o[1], o[2]) < 300) tubeOff = o; }
       need("mv_gun_snd_" + tag); need("mv_gun_fx_" + tag);
-      guns[team].push({ team, k, tag, pos, ent: car, tube, round, rack: posOf("mv_rack_" + tag), seat: gunSeat(team, tag, pos, yaw0), tubeOff,
-                        yaw: yaw0, pitch: 0, yaw0, target: null, mission: -1, lay: "idle", fromYaw: yaw0, fromPitch: 0, toYaw: yaw0, toPitch: 0, layStart: 0, layEnd: 0,
-                        loaded: [], loader: -1, aimer: -1, crew: [], disabledUntil: 0, puffAt: 0, recoilAt: -99, cooldown: 0, salvo: 0, salvoAt: 0, salvoBy: -1,
+      guns[team].push({ team, k, tag, pos, ent: car, tube, round, seat: gunSeat(team, tag, pos, yaw0), tubeOff,
+                        yaw: yaw0, pitch: rest, yaw0, pitch0: rest, target: null, mission: -1, lay: "idle", fromYaw: yaw0, fromPitch: rest, toYaw: yaw0, toPitch: rest, layStart: 0, layEnd: 0,
+                        loaded: [], aimer: -1, crew: [], disabledUntil: 0, puffAt: 0, recoilAt: -99, cooldown: 0, salvo: 0, salvoAt: 0, salvoBy: -1,
                         impacts: [], ai: null, sentYaw: NaN, sentPitch: NaN, sentRec: NaN, roundShown: false, extraSigma: 0, graceUntil: 0,
                         pick: team === T ? "rocket" : "he", autoAt: 0, fireBy: -1 });     // overhaul 4: the round picked at the sight, the next self-load, fire when laid
     }
   }
-  shells.length = 0;
+  shells.length = 0; streakOrders.length = 0;
+  parkMarkers();                       // (killstreak pass) a script reload mid-mission cannot leave a ring in the world
 }
+// every mv_marker_N to its park spot (the slots dropMission uses: T 80.., CT 85..)
+function parkMarkers() { const n = 2 * CONFIG.ARTY.MISSION.PER_TEAM; for (let k = 0; k < n; k++) parkEnt(ent("mv_marker_" + (k + 1)), 80 + k); }
 function gunDisabled(g) { return TNOW < g.disabledUntil; }
 // the sight seat beside the breech: mv_gunseat_<tag> (overhaul 4 world), else ARTY.SEAT_OFF in the gun's own frame at load
 function gunSeat(team, tag, pos, yaw0) {
   const e = ent("mv_gunseat_" + tag);
   if (e) { try { return { pos: e.GetAbsOrigin(), ang: e.GetAbsAngles() }; } catch (err) {} }
-  const o = (CONFIG.ARTY.SEAT_OFF && CONFIG.ARTY.SEAT_OFF[team]) || [-40, 95, 0], sp = local(pos, angleBasis({ pitch: 0, yaw: yaw0, roll: 0 }), [o[0], o[1], 0]);
+  const o = (CONFIG.ARTY.SEAT_OFF && CONFIG.ARTY.SEAT_OFF[team]) || [-30, 112, 0], sp = local(pos, angleBasis({ pitch: 0, yaw: yaw0, roll: 0 }), [o[0], o[1], 0]);
   return { pos: v3(sp.x, sp.y, pos.z + (o[2] || 0)), ang: { pitch: 0, yaw: yaw0, roll: 0 } };
 }
 // someone works the gun: a soldier at its sight, or the AI director's crewman on it. Only a manned gun loads itself.
@@ -57,19 +62,34 @@ function roundOf(g, type, range) {
   const B = CONFIG.ARTY.BEEHIVE;
   return type === "he" && g.team !== T && B && B.AUTO !== false && Number.isFinite(range) && range <= B.RANGE ? "beehive" : type;
 }
-function tubePose(g, rec) {
-  const B = angleBasis({ pitch: 0, yaw: g.yaw, roll: 0 });
-  const axis = dirOf({ pitch: -g.pitch, yaw: g.yaw, roll: 0 });
-  return { pos: vadd(local(g.pos, B, g.tubeOff), axis, -rec), ang: { pitch: -g.pitch, yaw: g.yaw, roll: 0 }, axis };
+// where the gun is seen to point: its yaw, held inside ARTY.ARC; coming back from past the arc (or round behind it) it turns at ARC_RATE
+function seenYaw(g, dt) {
+  const A = CONFIG.ARTY, R = A.ARC && A.ARC[g.team]; if (!R) return (g.seen = g.yaw);
+  const mid = (R[0] + R[1]) / 2, d = wrap180(g.yaw - mid), half = (R[1] - R[0]) / 2, want = Math.abs(d) <= half ? g.yaw : wrap180(mid + clampN(d, -half, half));
+  if (g.seen === undefined || !(dt >= 0)) return (g.seen = want);
+  if (want === g.yaw && !g.offArc) return (g.seen = want);
+  // (through the arc, never the short way round behind it)
+  const from = clampN(wrap180(g.seen - mid), -half, half), to = clampN(wrap180(want - mid), -half, half), s = (A.ARC_RATE || 60) * dt, step = clampN(to - from, -s, s);
+  g.offArc = want !== g.yaw || step !== to - from;
+  return (g.seen = g.offArc ? wrap180(mid + from + step) : want);
 }
-function placeGun(g, rec, snap) {
+// the end of the tube as it is seen, plus `more` u; its length is the map model's (LAYOUT.models)
+function tubeLen(g) { const m = LAYOUT.models && LAYOUT.models[g.team === T ? "rocket" : "howitzer"]; return (m && m.muzzle) || (g.team === T ? 94 : 99); }
+function gunMuzzle(g, more) { const tp = tubePose(g, 0); return vadd(tp.pos, tp.axis, tubeLen(g) + (more || 0)); }
+function tubePose(g, rec) {
+  const yaw = g.seen === undefined ? g.yaw : g.seen, B = angleBasis({ pitch: 0, yaw, roll: 0 });
+  const axis = dirOf({ pitch: -g.pitch, yaw, roll: 0 });
+  return { pos: vadd(local(g.pos, B, g.tubeOff), axis, -rec), ang: { pitch: -g.pitch, yaw, roll: 0 }, axis };
+}
+function placeGun(g, rec, snap, dt) {
+  const yaw = seenYaw(g, snap ? undefined : dt);
   const showRound = !!g.round && g.loaded.length > 0;
-  if (!snap && Math.abs(g.yaw - g.sentYaw) < 0.02 && Math.abs(g.pitch - g.sentPitch) < 0.02 && Math.abs(rec - g.sentRec) < 0.05 && showRound === g.roundShown) return;
-  const yawMoved = g.yaw !== g.sentYaw;
-  g.sentYaw = g.yaw; g.sentPitch = g.pitch; g.sentRec = rec;
+  if (!snap && Math.abs(yaw - g.sentYaw) < 0.02 && Math.abs(g.pitch - g.sentPitch) < 0.02 && Math.abs(rec - g.sentRec) < 0.05 && showRound === g.roundShown) return;
+  const yawMoved = yaw !== g.sentYaw;
+  g.sentYaw = yaw; g.sentPitch = g.pitch; g.sentRec = rec;
   const tp = tubePose(g, rec);
   try {
-    if (g.ent && (yawMoved || snap)) g.ent.Move({ angles: { pitch: 0, yaw: g.yaw, roll: 0 } });
+    if (g.ent && (yawMoved || snap)) g.ent.Move({ angles: { pitch: 0, yaw, roll: 0 } });
     if (g.tube) g.tube.Move({ position: tp.pos, angles: tp.ang });
     if (g.round) {
       if (showRound) { const rp = vadd(tp.pos, tp.axis, 20); if (g.roundShown) g.round.Move({ position: rp, angles: tp.ang }); else g.round.Teleport({ position: rp, angles: tp.ang }); }
@@ -109,36 +129,53 @@ function fireGun(g, firerSlot) {
   return true;
 }
 function autoLoadTime(g) { const L = CONFIG.ARTY.AUTO_LOAD || {}; return Number.isFinite(L[g.team]) ? L[g.team] : 5; }
-function fireRound(g, type0, firerSlot) {
-  const A = CONFIG.ARTY, tg = g.target, type = roundOf(g, type0, tg ? tg.range : NaN);
+// the gun's report: sound, muzzle effect, recoil; the enemy board sees the flash a few seconds later (counter-battery)
+function gunReport(g) {
+  const A = CONFIG.ARTY;
   fire("mv_gun_snd_" + g.tag, "StartSound");
-  fire("mv_gun_fx_" + g.tag, "Stop"); fire("mv_gun_fx_" + g.tag, "Start", undefined, 0.02);
-  g.recoilAt = TNOW;
-  const fp = players.get(firerSlot); if (fp) fp.fired++;
+  fire("mv_gun_fx_" + g.tag, "Stop");
+  { const e = ent("mv_gun_fx_" + g.tag); if (e) try { e.Teleport({ position: gunMuzzle(g) }); } catch (err) {} }      // (23 Dec) at the muzzle where it points now: it stayed at the rest aim, up to 88 u beside it
+  fire("mv_gun_fx_" + g.tag, "Start", undefined, 0.02);
+  g.recoilAt = TNOW; cfxGun(g);
   stats.fired++;
-  // the enemy board sees the flash a few seconds later
   const fl = flashes[otherTeam(g.team)];
   const old = fl.findIndex((f) => f.gun === g); if (old >= 0) fl.splice(old, 1);
   fl.push({ x: g.pos.x, y: g.pos.y, z: g.pos.z, from: TNOW + A.FLASH_DELAY, until: TNOW + A.FLASH_DELAY + A.FLASH_TIME, gun: g });
   if (fl.length > A.FLASH_MAX) fl.shift();
-  const loader = g.loader;
-  if (!g.loaded.length) g.loader = -1;
+}
+function markAfter() { const S = CONFIG.ARTY.STREAK; return S && Number.isFinite(S.MARK_AFTER) ? S.MARK_AFTER : 2; }
+// one round in flight toward (tx, ty) with spread sig; m = the fire mission it answers (its credit window and its ring's time grow
+// with it). Returns the impact time.
+function queueShell(g, tx, ty, range, type, firerSlot, m, sig) {
+  const A = CONFIG.ARTY;
+  const x = clampN(tx + gauss() * sig, -AIRX, AIRX), y = clampN(ty + gauss() * sig, -AIRY, AIRY);
+  const t = TNOW + A.FLIGHT_BASE + range * A.FLIGHT_PER_UNIT;
+  if (m) {
+    m.until = Math.max(m.until, t + A.MISSION.ASSIST_TIME);
+    // the ring goes MARK_AFTER s after the last impact (the first round of a crew mark replaces its unanswered TIME)
+    m.lastT = Math.max(m.lastT || 0, t); m.markUntil = m.streak ? Math.max(m.markUntil, t + markAfter()) : m.lastT + markAfter();
+  }
+  shells.push({ team: g.team, g, firer: firerSlot, as: { cls: (m && m.owner === firerSlot && m.cls) || statClass(players.get(firerSlot)) }, fo: m ? m.owner : -1, mission: m ? m.id : -1, x, y, t, type, whistled: false, ent: undefined, ei: 0, from: v3(g.pos.x, g.pos.y, g.pos.z + 60) });
+  return t;
+}
+function fireRound(g, type0, firerSlot) {
+  const tg = g.target, type = roundOf(g, type0, tg ? tg.range : NaN);
+  gunReport(g);
+  const fp = players.get(firerSlot); if (fp) fp.fired++;
   if (type === "beehive") { fireBeehive(g, firerSlot); return; }
-  const sig = sigmaOf(g, tg.range);
-  const x = clampN(tg.x + gauss() * sig, -AIRX, AIRX), y = clampN(tg.y + gauss() * sig, -AIRY, AIRY);
-  const t = TNOW + A.FLIGHT_BASE + tg.range * A.FLIGHT_PER_UNIT;
   const m = missionById(g.team, g.mission);
-  if (m) { m.until = Math.max(m.until, t + A.MISSION.ASSIST_TIME); if (!m.shot) { m.shot = true; if (fp) fp.missions++; toastSlot(m.owner, "SHOT", 2.5); } }
-  shells.push({ team: g.team, g, firer: firerSlot, loader, fo: m ? m.owner : -1, mission: m ? m.id : -1, x, y, t, type, whistled: false, ent: undefined, ei: 0, from: v3(g.pos.x, g.pos.y, g.pos.z + 60) });
+  if (m && !m.shot) { m.shot = true; if (fp) fp.missions++; toastSlot(m.owner, "SHOT", 2.5); }
+  queueShell(g, tg.x, tg.y, tg.range, type, firerSlot, m, sigmaOf(g, tg.range));
 }
 function fireBeehive(g, firerSlot) {
   const B = CONFIG.ARTY.BEEHIVE, firer = creditOf(firerSlot, g.team);
   // direct fire AT the locked point (men coming up the slope are below the gun: a level cone went over their heads)
   const m0 = v3(g.pos.x, g.pos.y, g.pos.z + 50), tg = g.target;
   const dir = tg && Number.isFinite(tg.z) && dist2(tg, g.pos) > 60 ? vnorm(vsub(v3(tg.x, tg.y, tg.z + 40), m0)) : dirOf({ pitch: 0, yaw: g.yaw, roll: 0 });
-  const muzzle = vadd(m0, dir, 70), cosC = Math.cos(B.CONE * 0.5 * D2R);
+  const muzzle = vadd(m0, dir, Math.max(70, g.tubeOff[0] + tubeLen(g))), cosC = Math.cos(B.CONE * 0.5 * D2R);
   stats.beehiveShots++;
-  for (let k = 0; k < 5; k++) { const s = B.CONE * 0.5 * D2R * 0.6; tracer(muzzle, vnorm(v3(dir.x + gauss() * s, dir.y + gauss() * s, dir.z + gauss() * s * 0.3)), B.RANGE); }
+  const from = gunMuzzle(g), far = vadd(muzzle, dir, B.RANGE), out = vnorm(vsub(far, from));      // (seen: from the end of the barrel as it stands, to where they go)
+  for (let k = 0; k < 5; k++) { const s = B.CONE * 0.5 * D2R * 0.6; tracer(from, vnorm(v3(out.x + gauss() * s, out.y + gauss() * s, out.z + gauss() * s * 0.3)), B.RANGE); }
   for (const r of roster) {
     if (!r.alive || r.team === g.team || r.seated || !r.p.deployed) continue;
     const chest = v3(r.pos.x, r.pos.y, r.pos.z + 40), v = vsub(chest, muzzle), d = vlen(v);
@@ -165,7 +202,7 @@ function tickGun(g, dt) {
       g.yaw = g.fromYaw + (g.toYaw - g.fromYaw) * e; g.pitch = g.fromPitch + (g.toPitch - g.fromPitch) * e;
       if (f >= 1) { g.lay = "laid"; g.yaw = wrap180(g.yaw); }
     }
-    // overhaul 4: a manned gun loads itself from its ready rack (one round per AUTO_LOAD s); an unmanned one waits
+    // overhaul 4: a manned gun loads itself (one round per AUTO_LOAD s); an unmanned one waits
     if (g.aimer >= 0 && !players.has(g.aimer)) g.aimer = -1;
     if (manned(g) && g.salvo === 0 && g.loaded.length < A.MAX_LOAD[g.team]) {
       if (!g.autoAt) g.autoAt = Math.max(TNOW, g.cooldown) + autoLoadTime(g);
@@ -185,7 +222,7 @@ function tickGun(g, dt) {
   }
   const r = (TNOW - g.recoilAt) / A.RECOIL_TIME;
   const rec = r >= 1 || r < 0 ? 0 : A.RECOIL * (r < 0.12 ? r / 0.12 : 1 - (r - 0.12) / 0.88);
-  placeGun(g, rec, false);
+  placeGun(g, rec, false, dt);
 }
 function disableGun(g, bySlot, src) {
   const A = CONFIG.ARTY;
@@ -193,9 +230,9 @@ function disableGun(g, bySlot, src) {
   if (gunDisabled(g)) return;                     // already out: more hits do not add time
   stats.gunsDisabled++; stats.gunsDisabledBy[src || "arty"] = (stats.gunsDisabledBy[src || "arty"] || 0) + 1;
   const q = players.get(bySlot);
-  if (q && q.team !== g.team) { q.merit++; toast(q, "ENEMY GUN DOWN", 2.5); reqEarn(q, CONFIG.REQ.GUN, "gun"); }
+  if (q && q.team !== g.team) { q.merit++; toast(q, "ENEMY GUN DOWN", 2.5); reqEarn(q, "gun"); srvEvent(q, "gun"); }
   const what = g.team === T ? "rocket launcher " : "howitzer ";
-  feed(g.team, "Our " + what + (g.k + 1) + " is knocked out", "bad", false);
+  feed(g.team, "Our " + what + (g.k + 1) + " knocked out", "bad", false);
   feed(otherTeam(g.team), "Enemy " + what + "knocked out", "good", false);
   g.disabledUntil = TNOW + A.DISABLE_TIME; g.puffAt = TNOW; g.salvo = 0; g.fireBy = -1; g.autoAt = 0;
   if (g.lay === "laying") { g.lay = "idle"; g.target = null; }
@@ -209,11 +246,11 @@ function tickShells() {
     const sh = shells[i], left = sh.t - TNOW;
     if (!sh.whistled && left <= A.WHISTLE) {
       sh.whistled = true;
-      const w = (pool.boom % CONFIG.POOL.BOOM) + 1, e = need("mv_whistle_snd_" + w);
+      const w = cfxWhistle(), e = need("mv_whistle_snd_" + w);
       if (e) { try { e.Teleport({ position: v3(sh.x, sh.y, approxGround(sh.x, sh.y) + 300) }); } catch (err) {} fire("mv_whistle_snd_" + w, "StartSound"); }
     }
     if (left <= A.FALL_TIME && left > 0) {      // the visible round coming down
-      if (!sh.ent) { sh.ei = 7 + (pool.shell++ % Math.max(1, CONFIG.POOL.SHELL - 6)); sh.ent = need("mv_shell_" + sh.ei); sh.z = groundZ(sh.x, sh.y); sh.first = true; }
+      if (!sh.ent) { sh.ei = 1 + (pool.shell++ % CONFIG.POOL.SHELL); sh.ent = need("mv_shell_" + sh.ei); sh.z = groundZ(sh.x, sh.y); sh.first = true; }
       if (sh.ent) {
         const f = left / A.FALL_TIME, pos = v3(sh.x + (sh.from.x - sh.x) * f * 0.08, sh.y + (sh.from.y - sh.y) * f * 0.08, sh.z + A.FALL_HEIGHT * f);
         try { if (sh.first) { sh.ent.Teleport({ position: pos, angles: { pitch: 75, yaw: Math.atan2(sh.y - sh.from.y, sh.x - sh.from.x) * R2D, roll: 0 } }); sh.first = false; } else sh.ent.Move({ position: pos }); } catch (err) {}
@@ -239,8 +276,8 @@ function impactShell(sh) {
     puff(pos);
     return;
   }
-  const hits = blast({ pos, radius: A.HE_RADIUS, damage: A.HE_DAMAGE, team: sh.team, slot: sh.firer, loader: sh.loader, fo: sh.fo, cover: A.COVER,
-                       heliRadius: A.HELI_RADIUS, heliDamage: A.HELI_DAMAGE, gunRadius: A.DISABLE_RADIUS, src: "arty" });
+  const hits = blast({ pos, radius: A.HE_RADIUS, damage: A.HE_DAMAGE, team: sh.team, slot: sh.firer, fo: sh.fo, cover: A.COVER,
+                       heliRadius: A.HELI_RADIUS, heliDamage: A.HELI_DAMAGE, gunRadius: A.DISABLE_RADIUS, src: "arty", as: sh.as });
   stats.shellHits += hits;
   if (sh.mission >= 0) { stats.missionShells++; stats.missionHits += hits; }
   if (hits) { const fp = players.get(sh.firer); if (fp && fp.team === sh.team) fp.hits += hits; }
@@ -258,11 +295,10 @@ function creditOf(slot, team) {
 // an explosion: effects, damage to the other team's infantry (helpers get a non-lethal share first = assists), helicopters, enemy guns
 function blast(o) {
   const A = CONFIG.ARTY;
-  if (!o.quiet) effects(o.pos, false);
+  if (!o.quiet && !cfxBurst(o)) effects(o.pos, false);      // (45_combatfx.js)
   const firer = creditOf(o.slot, o.team), src = o.src || "arty";
   const helpers = [];
-  if (o.loader >= 0 && o.loader !== o.slot) helpers.push(creditOf(o.loader, o.team));
-  if (o.fo >= 0 && o.fo !== o.slot && o.fo !== o.loader) helpers.push(creditOf(o.fo, o.team));
+  if (o.fo >= 0 && o.fo !== o.slot) helpers.push(creditOf(o.fo, o.team));
   let hits = 0;
   for (const r of roster) {
     if (!r.alive || r.seated || !r.p.deployed) continue;
@@ -284,12 +320,13 @@ function blast(o) {
       if (share >= 1) { hurt(r.pawn, share, hp, CSDamageTypes.BLAST, src); dmg -= share; }
     }
     let alive = false; try { alive = r.pawn.IsAlive(); } catch (e) {}
-    if (alive) hurt(r.pawn, dmg, firer, CSDamageTypes.BLAST, src);
+    if (alive) hurt(r.pawn, dmg, firer, CSDamageTypes.BLAST, src, o.as);
   }
   if (o.heliRadius > 0) for (const h of allHelis) {
     if (h.team === o.team || h.state === "dead" || h === o.skipHeli) continue;
-    if (dist3(heliCentre(h), o.pos) < o.heliRadius) damageHeli(h, o.heliDamage, o.slot, src);
+    if (dist3(heliCentre(h), o.pos) < o.heliRadius) damageHeli(h, o.heliDamage, o.slot, src, o.as);
   }
+  if (crates.length) crateBlast(o);      // (28_crate) the other side's boxes
   if (o.gunRadius > 0) for (const g of guns[otherTeam(o.team)] || []) {
     if (dist2(g.pos, o.pos) < o.gunRadius && Math.abs(g.pos.z - o.pos.z) < 300) disableGun(g, o.slot, src);
   }
@@ -299,69 +336,161 @@ function blast(o) {
 // ------------------------------------------------------------------ fire missions (called from the field)
 function missionById(team, id) { if (id < 0) return undefined; return (missions[team] || []).find((m) => m.id === id); }
 function markerName(m) { return "mv_marker_" + ((m.team === T ? 0 : CONFIG.ARTY.MISSION.PER_TEAM) + m.idx + 1); }
+function parkMark(m) { if (!m.parked) { m.parked = true; parkEnt(ent(markerName(m)), 80 + m.idx + (m.team === T ? 0 : CONFIG.ARTY.MISSION.PER_TEAM)); } }
 function dropMission(team, i) {
   const m = missions[team][i];
-  parkEnt(ent(markerName(m)), 80 + m.idx + (team === T ? 0 : 5));
+  parkMark(m);
+  for (let k = streakOrders.length - 1; k >= 0; k--) if (streakOrders[k].m === m) streakOrders.splice(k, 1);   // (the round, his team or his place ended it)
   missions[team].splice(i, 1);
 }
+// the fire mission killstreak (CONFIG.ARTY.STREAK); undefined = off (every player mission is a free crew mark, as before 21 Dec)
+function streakCfg() { const S = CONFIG.ARTY.STREAK; return S && S.ON ? S : undefined; }
+// the side's guns that can answer a streak mission at pos: in action and in range
+function streakGuns(team, pos) { return (guns[team] || []).filter((g) => !gunDisabled(g) && dist2(g.pos, pos) <= CONFIG.ARTY.RANGE_MAX); }
 function callMission(p, pos) {
-  const M = CONFIG.ARTY.MISSION, list = missions[p.team];
-  const mine = list.findIndex((m) => m.owner === p.slot); if (mine >= 0) dropMission(p.team, mine);
+  const M = CONFIG.ARTY.MISSION, A = CONFIG.ARTY, S = streakCfg(), list = missions[p.team];
+  if (S && !(p.msnTok > 0)) return false;                           // (missionAim checks first; the token is the price)
+  if (S && !p.bot && abilityOf(p) !== "mission") return false;      // (24 Dec) INFANTRY only; the guns themselves are everybody's
+  // (PLAN_SPAWN B5) never onto an enemy spawn ring (62_spawnsafe nearEnemyReserve, SPAWNSAFE.ARTY_KEEP): every caller comes through
+  // here (missionAim, the AI, the balance test); refused before the token is spent
+  if (typeof nearEnemyReserve === "function" && nearEnemyReserve(p.team, pos)) { stats.reserveRefused = (stats.reserveRefused || 0) + 1; toast(p, "TOO CLOSE", 2); return false; }
+  const mine = list.findIndex((m) => m.owner === p.slot);
+  if (mine >= 0) {
+    const m0 = list[mine];
+    if (m0.streak && streakOrders.some((o) => o.m === m0)) { toast(p, "MISSION IN PROGRESS", 2.5); return false; }
+    dropMission(p.team, mine);
+  }
   if (list.length >= M.PER_TEAM) { toast(p, "FIRE NET FULL", 2.5); return false; }
+  const sg = S ? streakGuns(p.team, pos) : [];
+  if (S && !sg.length) { toast(p, "BATTERY SILENCED", 2.5); return false; }          // the token is kept
   let idx = 0; while (list.some((m) => m.idx === idx)) idx++;
-  const m = { id: ++missionSeq, team: p.team, owner: p.slot, x: pos.x, y: pos.y, z: pos.z, until: TNOW + M.TIME, splashAt: -99, idx, shot: false, at: TNOW };
+  const m = { id: ++missionSeq, team: p.team, owner: p.slot, x: pos.x, y: pos.y, z: pos.z, until: TNOW + M.TIME, markUntil: TNOW + M.TIME, splashAt: -99, idx,
+              shot: false, at: TNOW, streak: !!S, cls: S ? statClass(p) : "", parked: false, lastT: 0, fired: 0, warned: false };
   list.push(m);
   const e = need(markerName(m)); if (e) { try { e.Teleport({ position: v3(pos.x, pos.y, pos.z + 3), angles: { pitch: 0, yaw: 0, roll: 0 } }); } catch (err) {} }
   stats.missions++;
+  if (S) {
+    // the scripted salvo: every gun in action and in range, ROUNDS[team] rounds each, staggered; the mark lives until the planned last
+    // impact + MARK_AFTER (queueShell keeps it in step with the real impacts), the credit until that + ASSIST_TIME
+    p.msnTok--; p.msnStreak = 0;
+    const n = (S.ROUNDS && S.ROUNDS[p.team]) || 2;
+    let last = TNOW;
+    for (const g of sg) {
+      const range = dist2(g.pos, pos);
+      for (let k = 0; k < n; k++) {
+        const at = TNOW + S.WARN + k * S.GAP + g.k * S.GUN_STAGGER;
+        streakOrders.push({ g, at, m, slot: p.slot, x: pos.x, y: pos.y, z: pos.z, range, impact: at + A.FLIGHT_BASE + range * A.FLIGHT_PER_UNIT });
+        last = Math.max(last, at + A.FLIGHT_BASE + range * A.FLIGHT_PER_UNIT);
+      }
+    }
+    m.until = last + M.ASSIST_TIME; m.markUntil = last + markAfter();
+    stats.streakMissions = (stats.streakMissions || 0) + 1;
+    p.missions++;
+    toast(p, "FIRE FOR EFFECT", 2.5);
+    const grid = typeof gridRef === "function" ? gridRef(pos.x, pos.y) : "";
+    for (const q of players.values()) if (q.team === p.team && q !== p && !q.bot && q.board) toast(q, "MISSION " + grid, 2.5);
+    return true;
+  }
   // fix pass: nobody at any gun of the side = nobody will fire it: say so instead of promising a shot, and call the soldiers near the guns
   const crewed = (guns[p.team] || []).some((g) => !gunDisabled(g) && manned(g));
-  toast(p, crewed ? "MISSION SENT" : "SENT - NO GUN CREW", 2.5);
+  toast(p, crewed ? "MISSION SENT" : "SENT: NO CREW", 2.5);
   if (!crewed) stats.missionsNoCrew = (stats.missionsNoCrew || 0) + 1;
   for (const q of players.values()) {
     if (q.team !== p.team || q === p || q.bot) continue;
-    if (q.board) { toast(q, "NEW MISSION  R", 2.5); continue; }           // the soldiers at a gun sight
+    if (q.board) { toast(q, "R  NEW MISSION", 2.5); continue; }           // the soldiers at a gun sight
     if (crewed || !q.deployed || q.heli || q.mount) continue;
     const pw = pawnOf(q.slot); let o; try { o = pw && pw.GetAbsOrigin(); } catch (e) {}
-    if (o && (guns[p.team] || []).some((g) => !gunDisabled(g) && dist2(o, g.pos) < 1200)) toast(q, "FIRE MISSION  E AT GUN", 3);
+    if (o && (guns[p.team] || []).some((g) => !gunDisabled(g) && dist2(o, g.pos) < 1200)) toast(q, "FIRE MISSION: E AT GUN", 3);
   }
   return true;
 }
+// one round of a streak salvo leaves gun o.g (a human crew's loaded rounds stay his). HE from the howitzer
+// (never beehive or smoke), a rocket from the launcher; the base spread (no AI extraSigma); the caller is the firer (kill feed, points).
+function fireStreakRound(o) {
+  const g = o.g, m = o.m, S = streakCfg();
+  gunReport(g);
+  const fp = players.get(o.slot); if (fp && fp.team === g.team) fp.fired++;
+  const Sg = CONFIG.ARTY.SIGMA[g.team];
+  queueShell(g, o.x, o.y, o.range, g.team === T ? "rocket" : "he", o.slot, m, Sg[0] + Sg[1] * o.range);
+  m.fired++; m.shot = true;
+  stats.streakRounds = (stats.streakRounds || 0) + 1;
+  if (!m.warned) {                                 // counterplay: the ring, the whistle, and this
+    m.warned = true;
+    const R = (S && S.INCOMING_RADIUS) || 700;
+    for (const r of roster) if (r.alive && !r.bot && r.team && r.team !== m.team && r.p.deployed && dist2(r.pos, m) < R) toast(r.p, "INCOMING", 2);
+  }
+}
+// the streak orders due now: fired, or skipped by a gun knocked out since. A mission none of whose rounds left gives the token back.
+function tickStreak() {
+  if (!streakOrders.length) return;
+  const A = CONFIG.ARTY, done = new Set();
+  for (let i = 0; i < streakOrders.length; ) {
+    const o = streakOrders[i];
+    if (TNOW < o.at) { i++; continue; }
+    streakOrders.splice(i, 1); done.add(o.m);
+    if (!gunDisabled(o.g) && (guns[o.g.team] || []).includes(o.g)) fireStreakRound(o);
+    else stats.streakSkipped = (stats.streakSkipped || 0) + 1;
+  }
+  for (const m of done) {
+    const left = streakOrders.filter((o) => o.m === m);
+    let last = m.lastT || 0; for (const o of left) last = Math.max(last, o.impact);
+    if (last > 0) { m.markUntil = last + markAfter(); m.until = last + A.MISSION.ASSIST_TIME; }
+    if (!left.length && m.fired === 0) {
+      const q = players.get(m.owner);
+      if (q && q.team === m.team) { const S = streakCfg(); q.msnTok = Math.min((q.msnTok || 0) + 1, (S && S.MAX) || 1); toast(q, "MISSION RETURNED", 3); }
+      stats.streakRefunds = (stats.streakRefunds || 0) + 1;
+      const i = missions[m.team].indexOf(m); if (i >= 0) dropMission(m.team, i);
+    }
+  }
+}
 function tickMissions() {
+  tickStreak();
   for (const team of TEAMS) {
     const list = missions[team];
-    for (let i = list.length - 1; i >= 0; i--) if (TNOW >= list[i].until) dropMission(team, i);
+    for (let i = list.length - 1; i >= 0; i--) { const m = list[i]; if (TNOW >= m.until) dropMission(team, i); else if (!m.parked && TNOW >= m.markUntil) parkMark(m); }
     const fl = flashes[team];
     for (let i = fl.length - 1; i >= 0; i--) { if (TNOW >= fl[i].until) fl.splice(i, 1); else if (!fl[i].seen && TNOW >= fl[i].from) { fl[i].seen = true; stats.flashes++; } }
   }
+}
+// the fire mission killstreak (CONFIG.ARTY.STREAK), from OnPlayerKill for every death: a = the killer's record when the kill counts
+// (an enemy, a deployed victim), vp = the victim's, src = what killed him (dmgSrc, else the weapon's bucket). The victim's streak ends
+// with his death (a held token stays, as the barrage's). Kills by STREAK.NO_COUNT never chain it; bots earn none unless BOTS.
+function msnStreak(a, vp, src) {
+  const S = streakCfg();
+  if (vp) vp.msnStreak = 0;
+  if (!S || !a || a === vp || (a.bot && !S.BOTS)) return;
+  if ((S.NO_COUNT || []).includes(src)) return;
+  if (!a.bot && abilityOf(a) !== "mission") return;      // (24 Dec) INFANTRY's ability: nobody else earns one he could not call
+  if ((a.msnTok || 0) >= (S.MAX || 1)) return;
+  a.msnStreak = (a.msnStreak || 0) + 1;
+  if (a.msnStreak < S.KILLS) return;
+  a.msnStreak = 0; a.msnTok = (a.msnTok || 0) + 1;
+  stats.streakEarned = (stats.streakEarned || 0) + 1;
+  if (!a.bot) { toast(a, "HOLD E  FIRE MISSION", 3); }
 }
 // an enemy died near a mark that was just shelled: the observer gets the credit (merit raises the chance of an air slot)
 function missionAssist(victimTeam, pos) {
   const M = CONFIG.ARTY.MISSION;
   for (const m of missions[otherTeam(victimTeam)] || []) {
+    if (m.streak) continue;                        // (a streak salvo's kills are the caller's own: no second payment)
     if (TNOW - m.splashAt > M.ASSIST_TIME || dist2(m, pos) > M.ASSIST_RADIUS) continue;
-    const q = players.get(m.owner); if (q && q.team === m.team) { q.merit++; stats.foAssists++; toast(q, "MISSION ASSIST", 2.5); reqEarn(q, CONFIG.REQ.FO_ASSIST, "fo"); }
+    const q = players.get(m.owner); if (q && q.team === m.team) { q.merit++; stats.foAssists++; toast(q, "MISSION ASSIST", 2.5); reqEarn(q, "fo"); srvEvent(q, "spotter"); }
   }
 }
-// hold USE on open ground: returns the prompt while holding
-function tickObserver(p, pawn, dt, held) {
+// INFANTRY's HOLD E (34_ability.js abilityFire; he has a token, or needs none): the mission goes where he looks
+function missionAim(p, pawn) {
   const M = CONFIG.ARTY.MISSION;
-  if (!(held & CSInputs.USE)) { if (p.holdKind === "mission" || p.holdKind === "done") { p.holdKind = ""; p.holdT = 0; } return ""; }
-  if (p.holdKind === "done" || (p.holdKind && p.holdKind !== "mission")) return "";
-  p.holdKind = "mission"; p.holdT += dt;
-  if (p.holdT < M.HOLD) return p.holdT > 0.3 ? "FIRE MISSION" : "";
-  p.holdKind = "done"; p.holdT = 0;
   const eye = eyeOf(pawn), dir = dirOf(eye);
   let from; try { from = pawn.GetEyePosition(); } catch (e) {}
   if (!finiteV(from)) { const o = pawn.GetAbsOrigin(); from = v3(o.x, o.y, o.z + 60); }
   let tr; try { tr = Instance.TraceLine({ start: from, end: vadd(from, dir, M.MAX_DIST), ignoreEntity: hitIgnore, ignorePlayers: true }); } catch (e) {}
-  if (!tr || !tr.didHit) { toast(p, "AIM AT THE GROUND", 2); return ""; }
+  if (!tr || !tr.didHit) { toast(p, "AIM AT GROUND", 2); return; }
   const d = tr.fraction * M.MAX_DIST;
-  if (d < M.MIN_DIST) { toast(p, "TOO CLOSE", 2); return ""; }
-  if (tr.normal && tr.normal.z < 0.5) { toast(p, "AIM AT OPEN GROUND", 2); return ""; }
-  if (!inBand(tr.end, 0)) { toast(p, "OUT OF RANGE", 2); return ""; }
-  if (smokeBlocks(from, tr.end)) { stats.smokeBlocked++; toast(p, "NO LINE OF SIGHT", 2); return ""; }
+  if (d < M.MIN_DIST) { toast(p, "TOO CLOSE", 2); return; }
+  if (tr.normal && tr.normal.z < 0.5) { toast(p, "AIM AT OPEN GROUND", 2); return; }
+  if (!inBand(tr.end, 0)) { toast(p, "OUT OF RANGE", 2); return; }
+  if (smokeBlocks(from, tr.end)) { stats.smokeBlocked++; toast(p, "NO LINE OF SIGHT", 2); return; }
   callMission(p, tr.end);
-  return "";
 }
 
 // ------------------------------------------------------------------ the gun sight (overhaul 4: one gun's map at the gun; was the shared FDC board)
@@ -390,10 +519,10 @@ function enterBoard(p, pawn, g) {
   }
   // the AI crewman gives the gun to a human (review 3 rule, kept): he goes back to the infantry
   for (const s of g.crew.slice()) { const q = players.get(s); if (q && q.bot && !p.bot && typeof aiRelease === "function") { aiRelease(q, true); stats.crewReleased++; } }
-  dropCarryCheck(p);
   g.aimer = p.slot; p.board = true; p.crew = g.k; p.msnSel = -1;
   stow(pawn, true);                                          // (integration, C16) bare: MOUSE1 on the board swung the knife into the table
 
+  if (g.seat) clearSeat(p, g.seat.pos);
   if (g.seat) { try { pawn.Teleport({ position: v3(g.seat.pos.x, g.seat.pos.y, g.seat.pos.z + 4), velocity: v3(0, 0, 0) }); pawn.SetEyeAngles({ pitch: 8, yaw: g.yaw, roll: 0 }); } catch (e) {} }
   freeze(p, pawn, true);
   try { pawn.Teleport({ velocity: v3(0, 0, 0) }); } catch (e) {}
@@ -449,44 +578,22 @@ function tickBoard(p, pawn, dt, pressed, held) {
       else if (near && g.mission !== near.id) g.mission = near.id;      // (fix pass: a mark on the point the gun is already laid on is still credited)
       g.fireBy = p.slot;
       if (!fireBlock(g)) fireGun(g, p.slot);
-      p.sightShot = true;                    // the sight's key legend goes after the first shot (70_hud drawBoard)
     }
   }
   if (pressed & CSInputs.USE) { leaveBoard(p, pawn); return; }
-  drawBoard(p, g);
+  // (perf pass) the reticle every tick while a key is down; the whole board after a fresh press and every BOARD_EVERY ticks
+  if (held && p.boardGun === g && !pressed) placeMarkerUV(p, "mv_ret", p.u, p.v, true);
+  if (pressed || p.boardGun !== g || (tickNo + p.slot) % CONFIG.HUDCFG.BOARD_EVERY === 0) { p.boardGun = g; drawBoard(p, g); }
 }
 
-// ------------------------------------------------------------------ at the battery: sight seat, ready rack, breech / rail; repair (everyone on the side)
-function dropCarry(p) {
-  if (p.carryEnt > 0) parkEnt(ent("mv_shell_" + p.carryEnt), 90 + p.carryEnt);
-  p.carrying = ""; p.carryEnt = -1;
-}
-function dropCarryCheck(p) { if (p.carrying) { dropCarry(p); toast(p, "ROUND PUT DOWN", 1.5); } }
-function takeRound(p, type) {
-  p.carrying = type; p.carryEnt = -1;
-  for (let i = 1; i <= Math.min(6, CONFIG.POOL.SHELL); i++) {
-    let used = false; for (const q of players.values()) if (q.carryEnt === i) { used = true; break; }
-    if (!used) { p.carryEnt = i; break; }
-  }
-}
-function tickCarry(p, pawn, pos) {
-  const A = CONFIG.ARTY;
-  if (p.carryEnt > 0) {
-    const e = ent("mv_shell_" + p.carryEnt), eye = eyeOf(pawn), d = dirOf({ pitch: 0, yaw: eye.yaw, roll: 0 });
-    if (e) { try { e.Move({ position: v3(pos.x + d.x * 22, pos.y + d.y * 22, pos.z + 38), angles: { pitch: 0, yaw: eye.yaw + 90, roll: 0 } }); } catch (err) {} }
-  }
-  try {       // the loader walks slower
-    const v = pawn.GetAbsVelocity(), sp = Math.hypot(v.x, v.y), cap = A.RUN_SPEED * A.CARRY_SPEED;
-    if (sp > cap + 5 && pawn.GetGroundEntity()) pawn.Teleport({ velocity: v3(v.x * cap / sp, v.y * cap / sp, v.z) });
-  } catch (e) {}
-}
-// the side's gun nearest pos within reach (of its breech, its sight seat or its rack), or null
+// ------------------------------------------------------------------ at the battery: the sight seat, repair (everyone on the side)
+// the side's gun nearest pos within reach (of its breech or its sight seat), or null
 function gunNear(team, pos) {
   const A = CONFIG.ARTY;
   let best = null, bd = 1e9;
   for (const g of guns[team] || []) {
     if (Math.abs(pos.z - g.pos.z) > 120) continue;
-    const d = Math.min(dist2(pos, g.pos) - A.BREECH_RADIUS, g.seat ? dist2(pos, g.seat.pos) - CONFIG.STATION_RADIUS : 1e9, g.rack ? dist2(pos, g.rack) - CONFIG.STATION_RADIUS : 1e9);
+    const d = Math.min(dist2(pos, g.pos) - A.BREECH_RADIUS, g.seat ? dist2(pos, g.seat.pos) - CONFIG.STATION_RADIUS : 1e9);
     if (d < 0 && d < bd) { bd = d; best = g; }
   }
   return best;
@@ -496,47 +603,21 @@ function gunNear(team, pos) {
 function tickBattery(p, pawn, pos, dt, pressed, held) {
   const A = CONFIG.ARTY, team = p.team, use = (pressed & CSInputs.USE) !== 0;
   const g = gunNear(team, pos);
-  // (fix pass: a round carried away from the battery goes back to the rack: nothing else ended the carry, and the soldier kept the 75 % walk)
-  if (!g) { if (p.holdKind === "repair") { p.holdKind = ""; p.holdT = 0; } if (p.carrying) dropCarryCheck(p); return ""; }
+  if (!g) { if (p.holdKind === "repair") { p.holdKind = ""; p.holdT = 0; } return ""; }
   // a knocked-out gun: hold E on it to repair (it also comes back by itself after DISABLE_TIME)
   if (gunDisabled(g)) {
     if (dist2(pos, g.pos) > A.BREECH_RADIUS) return "";
     if (held & CSInputs.USE) {
       if (p.holdKind !== "repair") { p.holdKind = "repair"; p.holdT = 0; }
       p.holdT += dt;
-      if (p.holdT >= A.REPAIR_HOLD) { g.disabledUntil = TNOW; p.holdKind = "done"; p.holdT = 0; p.merit++; stats.repairs++; toast(p, "GUN REPAIRED", 2.5); reqEarn(p, CONFIG.REQ.REPAIR, "repair"); }
+      if (p.holdT >= A.REPAIR_HOLD) { g.disabledUntil = TNOW; p.holdKind = "done"; p.holdT = 0; p.merit++; stats.repairs++; toast(p, "GUN REPAIRED", 2.5); reqEarn(p, "repair"); srvEvent(p, "repair"); }
       return "REPAIRING";
     }
     if (p.holdKind === "repair") { p.holdKind = ""; p.holdT = 0; }
     return "HOLD E  REPAIR";
   }
   if (p.holdKind === "repair") { p.holdKind = ""; p.holdT = 0; }
-  const maxLoad = A.MAX_LOAD[team], full = g.loaded.length >= maxLoad || g.salvo > 0;
-  const dGun = dist2(pos, g.pos), dRack = g.rack ? dist2(pos, g.rack) : 1e9, dSeat = g.seat ? dist2(pos, g.seat.pos) : 1e9;
-  if (p.carrying) {
-    tickCarry(p, pawn, pos);
-    if (dGun < A.BREECH_RADIUS && !full) {
-      if (use) {
-        g.loaded.push(team === T ? "rocket" : g.pick); g.loader = p.slot; dropCarry(p); stats.handLoads = (stats.handLoads || 0) + 1;
-        if (g.loaded.length < maxLoad) g.autoAt = 0;          // the self-load starts its count again from this round
-        fire("mv_gun_load_snd_" + g.tag, "StartSound");
-        if (g.target && g.lay !== "laying") setTarget(g, g.target, g.mission);        // beehive lays flat, the others elevate
-        return "";
-      }
-      return "E  LOAD";
-    }
-    // fix pass: the gun filled itself (or he is away from the breech): E puts the round down, so a carry can always end
-    if (use) { dropCarry(p); return ""; }
-    return full && dGun < A.BREECH_RADIUS ? "E  PUT DOWN" : "";
-  }
-  // the ready rack: a second soldier carries rounds to the breech (instant load); the sight seat is the gun's own place
-  // (fix pass: a lone soldier near the T crates was offered a round instead of the gun: while nobody else is at the sight the crates
-  // answer only from RACK_NEAR u, so walking up to the gun reads E  AIM GUN; with a soldier at the sight the whole STATION_RADIUS)
-  const aimed = g.aimer >= 0 && g.aimer !== p.slot && !!players.get(g.aimer) && players.get(g.aimer).board;
-  if (dRack < (aimed ? CONFIG.STATION_RADIUS : A.RACK_NEAR || 40) && dRack <= dSeat && !full) {
-    if (use) { takeRound(p, team === T ? "rocket" : g.pick); return ""; }
-    return "E  TAKE ROUND";
-  }
+  const dGun = dist2(pos, g.pos), dSeat = g.seat ? dist2(pos, g.seat.pos) : 1e9;
   const sitter = g.aimer >= 0 ? players.get(g.aimer) : undefined;
   if (sitter && sitter.board && sitter !== p) return "";
   if (dGun < A.BREECH_RADIUS || dSeat < CONFIG.STATION_RADIUS) {

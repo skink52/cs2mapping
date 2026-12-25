@@ -51,7 +51,7 @@ States JSON: {"state name": {"panelId": {"add": [classes], "remove": [classes], 
 
 From space-racer-cs2/preview/hud_render.py (MIT), made project-neutral.
 """
-import os, re, sys, json, argparse
+import os, re, sys, json, math, argparse
 import xml.etree.ElementTree as ET
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops
 
@@ -217,6 +217,11 @@ def css_lint(text, xml_text=None, allow=()):
         miss = sorted(c for c in used if c not in have)
         if miss: notes.append('layout classes with no css rule (harmless): ' + ' '.join(miss[:20]) + (' ...' if len(miss) > 20 else ''))
     return prob, notes
+
+
+def pad_right(st):
+    """a label's right padding (Panorama keeps a right-aligned text inside it); 'a b c d' or 'a b' or 'a'"""
+    v = (st.get('padding') or '0px').split(); return float((v[1] if len(v) > 1 else v[0]).replace('px', '') or 0)
 
 
 def compound(s):
@@ -504,7 +509,7 @@ class Hud:
                 col = color(st.get('color', '#ffffff')) or (255, 255, 255, 255)
                 s = k.text.upper() if st.get('text-transform') == 'uppercase' else k.text
                 tx0 = bw
-                if st.get('text-align') == 'right': tx0 = w - bw - d.textlength(s, font=f)
+                if st.get('text-align') == 'right': tx0 = w - bw - pad_right(st) - d.textlength(s, font=f)
                 elif st.get('text-align') == 'center': tx0 = (w - d.textlength(s, font=f)) / 2
                 sh = re.match(r'\s*(-?[\d.]+)px\s+(-?[\d.]+)px\s+([\d.]+)px(?:\s+([\d.]+))?\s+(#[0-9a-fA-F]{3,8})', st.get('text-shadow', ''))
                 if sh:
@@ -559,8 +564,9 @@ def text_fit(hud, items, state=''):
         ls = pxv(st.get('letter-spacing', '0px'), 0) or 0
         tw = f.getlength(s) + ls * max(0, len(s) - 1)
         nm = k.id or '.'.join(sorted(k.base))
-        if tw > w - 2 * bw + TEXT_FIT_SLACK:
-            hud.problems.append('%s: Label %s is cut off: "%s" needs %d px, its box is %d' % (state or 'layout', nm, s, tw, w - 2 * bw))
+        room = w - 2 * bw - pad_right(st)
+        if tw > room + TEXT_FIT_SLACK:
+            hud.problems.append('%s: Label %s is cut off: "%s" needs %d px, its box is %d' % (state or 'layout', nm, s, tw, room))
         if size > h - 2 * bw + TEXT_FIT_SLACK:
             hud.problems.append('%s: Label %s: a %d px font in a %d px high box' % (state or 'layout', nm, size, h - 2 * bw))
 
@@ -576,6 +582,19 @@ def overlap_check(hud, items, pairs, W, state=''):
         if ra[0] < rb[2] and rb[0] < ra[2] and ra[1] < rb[3] and rb[1] < ra[3]:
             hud.problems.append('%s at %d wide: %s (%d,%d-%d,%d) overlaps %s (%d,%d-%d,%d)' % (state or 'layout', W, a, ra[0], ra[1], ra[2], ra[3],
                                                                                          b, rb[0], rb[1], rb[2], rb[3]))
+
+
+def centre_check(hud, items, W, r, state=''):
+    """"_clear_centre": r = no plate, picture or text of the state may stand within r px of the crosshair (the sight itself lies on the
+    SightLayer, which is not looked at): a man on foot must see what he aims at"""
+    seen = set()
+    for it in items:
+        if not hud.drawn(it, W): continue
+        k, x, y, w, h = it[:5]; t = top_of(hud, k)
+        if 'SightLayer' in t.cls or w <= 0 or h <= 0: continue
+        dx, dy = max(x - W / 2, 0, W / 2 - x - w), max(y - 540, 0, 540 - y - h)
+        if dx * dx + dy * dy < r * r and (t.id or t.tag) not in seen:
+            seen.add(t.id or t.tag); hud.problems.append('%s at %d wide: %s stands %d px from the crosshair (at least %d)' % (state or 'layout', W, t.id or t.tag, math.hypot(dx, dy), r))
 
 
 def word_count(text):
@@ -623,11 +642,12 @@ def zone_check(hud, items, W, state='', chat_top=600):
             if w <= 0 or h <= 0: continue
             if x < x1 and x + w > x0 and y < y1 and y + h > y0:
                 t = top_of(hud, k)
+                if t.id and (zn.replace('CS2 ', '').replace(' ', '-').lower(), t.id) in hud.opts.get('covers', ()): continue      # (--covers)
                 if t not in hit: hit.append(t)
         for t in hit:
             x, y, w, h = rect.get(id(t), (0, 0, 0, 0))
             nm = t.id or '.'.join(sorted(c for c in t.base if not re.match(r'^L\d+$', c))) or t.tag
-            hud.problems.append('%s at %d wide: %s (%d,%d %dx%d) is under %s' % (state or 'layout', W, nm, x, y, w, h, zn))
+            (hud.notes if zn == 'CS2 CHAT' and W < hud.opts.get('chat_note_below', 0) else hud.problems).append('%s at %d wide: %s (%d,%d %dx%d) is under %s' % (state or 'layout', W, nm, x, y, w, h, zn))
 
 
 def zones_picture(img, W, name, chat_top=600):
@@ -654,6 +674,9 @@ def main(argv=None):
     ap.add_argument('--css-allow', action='append', default=[], help='a css property seen to load in CS2 that the lint does not know yet')
     ap.add_argument('--no-css-lint', action='store_true')
     ap.add_argument('--text-fit', action='store_true', help='fail a shown Label whose text does not fit its box')
+    ap.add_argument('--covers', action='append', default=[], metavar='ZONE=ID', help='a panel that stands over one of CS2\'s own places on purpose, e.g. team-counter=mv_obj '
+                    '(opaque, seen in CS2 on 24 Dec 2026: a custom HUD is drawn over the round clock)')
+    ap.add_argument('--chat-note-below', type=int, default=0, help='screens narrower than this: a panel under the chat is a NOTE (on 4:3 the chat is 40 %% of the width)')
     ap.add_argument('--overlap-widths', default='1440,1728,1920,2333', help='screen widths for the "_no_overlap" pairs (4:3, 16:10, 16:9, 21:9)')
     a = ap.parse_args(argv)
     if a.addon:
@@ -670,7 +693,7 @@ def main(argv=None):
         if os.path.exists(path): LABEL_FONTS[fam.strip().lower()] = path
         else: print('hud_check: --label-font file not found, using the stand-in font: ' + path)
     hud = Hud(xml, css, images, dict(allow_outside=a.allow_outside, allow_nosize=a.allow_nosize, allow_valign=a.allow_valign, glyph_space=a.glyph_space,
-                                     glyph_class=a.glyph_class, screen_class=a.screen_class, text_fit=a.text_fit))
+                                     glyph_class=a.glyph_class, screen_class=a.screen_class, chat_note_below=a.chat_note_below, text_fit=a.text_fit, covers=[tuple(c.split('=')) for c in a.covers]))
     if not a.no_css_lint:
         lp, ln = css_lint(open(hud.css_path, encoding='utf-8').read(), open(xml, encoding='utf-8').read(), a.css_allow)
         hud.problems += ['CSS: ' + p for p in lp]; hud.notes += ln
@@ -686,6 +709,8 @@ def main(argv=None):
         if st.get('_no_overlap'):
             for W in [int(v) for v in a.overlap_widths.split(',') if v]:
                 hud.reset(); hud.apply(st, states); overlap_check(hud, hud.layout(W), st['_no_overlap'], W, name)
+        if st.get('_clear_centre'):
+            for W in cw: hud.reset(); hud.apply(st, states); centre_check(hud, hud.layout(W), W, st['_clear_centre'], name)
         if st.get('_max_words'):
             hud.reset(); hud.apply(st, states); words_check(hud, st['_max_words'], name)
         for W in pw:

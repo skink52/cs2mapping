@@ -1,28 +1,34 @@
 # mg_monsoon: possible server / plugin interactions
 
 Come back to this once a server runs the map. Each item: what could go wrong, how it shows up, the likely workaround.
-Written 12 Nov 2026 from the script source (`src/`, version mv-0.1). **Nothing here has been observed**: the map has not been
-compiled or run, on a listen server or a dedicated one. The script's behaviour is **simulated** (mock engine) only.
+Written 12 Nov 2026 from the script source, brought up to mv-1.8 on 23 Dec. No run of it on a server with plugins is recorded, so
+the items are expectations. The script's behaviour is **simulated** (mock engine) unless an item says otherwise. The plugin made for this map, WarfareMode:
+`create/serverplugins/WarfareMode/docs/MANAGER_GUIDE.md`; its first test on a server: `SERVER_TEST.md` there.
 
 What the script does that plugins tend to trip over:
-- sends a cvar list on activation (`CONFIG.CVARS`) plus `bot_quota_mode` / `bot_quota`;
+- sends a cvar list on activation (`CONFIG.CVARS`);
 - ends rounds itself (`GameRules.TerminateRound`, with two fallbacks);
-- parks pawns (`MOVETYPE_NONE`, hidden, scaled down) in helicopter seats, on mounted guns and at the plotting board, teleports
+- parks pawns (`MOVETYPE_NONE`, hidden, scaled down) in helicopter seats, on the quad .50 and at a gun's sight, teleports
   them every tick with the vehicle, and gives them a custom camera;
 - deals scripted damage (shells, rockets, gun hitscan, crashes) and blocks some damage in `OnModifyPlayerDamage`;
-- gives and strips weapons (kits; the Zeus as the anti-tank trigger, re-given after 25 s);
+- gives and strips weapons (kits; for the anti-tank bots the Zeus as trigger, re-given after 25 s);
 - uses chat commands starting `!`;
-- sends `say` lines for `!pos` and `!bots`.
+- sends `say` lines only for a player whose HUD is not up (help, captures, `!pos`).
 
 ## Round flow
 1. **Plugins that end rounds or reset round cvars.** The script needs `mp_ignore_round_win_conditions 1` and ends the round with
-   `TerminateRound`; 20 s later, if no new round started, it fires `FireWinCondition` at `mv_params`; 40 s later it resets its own
+   `TerminateRound`; 30 s after the round's end, if no new round started, it fires `FireWinCondition` at `mv_params`; 50 s after it, it resets its own
    state. Symptom: rounds end when one team is dead, or never. Console: `[mv] round over: ...`, then possibly
-   `[mv] no new round 20 s after TerminateRound ...` and `[mv] still no new round: the script restarts its own`. Fix: plugin
-   config. The cvars are sent once, on activation: a plugin that rewrites them at round start wins, and the script does not re-apply them.
+   `[mv] no new round 30 s after TerminateRound ...` and `[mv] still no new round: the script restarts its own`. Fix: plugin
+   config. The cvars are sent once, on activation: a plugin that rewrites them at round start wins. The script sets only `mp_freezetime` and `mp_team_intro_time` again (item 2).
 2. **Warmup, round-time and freeze-time configs.** The script sets `mp_freezetime 0` and `mp_roundtime 21` and runs its own
    20-minute clock from `CONFIG.CONQUEST.ROUND_SECONDS`. A server `mp_roundtime` under 20 ends the round early through CS2's own timer
    only if win conditions are not ignored. Warmup behaviour is untested.
+   PT9 (22 Dec 2026, simulated): the game mode's cfg runs after the map's OnActivate and put `mp_freezetime 5` and a warmup back
+   (playtest 9 issue 1). The script now reads `mp_freezetime` / `mp_team_intro_time` back (`Console.GetConvarNumber`; both are on
+   Valve's Workshop read list) and sets them again every 2 s for 45 s after load and at every round start (`CONFIG.ROUNDCFG`), and
+   ends a warmup still running 1 s after load (`GameRules.EndWarmup`). A server that wants a freeze or a warmup: set
+   `ROUNDCFG.ENFORCE` to `{}` and `END_WARMUP` false. Each fix prints `[mv] cvar <name> was <v> (<why>): set <v>`.
 3. **Map votes / RTV** changing the map mid-round cut the game; nothing to clean up.
 4. **Match / competitive configs** (`mp_maxrounds`, half-time side swap): a side swap moves players between a howitzer base and a
    rocket base; the script reads the team each respawn, so it should follow. Untested.
@@ -56,8 +62,8 @@ What the script does that plugins tend to trip over:
 15. **Anti-stuck / noblock / anti-camp** plugins that move, unfreeze or collide-toggle pawns fight the seat code. Symptom: players
     falling out of helicopters, or standing on the pad while "flying". The script sets `mp_solid_teammates 1`.
 16. **Third-person, FOV and camera plugins** fight the custom camera (chase view, gun cameras, the board view).
-17. **Model / skin changers** (player model plugins, agents): the script may set team uniform models when the map caches them
-    (none are cached in this version) and `!uniform` toggles back to the stock model; a model plugin applied after it wins.
+17. **Model / skin changers** (player model plugins, agents): the script sets the class uniforms (models the map caches), and with
+    WarfareMode the look a player wears from its shop; a model plugin applied after it wins, so keep others off on this map.
     Scaling the pawn to 0.02 while seated may interact with plugins that set model scale.
 18. **Team balancers** moving a seated player mid-flight: the script sees the team change at the next reset; until then a
     pilot could be flying the other team's helicopter. `mp_autoteambalance 1` is set by the map; plugin balancers are extra.
@@ -66,41 +72,44 @@ What the script does that plugins tend to trip over:
 
 ## HUD and input
 20. **Loadout givers, knife and weapon-skin plugins** put weapons on parked pawns (a viewmodel over the instruments) and undo
-    kits. The anti-tank kit depends on holding exactly a Zeus. Fix: disable on this map.
-21. **Weapon restriction plugins** that strip the Zeus, M249, Negev, G3SG1 or SCAR-20 break those kits.
+    kits. Fix: disable on this map.
+21. **Weapon restriction plugins** that strip the M249, AWP or SSG 08 break those kits, and with the Zeus the anti-tank bots.
+21b. **Plugins that take the cursor or open menus in the briefing room** (PT9): the class card puts players in cursor mode
+    (`CustomHudLayout.SetInputCaptureEnabled`) until they click a class or deploy. Another layout or a plugin menu holding input at the
+    same time keeps movement off until both let go (CS2 gives movement back once every layout has released).
 22. **Center-text / hint / advert plugins** draw over the objective bar (top centre), the hold bar and prompts (centre) and the
     instruments (bottom centre).
-23. **Chat command clashes**: `!infantry !artillery !arty !air !pilot !rifle !mg !at !swap !spawn !pos !uniform !bots !roles
-    !help`, and the same with `/`. `!help`, `!spawn`, `!swap` and `!bots` are common plugin commands. The script reads chat; it
-    does not suppress the message, so both would react.
-24. **`!bots <n>` is open to every player** (`CONFIG.BOTS_CHAT true`): anyone can set the quota from 0 to 24. Set `BOTS_CHAT false`
-    on a public server, or `BOT_QUOTA_MAX` lower.
+23. **Chat command clashes**: `!class !infantry !artillery !air !pilot !rifle !mg !sniper !crate !swap !spawn !controls !roles !help !pos !looks !armory !buy !req`.
+    `!help`, `!spawn`, `!swap` and `!buy` are common plugin commands. The script reads chat; it
+    does not suppress the message, so both would react. `!smoke`, `!fire`, `!frag` and `!nades` are WarfareMode's; the script leaves them alone.
+24. (gone: the `!bots` vote; players can't change the number of bots)
 25. **USE key plugins** (E to pick up, E menus): E is boarding, kits, stations and, held, the fire mission and gun repair.
 
 ## Bots
-26. **Bot plugins and `bot_quota` configs** fight the script, which sets `bot_quota_mode fill` and `bot_quota 10` on activation
-    and again on `!bots`. A server cfg applied after map start wins until someone types `!bots`.
+26. **Bots are the server's**: the script adds none. CS2's own mode config brings ten; the script sets `bot_quota 0` once at map start when
+    `bot_quota_mode` is `fill` or `competitive`, or `normal` with exactly 10. For bots use `bot_quota_mode normal` and another number. Bots
+    that join while a round runs that began without any are plain soldiers until the next round.
 27. **Bot behaviour in seats**: a bot assigned as AI pilot, gunner or crew is parked like a human while the script acts for it.
     What CS2's bot AI does meanwhile (shooting from the seat, trying to walk) is untested.
-28. **Nav mesh size**: the sibling map lost server FPS with a 44k-area nav. This map confines nav generation with 85 NONAV
-    volumes; whether they took effect shows in the build log's area count and in bot behaviour. Untested.
-29. **Bots replaced by humans**: `bot_quota_mode fill` kicks a bot when a human joins; if that bot was an AI pilot in the air the
+28. **Nav mesh size**: the sibling map lost server FPS with a 44k-area nav. This map confines nav generation with NONAV
+    volumes: 22,467 areas in the build of 21 Dec.
+29. **Bots replaced by humans**: with `bot_quota_mode fill` CS2 kicks a bot when a human joins; if that bot was an AI pilot in the air the
     script releases the seat (the helicopter auto-lands at 200 u/s). Simulated only.
 
 ## Performance
-30. **Server load**: about 0.1 ms per tick at 32 players **on the mock engine**, whose traces cost nothing like the engine's.
+30. **Server load**: 0.82 ms per tick and 460 engine calls at 64 players **on the mock engine** without JIT (mv-1.8), whose traces cost nothing like the engine's.
     The real cost is unknown. The script traces every tick per flying helicopter (velocity trace plus four rotor traces), per shell
     and rocket, and per gun burst. The console prints
-    `[mv] script time X ms/tick avg, Y max over N ticks, P players, errors E` once a minute; under about 5 ms is comfortable.
-31. **Entity count**: 6,388 map entities, of them about 600 named ones the script uses (pools of particles, sounds, tracers,
+    `[mv] perf: X ms/tick avg, Y ms max, N ticks, ... players, ... errors E` once a minute; under about 5 ms is comfortable.
+    `bot_path_require_reachable_goal 0` makes more bots walk but single paths cost 30 to 45 ms (Coldfront in CS2): the script leaves it alone (`CONFIG.BOT_PATH_FREE`).
+31. **Entity count**: about 1,400 entities besides the static props (1,303 in the map of 22 Dec, then 122 for the combat effects; the script's export of gen 11 lists 1,183, without lights, water and vis hints) (sounds, particles, effect models, nav volumes, spawns), most of them named for the script (pools of particles, sounds, tracers,
     rockets, shells, markers). Plugins that iterate all entities every tick get slower.
-32. **Client load**: 5,743 static props, rain particle systems over seven areas, a tree-filled 3D skybox. Unmeasured.
-33. **Download size**: the content addon is about 1.15 GB of sources before compiling, 544 MB of it converted third-party
-    models the map does not place. For a server's FastDL or Workshop item only the compiled game folder matters; its size is
-    unknown until the first build.
+32. **Client load**: 8,677 static props, rain particle systems over seven areas, a tree-filled 3D skybox. Unmeasured.
+33. **Download size**: the compiled map was 226 MB and its skybox 84 MB (mv-1.2.1); the models and materials beside them are not measured. For a server's
+    FastDL or Workshop item only the compiled game folder matters.
 
 ## Things to check together on first server launch
-- [ ] Console at map start: `[mv] mg_monsoon script mv-0.1 ...`, `[mv] points: spawns 16/16, helicopters 3/3, guns 4/3, mounts 8, ...`, no `[mv] missing entity`
+- [ ] Console at map start: `[mv] mg_monsoon script mv-1.8 ...`, `[mv] points: spawns 16/16, helicopters 1/1, guns 3/2, mounts 10, ...`, no `[mv] missing entity`
 - [ ] A rifle kill, a shell kill, a rocket kill and a crash kill each appear in the kill feed with the right killer and victim
 - [ ] A rank plugin records each of those
 - [ ] Respawn after a death goes through the briefing room and deploys within about 5 s
@@ -108,6 +117,6 @@ What the script does that plugins tend to trip over:
 - [ ] Rounds end at 0 tickets and at the 20-minute limit, and a new round starts without the fallback console lines
 - [ ] No weapons or viewmodels on seated players after a plugin's round-start loadout
 - [ ] The server cfg's cvars and the map's `CVARS` list do not fight (check `mp_ignore_round_win_conditions`, `bot_quota`)
-- [ ] The `[mv] script time` line with a full server: send it
+- [ ] The `[mv] perf:` line with a full server: send it
 - [ ] Note for dedicated servers: script `echo` / log output may not reach `console.log` under `-condebug` (seen on another
       project on this PC); read the live console

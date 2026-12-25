@@ -1,5 +1,7 @@
 # mg_monsoon - design
 
+*The design as planned in November 2026, with a dated paragraph wherever it changed. Where they differ, the newest paragraph and `src/` count.*
+
 Second map of the series that started with mg_trenchwarfare. Same three roles (ground, artillery, air), a different war, a
 different shape of battle: a Southeast Asian river valley in the monsoon season, 1968. Helicopters you fly and ride, a hill
 firebase with a howitzer battery that answers fire missions called in from the field, a jungle camp with a rocket battery
@@ -15,7 +17,7 @@ ground materials) fill the vegetation and ruins; the vehicles, guns, bunkers, hu
 |---|---|---|
 | Shape | two straight trench lines, flat mud, no man's land | a valley: river, paddies, hills, jungle, karst towers; 5 capture points |
 | Objective | kill streaks + areas that unlock | Conquest: tickets, hold 3 of 5 flags to bleed the enemy |
-| Infantry | fixed trench posts, scoped rifles | free movement, kits (rifle / MG / anti-tank), ride helicopters, call fire missions |
+| Infantry | fixed trench posts, scoped rifles | free movement, kits (rifle / MG / anti-tank), ride helicopters, call fire missions (a 5-kill streak since 21 Dec) |
 | Air | biplanes spawned in the air, bombs and guns | helicopters: hover, land, carry 2 door gunners + 2 riders, fast-rope, rockets on the gunships; shot down by rifles slowly, by heavy MGs and rockets quickly |
 | Artillery | mortar: aim on a map, load, fire | fire missions from the field, a laying gun that actually traverses and elevates, shell types, counter-battery, repair; T side fires rocket salvoes |
 | Verticality | trench floor vs parapet | helicopter-only karst tops, hill firebase, temple knoll, tunnels under the camp |
@@ -70,11 +72,15 @@ Zones:
 - **CT firebase** (south-east hill): perimeter of triple concertina wire and sandbag walls, 4 log-and-sandbag bunkers
   (2 with M2 .50 cal), a quad-50 tower, 3 howitzer pits with 105 mm M102s, the FDC bunker (plotting table), ammo bunker,
   TOC with antennas, 3 PSP helipads with Hueys, fuel bladders and drums, GP tents, water trailer, latrine, a switchback road
-  down to the valley, "FSB" sign, claymore signs on the wire.
+  down to the valley, "FSB" sign, claymore signs on the wire. (PLAN_SPAWN, 22 Dec: the triple concertina was never on the map until
+  now; PLAN_SPAWN SP3 places it from gen 9 outside the bags, with a drum-and-PSP revetment on the pad arc, an inner gate traverse and
+  128-u blast-wall screens round the spawn ring. Not built or seen yet.)
 - **T camp** (north-west jungle): thatch hooches under triple canopy, 4 rocket pits (122 mm single-rail launchers), 2 DShK
   AA pits, a camouflaged heli clearing with 3 Mi-8s under netting, tunnel complex (entrance in the camp, exits toward
   the paddies and the village; lamps, timber sets, a chamber with caches), bicycles, sampans at the bank, cooking fires,
-  propaganda boards, punji stakes on the approaches.
+  propaganda boards, punji stakes on the approaches. (PLAN_SPAWN, 22 Dec, from gen 9: an earth berm and bamboo / log palisade
+  perimeter, top at z 430, with dog-leg gates toward A and C, the pads outside it in scallops, the command post inside; log screens and a
+  camo net over the spawn ring. Not built or seen yet.)
 - **Waterfall gorge** (west end): the river enters over a 110-u fall into a pool; steep rock walls; a path behind the fall.
 - **Marsh** (east end): reeds, dead trees, a wrecked PBR, mist.
 
@@ -93,9 +99,9 @@ canopy where the sun hits. No fog particles (mg_trenchwarfare lesson): the few s
 
 ## 3. Roles
 
-Every player spawns in the briefing room (lobby) and deploys to their team's base or to a held flag. Roles are chosen by
-chat (`!infantry`, `!artillery`, `!air`) or drawn like mg_trenchwarfare (air by chance + merit; artillery seats fill from
-preference first). Bots are infantry only.
+Every player spawns in the briefing room (lobby) and deploys to their team's base or to a held flag. Since overhaul 4 nobody draws a role: players pick
+one of five classes (below), anyone may use a gun, and PILOT is the class that flies. The map adds no bots; those a server brings are
+infantry, and on a side with fewer than 4 humans some fly, gun and crew the battery (`CONFIG.AI`).
 
 ### 3.1 Ground (infantry)
 
@@ -114,41 +120,54 @@ Custom weapon models come through `tools/weapons` (cs2mapping) from GLB/FBX, or 
 loadout logic never depends on a model existing.
 
 **Overhaul 6 (S2, Playtest 7): weapon progression.** The table above is the batch G era loadout. Now everyone starts on the weaker rifle
-(NVA Galil AR, US FAMAS) and the SNIPER on the SSG 08; score points (kill 2, assist 1, capture 4, defence 2, helicopter 6, resupply 1)
-buy, for the round, the AK-47 / M4A4 or M4A1-S (10), the pilot seat (12: a human PILOT needs it) and the AWP (14). The points show as a
-small number at the end of the class tag. Full rules: `docs/WEAPONS.md` "Overhaul 6 (S2)". Simulated only.
+(NVA Galil AR, US FAMAS) and the SNIPER on the SSG 08. On a server with the plugin WarfareMode score points (kill 2, assist 1, capture 4, defence 2, helicopter 6,
+resupply 1) buy, for the round, the AK-47 / M4A4 or M4A1-S (15), the pilot seat (18, for one life) and the AWP (21); the points show as a small
+number at the end of the class tag. The amounts and prices are the plugin's. Since mv-1.6 there are no points and no armory without it: starting
+kits for everyone, and always for bots. Full rules: `docs/WEAPONS.md`. Simulated only.
 
-**Classes (overhaul 6, S3, Playtest 7; replaces the overhaul 1 six-class table).** Four classes. In the briefing room MOUSE1 / MOUSE2
+**Classes (overhaul 6, S3, Playtest 7; replaces the overhaul 1 six-class table).** Five classes since playtest 10 (the MEDIC). In the briefing room MOUSE1 / MOUSE2
 cycle the class and R the deploy point; `!class <name>` works anywhere (at the base at once, in the field at the next deploy). The
 old names land on INFANTRY (`!class assault`, `rto`, `at`); `!infantry`, `!pilot` / `!air` as before.
 
 | Class (id) | Kit | Limit per side | Its one ability (the class card) |
 |---|---|---|---|
-| INFANTRY (`rifleman`) | Galil AR / FAMAS, then the bought AK-47 / M4A4 or M4A1-S | none | takes and holds flags |
-| SNIPER (`sniper`) | SSG 08, then the bought AWP | 5 | scope, long range |
-| SUPPORT (`support`) | RPD (`weapon_negev`) / M60 (`weapon_m249`) | 4 | F (away from a rack) or `!crate`: an ammo crate; the bipod as before |
+| INFANTRY (`rifleman`) | TYPE 56 (`weapon_galilar`) / M14 (`weapon_sg556`), then the bought AK-47 / M16A1 or XM177E2 (25 Dec; `CONFIG.OWN_GUNS`) | none | HOLD E: fire mission (5 kills) |
+| SNIPER (`sniper`) | MOSIN PU (`weapon_ssg08`), then the bought M40 (`weapon_awp`), both sides (25 Dec; `OWN_GUNS.BOLT`) | 5 | HOLD E: recon run (5 kills, 25 Dec) |
+| SUPPORT (`support`) | M60 (`weapon_m249`) for the US, RPD (`weapon_negev`) for the PAVN (`OWN_GUNS.RPD`) | 4 | HOLD E or `!crate`: an ammo crate (300 health, explodes) |
+| MEDIC (`medic`, 24 Dec) | MAC-10 / MP5-SD, stock (`KITS.smg`) | 4 | HOLD E or `!crate`: a health box (100 health) |
 | PILOT (`pilot`) | the pilot pistol (Tec-9 / Five-SeveN), no primary | 3 | E: fly a friendly helicopter; hold E: steal a landed, empty enemy one |
 
+- **HOLD E is the one ability key on foot** (playtest 10, 24 Dec 2026; skink52: "holding E being the go to ... the try and avoid F press should be a general rule for gunfight type things"). 0.6 s, with
+  a bar; a short E is always "use". F does nothing on foot. The fire mission became INFANTRY's own. New: the MEDIC, "a period appropriate smg with a health box that works
+  similarly". The SNIPER got "a recon run that exposes all enemies (on the minimap) in a large radius". Rules, numbers and what was looked up: docs/SCRIPT.md "Abilities".
+- **Playtest 11 (25 Dec 2026, skink52):** "recon run should be a killstreak, 5 kills too"; "healthbox should be destroyable though, 100hp or so. ammo box should be too but closer to 300hp, and it should explode and do around
+  50 damage to those closest to it". Left open and settled here: only the enemy can harm a box; the explosion hurts the shooter's enemies and himself, as his own grenade would; the kills are his. docs/SCRIPT.md "Boxes that can be destroyed".
+- **Why those numbers:** the box and the crate share limit, cooldown and life, so that neither is the better choice by rule; +50 is what the medi-shot and the aid station of a bot give. The recon run
+  covers an area half as wide as the way from flag to flag, once per three kills in a life (until 25 Dec: per 90 s); the side's own pause (25 s) keeps five SNIPERS from having the radar full all the time (at most 41 % of it). The enemy hears and
+  sees the aircraft and is told, so he can leave the circle.
 - ASSAULT, RTO and ANTI-TANK merged into INFANTRY. Their uniforms stay in the infantry's skin pool (`CONFIG.SKIN_MERGE`). The ASSAULT
-  carbine and the class smoke grenades went (the frag pouch has a smoke). Fire missions stay anyone's (overhaul 4). The AT launcher is
+  carbine and the class smoke grenades went (since mv-1.8 a smoke is bought with round points, one at a time: docs/WEAPONS.md). Fire missions were anyone's from overhaul 4 to mv-1.9 (INFANTRY's since 24 Dec), earned by a 5-kill streak since 21 Dec (3.3 / "Call a fire mission"). The AT launcher is
   the AI's only (`KITS.at.aiOnly`): no rack or command gives it to a human, and the AT bots keep their scripted rockets at flying
   helicopters, which the balance runs are tuned with.
 - **The class card** is the class menu: one line per class with the weapon he would deploy with, its one ability and the side's count /
-  limit (the PILOT, still to earn, shows its price). It shows on arrival in the briefing room once a round, at every MOUSE1 / MOUSE2
+  limit (the PILOT, still to earn, shows `1 FLAG`, or its price where a server sells the seat). It shows on arrival in the briefing room once a round, at every MOUSE1 / MOUSE2
   pick and on `!class`. There is no class text in play (skink52: "less HUD is better"); the class tag in the status box is unchanged.
   Lines are within the popup's 56 characters (longest 510 px of 644 at 20 px Bahnschrift, measured 19 Dec).
-- **The PILOT is earned:** 12 points (the pilot seat unlock) or a flag capture (`CONFIG.REQ.GRANT_ON`: "PILOT EARNED  !pilot"), and it
-  lasts until his death or the round's end (`CONFIG.REQ.LIFE_UNLOCKS`). A dead PILOT redeploys as INFANTRY. Three a side, more than the
-  side's one live airframe: the others steal (3.2), or wait on foot by the pad. With the MonsoonMode plugin the same two rules are the
-  plugin's (`Economy.LifeUnlocks` / `GrantOn`; the map sends its own in `hello` when the server config leaves them empty).
-  (S5, 20 Dec) The 12 points are refused ("NO AIRFRAME FREE"; the card's PILOT line ends "NO HELI") while every airframe of his side is
+- **The PILOT is earned** by a flag capture ("PILOT EARNED  !pilot"; the map's own seat, `grantSeat`): it survives one death
+  (`CONFIG.REQ.GRANT_GRACE`) and ends with the next one, the round or a side change. Where a server has an armory the seat can also be bought (18 points) for one life (`CONFIG.REQ.LIFE_UNLOCKS`). With no seat left a dead PILOT redeploys as INFANTRY. (21 Dec, skink52: "!pilot
+  pulls the player straight to the heli pad even if they're alive") It is taken only while dead / in the briefing room (applies at the
+  next deploy, at the pad), or alive within `CONFIG.PILOT_SWITCH.PAD_RADIUS` 700 u of an own pad and not in a fight for 4 s nor aboard a helicopter in the air (redeploy at
+  the pad); elsewhere refused with nothing charged (`pilotGate`, 20_players.js; every route: !pilot, !air, !class pilot, the armory). Three a side, more than the
+  side's one live airframe: the others steal (3.2), or wait on foot by the pad. The plugin ends a bought seat by the same rule
+  (`Economy.LifeUnlocks`; the map names it in `hello`); it knows nothing of the earned one.
+  (S5, 20 Dec) The 18 points are refused ("NO AIRFRAME FREE"; the card's PILOT line ends "NO HELI") while every airframe of his side is
   another human PILOT's or is coming home for one: a second paying PILOT had nothing to fly. A free one, one respawning, or one an AI
-  pilot holds counts as open (`airframeOpen`). The capture grant is still given (a granted PILOT may steal one), but its "PILOT EARNED"
+  pilot holds counts as open (`airframeOpen`). The seat of a capture is still given (its PILOT may steal one), but its "PILOT EARNED"
   toast shows only while an airframe and a PILOT place are open to him, and once a round.
-- **The ammo crate (SUPPORT):** F on foot away from a rack, or `!crate`, puts a crate down 56 u in front of him (pulled in short of a
+- **The ammo crate (SUPPORT):** HOLD E on foot, or `!crate`, puts a crate down 56 u in front of him (pulled in short of a
   wall; refused on a step over 48 u or in water). One alive per soldier and 45 s between two (the plugin's rule in server mode); after
   the cooldown a new one replaces the old. A teammate on foot within 110 u who lacks at least 10 reserve rounds gets his primary and
-  pistol reserve filled to the weapon's own maximum; the crate's owner gets "+1 RESUPPLY" (1 point) per teammate refilled, each teammate
+  pistol reserve filled to the weapon's own maximum; the crate's owner gets "+1 RESUPPLY" (1 point, where a server keeps points) per teammate refilled, each teammate
   once per 30 s per crate. A crate lasts 120 s or 12 refills. (S5, 20 Dec: the point is paid only for a teammate whose primary was 10+
   rounds short, at most once per 30 s per teammate across all of the owner's crates (a replacement crate no longer resets it), and at
   most 8 a round (`CRATE.PAY_ROUND`): a squad firing ten rounds and stepping back in had farmed about 6 points a minute. An unpaid
@@ -157,25 +176,31 @@ old names land on INFANTRY (`!class assault`, `rto`, `at`); `!infantry`, `!pilot
   has one; with neither it still works, unseen. Bots put none down. Simulated only: the spawn, the prop's physics and the refill on
   real weapons are unchecked in CS2.
 
-The kit commands and the racks still set the class their kit belongs to (MG -> SUPPORT, SSG 08 / AWP -> SNIPER, rifles -> INFANTRY).
+The kit commands and the racks still set the class their kit belongs to (MG -> SUPPORT, SMG -> MEDIC, SSG 08 / AWP -> SNIPER, rifles -> INFANTRY).
 Bots wear the class of their kit. (S5, 20 Dec) The class limits hold on every route: a rack or a kit command checks every limited class
 (it checked only the old `per` classes, so E at a rack or `!sniper` there made a sixth SNIPER), the deploy re-checks the class whether
 it was picked or came with a kit, and the SSG 08 and AWP count together against SNIPER 5 (their own kit limits of 5 each had allowed 10
 sniper rifles a side; the MG likewise against SUPPORT 4).
 
 Infantry extras:
-- **Capture** (overhaul 1, DoD rules): stand within 350 u of a flag (not in a vehicle). Bridge (B) and Temple (D) need 2 men in the
-  circle before the bar moves (1 while the side has under 6 infantry); the rest need 1. 15 s per man, up to 3 counting (x2 / x3 on the
-  prompt). (S5 round 3 gave B a hidden per-side time, T x1.2 / US x0.8, because the bridge sat 251 u north of the centre; the overhaul 6
-  integration pass, 20 Dec, set it back to x1 for both sides as the world fixer moves B to the centre: no capture rule players cannot see.) Each flag shows a state: idle, capturing, blocked (one defender on his own flag, or too few attackers), contested (both sides on
+- **Capture** (skink52, 23 Dec: majority; Coldfront has the same rule): stand within 350 u of a flag (not in a vehicle). One man takes any
+  flag. The side with more men in the circle moves the bar, `min(3, own - enemy)` men's worth: 15 s for one man more, x2 / x3 on the prompt.
+  Even numbers: it stands still. When the owner's side has more, an attacker's progress falls back as it does when he leaves. (Overhaul 1's
+  Day of Defeat rules, two men at B and D and a freeze by a single defender, are gone; so is the hidden per-side time of S5 round 3.) Each flag shows a state: idle, capturing, blocked (attackers inside, but the owner has as many men or more), contested (even numbers on
   a neutral flag), reverting (the bar running back). A kill within 450 u of a flag your side holds is a defence (2 points since overhaul 6 S2, on the win screen).
-- **Call a fire mission**: hold USE 1.2 s while looking at open ground beyond 400 u (not at a station or a prop you can
-  use). A smoke-marker ring appears at the traced point and a mission with your name and the grid reference appears on
-  your artillery crews' board for 45 s. One per player; 5 per team. If an enemy dies within 320 u of your mark within 15 s
-  of a shell landing there, you get the assist and a merit point (merit raises your chance of an air slot).
+- **Call a fire mission** (since 21 Dec a killstreak, `CONFIG.ARTY.STREAK`; skink52: "available from the start - this is
+  overpowered, as it should be a killstreak. the target remains on the ground for a long time too"): 5 enemy kills in one life earn a
+  token (artillery and helicopter kills never count; at most one held; kept through death until used or the round ends; bots earn
+  none; since 24 Dec only as INFANTRY). With a token, hold USE 0.6 s while looking at open ground beyond 400 u (not at a station or a prop you can use). The side's
+  battery fires a scripted salvo whether or not anyone crews it: from 2 s after the call, every gun in action and in range (T 3
+  launchers x 2 rockets, CT 2 howitzers x 3 HE); counter-battery still sees the flashes. The ring on the ground goes 2 s after the last
+  impact (about 10-16 s in all, was 45 s+); enemies within 700 u of it get "INCOMING". Every gun out: the token comes back. The kills are
+  the caller's (no separate assist). Without a token the hold only says "FIRE MISSION: n/5 KILLS". Human
+  crews may still lay on the mark and add rounds while it shows; a mark answered only by crews (the streak off) lives 20 s unanswered.
+  One per player; 5 per team. With the streak off, a kill within 320 u of a crew-shelled mark within 15 s pays the caller an assist.
 - **Ride**: E on a friendly helicopter's open door while it sits or hovers within 90 u of the ground takes a seat
   (gunner seats first, then rider seats). E again leaves. Leaving below 450 u with the helicopter slower than 300 u/s =
-  fast-rope: you are placed 60 u below the door with a capped fall speed and no fall damage for 3 s. Higher = you jump
+  fast-rope: you are placed 60 u below the door with a capped fall speed and no fall damage for 3 s. Higher = you jump: a passenger with a parachute (23 Dec), a gunner without
   (fall damage applies: don't).
 - **Mounted guns**: E behind an M2 / DShK / quad-50 / the bridge MG takes it. Overhaul 1: the gunner stands at the grips on the
   ground (M2 46 u, DShK 42 u behind the pintle; in the quad-50's turret, hidden), walks round behind the gun as it traverses and is
@@ -191,9 +216,12 @@ Infantry extras:
 and torque, rate cyclic with SAS, mouse pedals, autorotation), with a cockpit camera, a helmet sight and aimable guns. Keys and the
 model: [HELI_SIM.md](HELI_SIM.md). `"arcade"` keeps the model described below.
 
+**Since 22 Dec 2026 (PT9):** two pads and two airframes a side (T two Mi-8TV, CT two AH-64). One flies; the second is unlocked for a side with fewer than 200 tickets or more than
+100 behind (`CONFIG.HELI.SECOND`). A missile is fired with MOUSE1 on a lock; there is no SHIFT key for it any more (overhaul 4).
+
 **Overhaul 2 (mv-0.9):** one live helicopter a side (`CONFIG.HELI.PER_SIDE = 1`, back 60 s after a loss): the T Mi-8TV with pods on
-pad 3 and the CT AH-64 on pad 1; the other pads stay as landing / repair spots. Both carry rockets (MOUSE1), a gun (MOUSE2) and 4
-guided missiles (SHIFT + MOUSE1: homing when locked, else steered to the crosshair). The Apache's pilot eye sits just ahead of the
+pad 3 and the CT AH-64 on pad 1; the other pads stayed as landing / repair spots. Both carry rockets (MOUSE1), a gun (MOUSE2) and 4
+guided missiles (then SHIFT + MOUSE1). The Apache's pilot eye sits just ahead of the
 windscreen. Pilots carry a Five-SeveN (US) / Tec-9 (PAVN) and a medi-shot. Details: [OVERHAUL_2.md](OVERHAUL_2.md),
 [HELI_SIM.md](HELI_SIM.md) "Missiles". (S5 round 3, 20 Dec) The AH-64 has 120 hp (was 100; the Mi-8TV 160): the RPG-7's 45 a hit had
 made it lose about twice the airframes the Mi-8TV did in the mixed balance set (simulated; `CONFIG.HELI_MODELS.apache.HEALTH`).
@@ -201,6 +229,8 @@ made it lose about twice the airframes the Mi-8TV did in the mixed balance set (
 pilots; at 125, 19 %. The AI Mi-8TV fights as a stand-off gunship (patrols 1,300 u short of its flag, holds there with the nose on
 the nearest enemy, rocket runs break off at about 960 u); the AI AH-64 keeps the over-the-flag patrol (simulated; docs/SCRIPT.md
 "Integration pass").
+
+The rest of this section up to "Stealing" is the original design, kept for the numbers.
 
 Per team 3 helicopters at the base pads: 2 transports (slicks) and 1 gunship. CT: UH-1H slick, UH-1C gunship (rocket
 pods + nose minigun). T: Mi-8 slick, Mi-8 gunship (rocket pods). All procedural models; main and tail rotors are split
@@ -276,8 +306,8 @@ parked pawns too. Nothing new in the engine, only in the script.
 longer a role. Any soldier walks up to a gun and presses E: he sits at **that gun's sight** (a top-down map; WASD moves the reticle,
 WALK for fine steps, R jumps through the fire-mission marks, MOUSE1 lays the gun and fires as soon as it is laid, E leaves; CT:
 MOUSE2 swaps HE / SMOKE, HE inside 900 u goes as Beehive by itself). Each gun keeps its own target; there is no shared plotting
-table any more (the FDC table is set dressing). While someone sits at a gun it loads itself (T: a rocket every 3 s up to 4; CT: a
-shell every 5 s); a second soldier carrying a round from the ready rack (E) to the breech (E) loads it at once. Missions come from
+table any more (the FDC table is set dressing). While someone sits at a gun it loads itself (T: a rocket every 4 s up to 4; CT: a
+shell every 5 s); nobody carries rounds (gone since 23 Dec). Missions come from
 forward observers (anyone holding E on open ground, 3.1); MOUSE1 near a mark snaps to it and credits the observer. A knocked-out
 gun is repaired by anyone holding E on it. The HUD says as little as possible: a 4-word prompt at the gun, four fields on the sight
 (state, round, range, missions waiting), one first-time hint. Bots: the AI director still sends a bot crew to an empty gun on a thin
@@ -330,7 +360,7 @@ at you.
   FINAL 2 MINUTES); **end**: the win screen for `END_DELAY` (14 s): winner and why, tickets, flags held, captures per side, the top 3
   players (kills, captures, defences), the reader's own line.
 - **Wave reinforcements**: a dead man deploys at max(death + 5 s, his side's next wave). Waves come every 6 s + 0.2 s per living
-  teammate (at most 10 s), 2 s sooner while the side holds 3+ flags (never under 4 s). The briefing card counts down to the wave.
+  teammate (at most 10 s), 4 s later while the side holds 3+ flags, whichever side that is (skink52, 23 Dec; it was 2 s sooner). The briefing card counts down to the wave.
   (The brief proposed 0.4 s / man and 14 s: the shorter waves keep the stand-in's set pieces and the balance runs readable; raise after a playtest.)
 - Flags start neutral; capture 15 s / man (max 3), with each flag's `need` (above). Owned flags are spawn points (the base always is).
 - Spawn choice at deploy: base (default), any held flag (`!spawn a..e` or the HUD prompt cycled with RELOAD during the
@@ -343,6 +373,18 @@ at you.
 - **Emplaced guns and flags** (overhaul 2): a gun either side can take that stands at a flag (the bridge M2 at B, the temple DShK at D)
   belongs to the flag's holder (either side while it is neutral); a base gun keeps full damage on men to 45 m and falls to a quarter at 75 m (air targets always full),
   so the uncontestable firebase guns defend the base and the sky over it, not the capture zones (`MOUNT.FLAG_TIE`, `MOUNT.BASE_FALLOFF`).
+- **Safe spawns, and the base defends the base** (PLAN_SPAWN, 22 Dec 2026; `CONFIG.SPAWNSAFE`, docs/SCRIPT.md "Safe spawns and base
+  camping"). The rule the base guns follow above now applies to everything fired from a base:
+  - an enemy on foot in a spawn ring's sanctuary (T 230 u, CT 270 u round the ring) is warned and killed after 6 s there; stepping out
+    does not start the count over until he has been out for 20 s;
+  - the deploy cover lasts 8 s at the base ring (until the first shot or leaving the base zone), until boarding for a PILOT at his pad,
+    3 s at a flag;
+  - rifles and MGs fired from inside the own base (a disc of r 1150) at a man outside his base do full damage to 1,800 u, a quarter
+    past 3,000 u;
+  - a small-arms kill from inside the own base on a man more than 2,500 u away earns no points, streak or merit (the ticket still goes);
+  - no fire mission lands within 700 u of an enemy spawn ring.
+  CT keeps its whole near defence (bags, bunkers, the M2s and the quad .50); camping the firebase just stops paying. Base AA over the
+  pads and a points trickle for men near enemy flags are coded and off. Simulated only.
 - Chat (overhaul 1): `say` is server-wide, so nothing per player goes to chat any more (help, hints, `!pos`, the armory list go to the
   HUD; captures to the announcement panel); chat is the fallback only for a player whose HUD is not up, rate-limited.
 
@@ -350,12 +392,14 @@ at you.
 
 ### 4.1 Procedural props (tools/p_*.py), all original, baked PBR + stock Valve textures where they fit
 
+The list as planned. What exists today, with builder and switch: [ASSETS.md](ASSETS.md) "Overhaul 7". Built but placed nowhere: the Khmer models, our Huey, the PBR.
+
 - `p_heli.py`: `heli_huey` (UH-1H slick, open doors, M60 door mounts), `heli_huey_gun` (UH-1C, pods + minigun), `heli_hip`
   (Mi-8 slick), `heli_hip_gun` (+ pods); `rotor_huey`, `rotor_hip`, `tailrotor_*` as separate props (origin on the hub);
   `wreck_huey`, `wreck_hip` burnt hulks. ~9-14k tris LOD0, decimated LODs.
 - `p_arty.py`: `howitzer_m102` carriage (static) + `howitzer_m102_gun` (cradle + barrel, traverse/elevate/recoil by script),
   `rocket_rail` (DKB single-rail launcher: tripod + rail; the rail prop elevates), `rocket_122` (the round, flies as a prop),
-  `shell_105` (carried round), ammo racks, `plot_table` (FDC board with map, protractor, radio, lamp), `fdc_bunker`.
+  `shell_105`, ammo racks, `plot_table` (FDC board with map, protractor, radio, lamp), `fdc_bunker`.
 - `p_guns.py`: `m2_tripod`, `dshk_wheeled`, `quad50_mount`, `m60_doormount` (the gun part pivots: `*_gun` props), `pk_doormount`.
 - `p_base.py`: bunkers (log/sandbag, 2 sizes, roof PSP), `psp_pad` (pierced steel planking helipad with H), `fuel_bladder`,
   `drum_55` (+ stacks), `gp_tent`, `toc_antenna`, `water_trailer`, `latrine`, `conex`, `guard_tower`, `claymore_sign`,
@@ -368,11 +412,11 @@ at you.
 - `p_wreck.py`: `c123_fuselage`, `c123_wing`, `pbr_wreck`, `truck_wreck`, `m113_hulk`, `cargo_pallet`, `parachute_silk`.
 - `p_bridge.py`: `truss_span` (x2), `bridge_pier`, `checkpoint`, `french_bunker`.
 - `p_temple.py`: `khmer_gate`, `khmer_tower` (climbable), `lintel`, `naga_balustrade`, `guardian_statue`, `fallen_blocks`.
-- `p_karst.py` is not a prop: karst towers are world meshes (section 5).
+- Karst towers are world meshes (section 5, `tools/mv_karst.py`); `p_karst.py` builds the plants on them.
 - From mg_trenchwarfare / create: `p_sandbag` (walls, low walls), `p_wire` (concertina, posts), crates, signs via `geo.decal`.
 - `fx_models.py`: tracer, rocket (finned), marker ring (fire mission), gun pip, smoke marker (WP), rotor blur disc (alpha).
 
-### 4.2 Stock CS2 assets used
+### 4.2 Stock CS2 assets used (as planned; today: [CREDITS.md](CREDITS.md))
 
 Foliage: `models/props/de_aztec/hr_aztec/aztec_foliage/*` (banyan large/medium/small + roots + vines, tropical foliage
 large/medium/small, fern a/b/c, yucca), `models/de_anubis/foliage/palm_tree_*`, `models/foliage/weeds/*`, `models/foliage/
@@ -382,13 +426,13 @@ hr_ancient_blend_*` (mud/grass/dirt/rock/moss blends with vertex paint), `materi
 `hr_aztec_water_shallow` for the river and paddies, `models/de_anubis/unique/water_wall02` + `water_falling02` for the fall.
 Particles: `copter_land_loop_1_dust_low`, `copter_takeoff_1_dust_low`, `explosion_basic`, `impact_dirt`, `env_fire_small`,
 `barrel_burning_engine_smoke_dark`, `ambient_smokestack`. Sounds: stock weapon sounds for the M60/minigun bursts as
-mg_trenchwarfare did, everything else synthesised (rotor slap, turbine, howitzer, rockets, whistles, jungle ambience).
+mg_trenchwarfare did, everything else synthesised (howitzer, whistles, jungle ambience); since overhaul 2 helicopters and guns layer CS:GO recordings ([SOUNDS.md](SOUNDS.md)).
 
 ### 4.3 Player models
 
 GMod ports already converted in `create/playermodels` (local/server use; author permission needed before the Workshop):
 T `nva_soldier`, `vietcong_soldier`; CT `soldier2_woodland`, `us`. Applied as mg_trenchwarfare's uniforms (`CONFIG.UNIFORMS`,
-`!uniform` opt-out, cache props). If first-person issues appear, `UNIFORMS_ON false` falls back to stock agents.
+cache props; no opt-out, the server's shop is the only other source of a look). If first-person issues appear, `UNIFORMS_ON false` falls back to stock agents.
 Overhaul 2: per side and class skins (`CONFIG.SKINS`, skins track) with a PILOT list for aircrew; the four uniforms are the fallback.
 Every skin model needs a cache prop (or a `LAYOUT.precache` entry) so the map loads it before `SetModel`.
 
@@ -409,7 +453,7 @@ Every skin model needs a cache prop (or a `LAYOUT.precache` entry) so the map lo
 - Lightmap volumes over the walkable band; probe volumes: valley 64, bases 48, tunnels/bunkers 32, far slopes 108.
 - Vis: Lowest over all, Lower over the valley floor, Low in the tunnels, bunkers and the temple gallery.
 - Lobby room below the map with the banner, 32+32 spawns, nav seed.
-- Entities for the script: `mv_heli_<t|ct>_1..3`, `mv_rotor_*`, `mv_tail_*`, `mv_gun_<t|ct>_1..4` (+ `_tube`), stations
+- Entities for the script (full list: [CONTRACT.md](CONTRACT.md)): `mv_heli_<t|ct>_1..2`, `mv_rotor_*`, `mv_tail_*`, `mv_gun_<t|ct>_1..4` (+ `_tube`), stations
   (`mv_rack_*`, `mv_board_*`, `mv_breech_*`), `mv_mount_N` (+ `_gun`), `mv_flag_a..e`, `mv_cap_*` spawn points, pools of
   particles / sounds / shakes / tracers / rockets / markers, cache props, HUD, soundscape.
 - Edit preservation and delta patches exactly as mg_trenchwarfare (vis groups `mv_gen`, `mv_user`), per-section seeded rng
@@ -423,12 +467,12 @@ missions, laying, loading, shells, counter-battery, repair), `50_mounted` (empla
 spawns, round end), `70_hud` (role cards, instruments, board, objective bar), `80_ambient` (smoke columns, distant fire,
 birds), `90_main` (think, events, chat, damage guard, bots); overhaul 6 added `07_cfg_server` + `27_server` (the plugin bridge), `25_weapons`
 (points, unlocks), `28_crate` (the SUPPORT's ammo crate) and `32_steal` (pilots stealing helicopters). Mock: `test/mock.mjs` (from mg_trenchwarfare's, with seats,
-flags and guns), `tsc` types. Performance budget: < 2 ms per tick at 32 players on the mock.
+flags and guns), `tsc` types. 22 Dec added `29_shop` (looks from the server), `44_cfg_ground` + `45_combatfx` (effects) and `62_spawnsafe`. Performance budget: < 2 ms per tick at 32 players on the mock.
 
-**Server plugin (overhaul 6, S1).** On skink52's server the CounterStrikeSharp plugin `plugin/MonsoonMode` takes the humans' score
-currency, the round's unlocks, the server's class / pilot limit numbers (the script still counts who holds each class and pilot seat), its prices, the ammo-crate rule and the skin rule (models only on living pawns);
+**Server plugin (overhaul 6, S1; since 22 Dec 2026 WarfareMode, `create/serverplugins/WarfareMode`, in place of `plugin/MonsoonMode`).** The
+CounterStrikeSharp plugin keeps the humans' round points, amounts, prices and upgrades, the server's class / pilot limit numbers (the script still counts who holds each class and pilot seat), the ammo-crate rule, the uniform shop, server credits and the skin rule (models only on living pawns);
 the script keeps the per-tick world and asks the plugin through `echo mv_evt ...` lines, the plugin answers with `RunScriptInput`
-(docs/SCRIPT.md "Server plugin bridge"). Without the plugin the script does it all itself. Private use: the plugin runs only on
+(docs/SCRIPT.md "Server plugin bridge"). Without the plugin (mv-1.6) there are no points, no armory and no shop; the script keeps its own class limits, crate rule and uniforms. Private use: the plugin runs only on
 skink52's or a local server. Built and simulated, not yet run in CS2.
 
 ## 7. Verification plan (before CS2)

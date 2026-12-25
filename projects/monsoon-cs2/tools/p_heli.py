@@ -362,4 +362,20 @@ def specs():
                     hulls=_hulls_huey() if kind == 'huey' else _hulls_hip(), single_lod=True)
     out['wreck_huey'] = lambda: wreck_spec('huey')
     out['wreck_hip'] = lambda: wreck_spec('hip')
+    # 22 Dec 2026: rebuilt models (p_veh_*.py), same names, origins, seats, hulls and bounds. MV_OLD_VEHICLES=1 gives the ones above
+    import p_veh_lib
+    if not p_veh_lib.OLD:
+        import p_veh_hip, p_veh_rotor
+        for k_, r_ in (('rotor_huey', HUEY_ROTOR_R), ('rotor_hip', HIP_ROTOR_R), ('tailrotor_huey', 70.0), ('tailrotor_hip', 76.0)):
+            def rs(k=k_, r=r_):          # the hull stays the old mesh's box
+                lo, hi = {'rotor_huey': (-12.4, 11.3), 'rotor_hip': (-12.7, 8.0), 'tailrotor_huey': (-5.0, 5.0), 'tailrotor_hip': (-5.5, 5.5)}[k]
+                return dict(p_veh_rotor.spec(k, r), hulls=[MG.pts_box(-r, -r, lo, r, r, hi)])
+            out[k_] = rs
+        import importlib
+        out['wreck_huey'] = lambda: importlib.import_module('p_veh_huey').spec('wreck_huey', _hulls_huey())
+        out['wreck_hip'] = lambda: importlib.import_module('p_veh_hipwreck').spec(_hulls_hip())
+        out['heli_hip'] = lambda: p_veh_hip.spec(False, _hulls_hip())
+        out['heli_hip_gun'] = lambda: p_veh_hip.spec(True, _hulls_hip())
+        # all of these are prop_dynamics that the script moves: without this the map compile drops them (docs/BUILD.md, "DELETED"); the old specs lacked it
+        for k_ in list(out): out[k_] = (lambda f=out[k_]: dict(f(), dynamic=True))
     return {k: v for k, v in out.items()}

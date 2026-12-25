@@ -2,6 +2,7 @@
 the rounds (105 mm shell, 122 mm rocket), ammo racks and crates, the FDC plotting tables for both sides.
 Conventions: barrels point +x; the elevating part's origin is its trunnion pivot (the script sets its pitch and moves it back for recoil).
 """
+import os
 import numpy as np
 import geo
 import mv_geo as MG
@@ -230,10 +231,11 @@ def plot_table(lod=0, seed=47, side='ct'):
     # the chart (a decal panel), protractor, dividers, pencils
     m.add(MG.plate((-40, -24, 38.6 if side == 'ct' else 40.2), (80, 0, 0), (0, 48, 0), chart_mat, p, thick=0.3))
     m.add(geo.disk((10, 4, 39.3 if side == 'ct' else 40.9), [(10 + 14 * np.cos(a), 4 + 14 * np.sin(a), 39.3 if side == 'ct' else 40.9) for a in np.linspace(0, np.pi, 12)] + [(10 - 14, 4, 39.3 if side == 'ct' else 40.9)],
-                   (0, 0, 1), 'glass', p))
-    m.add(MG.cyl((-20, -10, 39.2), (-4, -2, 39.2), 0.5, 'gunsteel', p, sides=5))
-    m.add(MG.cyl((-20, -10, 39.2), (-6, -14, 39.2), 0.5, 'gunsteel', p, sides=5))
-    m.add(MG.cyl((20, -20, 39.2), (36, -16, 39.2), 0.5, 'wood', p, sides=5))
+                   (0, 0, 1), 'protractor', p))
+    zt = 39.2 if side == 'ct' else 40.8                  # (fix round 23 Dec: at 39.2 the T table's dividers and pencil lay inside its map)
+    m.add(MG.cyl((-20, -10, zt), (-4, -2, zt), 0.5, 'gunsteel', p, sides=5))
+    m.add(MG.cyl((-20, -10, zt), (-6, -14, zt), 0.5, 'gunsteel', p, sides=5))
+    m.add(MG.cyl((20, -20, zt), (36, -16, zt), 0.5, 'wood', p, sides=5))
     # field telephones (two), a lamp on a gooseneck
     for xx in (-40, 40):
         m.add(MG.box(xx - 7, 20, 37, xx + 7, 29, 46, 'od' if side == 'ct' else 'soviet', p, r=1.0))
@@ -262,12 +264,35 @@ def chart_img(side):
     return np.asarray(im, np.float32) / 255.0
 
 
+def chart_shader(side):
+    """the map on the plotting table (fix round 23 Dec 2026: the chart plate was baked in one flat pale grey, so the table in the PAVN command
+    post, and the US one, showed a blank white sheet; the picture chart_img() drew was never used). The side's own operations map
+    (p_lobby's lobby_map_<side>, else chart_img), its middle band laid over the 80 x 48 u plate, in the print's dull inks"""
+    def f(ctx):
+        from PIL import Image
+        q = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'out', 'addon', 'materials', 'mv', 'lobby', 'lobby_map_%s_color.png' % side)
+        if os.path.exists(q): a = np.asarray(Image.open(q).convert('RGB'), np.float32) / 255.0; h = a.shape[0]; a = a[int(0.16 * h):int(0.82 * h)] * 0.86
+        else: a = chart_img(side)[..., :3] * 0.8
+        h, w = a.shape[:2]; u = np.clip((ctx.P[:, 0] + 40.0) / 80.0, 0, 1) * (w - 1.001); v = np.clip((24.0 - ctx.P[:, 1]) / 48.0, 0, 1) * (h - 1.001)
+        i, j = v.astype(int), u.astype(int); fy, fx = (v - i)[:, None], (u - j)[:, None]
+        col = (a[i, j] * (1 - fx) + a[i, j + 1] * fx) * (1 - fy) + (a[i + 1, j] * (1 - fx) + a[i + 1, j + 1] * fx) * fy
+        return dict(color=np.clip(col, 0.02, 0.85).astype(np.float32), rough=np.full(ctx.n, 0.42 if side == 'ct' else 0.75, np.float32))
+    return f
+
+
+def protractor_shader(ctx):
+    """a yellowed celluloid half circle round (10, 4), its degrees ticked along the rim (it was baked as dark blue glass)"""
+    dx, dy = ctx.P[:, 0] - 10.0, ctx.P[:, 1] - 4.0; r = np.hypot(dx, dy); a = np.degrees(np.arctan2(dy, dx))
+    tick = ((np.abs((a + 2.5) % 5.0 - 2.5) < 0.45) & (r > 12.4)) | ((np.abs((a + 5.0) % 10.0 - 5.0) < 0.45) & (r > 11.2)) | ((np.abs(r - 9.6) < 0.12)) | (r < 0.5)
+    col = np.where(tick[:, None], np.array([0.20, 0.16, 0.10]), np.array([0.66, 0.60, 0.41])).astype(np.float32)
+    return dict(color=col, rough=np.full(ctx.n, 0.30, np.float32))
+
+
 # ---------------------------------------------------------------- specs
 def _sh():
     return {'od': M.od_paint, 'soviet': M.soviet_paint, 'gunsteel': M.gun_steel, 'rubber': M.rubber, 'rust': M.rust, 'seat': M.seat_canvas,
             'brass': M.brass, 'wood': M.wood, 'bamboo': M.bamboo, 'fibre': lambda ctx: S.canvas(ctx, base=S._c(0.36, 0.30, 0.20), mud_top=4.0, stains=0.5),
-            'glass': M.glass, 'chart': lambda ctx: dict(color=np.full((ctx.n, 3), 0.85, np.float32), rough=np.full(ctx.n, 0.5, np.float32)),
-            'chart_t': lambda ctx: dict(color=np.full((ctx.n, 3), 0.8, np.float32), rough=np.full(ctx.n, 0.6, np.float32))}
+            'glass': M.glass, 'chart': chart_shader('ct'), 'chart_t': chart_shader('t'), 'protractor': protractor_shader}
 
 
 def _two(fn, size=1024, hulls=None, ground=0.0, surface='metal', metal=True, thr=30.0, **kw):
@@ -304,4 +329,8 @@ FIT_HULLS = ('ammo_rack_105', 'plot_table', 'plot_table_t', 'rocket_crate', 'roc
 
 def specs():
     import hull_fit
-    return hull_fit.fitted(_specs(), FIT_HULLS)
+    sp = hull_fit.fitted(_specs(), FIT_HULLS)
+    if os.environ.get('MV_GUNS2', '1') != '0':      # 22 Dec 2026 rebuild (p_arty2.py); MV_GUNS2=0 = the models of this file
+        import p_arty2
+        sp.update({n: s for n, s in p_arty2.specs().items() if n != 'ammo_crate'})
+    return sp

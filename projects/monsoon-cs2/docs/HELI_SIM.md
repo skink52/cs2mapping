@@ -21,10 +21,8 @@ Code:
 | SHIFT + SPACE / CTRL | Fine control: cyclic and collective at 35 %. | |
 | R | Hover hold on or off: holds position and height. Any cyclic key cancels it. CTRL under hold lets it down gently. | |
 | F (LOOK_AT_WEAPON) | Switches between cockpit and chase view (pilot seat only) | Same |
-| MOUSE1 | Human pilots fire rockets along the nose (CCIP pip), or the slewing nose gun (Mi-8 slick) | Rockets on the crosshair |
+| MOUSE1 | While the seeker shows LOCK: one homing missile. Otherwise human pilots fire rockets along the nose (CCIP pip), or the slewing nose gun (Mi-8 slick). See "Overhaul 4" below. | Same, rockets on the crosshair |
 | MOUSE2 | Apache chin gun when nobody is in the front seat; Mi-8TV nose gun (overhaul 2) | Same |
-| SHIFT + MOUSE1 | At a missile LOCK: a homing missile. Otherwise rockets, as before overhaul 2 (fix pass). See "Missiles". | Same |
-| SHIFT twice (double-tap) | MSL ARMED / safe (fix pass): armed, MOUSE1 fires a command-guided missile onto the crosshair point. | Same |
 
 Gunners: MOUSE1 fires and the mouse aims. Rounds converge on the reticle point, because the camera ray is traced and the gun fires from its muzzle at the hit point.
 - Reticle states: `limit` when the gun is at its stop, `hot` when it is overheated or reloading.
@@ -101,7 +99,8 @@ Users of velHold:
 
 | Change | Constant |
 |---|---|
-| Hover collective, climb margin | `TW_MAX` per model. Mi-8 hovers at 70 % collective / 80 % torque; Apache at 57 % / 65 %. |
+| Hover collective, climb margin | `TW_MAX` per model. Since PT9 (1.5 / 1.45 / 1.75) the Mi-8 hovers at about 63 % collective, the Apache at 55 % (were 70 % / 57 %). |
+| Time to lift-off from cold | `CONFIG.HELI.SPOOL` (2.0 s since PT9, set in `01_cfg_heli.js`): lift-off at 0.9 of it. Keep `SOUND.START_LOOP` equal to it. |
 | Twitchier cyclic | `RATE_P` / `RATE_R` up, `TAU` down |
 | Less auto-levelling | `SAS.RETURN` down, or `ASSIST: "off"` |
 | Top speed | `DRAG.F`, `DRAG.LIN` |
@@ -152,6 +151,8 @@ Config: `src/04_cfg_heli2.js`. Code: `src/30_heli.js` (`activePads`, `parkSpare`
 - **Guided missiles and the Mi-8TV nose gun: added in the integration pass** (see "Missiles" below). The heli track did not finish them.
 
 ### Missiles (integration pass, 16 Dec 2026)
+
+**The keys below are history.** Since overhaul 4 a missile is fired with MOUSE1 at a LOCK; the SHIFT keys, arming and command guidance are gone ("Overhaul 4" below).
 
 Config: `CONFIG.HELI.MSL` (shared numbers) and `HELI_MODELS.<kind>.MSL = { name, COUNT }` in `src/04_cfg_heli2.js`. Code: the missile
 block in `src/30_heli.js` (`mslCfg`, `mslSeek`, `mslTrack`, `fireMissile`, `steerMissile`, `tickMissileSeat`, `tickMissileAI`,
@@ -209,7 +210,7 @@ script-set pitch or volume on a `point_soundevent`, so the engine is a set of st
 
 | role | soundevent (contract) | when |
 |---|---|---|
-| rotor | `mv.heli_mi8_rotor_loop` (t) / `mv.heli_uh_rotor_loop` (ct) | fix pass: from `START_LOOP` 3.0 s after the turbine start (the start's last 1.2 s fade into it, SOUNDS.md), at once on a warm restart; on a commanded shutdown on the ground it stops `STOP_OVERLAP` 0.35 s into the stop sound (which carries the blades running down); airborne without the engine (autorotation) it runs while the rotor turns above `ROTOR_OFF` 0.15 |
+| rotor | `mv.heli_mi8_rotor_loop` (t) / `mv.heli_uh_rotor_loop` (ct) | fix pass: from `START_LOOP` (2.0 s since PT9, was 3.0) after the turbine start (the start's last 1.2 s fade into it, SOUNDS.md), at once on a warm restart; on a commanded shutdown on the ground it stops `STOP_OVERLAP` 0.35 s into the stop sound (which carries the blades running down); airborne without the engine (autorotation) it runs while the rotor turns above `ROTOR_OFF` 0.15 |
 | cockpit | `mv.heli_cockpit_loop_ru` / `_us` | loop while the engine runs and someone is aboard |
 | start | `mv.heli_turbine_start` | once, when the engine is commanded on from cold (rotorSpeed < 0.5) |
 | stop | `mv.heli_turbine_stop` | once, when the engine is commanded off (pilot out on the ground, flame-out), not when the rotor has nearly stopped |
@@ -346,6 +347,154 @@ custom camera's real FOV against FOCAL 720); hugging a hangar or a treeline, whe
 as the mirror assumes, and whether the airframe's own collision pulls it in when looking up past the tail (the mirror looks through
 every helicopter); riders' view; the F switch; an optional LIFT increase with look-down past 20 deg if the disc under the crosshair bothers.
 
+## Playtest 9 (22 Dec 2026): faster take-off, the second helicopter, two pads a side. Simulated, not compiled, not seen in game
+
+Source: `docs/PLAYTEST_9_ISSUES.md` issues 4 and 7 (and the script side of 5/6).
+
+### Issue 4: faster take-off and altitude change (config only)
+
+skink52: the helicopters are great to fly but "slightly too simulator-like". Two things made them slow:
+- Lift-off waits for the rotor spool. `simGround` lets go at 0.9 of `SPOOL`, and `SPOOL` was 3.0 s, so every airframe sat 2.7 s on the pad from cold.
+- The thrust margin at the 87 % collective you can pull before OVERTORQUE was small, and hover hold asked for a 200 u/s climb that velHold could not reach under its 0.85 collective cap.
+
+The changes:
+
+| Key | Was | Now | File |
+|---|---|---|---|
+| `CONFIG.HELI.SPOOL` | 3.0 | 2.0 | `01_cfg_heli.js`, as an override, so `00_config.js` is untouched |
+| `HELI.SOUND.START_LOOP` | 3.0 | 2.0 | `04_cfg_heli2.js` (the rotor loop comes in at the new lift-off) |
+| `TW_MAX` Mi-8 / Mi-8TV / AH-64 | 1.35 / 1.3 / 1.7 | 1.5 / 1.45 / 1.75 | `01_cfg_heli.js` |
+| `SIM.COLL_RATE` | 0.7 | 0.85 | `01_cfg_heli.js` |
+| `SIM.HOLD.VZ` | 200 | 280 | `01_cfg_heli.js` |
+
+These stay as they were: `TQ_SCALE`, `TORQUE`, `INFLOW.UP`, `LAND.LIFT`, `VRS`, bounds and ceiling, rockets, pads, and `SPAWN_GUARD` 3 s (lift-off at 1.8 s is still inside it).
+
+The numbers come from the probe in the investigator's harness (`only=pt9`), run against the shipped config. A pilot holds SPACE up to 100 % torque:
+
+| | Mi-8 | Mi-8TV | AH-64 |
+|---|---|---|---|
+| Lift-off from cold | 2.70 -> 1.81 s | 2.70 -> 1.81 s | 2.70 -> 1.81 s |
+| Up to 300 u | 6.06 -> 4.34 s | 6.52 -> 4.55 s | 4.80 -> 3.80 s |
+| Up to 1000 u | 11.4 -> 8.08 s | 12.9 -> 8.66 s | 7.75 -> 6.59 s |
+| Peak climb | 136 -> 190 u/s | 117 -> 173 u/s | 251 -> 265 u/s |
+| Hover hold + SPACE for 3 s | +169 -> +297 u | +123 -> +256 u | +413 -> +483 u |
+
+- The CTRL descent is unchanged, about -265 u in 3 s.
+- No OVERTORQUE in any of these runs.
+- Rejected: less climb damping (`INFLOW.UP` 0.0006-0.0007) made the altitude bob; the trimmed-cruise check went from 0 to 22 late key changes. AH-64 `TW_MAX` above 1.75 put the VRS-onset check at its limit.
+- AI pilots fly through the same `TW_MAX` and spool, so they climb and spool faster too. Balance numbers are under "Balance" below.
+
+Test change: in `test/mock_heli_sim.mjs`, the chase-camera scenario holds at 480 u, was 600. The faster climb overshot the 600 u hover-hold target. From 537 u, the 10-degree look-down ray of the gun-pip check landed past the Mi-8 nose gun's 4,600 u range, so the pip went to `SIGHT.FAR`. That was a test artefact. At 480 u the pip is 0-11 u from the aim point again.
+
+### Issue 7: a second helicopter per side
+
+**Rule** (skink52): when a team's OWN remaining tickets fall below 200, that team gets a second helicopter.
+- That part is judged on each team's own count, holds for the rest of the round and is reset on a new round, like the tickets.
+- **Added 22 Dec (skink52, in place of the points bonus for the losing side):** a team more than `SECOND.BEHIND` (100; it was 200 for some hours) tickets behind gets it early, whatever its own count. The leader does not.
+  This part is not latched. While the gap stays over `BEHIND - BEHIND_HYST` (80) a lost one is replaced as usual. Once it has closed further, the airframe in the game stays until it is lost and is then not
+  replaced, until the gap passes 100 again (and then not before the lost one's respawn time is over). `BEHIND: 0` switches it off. Code: `secondDue`, `relockOne`.
+- The code tests `game.tickets[team] < SECOND.BELOW`, with `BELOW` 200, in the battle phase only.
+
+Config (`src/04_cfg_heli2.js`):
+`CONFIG.HELI.SECOND = { ON, BELOW: 200, BEHIND: 100, BEHIND_HYST: 20, AI: true, ANNOUNCE: 6, PAD: { 2: 2, 3: 2 }, PREFER: { 2: ["hip_gun", "hip"], 3: ["apache"] } }`.
+
+Code (`src/30_heli.js`):
+- **`padCount(team)`** gives the side's pad count from `LAYOUT[t|ct].pads`: 2 with the PT9 layout, 3 on older builds. It falls back to `HELI.COUNT`. `activePads` loops over it. It is exported for `20_players.js nearOwnPad`, which J4 owns.
+- **`activePads(team)`** has a new `reserve` field.
+  - The reserve is `SECOND.PAD[team]` when that pad has its prop. That pad is then never taken as a live pad.
+  - Otherwise it is the best spare by `SECOND.PREFER`, then by pad number.
+  - It is empty when `SECOND` is off or every pad is live (for example `PER_SIDE = COUNT` in the flight tests).
+- **`makeHeli(team, n, extra)`** builds one airframe and measures its props where the map put them. It was split out of `loadHelis`.
+- **`loadHelis`** builds the live airframes as before, then the reserve.
+  - The reserve is measured, then its props are parked (`parkSpare`), and it is marked `h.reserve` and `h.locked`.
+  - It is stored in `heliReserve[team]`, kept out of `helis[]` and `allHelis`, and gets `secondUp[team] = false`.
+- **`tickSecondHeli()`** runs every think (the 90_main hook).
+  - It unlocks a side's reserve once that side's tickets are below `BELOW`. It waits while another airframe, live or stolen, stands within `PAD_RADIUS` of the reserve pad.
+  - If it sees `game.round` change, it relocks first. That covers a missing resetRound hook.
+- **`unlockSecond`**:
+  - puts the reserve into `helis[team]` and `allHelis`;
+  - runs `respawnHeli`, so the airframe is on its pad at full health, with the spawn guard and the steal guard;
+  - shows an `ANNOUNCE`-second banner to the side ("SECOND <label> READY") and puts a feed line on each side.
+- **`relockSecond()`** handles only an unlocked reserve, so calling it twice does nothing.
+  - Anyone aboard gets out, and a stolen reserve goes home first.
+  - The airframe leaves the lists and is respawned, then locked, and its props are parked.
+  - J4 calls it from resetRound before the soft-reset helicopter loop. A hard reset rebuilds everything through `loadHelis`.
+- **`damageHeli`** returns early on `h.locked`. A parked reserve's props sit out of the world, and a hit by entity name still does nothing.
+- **`heliSoundLoad`**: the reserve looks up only its per-pad set `mv_heli_<tag>_snd_<role>`, never the side's set, which stays bound to the first airframe. Without a per-pad set it falls back to the legacy per-pad emitters (`mv_heli_eng / gun / gun2 / rkt_<tag>`), which give the rotor loop and the guns but no start, spool or warning sounds. The live airframe is unchanged: the side's set first, then per-pad.
+
+Other files:
+- **`src/32_steal.js awayPad`** never parks a stolen enemy airframe on a reserve pad, whether it is locked or not.
+- **`src/85_ai.js`**: the AI director wants one more AI pilot for a side while its second helicopter is up (`SECOND.AI`). A bot flies it if no human PILOT does. The PILOT class max is already 3.
+
+Respawn and tickets: a lost second airframe comes back after the normal `RESPAWN` (60 s) on its own pad. `LOSS_TICKETS` is 0, so losing it costs nothing.
+
+Review fixes (PT9 adversarial review, simulated):
+- `tickSecondHeli` also waits while a burning wreck (`wreckOut`) lies within `PAD_RADIUS` of the reserve pad, at most `WRECK_TIME` 40 s, so the second airframe does not appear inside the first one's wreck.
+- `makeHeli` measures `groundOff` and the rotor / tail hubs only while the hull stands on its pad (2D under 64 u, height under 130 u). A script reload (`OnScriptReload` -> `loadPoints`) used to measure a parked reserve, or any airframe in flight, where it was. An airborne one then got a `groundOff` of up to 120 and a wrong hub for the rest of the map. Off the pad, the defaults are used: `groundOff` 0, since the map puts every hull at its pad's z, and `M.HUB` / `M.TAIL`.
+- Known and left as they are:
+  - Any airframe standing on the reserve pad holds the unlock back, including an enemy one landed there on purpose. A manned one can be shot. An empty one goes home after `ABANDON`.
+  - A player standing on the pad when the airframe appears is not pushed clear. Every respawn already works this way.
+  - The first airframe may still land on the reserve pad to repair. If the second respawns while the first stands there, the two overlap until one lifts off.
+
+**Pads.** The PT9 layout (`tools/layout.py PT9_PADS`, `mv_models.HELI_ON_PAD`) has:
+- T pad 1 east, the live Mi-8TV;
+- T pad 2 south, the second airframe, a Mi-8TV as well;
+- CT ct_1 live and ct_2 the second, both AH-64s.
+
+So each side's second airframe is the same type as its first. On the ov6 / 7a 3-pad builds the T reserve is pad 2 south, a slick Mi-8: the rule works there, only the airframe differs.
+
+**Gameplay effect.** The losing side crosses 200 first, so it gets its second gunship first and keeps two for longer: a catch-up. In the bot logs the winner usually crosses 200 too, later in the round.
+
+### Balance (sim_balance, 22 Dec, simulated)
+
+Setup:
+- `test/sim_balance.mjs` with 32 players, 6 workers, on seed sets 101 / 2001 / 4001 / 6001.
+- The runs use a two-pad PT9 world snapshot built in scratch from out/layout.json and out/entities.json: T east (live) and south, CT ct_1 and ct_2, two Mi-8TVs and two AH-64s, and a per-pad sound set on pad 2. The script build carries the same layout and has the two 90_main hooks.
+- "base" is the pre-PT9 build of these five files on that same world.
+- "tune only" is PT9 with `cfg.HELI.SECOND.ON=false`.
+- Scratch: `pt9/impl/J1_heli/bal/`.
+
+| build | set | T win % per set | pooled | round median | airframes lost T : CT | life median T / CT s | matches |
+|---|---|---|---|---|---|---|---|
+| base | bots | 59 / 51 / 45 / 46 | 50 % | 12:38 | 704 : 623 | 98 / 134 | 320 |
+| tune only | bots | 58 / 52 / 60 / 65 | 59 % | 12:37 | 285 : 299 | 99 / 135 | 160 |
+| PT9 (tune + second) | bots | 61 / 48 / 50 / 62 | 55 % | 12:26 | 822 : 752 | 97 / 121 | 320 |
+| base | mixed | 60 / 54 / - / 50 | 55 % | 16:59 | 531 : 558 | 104 / 182 | 240 (set 4001 overran the watchdog's max) |
+| PT9 | mixed | 50 / 52 / 46 / 44 | 48 % | 16:39 | 665 : 759 | 136 / 160 | 320 |
+
+Reading:
+- The base bots row matches the 21 Dec outcrop-balance final exactly (50 %, 704 : 623), so the snapshot reproduces it.
+- The tune on its own tilts the bots set toward T, 50 -> 59 %. The Mi-8s gain far more climb than the AH-64.
+- The second helicopter pulls it back to 55 %. The losing side gets its second airframe first, so it works as a catch-up.
+- 55 % is the top edge of the 45-55 % target, and sets 101 and 6001 are at 61-62 %. Watch it in the next playtest. If it holds, the first lever is the AI Mi-8TV (`HELI_MODELS.hip_gun.AI.RTB_HP` or `PATROL_OFF`), because the bots set is AI-only for pilots.
+- Mixed 48 % is inside the band. Round medians 12:26 (bots) and 16:39 (mixed) are inside 12-20 min.
+- Airframes lost T : CT differ by 9 % (bots) and 14 % (mixed), inside the 25 % target. More airframes are lost in total, because the second ones fly and die.
+
+### Tests (`test/mock_heli_sim.mjs`)
+
+30 scenarios. The new one is "PT9: second helicopter at own tickets < 200". It checks:
+- one locked reserve a side on `SECOND.PAD`, never a live pad;
+- the reserves are outside `helis[]` and `allHelis`, their props are parked, and they take no damage;
+- the side's sound set is bound only to the first airframe, and the reserve is on its per-pad set;
+- nothing happens in the prep phase, and nothing at exactly 200;
+- T at 199 unlocks T only, and CT at 500 stays locked;
+- the reserve stands on its pad at full health with the guard on, and gets one feed line per side;
+- the unlock is latched: no second unlock at 50;
+- CT at 199 waits while its reserve pad is occupied, then unlocks;
+- `awayPad` never returns a reserve pad;
+- a destroyed second airframe is back after `RESPAWN`;
+- a new round relocks both, with the pilot out and the props parked, and a second relock does nothing;
+- a stolen second airframe goes home and is relocked;
+- `SECOND.ON` false builds no reserve.
+
+Other test changes:
+- The stand-in world now has pad props only up to the layout's pad count.
+- `heliOf()` is clamped to that count.
+- The "one a side" check counts `padCount` pads, and its spare is whichever pad is not live.
+- The slick Mi-8 nose-gun scenario finds the slick by kind, and skips with a note when the layout has none (the PT9 layout has two Mi-8TVs).
+
+The suite passes on the current 3-pad layout and on a 2-pad PT9 layout patched into a scratch copy, with T as hip_gun + hip_gun or hip_gun + hip.
+
 ## Only CS2 can confirm
 
 - Overhaul 2: the Apache view from outside the windscreen (nose in view, no clipping at speed, the camera keeping up with the hull),
@@ -361,3 +510,12 @@ every helicopter); riders' view; the F switch; an optional LIFT increase with lo
 - The held MG's viewmodel and crosshair on a 0.02-scale pawn under a custom camera.
 - Whether the pips line up with the HUD's projection.
 - Flight feel, autorotation feel, door gun convergence in play.
+- PT9 issue 4: cold start to wheels-up in about 2 s, 300 u in about 4.5 s, the turbine start and the rotor loop lining up with the
+  lift-off, hover hold with SPACE / CTRL, no OVERTORQUE warnings in normal flying ("a little faster", not arcade).
+- PT9 issue 7, with a test build where `CONFIG.HELI.SECOND.BELOW` is about 485:
+  - the second airframe appears on the right pad (T south, CT ct_2);
+  - the banner and feed lines reach the right sides;
+  - an AI pilot takes it when no human PILOT does;
+  - both airframes keep their own sounds (this needs the per-pad sound set in the map);
+  - a round restart relocks it and parks its props;
+  - a second human PILOT can take it (a server ClassLimits `pilot:1` in the plugin's Config.cs would block him).

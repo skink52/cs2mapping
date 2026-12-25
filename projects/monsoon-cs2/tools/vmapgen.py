@@ -25,6 +25,7 @@ What is here:
 
 From space-racer-cs2/tools/vmap.py, hellmatch-cs2/tools/vmap_env.py and trenchwarfare-cs2/tools/make_map.py (MIT), made project-neutral.
 """
+import array
 import os, json, math, shutil, hashlib, struct, uuid
 import numpy as np
 from PIL import Image
@@ -483,7 +484,7 @@ def _dval(h, v):
     elif isinstance(v, int): h.update(b'i%d;' % v)
     elif isinstance(v, str): b = v.encode('utf-8'); h.update(b's%d:' % len(b) + b)
     elif isinstance(v, (bytes, bytearray)): h.update(b'b%d:' % len(v) + bytes(v))
-    elif isinstance(v, (tuple, list)):
+    elif isinstance(v, (tuple, list, array.array)) or type(v).__name__ == 'Packed':      # Packed / array.array: the same values as the list (23 Dec 2026: repr() gave a Packed's address, so every mesh of a previous map read as a Hammer edit)
         h.update(b'[%d' % len(v))
         for x in v: _dval(h, x)
         h.update(b']')

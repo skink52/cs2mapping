@@ -49,11 +49,24 @@ def ground_mat(valve):
 # a murky tan-green fog (0.74 0.71 0.52, strength 3.1) and caustics; the paddies keep Aztec's shallow water (the same attributes).
 WATER = 'materials/rush_001/rush_water_river_01a.vmat'
 WATER_PADDY = 'materials/de_aztec/hr_aztec/hr_aztec_water_shallow.vmat'
+# round 6 V5 (d, e): our copies of the rush river water (tools/mv_waterfall.py materials writes them into out/addon, decompiled with
+# tools/vmatc.py: every attribute kept, mapbuilder.water / nonsolid and PhysicsSurfaceProperties water included):
+#   mv_river_flow   the river reaches and the lip: fog 3.1 -> 4.0 and its colour 0.8 x (the bed's triangles stop showing through the
+#                   channel), the waves' initial direction downstream (+x; mv_waterfall.RIVER_DIR)
+#   mv_river_still  the oxbow, the marsh and the moat: the same fog, slow small waves (a mirror once the cubemaps are baked, V1)
+# Used only when written (else the stock vmat, as before). MV_RIVER_MAT=0: the stock river everywhere; MV_RIVER_STILL=0: the still
+# bodies keep the flowing copy. Simulated: not compiled or seen in game (wave direction convention unverified).
+WATER_STOCK = WATER
+_ADDON = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'out', 'addon')
+def _own_water(m): return os.environ.get('MV_RIVER_MAT', '1') != '0' and os.path.isfile(os.path.join(_ADDON, m.replace('/', os.sep)))
+if _own_water('materials/mv/water/mv_river_flow.vmat'): WATER = 'materials/mv/water/mv_river_flow.vmat'
+WATER_STILL = 'materials/mv/water/mv_river_still.vmat' if (os.environ.get('MV_RIVER_STILL', '1') != '0' and WATER != WATER_STOCK
+                                                           and _own_water('materials/mv/water/mv_river_still.vmat')) else WATER
 UNDERWATER_VPOST = 'lighting/postprocessing/postprocess_filmic_underwater.vpost'      # tools/ (from ba_jail_seaside), copied into the addon
 NODRAW = 'materials/tools/toolsnodraw.vmat'
 CLIP = 'materials/tools/toolsplayerclip.vmat'
 SKYBOX = 'materials/tools/toolsskybox.vmat'
-for m in (BLEND_VALLEY, BLEND_ROCK, WATER, WATER_PADDY): vmesh.TEX_SIZE[m] = (1024, 1024)
+for m in (BLEND_VALLEY, BLEND_ROCK, WATER, WATER_STILL, WATER_PADDY): vmesh.TEX_SIZE[m] = (1024, 1024)
 vmesh.TEX_SIZE[NODRAW] = (64, 64); vmesh.TEX_SIZE[CLIP] = (64, 64); vmesh.TEX_SIZE[SKYBOX] = (64, 64)
 
 
@@ -121,6 +134,10 @@ def paint(X, Y, Z, cell=None):
     raised = Z - local_mean(X, Y)
     dry = smoothstep(DRY_H[0], DRY_H[1], raised)
     w = np.clip(w + 0.65 * dry, 0, 1); tint = np.clip(tint + 0.06 * dry, 0.55, 1.0)
+    # round 5 R2 (MV_TERRAIN_OVL=0: unchanged). The detail's cell is the terrain's own (cell_at), not the caller's slope step: the
+    # same as edge_cells on every terrain vertex, and callers that sample the ground colour at cell=32 (mv_litter, mv_tint) then get
+    # the paint the mesh carries (R2 review: with `cell` they got the 90-u octave on 64-u tiles, 6 % of points > 0.2 off in w)
+    w, tint = finish_paint(X, Y, Z, w, tint)
     pa = np.zeros(X.shape + (4,)); pa[..., 0] = w; pa[..., 1] = layer3_mask(X, Y, w); pa[..., 2] = wet_z(X, Y, Z, dry=dry)
     ti = np.ones(X.shape + (4,)); ti[..., 0] = ti[..., 1] = ti[..., 2] = tint
     return pa, ti
@@ -168,6 +185,135 @@ def layer3_mask(X, Y, w):
     the first, by a noise mask (two octaves, ~400-u patches); only over mud (1 - grass), so the grass keeps its own look"""
     n = fbm(np.asarray(X, float) / 380.0, np.asarray(Y, float) / 380.0, 0.9, 3, seed=57) * 0.5 + 0.5
     return np.clip(smoothstep(0.40, 0.62, n) * (1.0 - np.asarray(w, float)), 0.0, 1.0)
+
+
+# ---------------------------------------------------------------- round 5 R2: Overlay-blend detail and contact occlusion in the paint
+# Andersson (SIGGRAPH 2007 ch. 5.2.3, Listing 2): the low-frequency grass / mud weight goes through an Overlay blend with a tiled
+# greyscale detail mask, then a contrast, so the smooth fBm transitions break into organic fingers. Overlay keeps 0 and 1: designed
+# zones (pure grass, pure mud) keep their shape; only the transition band changes. Widmark (GDC 2012): occlusion in the cheap colour
+# layer: the ground darkens at wall feet and in gully bottoms. MV_TERRAIN_OVL=0 turns all of it off (paint() as before round 5).
+# The terrain is a vertex grid (16-128 u cells): an octave of the detail mask whose wavelength is under OVL_NYQ cells aliases into
+# per-vertex speckle, so each octave fades out by the vertex's own cell size (paint()'s `cell`: shared tile-edge vertices get the
+# coarsest cell of the tiles that meet there, so both sides of an edge get the same detail). 64-u cells keep the 180-u octave only.
+OVL_OCT = ((180.0, 0.50, 91), (90.0, 0.35, 92), (35.0, 0.15, 93))   # (wavelength u, weight, seed): ridged noise 1 - |perlin|
+OVL_NYQ = (2.0, 3.0)      # an octave fades in between these wavelength / cell ratios (it is 0 under 2 samples a wavelength)
+OVL_AMP = 0.22            # the detail mask's spread round 0.5 (one std of the combined, normalised octaves)
+OVL_C = 2.2               # the contrast after the Overlay: saturate((v - .5) * c + .5)
+OCC_WALL = (0.10, 40.0)   # -10 % at a wall face (ring and court runs, layout.wall_runs), gone 40 u out
+OCC_GULLY = (0.06, 0.62, 0.85)   # -6 % in gully bottoms: splat_cavity from smoothstep(0.62) to full at 0.85 (p75 0.60, p95 0.81)
+OCC_FLOOR = 0.84          # the tint never drops under this fraction of its pre-R2 value (Riot: no dark lanes)
+_OVL = {}
+
+
+def ovl_on():
+    return os.environ.get('MV_TERRAIN_OVL', '1') != '0'
+
+
+def _ridge(X, Y, lam, seed):
+    from noise import perlin
+    return 1.0 - np.abs(perlin(np.asarray(X, float) / lam, np.asarray(Y, float) / lam, 0.37, seed=seed).astype(float))
+
+
+def _ridge_norm(lam, seed):
+    """(mean, std) of one ridged octave over a fixed 160 x 160 sample of the map (deterministic)"""
+    k = (lam, seed)
+    if k not in _OVL:
+        g = np.linspace(-6000.0, 6000.0, 160) + 0.317 * lam
+        GX, GY = np.meshgrid(g, g * 0.93, indexing='ij')
+        r = _ridge(GX, GY, lam, seed); _OVL[k] = (float(r.mean()), float(r.std()) + 1e-9)
+    return _OVL[k]
+
+
+def detail_mask(X, Y, cell=32.0):
+    """the Overlay detail mask 0..1 (mean 0.5): OVL_OCT ridged octaves, each faded out where the vertex grid (cell, a number or per
+    point) cannot carry it, then renormalised by the weights left, so coarse tiles keep the same contrast with only coarse shapes"""
+    X = np.asarray(X, float); Y = np.asarray(Y, float)
+    cell = np.broadcast_to(np.asarray(cell, float), X.shape)
+    s = np.zeros(X.shape); ww = np.zeros(X.shape)
+    for lam, wt, seed in OVL_OCT:
+        f = wt * smoothstep(OVL_NYQ[0], OVL_NYQ[1], lam / np.maximum(cell, 1.0))
+        if not np.any(f > 0): continue
+        mu, sd = _ridge_norm(lam, seed)
+        s = s + f * (_ridge(X, Y, lam, seed) - mu) / sd; ww = ww + f * f
+    z = np.where(ww > 0, s / np.sqrt(np.maximum(ww, 1e-12)), 0.0)
+    return np.clip(0.5 + OVL_AMP * z, 0.0, 1.0)
+
+
+def overlay(v, d, c=OVL_C):
+    """Andersson Listing 2: Overlay of base v by detail d, then contrast c round 0.5 (0 and 1 are fixed points)"""
+    v = np.asarray(v, float); d = np.asarray(d, float)
+    b = np.where(v < 0.5, 2.0 * v * d, 1.0 - 2.0 * (1.0 - v) * (1.0 - d))
+    return np.clip((b - 0.5) * c + 0.5, 0.0, 1.0)
+
+
+_WSEG = None
+
+
+def _wall_segments():
+    """the solid stretches of every ring / court run (layout.wall_runs, gaps cut out): [(a, u, t0, t1, half thickness)]; [] with MV_WALLS=0"""
+    global _WSEG
+    if _WSEG is None:
+        _WSEG = []
+        if os.environ.get('MV_WALLS', '1') != '0' and hasattr(L, 'wall_runs'):
+            for r in L.wall_runs():
+                a = np.array(r['a'], float); b = np.array(r['b'], float); l_ = float(np.linalg.norm(b - a)); u = (b - a) / l_
+                t = -float(r.get('ext', 0.0)); end = l_ + float(r.get('ext', 0.0))
+                for g0, g1, _ in sorted(r['gaps']) + [(end, end, '')]:
+                    if g0 > t: _WSEG.append((a, u, t, min(g0, end), r['T'] / 2.0))
+                    t = max(t, g1)
+    return _WSEG
+
+
+def wall_face_dist(X, Y):
+    """distance (u) from the nearest ring / court wall face (< 0 under the wall; inf with no walls)"""
+    X = np.asarray(X, float); Y = np.asarray(Y, float)
+    best = np.full(X.shape, np.inf)
+    for a, u, t0, t1, ht in _wall_segments():
+        dx = X - a[0]; dy = Y - a[1]
+        t = np.clip(dx * u[0] + dy * u[1], t0, t1)
+        best = np.minimum(best, np.hypot(dx - t * u[0], dy - t * u[1]) - ht)
+    return best
+
+
+def contact_occ(X, Y):
+    """the tint factor (<= 1) of round 5 R2's contact occlusion: wall feet and gully bottoms, both global functions of (x, y) (no tile seams)"""
+    X = np.asarray(X, float); Y = np.asarray(Y, float)
+    occ = 1.0 - OCC_WALL[0] * (1.0 - smoothstep(0.0, OCC_WALL[1], wall_face_dist(X, Y)))
+    cav = img('cavity')
+    if cav is not None:
+        # not on the roads: their cut beds read as cavity, but a road is a lane (Riot: keep lanes light), not a gully
+        rd, hw = L.road_dist(X, Y); off_road = smoothstep(hw + 8.0, hw + 48.0, rd)
+        occ = occ * (1.0 - OCC_GULLY[0] * smoothstep(OCC_GULLY[1], OCC_GULLY[2], cav(X, Y)) * off_road)
+    return np.maximum(occ, OCC_FLOOR)
+
+
+_RES = None
+
+
+def cell_at(X, Y):
+    """the terrain cell size paint() uses at world points: the coarsest tile_res of the 512 tiles within 1 u (edge_cells' rule), for
+    meshes that must meet the terrain's paint (mv_places' gallery patch: finish_paint(..., cell=TER.cell_at(x, y)))"""
+    global _RES
+    nx = int(2 * L.TERRAIN_X // 512); ny = int(2 * L.TERRAIN_Y // 512)
+    if _RES is None:
+        _RES = np.array([[tile_res(-L.TERRAIN_X + 512 * a + 256, -L.TERRAIN_Y + 512 * b + 256) for b in range(ny)] for a in range(nx)], float)
+    X = np.asarray(X, float); Y = np.asarray(Y, float); out = np.zeros(X.shape)
+    for dx in (-1.0, 1.0):
+        for dy in (-1.0, 1.0):
+            i = np.clip(np.floor((X + dx + L.TERRAIN_X) / 512).astype(int), 0, nx - 1); j = np.clip(np.floor((Y + dy + L.TERRAIN_Y) / 512).astype(int), 0, ny - 1)
+            out = np.maximum(out, _RES[i, j])
+    return out
+
+
+def finish_paint(X, Y, Z, w, tint, cell=None):
+    """round 5 R2, the last step of the valley paint (paint(), and anything that must meet the terrain's paint, e.g. mv_places'
+    gallery cut patch): grass weight w through the Overlay detail, tint times the contact occlusion. -> (w, tint); unchanged with
+    MV_TERRAIN_OVL=0. The wetness (.z) is not touched (paint() computes it from the height, not from w)."""
+    if not ovl_on(): return w, tint
+    if cell is None: cell = cell_at(X, Y)          # the terrain's own cell size there (a global function of x, y: no seams)
+    w = overlay(w, detail_mask(X, Y, cell))
+    tint = np.clip(np.asarray(tint, float) * contact_occ(X, Y), 0.45, 1.0)
+    return w, tint
 
 
 GROUND_UV = 256.0         # u per texture repeat: 1024 px at scale 0.25 (vmesh's planar default for a top face)
@@ -439,6 +585,9 @@ def karst_mesh(kx, ky, r, h, seed, landable, group, n_th=44, n_t=22):
     # it was (slightly outside row 1): the buried skirt flares out a little, which keeps the wall over karst_cut's hole on every side
     foot = mesh_min(X[:, 0], Y[:, 0]) - KARST_FOOT_BURY
     zz[:, 0] = np.minimum(zz[:, 0], foot)
+    if os.environ.get('MV_KARST_V2', '1') != '0':       # round 7 A: storeyed limestone walls, wrapped uvs, new paint (foot rows, crown and rim as below)
+        import mv_karst
+        return mv_karst.finish(wet_z, X, Y, zz, kx, ky, r, h, seed, landable, group, z0)
     verts = []; idx = np.zeros((n_th, n_t + 1), np.int64)
     for i in range(n_th):
         for j in range(n_t + 1):
@@ -518,8 +667,19 @@ def mesh_low(x, y):
     return out
 
 
-def strip_sheet(pts_xy, half_w, z, mat, group, step_t=None, cols=3, square=(), fit=False, z_bot=None):
-    """a flat water sheet along a polyline (centre line pts) of half width half_w. fit: each side widens (per vertex, up to 320 u more)
+# round 7 K3 (perf A11): every water piece is its own translucent scene object that never merges (measured on the deployed ov6 world node:
+# 841 pieces = 841 objects, against 15 on de_ancient), and the river was cut into 96-u slices. MV_WATER_MERGE:
+#   1 (default)  the river in pieces of up to 384 u (the size the 13 Nov test maps compiled with a physics hull), the marsh on a 384-u grid,
+#                and each moat reach (outside the ring wall: nobody wades there) as one closed mesh
+#   2            one closed mesh per water body, the river and the marsh too (cs2-gotchas: water that logs ExtrudeReplaceHull warnings
+#                could be swum in fine on three ports, 14 Nov 2026). Only after a wade / swim / splash test of 1
+#   0            as before (96-u river slices x 3, 256-u marsh cells, 256-u moat cells)
+WATER_MERGE = int(os.environ.get('MV_WATER_MERGE', '1') or 0)
+WATER_PIECE = 384.0
+
+
+def strip_sheet(pts_xy, half_w, z, mat, group, step_t=None, cols=3, square=(), fit=False, z_bot=None, face_mat=None, step=288.0, paint=None):
+    """a flat water sheet along a polyline (centre line pts) of half width half_w (step: strip_coarse's; paint(verts) -> blend paint). fit: each side widens (per vertex, up to 320 u more)
     until its edge lies 4 u under the ground (12 Nov review: a fixed width left edges hanging over the banks)"""
     P = np.asarray(pts_xy, float)
     if z_bot is None: z_bot = z - 8.0
@@ -542,6 +702,11 @@ def strip_sheet(pts_xy, half_w, z, mat, group, step_t=None, cols=3, square=(), f
                 ok = np.nonzero(g >= z + 4.0)[0]
                 Wd[i, k] = ws[ok[0]] + 8.0 if len(ok) else ws[-1]
         Wd = np.maximum(Wd, np.maximum(np.roll(Wd, 1, 0), np.roll(Wd, -1, 0)))       # the edge between two vertices dips: take the wider neighbour
+        if WATER_MERGE:                                                  # (round 7 K3) longer, wider pieces off the same fitted line
+            P, nr, Wd = strip_coarse(P, nr, Wd, step); n = len(P)
+            wn = np.linalg.norm(np.asarray(nr, float), axis=1)[:, None] * Wd; cols = max(1, int(math.ceil(wn.sum(1).max() / WATER_PIECE)))
+            while max(float((wn[:, 0] * np.clip(-s0, 0, 1) - wn[:, 0] * np.clip(-s0 - 2 / cols, 0, 1) + wn[:, 1] * np.clip(s0 + 2 / cols, 0, 1)
+                             - wn[:, 1] * np.clip(s0, 0, 1)).max()) for s0 in (-1 + 2 * j / cols for j in range(cols))) > WATER_PIECE: cols += 1
     verts = []; idx = np.zeros((n, cols + 1), np.int64)
     for i in range(n):
         nrm = nr[i]
@@ -558,12 +723,39 @@ def strip_sheet(pts_xy, half_w, z, mat, group, step_t=None, cols=3, square=(), f
     verts = np.asarray(verts, float)
     a, b, c = verts[faces[0][0]], verts[faces[0][1]], verts[faces[0][2]]
     if np.cross(b - a, c - a)[2] < 0: faces = [f[::-1] for f in faces]
-    water_volume(verts, faces, z_bot, mat, group, pieces=True)
+    water_volume(verts, faces, z_bot, mat, group, pieces=True, face_mat=face_mat, paint=paint(verts) if paint else None)
     return len(faces)
 
 
+def strip_coarse(P, nr, Wd, step=288.0):
+    """(round 7 K3) the strip's line with a vertex about every `step` u instead of every 96: the ends and their cut directions stay as they
+    are; each kept side width covers every dropped one between its neighbours, measured from the new straight edge (+ 8 u), so the edge
+    stays under the bank. -> (P, nr, Wd)"""
+    n = len(P); cum = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))])
+    m = max(1, int(math.ceil(cum[-1] / step))); keep = sorted({int(np.argmin(np.abs(cum - cum[-1] * k / m))) for k in range(m + 1)} | {0, n - 1})
+    nr = np.asarray(nr, float)
+    while True:
+        W2 = Wd[keep].copy()
+        for _ in range(12):                                              # widen both ends of a side's edge until no fitted point is outside it
+            bad = 0
+            for a, (i, j) in enumerate(zip(keep[:-1], keep[1:])):
+                for k, sg in enumerate((-1.0, 1.0)):
+                    A = P[i] + nr[i] * sg * W2[a, k]; B = P[j] + nr[j] * sg * W2[a + 1, k]; d = B - A; ln = max(float(np.hypot(*d)), 1e-9)
+                    nn = np.array([-d[1], d[0]]) / ln; nn = nn if np.dot(nn, nr[i] * sg) > 0 else -nn
+                    q = P[i:j + 1] + nr[i:j + 1] * sg * Wd[i:j + 1, k:k + 1]; over = float(((q - A) @ nn)[1:-1].max()) if j > i + 1 else 0.0
+                    if over > 0.5: W2[a, k] += over + 0.5; W2[a + 1, k] += over + 0.5; bad += 1
+            if not bad: break
+        S = [P[keep] + nr[keep] * sg * W2[:, k:k + 1] for k, sg in enumerate((-1.0, 1.0))]      # the two long edges: a bend or a widening
+        far = np.maximum(*[np.linalg.norm(np.diff(s, axis=0), axis=1) for s in S])              # stretches the outer one past WATER_PIECE:
+        cut = [(i + j) // 2 for i, j, l_ in zip(keep[:-1], keep[1:], far) if l_ > WATER_PIECE and j > i + 1]      # that span is halved
+        if not cut: return P[keep], nr[keep], W2
+        keep = sorted(set(keep) | set(cut))
+
+
 def rect_sheet(x0, y0, x1, y1, z, mat, group, cell=256.0, z_bot=None, pieces=True):
-    nx = max(1, int(round((x1 - x0) / cell))); ny = max(1, int(round((y1 - y0) / cell)))
+    if WATER_MERGE and pieces: cell = WATER_PIECE
+    rnd = math.ceil if (WATER_MERGE and pieces) else round
+    nx = max(1, int(rnd((x1 - x0) / cell))); ny = max(1, int(rnd((y1 - y0) / cell)))
     X, Y = np.meshgrid(np.linspace(x0, x1, nx + 1), np.linspace(y0, y1, ny + 1), indexing='ij')
     Z = np.full(X.shape, float(z))
     verts, faces, mats = vmesh.grid_sheet(X, Y, Z, lambda i, j: mat)
@@ -574,14 +766,17 @@ def rect_sheet(x0, y0, x1, y1, z, mat, group, cell=256.0, z_bot=None, pieces=Tru
 WATER_BOXES = []          # (lo, hi, material) of every water volume made, for the probes
 
 
-def water_volume(verts, faces, z_bot, mat, group, name=None, pieces=False):
+def water_volume(verts, faces, z_bot, mat, group, name=None, pieces=False, paint=None, face_mat=None):
     """playtest 1: water CS2 treats as water (wading, swimming, splashes, the underwater view) is a CLOSED volume in a func_water:
     the sheet (faces CCW from above) is the top in the water material, the same faces at z_bot under it and the walls round its edge
     are toolsnodraw (docs/reference/cs2-gotchas.md, water). The material must carry mapbuilder.water / mapbuilder.nonsolid (Valve's
-    water materials do; hr_river_water_001 does not and was a solid floor)."""
+    water materials do; hr_river_water_001 does not and was a solid floor).
+    paint (n, 4): vertex blend paint of the sheet (the water shader's roughness, foam, debris); face_mat(centre) -> material of a piece. Both
+    only with pieces."""
     V = np.asarray(verts, float); n = len(V)
     Vb = V.copy(); Vb[:, 2] = z_bot
     allv = np.vstack([V, Vb])
+    if WATER_MERGE >= 2: pieces = False                                   # (round 7 K3)
     if pieces:
         # 13 Nov (playtest 1 build, BUILD_LOG_1 "Stage 5"): resourcecompiler gives a func_water mesh no physics hull ("ExtrudeReplaceHull
         # failed ... Failed to create physics hulls") when the mesh is curved (the river and oxbow strips) or long (the marsh as one box,
@@ -604,8 +799,9 @@ def water_volume(verts, faces, z_bot, mat, group, name=None, pieces=False):
         for f in convex:
             k = len(f); pv = np.vstack([V[list(f)], Vb[list(f)]])
             pf = [list(range(k)), [k + j for j in range(k)][::-1]] + [[j, k + j, k + (j + 1) % k, (j + 1) % k] for j in range(k)]
-            pm = [mat] + [NODRAW] * (k + 1)
-            e.attr('children')[2].append(vmesh.mesh_node(vmesh.polymesh_open(pv, pf, pm, scale=0.5), group, attach=False, bake=False, shadows=False))
+            pm = [face_mat(V[list(f)].mean(0)) if face_mat else mat] + [NODRAW] * (k + 1)
+            pp = np.vstack([paint[list(f)]] * 2) if paint is not None else None
+            e.attr('children')[2].append(vmesh.mesh_node(vmesh.polymesh_open(pv, pf, pm, scale=0.5, paint=pp), group, attach=False, bake=False, shadows=False))
         WATER_BOXES.append((allv.min(0), allv.max(0), mat))
         return e
     used = {}
@@ -646,16 +842,18 @@ def build_water(group):
     bot = L.WATER_Z - L.CHANNEL_D - 50.0                                                 # under the deepest bed and the plunge pool
     n += strip_sheet(pts, L.RIVER_HW + 50.0, L.WATER_Z, WATER, group, square=('end',), fit=True, z_bot=bot)        # 12 Nov review: its slanted end overlapped the marsh sheet (z-fight)
     pts = upper_river_pts()
-    n += strip_sheet(pts, L.RIVER_HW + 50.0, L.UPPER_WATER_Z, WATER, group, fit=True, z_bot=bot + L.FALL_H)        # fitted: a fixed +86 hung over the south bank
+    import mv_rapids                                          # fix round 23 Dec: the last reach before the lip runs quicker
+    n += strip_sheet(pts, L.RIVER_HW + 50.0, L.UPPER_WATER_Z, WATER, group, fit=True, z_bot=bot + L.FALL_H,
+                     **(dict(face_mat=lambda c: mv_rapids.water_at(WATER, c[0]), step=mv_rapids.WATER_PIECE_U, paint=mv_rapids.river_paint) if mv_rapids.water_mat(WATER) != WATER else {}))        # fitted: a fixed +86 hung over the south bank; (24 Dec) in steps, foam painted
     # the marsh: one wide sheet, the ground pokes through as islands; each long edge moves out until the ground along it is 4 u over the water
     xm = np.linspace(MX, L.TERRAIN_X, 160)
     ry = L.river_y(xm); yr0 = float(ry.min()) - 1080.0; yr1 = float(ry.max()) + 1080.0
     while yr0 > -L.TERRAIN_Y and not (L.height(xm, np.full(xm.shape, yr0)) >= L.WATER_Z + 4.0).all(): yr0 -= 32.0
     while yr1 < L.TERRAIN_Y and not (L.height(xm, np.full(xm.shape, yr1)) >= L.WATER_Z + 4.0).all(): yr1 += 32.0
     yr0 -= 64.0; yr1 += 64.0                                      # one mesh cell more: the 64-u mesh dips between the samples
-    n += rect_sheet(MX, yr0, L.TERRAIN_X, yr1, L.WATER_Z, WATER, group, cell=256.0, z_bot=bot)      # 13 Nov: 512 -> 256, as per-cell prisms (water_volume pieces)
+    n += rect_sheet(MX, yr0, L.TERRAIN_X, yr1, L.WATER_Z, WATER_STILL, group, cell=256.0, z_bot=bot)      # round 6 V5: still water      # 13 Nov: 512 -> 256, as per-cell prisms (water_volume pieces)
     # the oxbow lake
-    n += strip_sheet(L.OXBOW, 86.0, L.WATER_Z, WATER, group, cols=2, z_bot=L.WATER_Z - L.OXBOW_DEPTH - 30.0)
+    n += strip_sheet(L.OXBOW, 86.0, L.WATER_Z, WATER_STILL, group, cols=2, z_bot=L.WATER_Z - L.OXBOW_DEPTH - 30.0)
     # paddies: one sheet per cell, inset past the dike foot so the edge is buried in the rising floor
     for (x0, x1, yr0_, yr1_, cx, cy, rows_up, z0) in ((L.PADDY_X0, L.PADDY_X1, L.PADDY_YR0, L.PADDY_YR1, L.PADDY_CELL_X, L.PADDY_CELL_Y, -1, 14.0),
                                                      (L.PADDY2_X0, L.PADDY2_X1, L.PADDY2_YR0, L.PADDY2_YR1, L.PADDY2_CELL_X, L.PADDY2_CELL_Y, 1, 16.0)):
@@ -701,11 +899,16 @@ def build_water(group):
     # a water surface crossed by several probe volumes shows each volume edge in its reflection (cs2-gotchas, waterprobe): the upper river
     # and the marsh reach past x +-6500 (valley / far volumes) and get a thin volume of their own, one level above both
     for (lo_, hi_, m_) in WATER_BOXES:
-        if m_ != WATER or (lo_[0] > -6500.0 and hi_[0] < 6500.0): continue
+        if m_ not in (WATER, WATER_STILL) or (lo_[0] > -6500.0 and hi_[0] < 6500.0): continue      # (round 6: the still marsh too)
         top = hi_[2]; mn = np.array([lo_[0] - 48.0, lo_[1] - 48.0, top - 200.0]); mx = np.array([hi_[0] + 48.0, hi_[1] + 48.0, top + 16.0]); o = (mn + mx) / 2
         vmaplib.ent('env_combined_light_probe_volume', tuple(o), group=group, box_mins='%g %g %g' % tuple(mn - o), box_maxs='%g %g %g' % tuple(mx - o),
                     voxel_size='48.0', indoor_outdoor_level='1', targetname='mv_water_probe')
-    print('water: %d faces in %d func_water volumes' % (n, len(WATER_BOXES)))
+    print('water: %d faces in %d func_water volumes (river %s, still %s)' % (n, len(WATER_BOXES), WATER, WATER_STILL))
+    # round 6 V5 (a-c): shore foam, flow streaks, ford riffles, the pier's and the pool rocks' foam collars and wakes, the weirs' foam
+    # (tools/mv_waterfall.river_fx: additive, non-solid, vis-excluded). MV_RIVER_FOAM=0: none
+    if os.environ.get('MV_RIVER_FOAM', '1') != '0':
+        import mv_waterfall as WF_
+        WF_.river_fx(group)
     return n
 
 
@@ -715,6 +918,11 @@ MOAT_STATS = {}
 
 def _mesh_low_v(x, y):
     """mesh_low for many points with one layout.height call (the same cells and the lower of both splits)"""
+    return np.minimum(*_mesh_split_v(x, y))
+
+
+def _mesh_split_v(x, y):
+    """(round 6) -> (a, b): the terrain mesh's height at many points for both triangle splits of their cells (the compiler picks one)"""
     x = np.asarray(x, float); y = np.asarray(y, float)
     tx = np.floor(x / 512.0) * 512.0 + 256.0; ty = np.floor(y / 512.0) * 512.0 + 256.0
     cs = np.empty(x.shape)
@@ -726,7 +934,7 @@ def _mesh_low_v(x, y):
     h00, h10, h01, h11 = H
     a_ = np.where(u >= v, h00 + u * (h10 - h00) + v * (h11 - h10), h00 + v * (h01 - h00) + u * (h11 - h01))
     b_ = np.where(u + v <= 1, h00 + u * (h10 - h00) + v * (h01 - h00), h11 + (1 - u) * (h01 - h11) + (1 - v) * (h10 - h11))
-    return np.minimum(a_, b_)
+    return a_, b_
 
 
 def build_moat(group):
@@ -739,7 +947,7 @@ def build_moat(group):
     WEIR = 'materials/de_ancient/hr_ancient_wall_stone_01_moss_wet.vmat'
     vmesh.TEX_SIZE.setdefault(WEIR, (1024, 1024))
     d0, d1 = L.moat_band(); E = L.ring_edges(); tab = L.moat_table()
-    n = 0; st = dict(reaches=0, dry=0, prisms=0, weirs=0, edge_short=0); MOAT_STATS['weir_quads'] = []
+    n = 0; st = dict(reaches=0, dry=0, prisms=0, weirs=0, edge_short=0); MOAT_STATS['weir_quads'] = []; MOAT_STATS['weir_foam'] = []
     def tan_half(na, nb): return math.tan(math.acos(float(np.clip(np.dot(na, nb), -1.0, 1.0))) / 2.0)
     for i, (a, b, u, nrm, l_) in enumerate(E):
         T0 = tan_half(E[i - 1][3], nrm); T1 = tan_half(E[(i + 1) % len(E)][3], nrm)
@@ -776,7 +984,7 @@ def build_moat(group):
                     f = [p0, p1, q1, q0]                                           # CCW from above: u then n is clockwise for an outward n
                     P2 = np.array([verts[q][:2] for q in f]); ar = 0.5 * sum(P2[m, 0] * P2[(m + 1) % 4, 1] - P2[(m + 1) % 4, 0] * P2[m, 1] for m in range(4))
                     faces.append(f if ar > 0 else f[::-1])
-            water_volume(verts, faces, z - L.MOAT_DEPTH - 16.0, WATER, group, pieces=True)
+            water_volume(verts, faces, z - L.MOAT_DEPTH - 16.0, WATER_STILL, group, pieces=not WATER_MERGE)      # round 6 V5: a still moat; round 7 K3: one mesh a reach
             n += len(faces); st['prisms'] += len(faces)
             # weirs where the level changes or the water ends
             for jj, tside in ((j - 1, 'lo'), (j + 1, 'hi')):
@@ -797,6 +1005,14 @@ def build_moat(group):
                 vmesh.mesh_node(vmesh.polymesh_open(v, f, [WEIR] * 6), group)
                 st['weirs'] += 1
                 MOAT_STATS.setdefault('weir_quads', []).append([[round(x, 1), round(y, 1)] for x, y in q])     # ov5 fix pass: check_play 7 reads them (world_sites.json)
+                # round 6 V5 (c): the weir's wet faces for mv_waterfall.river_fx's foam strips: (a, b, water z, outward unit normal)
+                tf_ = lambda t_: [W_(t_(d), d) for d in (d0 + 8.0, d1 - 8.0)]
+                own_t = (lambda d: tc(d) + 24.0) if tside == 'lo' else (lambda d: tc(d) - 24.0)
+                own_n = u if tside == 'lo' else -u
+                MOAT_STATS['weir_foam'].append((tf_(own_t)[0], tf_(own_t)[1], float(z), (float(own_n[0]), float(own_n[1]))))
+                if not np.isnan(nb):
+                    oth_t = (lambda d: tc(d) - 24.0) if tside == 'lo' else (lambda d: tc(d) + 24.0)
+                    MOAT_STATS['weir_foam'].append((tf_(oth_t)[0], tf_(oth_t)[1], float(nb), (float(-own_n[0]), float(-own_n[1]))))
     MOAT_STATS.update(st)
     print('moat: %d wet reaches (%d dry), %d prisms, %d weirs, %d reaches with an edge under 4 u of bank' % (
         st['reaches'], st['dry'], st['prisms'], st['weirs'], st['edge_short']))

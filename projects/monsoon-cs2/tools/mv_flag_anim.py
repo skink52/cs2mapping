@@ -1,19 +1,21 @@
-"""mg_monsoon: the capture flag runs up and down its pole (playtest 1: "flags don't move").
+"""mg_monsoon: the capture flag runs up and down its pole (playtest 1: "flags don't move") and flies in the wind all the time (playtest 10: "flags aren't
+dynamic props, where they could be").
 
 usage: python mv_flag_anim.py [<addon content out>]        (default: $MV_OUT or ../out/addon)
   reads   models/mv/flag_pole/flag_pole.vmdl   (p_jungle.py write_flag_skins: flag_pole_n's mesh, skins neutral / t / ct)
           models/mv/flag_pole_n/flag_pole_n_lod0.smd
   writes  models/mv/flag_pole/flag_pole_rig.smd       the same mesh on two bones: root (pole, cairn, sandbags) and flag (the cloth and
-                                                      its two halyard ties)
-          models/mv/flag_pole/anims/flag_00..20.smd   one-frame poses: flag_00 = the cloth at the foot of the pole, flag_20 = at the top
-                                                      (where the mesh has it); TRAVEL units between them
+                                                      its two halyard ties); playtest 10: the cloth itself on BU x BV bones under "flag"
+          models/mv/flag_pole/anims/flag_00..20.smd   5-s loops: flag_00 = the cloth at the foot of the pole, flag_20 = at the top
+                                                      (where the mesh has it); TRAVEL units between them. The wind is the same in all: a cloth
+                                                      simulation worked out here once (mv_cloth.py) and laid on the bones
           models/mv/flag_pole/flag_pole.vmdl          rewritten: the rig mesh, an AnimationList of the 21 poses (looping, 0.3 s fades),
                                                       model_archetype "animated_model" for prop_dynamic; material groups and hulls kept
 
 The map keeps its prop_dynamic mv_flagpole_<a..e> on this model. The script (src/60_conquest.js drawPole) fires SetAnimationLooping and
 SetIdleAnimationLooping "flag_NN" as a capture goes on (CS2's prop_dynamic has no SetAnimation input), and Skin for the colour. Run after
 p_jungle.py (which writes flag_pole.vmdl afresh without the rig). Offline check: the poses are verified by re-posing the rig in numpy and
-comparing with the source mesh (the cloth must move as one piece, nothing else may move).
+comparing with the source mesh (nothing but the cloth may move) and with the simulated cloth (the skinned sheet within FIT u of it).
 """
 import os, re, sys
 import numpy as np
@@ -24,6 +26,33 @@ TRAVEL = 256.0            # overhaul 1: the 140 x 90 cloth spans z ~281..390 on 
 BAND = (270.0, 397.0)    # the cloth and its two halyard ties sit wholly in this z band (the truck block at 392..399 and the finial do not)
 FADE = 0.3
 REL = 'models/mv/flag_pole'
+BU, BV, FPS, FIT = 12, 5, 30, 10.0         # the cloth's bones along the fly and up it; frames a second (an SMD's own); how far a skinned vertex may lie from the simulated cloth
+W0, H0, Z0, X0 = 140.0, 90.0, 300.0, 3.0      # p_jungle.flag_pole: the cloth's size, its foot, its hoist
+A_ = np.array([[0.0, 1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, 1.0]])      # model space (+x nose, +y left) -> the SMD's axes
+BONES = [(i, j) for i in range(BU) for j in range(BV)]
+_SIM = []
+
+
+def sim():
+    """(node positions, node axes, the full sheet) of the 5-s loop in the cloth's own frame, worked out once a run"""
+    import mv_cloth
+    if not _SIM: P = mv_cloth.simulate(W0, H0); X, R, iu, iv = mv_cloth.grid(P, BU, BV); _SIM.append((X, R, P))
+    return _SIM[0]
+
+
+def sheet_uv(q):
+    """SMD positions on the built cloth -> (u, v) along the fly and up it, by the grid p_jungle.flag_pole makes"""
+    U, V = np.meshgrid(np.linspace(0, 1, 25), np.linspace(0, 1, 15), indexing='ij'); X = 3.0 + W0 * U * (1 - 0.05 * np.sin(V * 3.0)); Y = (8.0 * np.sin(U * 9.0 + V * 1.5) + 3.5 * np.sin(U * 17.0 + 1.0)) * U ** 0.8
+    Z = Z0 + H0 * V - 16.0 * U ** 1.6 - 2.5 * np.sin(U * 9.0); G = np.stack([X, Y, Z], -1).reshape(-1, 3) @ A_.T; d = ((q[:, None] - G[None]) ** 2).sum(-1); k = d.argmin(1); return U.ravel()[k], V.ravel()[k], np.sqrt(d.min(1))
+
+
+def weights(u, v):
+    """up to four (bone, weight) for a point of the sheet: bilinear between the nodes"""
+    a, b = min(u * (BU - 1), BU - 1 - 1e-6), min(v * (BV - 1), BV - 1 - 1e-6); i, j = int(a), int(b); fa, fb = a - i, b - j
+    return [(BONES.index((i + p, j + q)), w) for p, q, w in ((0, 0, (1 - fa) * (1 - fb)), (1, 0, fa * (1 - fb)), (0, 1, (1 - fa) * fb), (1, 1, fa * fb)) if w > 1e-4]
+
+
+def flat(i, j): return np.array([X0 + W0 * i / (BU - 1), 0.0, Z0 + H0 * j / (BV - 1)])
 
 
 def read_tris(path):
@@ -61,15 +90,45 @@ def flag_triangles(rows):
     return out, P
 
 
+NODES = ['nodes', '0 "root" -1', '1 "flag" 0'] + ['%d "cloth_%d_%d" 1' % (k + 2, i, j) for k, (i, j) in enumerate(BONES)] + ['end']
+
+
 def write_rig(path, mats, rows, flag):
-    out = ['version 1', 'nodes', '0 "root" -1', '1 "flag" 0', 'end', 'skeleton', 'time 0', '0 0 0 0 0 0 0', '1 0 0 0 0 0 0', 'end', 'triangles']
+    """the cloth is laid out flat (every fold comes from the animation) and hung on its bones; -> its (u, v) per vertex for the check"""
+    out = ['version 1'] + NODES + ['skeleton', 'time 0', '0 0 0 0 0 0 0', '1 0 0 0 0 0 0']
+    for k, (i, j) in enumerate(BONES): out.append('%d %.4f %.4f %.4f 0 0 0' % (k + 2, *(A_ @ flat(i, j))))
+    out += ['end', 'triangles']; n_cloth = 0
     for m, t, f in zip(mats, rows, flag):
         out.append(m)
+        q = np.array([[float(v) for v in c[1:4]] for c in t]); u, v, d = sheet_uv(q); nn = np.cross(q[1] - q[0], q[2] - q[0])
+        if f and d.max() < 0.6:
+            n_cloth += 1
+            for c, u_, v_ in zip(t, u, v):
+                # which way this side of the cloth looks, taken from its own normal against the built sheet's
+                p = A_ @ np.array([X0 + W0 * u_, 0.0, Z0 + H0 * v_]); e = 1e-3; g = lambda a, b: np.array([3.0 + W0 * a * (1 - 0.05 * np.sin(b * 3.0)), (8.0 * np.sin(a * 9.0 + b * 1.5) + 3.5 * np.sin(a * 17.0 + 1.0)) * max(a, 1e-6) ** 0.8, Z0 + H0 * b - 16.0 * max(a, 1e-6) ** 1.6 - 2.5 * np.sin(a * 9.0)])
+                side = np.sign((A_ @ np.cross(g(u_, v_ + e) - g(u_, v_ - e), g(u_ + e, v_) - g(max(u_ - e, 0.0), v_))) @ nn) or 1.0; n = A_ @ np.array([0.0, side, 0.0]); w = weights(u_, v_)
+                out.append('1 %.4f %.4f %.4f %.4f %.4f %.4f %s %s %d %s' % (*p, *n, c[7], c[8], len(w), ' '.join('%d %.6f' % (b + 2, x) for b, x in w)))
+            continue
         for c in t:
             # parent bone, position, normal, uv, then one link: the bone with weight 1
             out.append(' '.join(['1' if f else '0'] + c[1:9] + ['1', '1' if f else '0', '1.000000']))
     out.append('end')
     open(path, 'w', newline='\n').write('\n'.join(out) + '\n')
+    assert n_cloth >= 600, 'mv_flag_anim: only %d triangles of the cloth found (24 x 14 cells expected)' % n_cloth
+    return n_cloth
+
+
+def check_cloth():
+    """the skinned sheet against the simulated one: the largest distance of any vertex in any frame"""
+    X, R, P = sim(); worst = 0.0; ALL = []; iu = np.linspace(0, 1, P.shape[1]); iv = np.linspace(0, 1, P.shape[2])
+    for a, u in enumerate(iu[::2]):
+        for b, v in enumerate(iv[::3]):
+            p = np.array([W0 * u, 0.0, H0 * v]); q = 0.0
+            for k, w in weights(u, v): i, j = BONES[k]; q = q + w * (np.einsum('fab,b->fa', R[:, i, j], p - np.array([W0 * i / (BU - 1), 0.0, H0 * j / (BV - 1)])) + X[:, i, j])
+            ALL.append(np.linalg.norm(q - P[:, 2 * a, 3 * b], axis=1)); worst = max(worst, float(ALL[-1].max()))
+    print('  cloth fit: mean %.2f u, 99 %% under %.1f u' % (np.mean(ALL), np.percentile(ALL, 99)))
+    assert worst < FIT, 'mv_flag_anim: the skinned cloth is %.1f u off the simulated one' % worst
+    return worst
 
 
 def pose_drop(k):
@@ -77,12 +136,17 @@ def pose_drop(k):
 
 
 def write_anims(d):
+    import mv_cloth
     os.makedirs(d, exist_ok=True)
-    names = []
+    names = []; X, R, _ = sim(); body = []
+    for f in range(len(X)):
+        for k, (i, j) in enumerate(BONES):
+            p = A_ @ (X[f, i, j] + np.array([X0, 0.0, Z0])); e = mv_cloth.euler(A_ @ R[f, i, j] @ A_.T); body.append('%d %.3f %.3f %.3f %.5f %.5f %.5f' % (k + 2, *p, *e))
     for k in range(POSES):
         nm = 'flag_%02d' % k
-        txt = ['version 1', 'nodes', '0 "root" -1', '1 "flag" 0', 'end', 'skeleton', 'time 0', '0 0 0 0 0 0 0',
-               '1 0 0 %.4f 0 0 0' % -pose_drop(k), 'end']
+        txt = ['version 1'] + NODES + ['skeleton']; nb = len(BONES)
+        for f in range(len(X)): txt += ['time %d' % f, '0 0 0 0 0 0 0', '1 0 0 %.4f 0 0 0' % -pose_drop(k)] + body[f * nb:(f + 1) * nb]
+        txt.append('end')
         open(os.path.join(d, nm + '.smd'), 'w', newline='\n').write('\n'.join(txt) + '\n')
         names.append(nm)
     return names
@@ -135,7 +199,7 @@ def main(argv):
     flag, P = flag_triangles(rows)
     if flag.sum() < 100: sys.exit('mv_flag_anim: found only %d cloth triangles; the flag mesh changed?' % flag.sum())
     lo = check(P, flag)
-    write_rig(os.path.join(d, 'flag_pole_rig.smd'), mats, rows, flag)
+    nc = write_rig(os.path.join(d, 'flag_pole_rig.smd'), mats, rows, flag); off = check_cloth(); print('flag_pole: %d cloth triangles on %d bones, at most %.1f u off the simulated cloth, loop %d frames' % (nc, len(BONES), off, len(sim()[0])))
     names = write_anims(os.path.join(d, 'anims'))
     txt = rewrite_vmdl(open(vm).read(), names)
     open(vm, 'w', newline='\n').write(txt)

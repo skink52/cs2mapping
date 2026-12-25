@@ -7,23 +7,89 @@ Status words as `docs/reference/compatibility.md`: everything here is **simulate
 sparked off the hull); a human door gunner holds only the empty dummy MG. Everything comes back on the way out. Since the
 integration pass (20 Dec) the emplaced guns and the plotting board stow bare too (MOUSE1 swung the knife into the gun). Simulated only (docs/SCRIPT.md "Knife sparks and the skin gate").
 
-## Overhaul 6 (S2, 19 Dec 2026): weapon progression and score currency (current rules)
+## Our own guns (playtest 11, 25 Dec 2026)
+
+Six Vietnam guns of our own, seen in CS2 in the gun lab (addon `mv_gunlab`), **not yet on this map**. Only the look is new: damage, rate, magazine and speed of every slot are as before.
+
+| Gun | Class | Who | Folder in `models/weapons/mv/` |
+|---|---|---|---|
+| Type 56 | `weapon_galilar` | PAVN start rifle | `type56` |
+| M14 | **`weapon_sg556`** (was `weapon_famas`) | US start rifle | `m14_auto` (`m14` is the old marksman's gun) |
+| M16A1 | `weapon_m4a1` | US bought rifle | `m16a1` |
+| XM177E2 | `weapon_m4a1_silencer` | US bought rifle | `xm177e2` |
+| M60 | `weapon_m249` | US SUPPORT, a US helicopter gunner's hands | `m60` |
+| Type 54 (TT-33) | `weapon_glock` | PAVN pistol | `tt33` |
+| RPD | `weapon_negev` | PAVN SUPPORT and door gunner; never seen in CS2 yet | `rpd` |
+| Mosin 91/30 PU | `weapon_ssg08` | SNIPER's start rifle, both sides; never seen in CS2 yet | `mosin_pu` |
+| M40 | `weapon_awp` | SNIPER's bought rifle, both sides; never seen in CS2 yet | `m40` |
+
+- **The M14 fires as the FAMAS did:** full auto, 25 rounds, 0.09 s, no scope. `tools/mv_weapons.py` copies those numbers from the FAMAS entry (`AS`). Only the reload is the SG 553's: the trigger is free after 2.77 s instead of 3.3 s.
+- **The RPD fires as the M60**, copied the same way, so the Negev's warm-up spread is gone.
+- **Rule (skink52):** the scoped bolt-action classes (SSG 08, AWP) only ever carry bolt-action rifles, the full-auto classes only full-auto guns. `--check` fails otherwise.
+- **XM177E2:** nothing to screw off; right click does nothing (`m_eSilencerType` NONE).
+- **Build:** `tools/mv_guns_in.py` (copies the lab's models and materials here), then `tools/mv_weapons.py`. A gun whose model is missing keeps CS2's own look.
+- **RPD:** the finished version (cloud commit e617270) is in `out/addon`, `CONFIG.OWN_GUNS.RPD` is on; `false` gives the PAVN the M60 back. `sh D:/work/gunlab/tools/add_rpd.sh` fetches the newest, builds and copies it, and sets the switch.
+- **Mosin PU and M40** (cloud commit a850891): numbers, zoom and price stay CS2's. The bolt turns and slides on CS2's own bones (`bolt` + `slide`, `bolt_action` + `rail`), the magazine leaves on `clip`, all of CS2's attachment points are kept. The lenses are a second material, `<gun>_glass`.
+  One class has one model, so both sides carry the same rifle: a PAVN Mosin against a US M40 at the start would need the AWP class with the SSG 08's numbers, and then another class for the bought rifle.
+  `CONFIG.OWN_GUNS.BOLT` false = CS2's two rifles again, names and models (`mv_weapons.py` reads the switch); `day.sh boltoff` does all of it.
+- **A dedicated server ignores this file** (`weapons.vdata`): there the plugin WarWeapons sets models and numbers.
+- **Racks:** no rack or stand on the map shows a CS2 gun. The arms rack's four rifles are plain shapes of our own.
+
+**mv-2.2 (25 Dec 2026): the period guns.** `CONFIG.OWN_GUNS` (`src/09_cfg_own_guns.js`, docs/SCRIPT.md "The period guns' names"): the US rifle is the M14 (`weapon_sg556`, the FAMAS's numbers), then M16A1 (`weapon_m4a1`) or
+XM177E2 (`weapon_m4a1_silencer`), M60 (`weapon_m249`), TYPE 56 (`weapon_galilar`), TYPE 54 (`weapon_glock`); RPD (`weapon_negev`, the M249's numbers; `OWN_GUNS.RPD`), MOSIN PU (`weapon_ssg08`) and M40 (`weapon_awp`; `OWN_GUNS.BOLT`). Names below this line are the old ones.
+
+**mv-2.0 (24 Dec 2026): the MEDIC's sub-machine guns.** Kit `smg`: MAC-10 (`weapon_mac10`, designed 1964, PAVN) and MP5-SD (`weapon_mp5sd`, the MP5 of 1964, US), under their CS2 names like the other kits, 4 a side.
+Both stock: 29 damage, 30 rounds, 800 rpm, 3,600 u against 28, 30, 750, 3,600, 87 % of the damage kept per 500 u against the MAC-10's 80 %; near the same in a fight, the US gun better far out. `tools/mv_weapons.py` still gave
+the MAC-10 the K-50M's numbers of the old ASSAULT carbine (35 rounds, 900 rpm: a third more damage a second than the MP5-SD); it is in `STOCK` now, so **`weapons.vdata` must be written again** (tools/apply_abilities.py).
+The armory at a rack is HOLD E now (E = next line, HOLD E = buy): where the sections below say F, that is history.
+
+**mv-1.8 (23 Dec 2026): single grenades instead of the frag pouch** (skink52: "some utility that is earned"). Needs WarfareMode 1.3; simulated only.
+
+| Id | T / US | Default price |
+|---|---|---|
+| `smoke` | RDG-2 smoke / M18 smoke (`weapon_smokegrenade`) | 5 |
+| `frag` | RGD-5 frag / M26 frag (`weapon_hegrenade`) | 6 |
+| `fire` | Molotov (`weapon_molotov`) / AN-M14 incendiary (`weapon_incgrenade`) | 8 |
+
+- **One grenade, bought when it is wanted**: at a rack (HOLD E, E, HOLD E), with `!armory smoke` anywhere on foot, or with the plugin's own `!smoke`, `!fire`, `!frag`. Only deployed and in the battle; not dead, not in the
+  briefing room, not in a seat. At most one of a kind and two in all a life; a side can buy three smokes and three fires a minute and none while three of its men hold one. Bots buy none.
+- **The server's plugin checks, charges and puts it in his hands**; the script only asks and shows the answer. The purchase ends with his life, thrown or not, and the points are gone.
+- What he has not thrown stays with him: through a seat (also the pilot's), the PILOT class taken in a seat, a change of side while he lives, a kit change at a rack and the way from the briefing room into the field when it was bought there by chat. A rack is no refill.
+- Who bought one in this life is worth the bounty.
+- With WarfareMode 1.2 the armory has no grenades: its price for `grenades` (the pouch) is ignored, and so is one its config names for a single grenade. The word `grenades` buys the frag. Where the sections below speak of the pouch, that is history.
+
+**mv-1.6 (22 Dec 2026): the armory is the server's, or there is none** (skink52: "server side, or no shop"). The map script keeps no points,
+no prices and no accounts, and bots buy nothing. Simulated only.
+
+- **With a plugin that has the feature `economy`** (WarfareMode, `create/serverplugins/WarfareMode`): the rules of the next section, for
+  humans. The amounts, prices, cap and carry are the plugin's (`Economy` in its config; the numbers below are its defaults). An upgrade
+  the server names no price for is not shown and not for sale. There is no catch-up multiplier any more.
+- **Without it:** everyone, humans and bots, plays with his class's starting kit. No points in the class tag, no armory card, no prompt. `!armory`,
+  `!buy`, `!req`, `!upgrades`, `!ak`, `!m4`, `!m4s`, `!awp`: "NO ARMORY HERE".
+- **Plugin lost in a round:** the armory closes, a buy under way ends with "ARMORY CLOSED", nobody is given or charged anything. What a player
+  holds he keeps until the new round. When the plugin is back its word counts.
+- **The PILOT seat of a flag capture is the map's own** (`p.seatLives`), with or without a plugin: it survives one death (another flag in that life: again one) and ends with the next
+  one, the round or a side change; a man who leaves and comes back in the same round on the same side has it again (by his name). Without an
+  armory it is the only way to be PILOT ("PILOT: CAPTURE A FLAG", `1 FLAG` on the class card). A seat bought in the armory ends with the life.
+- The fire mission and barrage killstreaks and the ammo crates do not depend on any of this.
+
+## Overhaul 6 (S2, 19 Dec 2026): weapon progression and score currency (the rules on a server with an armory)
 
 From skink52's Playtest 7 feedback: players start on weaker weapons and earn the AK-47, the M4A4 or M4A1-S, and the AWP with their score;
 the same points buy the pilot seat. **Checked how far:** generated and simulated (mock `scenario=weapons` / `scenario=server`, the mock
 suite, the plugin's unit tests, `sim_balance`); **nothing here has run in CS2.** The sections below this one describe the batch G / overhaul 4
-system this replaces; where they disagree, this section wins.
+system this replaces; where they disagree, this section wins (and mv-1.6 above wins over it).
 
 **Loadouts (`CONFIG.KITS`).** Stock CS2 names, as the feedback asked:
 
 | Kit | NVA (T) | US (CT) | Who | Needs |
 |---|---|---|---|---|
 | `rifle` (start) | Galil AR `weapon_galilar` | FAMAS `weapon_famas` | INFANTRY (S3; was RIFLEMAN, RTO) | nothing |
-| `ak` (upgrade) | AK-47 `weapon_ak47` | M4A4 `weapon_m4a1` | INFANTRY | the `rifle` unlock, 10 points |
+| `ak` (upgrade) | AK-47 `weapon_ak47` | M4A4 `weapon_m4a1` | INFANTRY | the `rifle` unlock, 15 points |
 | `m4s` (upgrade, US pick) | (AK-47) | M4A1-S `weapon_m4a1_silencer` | INFANTRY | the same `rifle` unlock: the US player picks either and swaps free at a rack |
 | `scout` (start) | SSG 08 `weapon_ssg08` | SSG 08 | SNIPER (S3: 5 a side) | nothing |
-| `awp` (upgrade) | AWP `weapon_awp` | AWP | SNIPER | the `awp` unlock, 14 points; buying it as a rifleman makes him SNIPER while the class has room |
-| `mg` | RPD | M60 | SUPPORT (S3: 4 a side, the ammo crate) | nothing |
+| `awp` (upgrade) | AWP `weapon_awp` | AWP | SNIPER | the `awp` unlock, 21 points; buying it as a rifleman makes him SNIPER while the class has room |
+| `mg` | M249 | M249 | SUPPORT (S3: 4 a side, the ammo crate; PT9 22 Dec: the M249 on both sides, was RPD / M60) | nothing |
 | `at` | RPG-7 | M79 | the AT bots only (S3: ANTI-TANK left the classes; `aiOnly`) | |
 | ~~`carbine`~~ | ~~K-50M / MP7~~ | | removed in S3 with the ASSAULT class | |
 
@@ -31,36 +97,34 @@ Gone: the marksman kit (SKS / M14: `weapon_galilar` is the T rifle now; `!marksm
 the old scoped `sniper` unlock (Mosin PU / M21). Chat: `!rifle` (`!galil`, `!famas`), `!ak` / `!m4` (the M4A4), `!m4s` (M4A1-S), `!sniper`
 (the SSG 08, or the AWP once bought), `!awp`, `!mg` (S3: `!at` now picks INFANTRY).
 
-**Points (`CONFIG.REQ`, the score is the currency):**
+**Points (WarfareMode's default `Rates`; the map only reports the deed, `reqEarn`):**
 
 | Earned for | Points |
 |---|---|
 | a kill | 2 (+1 bounty on a man carrying an upgrade) |
 | an assist (30+ damage to a man someone else killed within 10 s) | 1 |
 | a flag capture (every man in the circle when it flips) | 4 |
-| a defence (a kill within 450 u of a flag your side holds) | 2 (`CONFIG.GAME.DEFEND_REQ`) |
+| a defence (a kill within 450 u of a flag your side holds) | 2 |
 | an enemy helicopter destroyed | 6 |
-| a resupply given (S3's ammo crate, once per teammate refilled, each teammate once per 30 s per crate: `reqResupply`) | 1 |
+| a resupply given (S3's ammo crate, once per teammate refilled, each teammate once per 30 s per crate) | 1 |
 | an enemy gun knocked out / a fire-mission assist / a gun repaired | 2 / 1 / 1 |
 
-Cap 30, 6 carried into the next round. The side 60+ tickets behind earns x1.3, and the remainder is kept (`p.rqFrac`, hundredths; the
-plugin's `Account.Frac` does the same sum), so a 2-point kill pays 2, 3, 2, 3 ... (2.6 on average), not 3 every time.
+Cap 45 (30 before WarfareMode 1.3: room for a rifle and a seat, or a rifle and an AWP, at once), 6 carried into the next round.
 
-**Unlocks (`CONFIG.UNLOCKS`, one purchase each, for the round):** `rifle` 10, `pilot` 12 (the PILOT class: a human cannot be PILOT
-without it; `!pilot` / `!air` / `!class pilot` buys it on the spot with 12 points, else says the price; refused while every pilot place of
-his side is taken), `awp` 14, `grenades` 6 (the frag pouch, kept from batch G). The unlocks end with the round (a PILOT goes back to
-RIFLEMAN until he buys the seat again) and everything, points included, resets at a map change (a new script; the plugin's `OnMapStart`).
-Bots buy the rifle, the pouch and (one a side) the AWP, never the pilot seat (the AI director flies them); the AWP by the humans' rule
-(review S2-A5): a SNIPER bot on the SSG 08 upgrades, a rifle bot buys it only while the SNIPER class has room and becomes the SNIPER.
+**Unlocks (`CONFIG.UNLOCKS`; the prices are WarfareMode's default `Costs`; one purchase each, for the round):** `rifle` 15, `pilot` 18 (the PILOT class: a human cannot be PILOT
+without a seat; `!pilot` / `!air` / `!class pilot` buys it on the spot with 18 points, else says the price; refused while every pilot place of
+his side is taken), `awp` 21, until mv-1.7 `grenades` 6 (the frag pouch, kept from batch G; now the single grenades at the top of this page). The unlocks end with the round (a PILOT goes back to
+RIFLEMAN until he has a seat again) and everything, points included, resets at a map change (the plugin's `OnMapStart`).
+Bots buy nothing (until mv-1.5 they bought rifles, pouches and one AWP a side; the balance tables below were measured with that).
 
 **Where to buy (review S2-A2):** the armory card, F at a field rack **or in the briefing room** (F opens / steps, E buys; the plan's
 "a key in the lobby"), or chat (`!armory <word>`, `!pilot`) anywhere. The MOUSE1 / MOUSE2 class picker in the briefing room does not
 sell: it skips a PILOT without the seat, so cycling classes never spends points; the class list (`!class`) shows the seat's price.
 
-**HUD:** the points are the small number at the end of the class tag, `RIFLEMAN  FAMAS  12 PTS` (`mv_st_role`, under the radar: no new HUD
+**HUD:** the points are the small number at the end of the class tag, `INFANTRY  12 PTS` (`mv_st_role`, under the radar, up for 6 s when they change: no new HUD
 id, no `tools/mv_hud.py` change). On screen they are "POINTS" / "PTS" everywhere (`!req` = "12 POINTS", the armory card "ARMORY  12
-POINTS"); the word "REQ" is no longer shown. The armory card (F at a rack) lists RIFLE M4A4, RIFLE M4A1-S, PILOT, AWP, FRAG POUCH for
-the US (4 lines for the NVA: one rifle line).
+POINTS"); the word "REQ" is no longer shown. The armory card (F at a rack) lists M4A4, M4A1-S, PILOT SEAT, AWP, M18 SMOKE, AN-M14 INCENDIARY,
+M26 FRAG for the US (one rifle line for the PAVN), each with its price; the grenades only once he is in the field.
 
 **vdata (closed in the integration pass, 20 Dec 2026, review S2-A1):** `tools/mv_weapons.py` now leaves every S2 loadout class
 stock: Galil AR, FAMAS, SSG 08, M4A4, M4A1-S, AWP (its `STOCK` list; `--check` fails if any edit reaches one of them). Per weapon, with
@@ -76,7 +140,7 @@ the era theme weighed against the S2 role:
 
 The HUD, chat words and armory card already used the stock names (S2), and every sim (`test/mock.mjs` FIGHTW, `sim_balance`) already
 assumed the stock Galil / FAMAS / SSG 08 / M4 numbers, so nothing in the script or the sims had to change: they now agree with what
-the vdata gives. Still era: the M60 / RPD (SUPPORT), the M1911A1 / TT-33 pistols (the M1911 remodel), and the no-longer-issued M14,
+the vdata gives. Still edited: the M249 (SUPPORT, both sides since PT9; the Negev entry stays edited but is no longer handed out), the M1911A1 / TT-33 pistols (the M1911 remodel), and the no-longer-issued M14,
 M21, Ithaca and K-50M entries (harmless: nothing hands those classes out). `python tools/mv_weapons.py --check` + the write, 20 Dec:
 0 problems, 9 entries edited, 6 stock (`out/addon/scripts/weapons.vdata`; the previous file is kept as `out/ov6/weapons_pre_integ.vdata`).
 Generated only: no compile, nothing seen in CS2.
@@ -90,7 +154,7 @@ API returns and pays on 10 short or 20 % of the maximum (mock-tested in both uni
 (Galil = FAMAS 1.12, AK-47 = M4A4 1, one pistol curve), although the vdata makes them differ (Galil 35 rounds against FAMAS 25, AK 36
 damage against M4A4 33, M4A1-S 20 + 3 magazines): the win rates rest on that symmetric model.
 
-**Balance (sim_balance, 40 seeds x 32 players, two seed sets; simulated, the infantry fight is the mock's rate model).** T win rate of the
+**Balance then (history: 19-21 Dec, with the prices 10 / 14 / 12, a cap of 30, bots that bought and the pouch; today's figures: docs/SCRIPT.md "Judging the balance", `design/monsoon_script/REPORT.md`; sim_balance, 40 seeds x 32 players, two seed sets; simulated, the infantry fight is the mock's rate model).** T win rate of the
 decided rounds, signed ticket difference T - CT (mean +- s.e.), bots-set helicopter life median:
 
 | Build | bots, seeds 101 | bots, seeds 1001 | mixed, seeds 101 | mixed, seeds 1001 | heli life (bots) |
@@ -121,7 +185,7 @@ That is what the sim shows, not that the band is met in play: the infantry fight
 yet stock. Logs: `out/ov6/s2r/bal_*.log` (AWP 3: `bal_after_*`, AWP 2: `bal_awp2_*`, before S2: `bal_before_*` + `out/ov6/s2/`).
 
 **S3 (classes, 19 Dec 2026).** The pilot seat (12) now lasts until the PILOT's death or the round's end, and a flag capture gives it
-free ("PILOT EARNED  !pilot"); in server mode the plugin's `LifeUnlocks` / `GrantOn` (the map sends `pilot` / `capture-pilot` in
+free ("PILOT EARNED  !pilot"; since mv-1.6 the map's own seat); a bought one ends by the plugin's `LifeUnlocks` (the map sends `pilot` in
 `hello`). Class limits: SNIPER 5, SUPPORT 4, PILOT 3 a side (`CONFIG.GAME.CLASSES`). Balance after S3: see the tracker row and
 "S3 balance" below.
 
@@ -179,10 +243,10 @@ that has none, which is why the script has always closed buying three ways: `mv_
 `buying 3` (nobody), and the script sets `mp_buytime 0`, `mp_startmoney 0`, `mp_maxmoney 0`, `mp_afterroundmoney 0` and both cash
 award cvars to 0 (CONFIG.CVARS). A buy menu would sell 2020s rifles for dollars, which is the opposite of what the finding asks.
 
-Weapons come from the script instead: a free **era kit** at every deploy, and **requisition points** earned in the fight that unlock
-**optional upgrades** at the arms racks (E / F on `mv_kit_*`) or by chat (`!armory`).
+Weapons come from the script instead: a free starting kit at every deploy, and, on a server with WarfareMode, upgrades for round points
+at the arms racks (F, then E on `mv_kit_*`) or by chat (`!armory`).
 
-## What the repo can make (research, 13 Nov 2026)
+## What the repo can make (history: research, 13 Nov 2026)
 
 - `tools/weapons/` (the mg_trenchwarfare builder) rigs a new mesh onto a **stock weapon skeleton** so the stock first-person and
   third-person animations drive it, and `scripts/weapons.vdata` points the stock weapon class at the new model and sets its stats.
@@ -239,8 +303,7 @@ title shows them, a rack prompts "F  ARMORY" only while an upgrade is affordable
 upgrade per round. `!req` prints the count. Spending is optional.
 
 Overhaul 6 (S1): with the MonsoonMode plugin on the server, a human's points and unlocks live in the plugin (an account per SteamID,
-kept through a reconnect in any slot; the earn rates and costs below are the map's unless the plugin's config sets its own `Rates` /
-`Costs`, higher or lower: the plugin sends its prices to the map, which shows and checks them for humans); the script mirrors them. Bots' points stay in the script. Without the plugin, everything below is the script's, as before.
+kept through a reconnect in any slot). Since mv-1.6 they live nowhere else (top of this page).
 
 | Earned for | REQ |
 |---|---|
@@ -291,8 +354,8 @@ Stock entries edited, everything else stock (25 Oct 2026 decompile). Damage is p
 |---|---|---|---|---|---|---|---|
 | AK-47 | ak47 | 36 | 30 / 4 | 0.10 (600) | yes | - | stock handling (T unlock) |
 | Galil AR, FAMAS, SSG 08, M4A4, M4A1-S, AWP | galilar, famas, ssg08, m4a1, m4a1_silencer, awp | stock | stock | stock | stock | stock | the S2 loadout; `--check` proves them untouched |
-| M60 | m249 | 35 | 100 / 2 | 0.10 (600) | yes | - | armour ratio 1.7, speed 190 |
-| RPD | negev | 33 | 100 / 2 | 0.086 (700) | yes | - | speed 190 (light MG) |
+| M249 (PT9: both sides; was "M60") | m249 | 35 | 100 / 2 | 0.10 (600) | yes | - | armour ratio 1.7, speed 190; one vdata entry, so T and CT carry the same gun |
+| RPD (unused since PT9) | negev | 33 | 100 / 2 | 0.086 (700) | yes | - | speed 190 (light MG); no class hands it out any more |
 | M14 | scar20 | 52 | 20 / 4 | 0.15 | no | 1 x 55 deg, no overlay | two body shots |
 | M1911A1 | hkp2000 | 40 | 7 / 5 | 0.20 | no | - | |
 | TT-33 | glock | 34 | 8 / 5 | 0.17 | no | - | burst off, penetration 1.5 |
@@ -300,8 +363,8 @@ Stock entries edited, everything else stock (25 Oct 2026 decompile). Damage is p
 | K-50M | mac10 | 30 | 35 / 4 | 0.067 (900) | yes | - | range 4000 |
 | M21 | g3sg1 | 85 | 20 / 3 | 0.35 | no | 2 (30 / 12) | two body shots, a head shot kills |
 
-Script side (CONFIG): `KITS` (names, classes, limits), `PISTOL`, `AT` + `AT_TEAM` (M79 / RPG-7), `REQ` (earning, prices, cap, carry,
-catch-up, ledger time), `UNLOCKS` (the table above), `BOT_BUY`, `BULLET_VS_HELI` (new classes).
+Script side (CONFIG): `KITS` (names, classes, limits), `PISTOL`, `AT` + `AT_TEAM` (M79 / RPG-7), `REQ` (the assist rule, which
+upgrades end with a life, the earned seat's grace; since mv-1.6 no amount, price, cap or carry: those are the plugin's), `UNLOCKS` (what each upgrade is), `BULLET_VS_HELI` (new classes).
 
 How the files are made (all in `tools/`, run from there): `mv_weapon_glb.py` (converted prop SMD -> GLB in the stock skeleton's
 weapon_offset space), the repo's `tools/weapons/build_weapon.py` with `weapons_mv/<name>.json` (WW1_STOCK = the stock export folder;
@@ -309,7 +372,9 @@ output `out/weapons/build/`, copied into `out/addon/models/weapons/mv/` and `mat
 built` for the side / first-person renders (`out/weapons/<name>_compare.png`), then `mv_weapons.py` for the vdata (it names a model only
 once it is in the addon).
 
-## Assets this batch
+## Assets of batch G (13 Nov 2026)
+
+Today only the M1911A1 is handed out; the M14 and M21 are in the addon, but no kit gives them.
 
 | Weapon | Route | Source | Status |
 |---|---|---|---|
@@ -318,7 +383,7 @@ once it is in the addon).
 | M21 | remodel, G3SG1 skeleton | the same M14 mesh + `scope2.py` axis-style scope; all-blued (the axis style has no brass faces; `materials/models/weapons/ww1/scope/brass.vmat` here is a blued copy of `scope.vmat` in case a later style does) | see FIX_PT1_G.md G7 |
 | every other weapon | vdata stats, stock model | - | `scripts/weapons.vdata` |
 
-## Next (not this batch)
+## Next (written in November; still open)
 
 1. skink52: Source 2 Viewer (dev build) "Decompile & Export" of `weapon_rif_m4a1`, `weapon_rif_ak47`, `weapon_mach_m249`,
    `weapon_mach_negev`, `weapon_rif_m4a1_silencer`, `weapon_shot_nova`, `weapon_smg_mac10`, `weapon_rif_galilar` into

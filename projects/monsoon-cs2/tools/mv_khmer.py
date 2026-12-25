@@ -44,15 +44,120 @@ import mv_terrain as TER
 _CREATE = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'create'))
 if _CREATE not in sys.path: sys.path.append(_CREATE)
 import primitives as P
+import mv_bevel as BV             # overhaul 7 mesh pass: bevelled copings / courses / caps (MV_BEVEL=0: boxes as before)
+import mv_worn as WN              # playtest 10: worn stone for wall ends, roof edges and steps (MV_WORN=0: as before)
 
 # ---------------------------------------------------------------- materials (shipped de_ancient vmats, OVERHAUL_5_STOCK 2)
 WALL = 'materials/de_ancient/hr_ancient_wall_stone_04_grey_wet.vmat'
 WALL_MOSS = 'materials/de_ancient/hr_ancient_blend_wall_stone_04_grey-moss-wet-b.vmat'        # blend: vertex paint 1 = moss (layer B)
 WALL_RUIN = 'materials/de_ancient/hr_ancient_wall_stone_01_grey_wet.vmat'                      # ring outer face, copings, crumbled ends
 WALL_RUIN_MOSS = 'materials/de_ancient/hr_ancient_wall_stone_01_moss_wet.vmat'                 # footings, weirs, breach steps
+# overhaul 7 texture pass (the audit: 15,747 visible triangles of this all-moss stone, 39.7 M u2, read as flat green slabs): Valve's
+# stone_01 grey / moss BLEND instead, painted (vertex paint 1 = moss): moss on stone, not a green box. mv_moss counts it as a blend, so
+# its ground moss is added too. MV_FULLMOSS=1: the old all-moss material.
+if os.environ.get('MV_FULLMOSS', '0') != '1':
+    WALL_RUIN_MOSS = 'materials/de_ancient/hr_ancient_blend_wall_stone_01_grey-moss-wet-b.vmat'
 ROOF = 'materials/de_ancient/hr_ancient_roof_stone_01_grey_color_wet.vmat'
+# overhaul 7 round 2 (Valve's de_ancient study): the 3-layer TOPMOSS blends of the same stones (layer 2 moss = vertex paint .x, as the
+# -b blends; layer 3 = moss on up-facing surfaces x paint .y, which World.shape writes for 'topmoss' materials). With .y = 0 they draw
+# exactly as the -b blend / the plain stone (same colour textures, checked in the vmat_c refs). MV_TOPMOSS=0: the round-1 materials.
+TOPMOSS = os.environ.get('MV_TOPMOSS', '1') != '0'
+WALL_MOSS_B = WALL_MOSS
+ROOF_PLAIN = ROOF
+if TOPMOSS:
+    WALL_MOSS = 'materials/de_ancient/hr_ancient_blend_wall_stone_04_grey-moss-topmoss-wet-b.vmat'
+    ROOF = 'materials/de_ancient/hr_ancient_blend_roofstone01-moss-topmoss-wet-b.vmat'       # layer A = roof_stone_01_grey (as ROOF_PLAIN)
 PAVER = TER.ground_mat('materials/de_ancient/hr_ancient_ground_paver_01_wet.vmat')     # W6 fix pass: our dry copy (tools/mv_ground.py)
-for _m in (WALL, WALL_MOSS, WALL_RUIN, WALL_RUIN_MOSS, ROOF, PAVER): vmesh.TEX_SIZE[_m] = (1024, 1024)     # 256 u a repeat at scale 0.25
+# overhaul 7 round 2 (Valve's de_ancient study): Valve tiles these 2048 stone / roof / paver textures every 128 u (Hammer scale 0.0625,
+# 16 texels a unit); ours were forced to 1024 at scale 0.25 = 256 u a repeat, blocks twice Valve's size (toy-like). 512 at scale 0.25
+# = 128 u a repeat; vmesh.TRUE_TEXSCALE then writes Hammer scale 0.0625 (Valve's value). MV_VALVE_TEXSCALE=0: 256 u as before.
+# (every ancient stone material the walls / mv_moss swaps / temple use, blends and topmoss variants included: the same picture keeps
+# the same size when mv_moss swaps a face to its blend)
+STONE_TEX = (512, 512) if os.environ.get('MV_VALVE_TEXSCALE', '1') != '0' else (1024, 1024)
+_AN = 'materials/de_ancient/'
+ANCIENT_STONE = (WALL, WALL_MOSS, WALL_MOSS_B, WALL_RUIN, WALL_RUIN_MOSS, ROOF, ROOF_PLAIN, PAVER,
+                 _AN + 'hr_ancient_wall_stone_01_moss_wet.vmat', _AN + 'hr_ancient_wall_stone_04_moss_wet.vmat',
+                 _AN + 'hr_ancient_blend_wall_stone_01_grey-moss-wet-b.vmat', _AN + 'hr_ancient_blend_wall_stone_04_grey-moss-wet-b.vmat',
+                 _AN + 'hr_ancient_blend_wall_stone_04_grey-moss-topmoss-wet-b.vmat',
+                 _AN + 'hr_ancient_wall_stone_03_moss_wet.vmat', _AN + 'hr_ancient_blend_wall_stone_03_moss-topmoss-wet.vmat',
+                 _AN + 'hr_ancient_roof_stone_01_grey_base.vmat', _AN + 'hr_ancient_roof_stone_01_grey_color_wet.vmat',
+                 _AN + 'hr_ancient_blend_roofstone01-moss-wet-b.vmat', _AN + 'hr_ancient_blend_roofstone01-moss-topmoss-wet-b.vmat')
+for _m in ANCIENT_STONE: vmesh.TEX_SIZE[_m] = STONE_TEX
+
+# round 6 V7 (PLAN_R6, visual hunt A-V6: "the towers read as half-scale brick"): one stone BLOCK HEIGHT for the world-mesh stone and the
+# stock kit. At Valve's 128-u repeat the de_ancient wall stone draws courses of ~14 u (stone_04, measured: ~9 courses a tile) and ~9 u
+# (stone_01, ~14 a tile), the roof stone ~7 u (~18 a tile), while the hr_aztec kit beside them (the gopura arch voussoirs, quoins,
+# pilasters, lintels) is cut in blocks of 36-44 u: the walls read as brick next to their own arches. block_scale() draws these
+# materials at BLOCK_U a course instead (the repeat grows per material: stone_04 x BLOCK_U / 14.2, stone_01 x BLOCK_U / 9, roof
+# x BLOCK_U / 7.1), only for the meshes built inside it (mv_temple, and add_mesh here: the ring, the B court, the causeway and
+# mv_ruins' pieces), by turning vmesh.tex_size for the length of the one World.shape call. The texcoords and Hammer's written face
+# scale both follow (vmesh._written converts from that size), so Hammer shows what the game draws. UVs only: no geometry, collision,
+# nav or lightmap change. The ground moss of the blends shares the texcoords and grows with it. Pavers and every other material keep 128 u.
+# stone_01 (STEP: treads, risers, copings, balusters, all under 60 u) keeps 128 u in a mesh unless the caller asks (s01) and the mesh
+# stands BLOCK_S01_H or more (a terrace side, a ruin body). MV_STONE_BLOCK=0: as before; MV_STONE_BLOCK_U: the course height (22.7; 36 until gen 10);
+# MV_STONE_BLOCK_KHMER=0 / MV_STONE_BLOCK_TEMPLE=0: one module only; MV_STONE_BLOCK_ROOF=0: the roof stone stays at 128 u.
+# Simulated (uv-scaled gen 7a scene renders, scratchpad r6/J4_temple); not compiled, not seen in game.
+STONE_BLOCK = os.environ.get('MV_STONE_BLOCK', '1') != '0'
+STONE_BLOCK_KHMER = STONE_BLOCK and os.environ.get('MV_STONE_BLOCK_KHMER', '1') != '0'
+# gen 10 (gen 9 renders, CHECK_renders M: "one or two huge blurry blocks per face" close up at the gopuras, the temple court, the gallery
+# and the depots): the course 22.7 u (stone_04 x 1.6, stone_01 x 2.5, roof x 3.2; were x 2.54 / 4.0 / 5.07 at 36): between Valve's
+# brick-like 14-u courses and the kit's 36-44-u blocks, sharp at the depots' 100-300 u. MV_STONE_BLOCK_U=36: gen 9's scale
+BLOCK_U = float(os.environ.get('MV_STONE_BLOCK_U', '22.7'))
+COURSE_U = (('wall_stone_04', 14.2), ('wall_stone_01', 9.0)) + \
+    ((('roof_stone_01', 7.1), ('roofstone01', 7.1)) if os.environ.get('MV_STONE_BLOCK_ROOF', '1') != '0' else ())
+BLOCK_S01_H = 60.0
+
+
+def block_factor(mat, s01=True):
+    """the repeat factor block_scale() gives a material (None: unchanged)"""
+    m = mat.lower()
+    if 'hr_ancient' not in m: return None
+    for key, cu in COURSE_U:
+        if key in m:
+            if key == 'wall_stone_01' and not s01: return None
+            return BLOCK_U / cu
+    return None
+
+
+def block_s01(shape):
+    """a mesh tall enough for its stone_01 to take the block height (a terrace side or a ruin body, not a tread, riser or coping)"""
+    zs = [float(p[2]) for p in shape[0]]
+    return bool(zs) and max(zs) - min(zs) >= BLOCK_S01_H
+
+
+class block_scale(object):
+    """with block_scale(s01, on): World.shape calls inside draw the wall / roof stone at BLOCK_U a course (vmesh.tex_size turned for
+    the block's length; only sizes at Valve's 128-u repeat, 512 at scale 0.25, change: MV_VALVE_TEXSCALE=0 leaves them as they are)"""
+    def __init__(self, s01=True, on=True):
+        self.s01, self.on = s01, on and STONE_BLOCK
+
+    def __enter__(self):
+        if not self.on: return self
+        self.orig = vmesh.tex_size
+        orig, s01 = self.orig, self.s01
+        def tex_size(mat):
+            wh = orig(mat)
+            k = block_factor(mat, s01)
+            if not k or tuple(wh) != (512, 512): return wh
+            return (512.0 * k, 512.0 * k)
+        vmesh.tex_size = tex_size
+        return self
+
+    def __exit__(self, *a):
+        if self.on: vmesh.tex_size = self.orig
+        return False
+
+
+def topmoss_y(amount):
+    """World.shape kwargs for the topmoss .y paint (a float, or a callable(p) -> .y for one vertex position), only when World.shape takes paint_y
+    (the round-2 hook in mv_places; without it the default .y World.shape writes, or none, applies)"""
+    return lambda W: ({'paint_y': amount} if _takes(W, 'paint_y') else {})
+
+
+def _takes(W, kw):
+    import inspect
+    try: return kw in inspect.signature(W.shape).parameters
+    except (TypeError, ValueError): return False
 SKINS = True             # write material-group names on the stock props (OVERHAUL_5_STOCK 2: names not yet confirmed in game; False = 'default')
 
 # ---------------------------------------------------------------- the stock kit: model -> (lo, hi) vmdl bounds (out/scratch_ov5/stock/ancient/inv_all.json)
@@ -89,7 +194,15 @@ KIT = {
     'roots_bundle_01': ('aztec_foliage/hr_aztec_roots_bundle_01', (-39.7, -42.5, -100.4), (39.5, 38.2, 0.5)),
     'roots_bundle_02': ('aztec_foliage/hr_aztec_roots_bundle_02', (-20.7, -28.0, -107.9), (18.4, 21.3, 0.9)),
     'dead_tree': ('aztec_foliage/aztec_tree_dead_01', (-78.7, -54.5, -24.0), (90.0, 560.6, 89.4)),
+    # overhaul 7 round 2: de_ancient's coping-stone course (wall_stone_04, 873-940 tris, 1 LOD; skin blend_grey_moss_topmoss_wet)
+    'top_128_01': ('aztec_walls/aztec_wall_stone_04_top_128_01', (0.1, -7.9, -7.5), (128.5, 7.7, 9.1)),
+    'top_128_02': ('aztec_walls/aztec_wall_stone_04_top_128_02', (11.2, -2.1, -7.9), (112.2, 14.4, 8.4)),
+    'top_128_03': ('aztec_walls/aztec_wall_stone_04_top_128_03', (15.7, -2.1, -7.9), (103.8, 14.4, 8.4)),
 }
+TOP_STONES = ('top_128_01', 'top_128_02', 'top_128_03')
+EDGE_KIT = os.environ.get('MV_EDGE_KIT', '1') != '0'      # round 2: the coping-stone course on the ring's gate approaches
+COPING_LAP = 0.0 if os.environ.get('MV_COPING_LAP', '1') == '0' else 0.75     # round 3: the coping's ends flare out at the top over the bay joint (see wall_run)
+EDGE_NEAR = 640.0                                          # how far either side of a ring gate it runs (the approaches players see)
 for _k, _v in (('roots_edge_%02d' % i, b) for i, b in ((1, ((-39.7, 1.6, -87.7), (32.7, 12.8, 12.8))), (2, ((-22.2, 3.0, -92.6), (12.7, 12.8, 12.8))),
                                                        (3, ((-53.8, 5.7, -27.4), (53.5, 13.1, 12.8))), (4, ((-39.4, 3.5, -69.6), (33.0, 12.8, 12.8))),
                                                        (5, ((-53.8, 7.2, -13.6), (53.5, 12.8, 12.8))))):
@@ -106,6 +219,8 @@ for _r, _lo, _hi in (('01', (-15.9, -11.4, -7.6), (15.9, 11.4, 7.6)), ('03', (-1
                      ('05', (-23.6, -12.9, -8.4), (23.6, 12.9, 8.4)), ('07', (-32.8, -13.6, -8.1), (32.8, 13.6, 8.1))):
     KIT['rock_' + _r] = ('aztec_stairs/aztec_stairs_02_rock_' + _r, _lo, _hi)
 TILES = [k for k in KIT if k.startswith('tile_')]
+KIT_BOXES = []          # (gen 10) every relief tile put() placed: dict(o, yaw, sc, lo, hi), its model bounds in its own frame (mv_overlay
+                        # leaks keep off them: the placer's footprint for these stock models is its 24-u default box, not the tile)
 FERNS = [k for k in KIT if k.startswith('fern_')]
 ROCKS = [k for k in KIT if k.startswith('rock_')]
 ROOT_EDGES = [k for k in KIT if k.startswith('roots_edge_')]
@@ -152,6 +267,17 @@ def fbox(F, t0, t1, s0, s1, z0, z1, mat=WALL, top=None):
     return P._finish(v, f, [mat] * 6)
 
 
+def soft(F, t0, t1, s0, s1, z0, z1, mat=WALL, r=6.0, rt=5.0, taper=None, **kw):
+    """(playtest 10: "very square walls persist") fbox with worn arrises; MV_WORN=0: fbox"""
+    if not WN.ON: return fbox(F, t0, t1, s0, s1, z0, z1, mat, top=taper)
+    return BV.bbox(F, t0, t1, s0, s1, z0, z1, mat, r=r, rt=rt, seg=2 if rt > 4.0 else 1, cseg=2 if r > 6.0 else 1, taper=taper, **kw)
+
+
+# playtest 10 (skink52: the roof combs outside the temple "can be removed, and be temple only"): no crest on the gopuras and corner towers of
+# the ring and the B court. MV_FENCES_WEST=1: as before
+FENCES = os.environ.get('MV_FENCES_WEST', '0') != '0'
+
+
 def face_mats(shape, F, inner, outer, top=WALL_RUIN, ends=WALL, bottom=TER.NODRAW):
     """materials by face normal: the face toward n (inside) `inner`, away `outer`, tops, ends along u, buried bottoms nodraw"""
     def rule(i, nrm):
@@ -178,11 +304,12 @@ STATS = dict(meshes=0, boxes=0, props=0, tris_lod0=0, skipped=0, clips=0)
 _TRIS = {}
 
 
-def add_mesh(W, shapes, paint=None):
+def add_mesh(W, shapes, paint=None, s01=None, **kw):
     if not shapes: return None
     sh = P.merge(*shapes) if len(shapes) > 1 else shapes[0]
     STATS['meshes'] += 1; STATS['boxes'] += len(shapes)
-    return W.shape(sh, paint=paint)
+    with block_scale(s01=block_s01(sh) if s01 is None else s01, on=STONE_BLOCK_KHMER):   # round 6 V7: one block height (block_scale)
+        return W.shape(sh, paint=paint, **BV.smooth_kw(W), **kw)   # smooth= only once World.shape takes it (mv_bevel hook)
 
 
 def add_clip(W, shape):
@@ -194,6 +321,20 @@ def add_clip(W, shape):
 # ov5 fix pass (review 5): every kit piece with a stone material group defaults to grey_wet, the group matching the world-mesh wall stone
 # (hr_ancient_wall_stone_04_grey_wet); 'default' is the dry hr_aztec look. Roots, ferns and the dead tree have no such group.
 NO_SKIN = ('roots_', 'fern_', 'dead_tree')
+# overhaul 7 round 3c (gen 6 render budget: sun-shadow casters 1977 -> 2613, mostly round 2's kit stacks): the small kit units set on or
+# into a wall / gopura body (pilaster and quoin units, cornice modules, coping caps, coping stones, ridge trims; each under ~150 u in
+# its short axes) cast no sun shadow of their own: the body they dress casts the big one, theirs fell on that body's own shadow side or
+# was a strip a few u deep. The crowns, combs, door frames and the rubble keep theirs. MV_KIT_SHADOWS=1: World.budget decides, as before.
+KIT_SHADOWS = os.environ.get('MV_KIT_SHADOWS', '0') == '1'
+# (coordinator: cornice modules, coping caps and ridge trims keep their sun shadow: their shadow line under a wall top reads the edge)
+NO_SHADOW = ('pilaster_05', 'pilaster_06', 'quoin_02', 'quoin_03', 'top_128_01', 'top_128_02', 'top_128_03')
+# perf A1(b) (PERF_REPORT 21 Dec 2026, kit builder): the list is not extended. The other small kit mv_khmer places is the cornice
+# (style_a), the coping caps and the ridge trims (kept, above), the relief tiles and false windows on sunlit gopura faces (their
+# carving reads through its own shadow), the root curtains, and the rubble and stones on the ground in play (contact shadows).
+# The rubble edge strips are mv_ruins' (W.prop). disableshadows 1 also drops the piece from the lightmap bake (FGD: 'cast no
+# shadows'); MV_KIT_SHADOW_MODE=3 ('Only Baked' in the FGD) would keep its baked shadow and still leave it out of the sun
+# cascades: not tried in a compile, so the default stays 1 (round 3c as the coordinator set it).
+NO_SHADOW_MODE = os.environ.get('MV_KIT_SHADOW_MODE', '1')
 
 
 def default_skin(key, skin):
@@ -210,6 +351,7 @@ def put(W, key, p, yaw, scale=1.0, ref=(0.5, 0.5, 0.0), solid='0', fade=None, sk
     ox = p[0] - (c * lp[0] - s_ * lp[1]); oy = p[1] - (s_ * lp[0] + c * lp[1]); oz = p[2] - lp[2]
     kw = {}
     if fade: kw.update(fademindist='%d' % int(fade * 0.8), fademaxdist='%d' % int(fade))
+    if key in NO_SHADOW and not KIT_SHADOWS: kw.update(disableshadows=NO_SHADOW_MODE)   # round 3c (see NO_SHADOW)
     e = W.prop(None, float(ox), float(oy), float(oz), yaw, pitch=pitch, roll=roll, stock=model(key), scale=sc, solid=solid, tag=tag, check=check, reg=reg, ring_ok=True, **kw)
     if e is None:
         STATS['skipped'] += 1; return None
@@ -217,7 +359,15 @@ def put(W, key, p, yaw, scale=1.0, ref=(0.5, 0.5, 0.0), solid='0', fade=None, sk
         pr = e.attr('entity_properties')[2]
         if pr.attr('skin') is not None: pr.attr('skin')[2] = skin
     STATS['props'] += 1; _TRIS[key] = _TRIS.get(key, 0) + 1
+    if key.startswith('tile_') and not pitch and not roll: KIT_BOXES.append(dict(o=(float(ox), float(oy), float(oz)), yaw=float(yaw), sc=sc, lo=lo, hi=hi))
     return e
+
+
+def root_edge(W, key, p, yaw_n, scale):
+    """(pt9) a root curtain on a face, p on its top edge, yaw_n the face's outward direction in degrees. The model's root line is its +y edge and the strands
+    look along -y (mv_strips.py: measured on the compiled mesh), so +y goes INTO the wall. Until gen 11 it was turned -90 with its y minimum on the face: every
+    root line stood 14-28 u out in the air. The bounds box is the same either way round. mv_strips.build fits it to the stone once every wall stands"""
+    return put(W, key, p, yaw_n + 90.0, scale=scale, ref=(0.5, 1.0, 1.0))
 
 
 QUOIN_SET = {'quoin_02': -1.0, 'quoin_03': -1.75}
@@ -233,13 +383,180 @@ def quoin_yaw(a, b):
     return math.degrees(math.atan2(d[1], d[0]))
 
 
-def quoin(W, key, p, z, a, b, sxy, sz):
+def quoin(W, key, p, z, a, b, sxy, sz, fade=None):
     """a quoin set into the body corner p (outward face normals a, b), its foot at z, scaled sxy across and sz up"""
-    return put(W, key, (p[0], p[1], z), quoin_yaw(a, b), scale=(sxy, sxy, sz), ref=QUOIN_REF[key])
+    return put(W, key, (p[0], p[1], z), quoin_yaw(a, b), scale=(sxy, sxy, sz), ref=QUOIN_REF[key], fade=fade)
+
+
+# overhaul 7 round 2 (audit offender 5: kit stretched in one axis, its stones stretched with it; de_ancient stacks its kit at native
+# scale): stack units instead of stretching one. MV_KIT_STACK=0: the stretched single pieces as before.
+STACK = os.environ.get('MV_KIT_STACK', '1') != '0'
+MAX_STRETCH = 1.15          # the most one axis may differ from the others on a stacked unit
+QUOIN_FADE = 6000           # fademaxdist of the stacked quoin units (single-LOD, 1.7-2 k triangles each)
+STACK_OVERLAP = 1.0         # u each unit runs into the next (check_world 15: no coplanar end faces between stacked pieces)
+
+
+def stack_plan(total, unit, across=1.0, overlap=STACK_OVERLAP):
+    """(n, sz, sxy): n units of native height `unit`, each scaled sz up and sxy across, their pitch unit * sz - overlap, n of them
+    covering `total` exactly (the old stretched height). sz is chosen near `across` (n by rounding in log scale); sxy = across
+    pulled to within MAX_STRETCH of sz (stones stay square)"""
+    best = None
+    for k in range(1, 12):
+        sz = (total + overlap * (k - 1)) / (k * unit)
+        d = abs(math.log(sz / across))
+        if best is None or d < best[0]: best = (d, k, sz)
+    _, n, sz = best
+    sxy = min(max(across, sz / MAX_STRETCH), sz * MAX_STRETCH)
+    return n, sz, sxy
+
+
+def quoin_stack(W, p, z, a, b, sxy, total, keys=('quoin_02', 'quoin_03'), first=0):
+    """W3 quoin at native proportions: 178-u units (corner_180_02 / _03 alternating, so the carving does not repeat) from z up to
+    z + total, each within MAX_STRETCH of square (the old single piece was stretched 2.35-3.1x in z). -> pieces placed"""
+    if not STACK:
+        k0 = keys[first % len(keys)]
+        return [quoin(W, k0, p, z, a, b, sxy, max(1.0, total / (KIT[k0][2][2] - KIT[k0][1][2])))]
+    unit = sum(KIT[k][2][2] - KIT[k][1][2] for k in keys) / len(keys)
+    n, sz, sxy_ = stack_plan(total, unit, sxy)
+    out = []; zc = z
+    for i in range(n):
+        k = keys[(first + i) % len(keys)]; hk = KIT[k][2][2] - KIT[k][1][2]
+        szk = sz * unit / hk if i < n - 1 else max(0.5, (z + total - zc) / hk)     # the top unit closes the stack exactly
+        e = quoin(W, k, p, zc, a, b, sxy_, szk, fade=QUOIN_FADE)       # (1 LOD: the stack fades as one, far past the courts)
+        if e is not None: out.append(e)
+        zc += hk * szk - STACK_OVERLAP
+    STATS['quoin_units'] = STATS.get('quoin_units', 0) + n
+    return out
+
+
+# overhaul 7 round 3c (gen 6 check_world 12: 86 of 166 pilaster_05 fillers under 80 % supported, worst 0.08; check_world 11: 95
+# pilaster_06 units showing their insides from below): round 2 hung pilaster_06 shafts from ztop with pilaster_05 fillers under them. A 05
+# stood on another 05 (check 12 never counts a copy of the same model as support), and both models are open-backed U shells with an open
+# foot: an upper 06's foot ring (19.1 u deep from its back, 54.3 wide at 1:1) is wider than the head of the 06 under it (18.2 deep, 53.2
+# wide 3 u under its top), so its open foot and the inside of its front plate showed up the face from the court floor; a 05 between two
+# 06s showed the same (tried in round 3c: 152 of 211 seen from below). Now the stack is pilaster_06 shafts only, hung from ztop as before,
+# each unit TAPERED inside the one under it: width x PIL_TAPER[0] and depth x PIL_TAPER[1] per unit going up (6 u under its head the 06
+# body is 0.983 of its foot ring wide and 0.961 deep), each unit's foot sunk PIL_SINK into the head under it, so every foot ring stands
+# inside the silhouette of the unit below (seen from under, the open foot is covered) and every head is covered by the foot over it (seen
+# from above). The bottom unit's foot is in the ground, the top one's head under the world-mesh capital (h + 8 .. h + 34: the top unit's
+# front stays inside it). The bottom unit 1.1 wide, mean depth PIL_DEPTH, one z scale within MAX_STRETCH of every unit's x and y; the
+# foot goes down to the planned foot (g - 6), or up to 0.7 of a unit further into the ground when no count of units fits, so the top
+# and the height above ground are unchanged. One pilaster_05 is kept, as the BASE block: its open foot in the ground, the bottom shaft's
+# foot sunk into its closed head. (Without it the bottom shaft's back stood in the footing, whose box overlaps the buttress's: check 12's
+# inside test counts crossings per mesh, an even count in two overlapping boxes, and failed 19 bottom shafts at 0.71-0.79.)
+# MV_PIL_TAPER=0: round 2's stack.
+PIL_TAPER_ON = os.environ.get('MV_PIL_TAPER', '1') != '0'
+PIL_TAPER = (0.975, 0.95)          # per unit going up: width, depth
+PIL_SINK = 6.0                     # u each unit's foot runs into the head under it
+PIL_DEPTH = 1.03                   # mean depth scale (round 2: 1.0)
+PIL_BASE = 1.15                    # the base block's width / depth scale: its head covers the bottom shaft's foot ring (x 1.1, y <= 1.14)
+PIL_BASE_Z = (1.3, 1.25, 1.2, 1.15, 1.1, 1.05, 1.0)    # its z scales, tallest first (within MAX_STRETCH of 1.15)
+PIL_TOP = 8.0                      # u the top unit's head runs up into the capital (ztop - 2 .. ztop + 12): its moulding, open
+                                   # along the top, was seen from under at a grazing angle (round 3c)
+
+
+def pilaster_plan(total, u6=133.8):
+    """-> (scales bottom first [(sx, sy, sz)], ext): k tapered pilaster_06 units covering `total` from the top down (ext u more of the
+    bottom unit buried), or None when no k fits"""
+    best = None
+    for k in range(1, 8):
+        mid = (k - 1) / 2.0
+        # (the bottom unit at round 2's 1.1 wide, narrower going up: wider, its back corners left the buttress's rounded edges, check 12)
+        sxy = [(1.1 * PIL_TAPER[0] ** i, PIL_DEPTH * PIL_TAPER[1] ** (i - mid)) for i in range(k)]
+        lo = max(max(a, b) for a, b in sxy) / MAX_STRETCH; hi = min(min(a, b) for a, b in sxy) * MAX_STRETCH
+        if lo > hi or max(a / b for a, b in sxy) > MAX_STRETCH or sxy[-1][1] * 19.5 > 22.0: continue     # (the top unit's front under the capital)
+        sz = (total + PIL_SINK * (k - 1)) / (u6 * k)
+        if sz > hi: continue
+        ext = 0.0
+        if sz < lo:
+            sz = lo; ext = u6 * k * sz - PIL_SINK * (k - 1) - total
+            if ext > 0.7 * u6 * sz: continue
+        d = abs(math.log(sz / 1.05)) + 0.01 * k + ext / 400.0
+        if best is None or d < best[0]: best = (d, [(a, b, sz) for a, b in sxy], ext)
+    return None if best is None else best[1:]
+
+
+def pilaster_stack(W, F, tc, sd, h, ztop, total, yaw, skin):
+    """the buttress pilaster: pilaster_06 shafts hung from ztop down to the ground, each tapered into the one under it (round 3c; round
+    2: 06 units with 05 fillers under them, one (1.1, 1.0, sz) scale; before: one pilaster_06 stretched 3.8-4.6x in z)"""
+    p = F.w(tc, sd * (h + 12.0))
+    if not STACK:
+        return put(W, 'pilaster_06', (p[0], p[1], ztop), yaw, scale=(1.1, 1.0, total / 133.8), ref=(0.5, 1.0, 1.0), fade=3000, skin=skin)
+    u6, u5 = 133.8, 28.5
+    plan = None
+    if PIL_TAPER_ON:
+        # the base block: a pilaster_05 (closed head, its open foot in the ground) from the planned foot, the shafts' foot sunk into its
+        # head: its z scale (PIL_BASE_Z) taken so the shafts need no extra burial where one fits, else the tallest
+        for bz in PIL_BASE_Z:
+            pl = pilaster_plan(total + PIL_TOP - u5 * bz + PIL_SINK, u6)
+            if pl is not None and (plan is None or (pl[1] < 0.5 and plan[2][1] >= 0.5)): plan = (bz, pl[0], pl)
+            if plan is not None and plan[2][1] < 0.5: break
+    if plan is not None:
+        bz, scs, (_, ext) = plan
+        zc = ztop + PIL_TOP; e0 = None
+        for sc_ in reversed(scs):                                   # top first: its head at ztop under the capital
+            e = put(W, 'pilaster_06', (p[0], p[1], zc), yaw, scale=sc_, ref=(0.5, 1.0, 1.0), fade=3000, skin=skin)
+            e0 = e0 or e
+            zc -= u6 * sc_[2] - PIL_SINK
+        # (its head 0.968 of the shaft's foot ring wide and 0.978 deep at 1:1: 4 % over the bottom shaft's scale, at least PIL_BASE)
+        bxy = (max(PIL_BASE, scs[0][0] * 1.04), max(PIL_BASE, scs[0][1] * 1.04))
+        put(W, 'pilaster_05', (p[0], p[1], ztop - total), yaw, scale=(bxy[0], bxy[1], max(bz, max(bxy) / MAX_STRETCH)), ref=(0.5, 1.0, 0.0), fade=3000, skin=skin)
+        # fix round 23 Dec: a stone core up the inside of the stack. The shafts are open shells; close under the wall, looking up past the
+        # buttress's edge, 32 of 305 showed a hole at a joint with the sky in it (check_world 11). The core stands 3 u inside the thinnest shaft
+        if os.environ.get('MV_PIL_CORE', '1') != '0':
+            hx_ = 23.0 * min(q[0] for q in scs); d_ = 12.0 * min(q[1] for q in scs); a_, b_ = sorted((sd * (h + 7.0), sd * (h + 12.0 + d_)))
+            add_mesh(W, [fbox(F, tc - hx_, tc + hx_, a_, b_, ztop - total + 3.0, ztop + 3.0, WALL)]); STATS['pilaster_cores'] = STATS.get('pilaster_cores', 0) + 1
+        STATS['pilaster_units'] = STATS.get('pilaster_units', 0) + len(scs) + 1
+        STATS['pilaster_buried_max'] = max(STATS.get('pilaster_buried_max', 0.0), round(ext, 1))
+        return e0
+    STATS['pilaster_round2'] = STATS.get('pilaster_round2', 0) + 1
+    best = None                                                     # (n6, n5) whose common z scale is nearest the 1.1 across
+    for n6 in range(0, int(total // u6) + 2):
+        for n5 in range(0, 9):
+            k = n6 + n5
+            if k == 0: continue
+            sz_ = (total + STACK_OVERLAP * (k - 1)) / (n6 * u6 + n5 * u5)
+            d = abs(math.log(sz_ / 1.1)) + 0.01 * k                 # fewer pieces on a tie (triangles)
+            if best is None or d < best[0]: best = (d, n6, n5, sz_)
+    _, n6, n5, sz = best
+    units = ['pilaster_06'] * n6 + ['pilaster_05'] * n5
+    zc = ztop; e0 = None
+    for i, k in enumerate(units):
+        hk = (u6 if k == 'pilaster_06' else u5)
+        e = put(W, k, (p[0], p[1], zc), yaw, scale=(1.1, 1.0, sz), ref=(0.5, 1.0, 1.0), fade=3000, skin=skin)
+        e0 = e0 or e
+        zc -= hk * sz - STACK_OVERLAP
+    STATS['pilaster_units'] = STATS.get('pilaster_units', 0) + len(units)
+    return e0
+
+
+def crown_yz(sx):
+    """round 2: the crown frieze's depth / height scale for a length scale sx: within MAX_STRETCH of it (1.0 when STACK is off)"""
+    return max(1.0, sx / MAX_STRETCH) if STACK else 1.0
+
+
+def crown_skin():
+    return 'blend_grey_moss_topmoss_wet' if TOPMOSS else None
+
+
+# perf A7 (PERF_REPORT 21 Dec 2026): a lightmapped prop compiles as its own unique mesh with its own lightmap charts (the deployed
+# map's 268 per-instance 'nomerge' hr_ancient_stair_02 objects are stair rocks); a probe-lit one shares the model's mesh and instances.
+# The loose ground stones put_ground sets (stair rocks, loose_rock_11; also mv_ruins' through this function) under PROBE_MAX u in
+# their largest scaled axis are probe-lit (bakelighting 0), as mv_places.probed() already does for every prop under 40 u. The sun is
+# Stationary (dynamic direct light), so the stone keeps its direct light; it still casts into the bake (disableshadows unchanged).
+# Pieces set on or into a wall body (pilasters, quoins, tiles, cornices) stay lightmapped: next to the lightmapped wall a probe-lit
+# piece could read differently up close. MV_KIT_PROBE_SMALL=0: every ground stone baked as before; MV_KIT_PROBE_MAX: the size limit.
+PROBE_SMALL = os.environ.get('MV_KIT_PROBE_SMALL', '1') != '0'
+PROBE_MAX = float(os.environ.get('MV_KIT_PROBE_MAX', '64'))
+PROBE_KEYS = set(ROCKS) | {'loose_rock_11'}
 
 
 def put_ground(W, key, x, y, yaw, scale=1.0, solid='6', fade=None, skin=None, pitch=0.0, roll=0.0, sink=0.0):
     """ground dressing: on the lowest ground under its footprint (never floats), skipped when it touches anything recorded"""
+    if key in ROCKS + ['collapsed_edge', 'collapsed_pile', 'rubble_loose', 'loose_rock_11'] and bool(L.in_paddies(x, y)): return None      # playtest 9: no fallen masonry in a rice paddy or on its bunds
+    if skin is None:                      # overhaul 7 V2: on the ground a kit stone grows moss (its moss skin), not the bare grey_wet
+        import mv_moss
+        skin = mv_moss.ground_skin('models/props/de_aztec/hr_aztec/' + KIT[key][0] + '.vmdl', None) if key in KIT else None
     skin = default_skin(key, skin)
     kw = {}
     if fade: kw.update(fademindist='%d' % int(fade * 0.8), fademaxdist='%d' % int(fade))
@@ -253,6 +570,13 @@ def put_ground(W, key, x, y, yaw, scale=1.0, solid='6', fade=None, skin=None, pi
     if skin and SKINS:
         pr = e.attr('entity_properties')[2]
         if pr.attr('skin') is not None: pr.attr('skin')[2] = skin
+    if PROBE_SMALL and key in PROBE_KEYS:                                                # perf A7 (see PROBE_SMALL)
+        sc3 = (float(scale),) * 3 if isinstance(scale, (int, float)) else tuple(float(v) for v in scale)
+        hi = KIT[key][2]
+        if max((hi[i] - lo[i]) * abs(sc3[i]) for i in range(3)) < PROBE_MAX:
+            pr = e.attr('entity_properties')[2]
+            if pr.attr('bakelighting') is not None and pr.attr('bakelighting')[2] != '0':
+                pr.attr('bakelighting')[2] = '0'; STATS['probe_small'] = STATS.get('probe_small', 0) + 1
     STATS['props'] += 1; _TRIS[key] = _TRIS.get(key, 0) + 1
     return e
 
@@ -387,6 +711,16 @@ def gr_of(run, t):
 
 
 # ---------------------------------------------------------------- wall runs
+R7_MOSS = os.environ.get('MV_WALL_R7', '1') != '0'
+
+
+def moss_field(p):
+    """round 7 D: moss in 500-u fields that ignore the bays (up to 0.24 more in a field, 0.15 less between them), so one stretch of wall is
+    greener and the next is bare stone; the bay paint alone repeats the same band on every bay"""
+    a = BV._fbm(p[0] / 520.0, p[1] / 520.0, p[2] / 400.0, 7711, 2)
+    return max(-0.15, min(0.24, 0.9 * a - 0.05))
+
+
 def wall_run(W, run, rng):
     """the bays of one run, built by the W3 grammar (above): footing, plinth course, the core set back on the faces with modules, body
     modules, buttresses (both faces of the court, the ring's inner face; the ring's outer face is plain: helicopters and the skybox
@@ -412,7 +746,9 @@ def wall_run(W, run, rng):
         # ---- cap: whole / broken / missing
         r_ = rx.rand()
         if formal or round(t0) in keep_whole or t1 - t0 < 300.0: cap = 'whole'
-        elif ring: cap = 'broken' if r_ < 0.22 else ('missing' if r_ < 0.32 else 'whole')     # W3 fix (W3-R4): missing fired nowhere
+        # playtest 10 (skink52 at (5592, -2219, 975): "some of the OUTER OUTER wall don't have the smooth angled, mossy top"): on a third of
+        # the ring's bays the cap was missing or broken, and with it the sloped roof. No bay goes without it now, and a notch carries it too
+        elif ring: cap = 'broken' if r_ < 0.22 else ('missing' if r_ < 0.32 and not WN.ON else 'whole')     # W3 fix (W3-R4): missing fired nowhere
         else: cap = 'broken' if r_ < 0.2 else ('missing' if r_ < 0.35 else 'whole')
         steps = []                                            # (ta, tb, top of the body there, coping?)
         if cap == 'broken':
@@ -421,6 +757,7 @@ def wall_run(W, run, rng):
             d = 24.0 + rx.uniform(40.0, 120.0); s1 = rx.uniform(24.0, 44.0); s2 = rx.uniform(24.0, 44.0)
             steps = [(t0, ta, zt - 24.0, True), (ta, ta + s1, zt - 24.0, False), (ta + s1, tb - s2, zt - 24.0 - (d - 24.0), False),
                      (tb - s2, tb, zt - 24.0 - (d - 24.0) * 0.45, False), (tb, t1, zt - 24.0, True)]
+            if ring and WN.ON: steps = [(a_, b_, z_, True) for (a_, b_, z_, c_) in steps]
             GR_STATS['broken'] += 1
         elif cap == 'missing':
             steps = [(t0, t1, zt - 24.0, False)]; GR_STATS['missing'] += 1
@@ -443,8 +780,11 @@ def wall_run(W, run, rng):
         for j in range(k):
             a_, b_ = t0 + (t1 - t0) * j / k, t0 + (t1 - t0) * (j + 1) / k
             gl = float(min(gline(F, a_, b_, -h - 16).min(), gline(F, a_, b_, h + 16).min()))
-            sh.append(fbox(F, a_, b_, -h - 16, h + 16, zb, gl + 40.0, WALL_RUIN_MOSS))
-            sh.append(fbox(F, a_, b_, -h - BASE_OUT, h + BASE_OUT, gl + 39.0, gl + 40.0 + BASE_H, WALL_RUIN_MOSS, top=(0.0, 5.0)))
+            sh.append(BV.bbox(F, a_, b_, -h - 16, h + 16, zb, gl + 40.0, WALL_RUIN_MOSS, r=0.0, rt=4.5, free=(False, False, True, True)) if WN.ON else
+                      fbox(F, a_, b_, -h - 16, h + 16, zb, gl + 40.0, WALL_RUIN_MOSS))      # (playtest 10) its long top edges rolled
+            # (overhaul 7) the plinth course's long arrises rolled 3 u (its ends butt the next step's course: kept square)
+            sh.append(BV.bbox(F, a_, b_, -h - BASE_OUT, h + BASE_OUT, gl + 39.0, gl + 40.0 + BASE_H, WALL_RUIN_MOSS, taper=(0.0, 5.0),
+                              r=0.0, rt=3.0, free=(False, False, True, True)))
         # the core: set back RECESS on the faces with modules
         c_lo = -h + (RECESS if -1 in gfaces else 0.0); c_hi = h - (RECESS if 1 in gfaces else 0.0)
         for (ta, tb, top, cop) in steps:
@@ -453,8 +793,21 @@ def wall_run(W, run, rng):
             for sd in gfaces:                                 # the top band, flush with the old face (the cornice and curtains hang on it)
                 a_, b_ = sorted((sd * (h - RECESS), sd * h))
                 sh.append(fbox(F, ta, tb, a_, b_, min(zmod, top - 24.0), top))
+            if not cop and WN.ON:                             # playtest 10: a ruined top is loose courses, not a box's edge
+                sh += WN.slabs(F, ta, tb, -h - 1.0, h + 1.0, top + 3.0, 13.0, WALL_MOSS, 'top ' + run['name'], ln=48.0, wd=70.0, out=0.0, lift=13.0, r=7.0, rt=4.0)
             if cop:
-                sh.append(fbox(F, ta, tb, -h - 12, h + 12, top, top + 24.0, WALL_RUIN))           # coping
+                # coping (overhaul 7: rounded 5 u over two steps on its long arrises, its corners rounded, so the wall top is a worn
+                # stone edge instead of a 90-deg box arris; the ends are kept free: each step's coping reads as its own stone)
+                # round 3 (check_world 15b crack court_w [-1400, 1256, 303]): the rolled coping's end face cannot be nudged by
+                # World.unfight (its corner rolls would bend), so unfight pushed the core's end face under it 0.75 u back instead and
+                # opened a slit through the wall at the bay joint. The coping's ends now flare COPING_LAP u out at the top (a negative
+                # taper along t: its foot stays on ta / tb, so the two bays' coping soffits never overlap): the end face leans ~2 deg,
+                # off the core's end plane (nothing for unfight to pair it with), and the two copings cross at the joint (no slit;
+                # the rolled groove still shows)
+                lap = COPING_LAP if BV.ON else 0.0
+                sh.append(BV.bbox(F, ta, tb, -h - 12, h + 12, top, top + 24.0, WALL_RUIN, r=4.0, rt=5.0, seg=2,
+                                  taper=(-lap, 0.0) if lap else None,
+                                  rng=np.random.RandomState(int(ta * 7 + tb * 13 + top) % (2 ** 31))))
                 if ring: sh.append(fbox(F, ta, tb, -h + 6, h - 6, top + 24.0, top + 64.0, ROOF, top=(0.0, h - 10.0)))   # gallery roof ridge
         # body modules
         def mod_spans(ta, tb):                                # W3 fix: a module under a deep notch stops 24 u under the notch's floor
@@ -477,9 +830,11 @@ def wall_run(W, run, rng):
                 for (ta, tb, off) in mods[sd]:
                     if sd in win and ta >= win[sd] - 85.5 and tb <= win[sd] + 85.5: continue
                     a_, b_ = sorted((sd * (h + off), sd * (h + off + 8.0)))
-                    sh.append(fbox(F, ta, tb, a_, b_, zs, zs + 20.0, WALL_RUIN))
+                    # (overhaul 7) the string course's outer top arris rolled 3 u; the face against the wall stays square
+                    sh.append(BV.bbox(F, ta, tb, a_, b_, zs, zs + 20.0, WALL_RUIN, r=0.0, rt=3.0, free=(False, False, sd < 0, sd > 0)))
             elif sd not in gfaces:
-                sh.append(fbox(F, t0, t1, sd * h, sd * (h + 8), zs, zs + 20.0, WALL_RUIN) if sd > 0 else fbox(F, t0, t1, -h - 8, -h, zs, zs + 20.0, WALL_RUIN))
+                sh.append(BV.bbox(F, t0, t1, sd * h, sd * (h + 8), zs, zs + 20.0, WALL_RUIN, r=0.0, rt=3.0, free=(False, False, False, True)) if sd > 0 else
+                          BV.bbox(F, t0, t1, -h - 8, -h, zs, zs + 20.0, WALL_RUIN, r=0.0, rt=3.0, free=(False, False, True, False)))
             if zs2 > zs + 80.0:
                 for (ta, tb, top, cop) in steps:
                     if zs2 + 14.0 > top - 2.0: continue
@@ -489,14 +844,24 @@ def wall_run(W, run, rng):
             for tc in butt.get(sd, []):
                 s0, s1 = (h, h + BUTT) if sd > 0 else (-h - BUTT, -h)
                 # W1: 68 u wide (was 48): the pilaster_06 on every 2nd one is 61 u wide (x1.1) and open at the back
-                sh.append(fbox(F, tc - 34.0, tc + 34.0, s0, s1, zb + 1.0, zt - 160.0))
+                sh.append(BV.bbox(F, tc - 34.0, tc + 34.0, s0, s1, zb + 1.0, zt - 160.0, WALL, r=5.0, rt=8.0, free=(True, True, sd < 0, sd > 0)) if WN.ON else
+                          fbox(F, tc - 34.0, tc + 34.0, s0, s1, zb + 1.0, zt - 160.0))      # (playtest 10) worn arrises
         sh = [face_mats(x, F, WALL_MOSS, outer) if x[2][0] in (WALL,) else x for x in sh]
         zt_, zb_, zm_ = zt, zb, zm
+        sd_ = zlib.crc32(run['name'].encode()) % 997
         def paint(p, zb_=zb_, zm_=zm_, zt_=zt_):
             z = p[2]
             if z <= zb_ + 2.0: return 1.0
-            if z <= zm_ + 1.0: return 0.45
-            return 0.0
+            if not BV.ON: return 0.45 if z <= zm_ + 1.0 else 0.0
+            # (overhaul 7 texture pass, the audit: one flat 0.45 band per bay read as a painted stripe) noise round the old band, fading
+            # up the wall: about 0.15-0.75 low, 0-0.35 high, more on the copings (the top 30 u)
+            nz = BV._fbm(p[0] / 170.0, p[1] / 170.0, z / 106.0, sd_)          # -1..1, world space
+            f_ = min(1.0, max(0.0, (z - zb_) / max(1.0, zm_ - zb_)))
+            v = (0.45 - 0.25 * f_) + 0.3 * nz * (1.0 - 0.4 * f_)
+            if z > zm_: v = 0.12 + 0.25 * nz
+            if z > zt_ - 6.0: v += 0.35
+            if R7_MOSS and z < zt_ - 26.0: v += moss_field(p)             # round 7 D (not on the tops)
+            return max(0.0, min(1.0, v))
         add_mesh(W, sh, paint=paint)
         reg_box(W, F, t0, t1, -h - 16, h + 16, zb, zt + 40.0, run['name'])
         tops = [(ta, tb, top) for (ta, tb, top, cop) in steps]; cops = [(ta, tb) for (ta, tb, top, cop) in steps if cop]
@@ -532,6 +897,26 @@ def wall_run(W, run, rng):
     return bays
 
 
+def coping_stones(W, run, F, h, g_):
+    """overhaul 7 round 2 (Valve's de_ancient: wall tops are dressed with modelled coping stones, not a box arris): a course of
+    aztec_wall_stone_04_top_128_01/02/03 laid end to end on the ring coping's inner ledge (s h-7 .. h+8, between the gallery ridge and
+    the rolled edge), 1 u into the coping, on the whole-coping steps within EDGE_NEAR of a gate; the three lengths in a seeded order so
+    the joints do not repeat. Out of reach (the ring tops), no collision; fades at 3,000 u."""
+    rx = np.random.RandomState((zlib.crc32(run['name'].encode()) + int(g_['t0'])) % (2 ** 31))
+    for (ta, tb, top, cop) in g_['steps']:
+        if not cop or tb - ta < 140.0: continue
+        t = ta + 6.0
+        while True:
+            k = TOP_STONES[rx.randint(3)]; lo, hi = KIT[k][1], KIT[k][2]; ln = hi[0] - lo[0]
+            if t + ln > tb - 6.0: break
+            if _near_gate(run, t + ln / 2, EDGE_NEAR):
+                p = F.w(t, h + 0.5)                                # its y centre on s = h + 0.5, its foot 1 u into the coping top
+                put(W, k, (p[0], p[1], top + 24.0 - 1.0), F.yaw_u(), ref=(0.0, 0.5, 0.0),
+                    fade=3000, skin='blend_grey_moss_topmoss_wet' if TOPMOSS else 'blend_grey_moss_wet')
+                STATS['coping_stones'] = STATS.get('coping_stones', 0) + 1
+            t += ln + 0.6
+
+
 def _top_at(g_, zt, ta, tb):
     """W3: (coping all along ta..tb, the body's top there: zt - 24 where whole) for the grammar record g_ of a bay; (None, None) when
     ta..tb straddles a step of a broken top or the coping's end"""
@@ -565,7 +950,39 @@ def dress_run(W, run, F, l_, bays, rng):
             # (review 5: long bare faces between the gates): the same moulding along the WHOLE coping elsewhere, as 512-u modules (style_a_256
             # stretched x2 along the run: a horizontal profile, the same triangles for twice the length; trims are not carvings, K3 allows them)
             # W3: none on a bay whose top is broken (it would hang in front of the notch); no coping cap where the coping is gone
-            if _near_gate(run, (t0 + t1) / 2, near): ml = 256.0; m = int((t1 - t0 - 16.0) // ml)
+            if STACK:
+                # overhaul 7 round 2 (audit offender 5: one style_a stretched 2x along the bay, x1.25 tall; the cap 2x across the wall,
+                # its flat back on the outer face): 256 / 128 modules end to end at ONE scale on all three axes (s ~1.25, the old height),
+                # and a cap per face, back to back over the wall's middle, each at its own uniform scale
+                sp = t1 - t0 - 16.0
+                k128 = max(1, int(round(sp / (128.0 * 1.25)))) if sp > 144.0 and cap != 'broken' else 0
+                sm = sp / (128.0 * k128) if k128 else 1.0
+                mods_ = ['style_a_256'] * (k128 // 2) + (['style_a_128'] if k128 % 2 else [])
+                if len(mods_) > 2 and k128 % 2: mods_.insert(len(mods_) // 2, mods_.pop())     # the short one in the middle
+                tc_ = t0 + 8.0
+                # (review: a uniform sm let the cornice's height follow the bay length, 0.94-1.6 x 96.5 u: the band jumped ~50 u in height
+                # from bay to bay and at sm > 1.29 its foot ran into the pilaster capitals at zt - 148. Height and depth stay at 1.25, the
+                # old height; only the length takes sm, within +-0.5/k of it)
+                for mk in mods_:
+                    ln = (256.0 if mk.endswith('256') else 128.0) * sm; tc = tc_ + ln / 2; tc_ += ln
+                    p = F.w(tc, sd * h)
+                    put(W, mk, (p[0], p[1], zt - 24.0), yaw_front, scale=(sm, 1.25, 1.25), ref=(0.5, 0.17, 1.0), fade=3000, skin=skin_face)
+                if k128 and not ring and sd == faces[0] and cap == 'whole':
+                    # the coping caps: 128-u steps tiled over the same span at their own scale (near the wall's depth scale)
+                    sc_c = (T / 2.0 + 13.0 + 0.5) / 44.2                          # back 0.5 u past the middle .. front 13 u out
+                    kc = max(1, int(round(sp / (128.0 * sc_c)))); sxc = sp / (128.0 * kc)
+                    cks = ['cap_256'] * (kc // 2) + (['cap_128'] if kc % 2 else [])
+                    tc_ = t0 + 8.0
+                    for ck in cks:
+                        ln = (256.0 if ck.endswith('256') else 128.0) * sxc; tc = tc_ + ln / 2; tc_ += ln
+                        for sc_sd in (1, -1):
+                            pc = F.w(tc, -sc_sd * 0.5)
+                            # (review: where two court runs meet, their caps' tops overlapped coplanar (check_world 15); the runs along y
+                            # sit 0.6 u higher than those along x, so perpendicular runs never share a plane)
+                            put(W, ck, (pc[0], pc[1], zt - 1.0 + (0.6 if abs(F.u[1]) > abs(F.u[0]) else 0.0)), F.yaw_n(sc_sd) - 90.0, scale=(sxc * 1.004, sc_c, sc_c), ref=(0.5, 0.0, 0.0),
+                                fade=3000, skin='blend_grey_moss_wet')      # (the cap has no topmoss group)
+            if STACK: m = 0                                 # (placed above)
+            elif _near_gate(run, (t0 + t1) / 2, near): ml = 256.0; m = int((t1 - t0 - 16.0) // ml)
             else: m = 1 if t1 - t0 > 160.0 else 0; ml = min(512.0, t1 - t0 - 16.0)        # one module over the bay (bays are 410-510 u)
             if cap == 'broken': m = 0
             for j in range(m):
@@ -587,10 +1004,11 @@ def dress_run(W, run, F, l_, bays, rng):
                 p = F.w(tc, sd * (h + 12.0)); g = float(gline(F, tc - 28, tc + 28, sd * (h + 20.0)).min())
                 ztop = zt - 160.0; sz = (ztop - g + 6.0) / 133.8
                 if sz > 0.5:
-                    put(W, 'pilaster_06', (p[0], p[1], ztop), F.yaw_n(sd) + 90.0, scale=(1.1, 1.0, sz), ref=(0.5, 1.0, 1.0), fade=3000, skin=skin_face)
+                    pilaster_stack(W, F, tc, sd, h, ztop, ztop - g + 6.0, F.yaw_n(sd) + 90.0, skin_face)     # round 2: stacked, not stretched
                     a_, b_ = sorted((sd * (h + 8.0), sd * (h + 34.0)))
-                    caps.append(fbox(F, tc - 37.0, tc + 37.0, a_, b_, ztop - 2.0, ztop + 12.0, WALL_RUIN))
+                    caps.append(BV.bbox(F, tc - 37.0, tc + 37.0, a_, b_, ztop - 2.0, ztop + 12.0, WALL_RUIN, r=4.0, rt=4.0))   # (overhaul 7) a worn capital
             add_mesh(W, caps)
+            if EDGE_KIT and ring and g_ and sd == 1: coping_stones(W, run, F, h, g_)
         if not ring:
             # false windows (set3_frame_angle_02), the Khmer balustered window: W3: in the framed window bay the grammar left for it
             # (piers either side, no buttress, no string course across it); the old draws are kept so the later dressing is unchanged
@@ -628,7 +1046,7 @@ def dress_run(W, run, F, l_, bays, rng):
             cop, ztl = _top_at(g_, zt, tt - 60.0, tt + 60.0)
             if cop is None: continue
             pe = F.w(tt, sd * (h + (12.0 if cop else 1.0)))
-            put(W, ek, (pe[0], pe[1], ztl + (24.0 if cop else 0.0) - 4.0), F.yaw_n(sd) - 90.0, scale=sc_, ref=(0.5, 0.0, 1.0))
+            root_edge(W, ek, (pe[0], pe[1], ztl + (24.0 if cop else 0.0) - 4.0), F.yaw_n(sd), sc_)
         sd = 1 if ring else (1 if rng.rand() < 0.5 else -1)
         tb_ = t + rng.uniform(-120, 120); kb = 'roots_bundle_0%d' % (1 + rng.randint(2)); yb = rng.uniform(0, 360); sb = rng.uniform(2.0, 3.0)
         cop, ztl = _top_at(g_, zt, tb_ - 50.0, tb_ + 50.0)
@@ -654,7 +1072,8 @@ def dress_run(W, run, F, l_, bays, rng):
             put(W, 'collapsed_edge', (pc[0], pc[1], ztl - 6.0), F.yaw_n(1) - 90.0 + (180.0 if rng.rand() < 0.5 else 0.0), scale=(1.4, (T + 30.0) / 135.0, 0.9),
                 ref=(0.5, 0.5, 0.0), fade=3000, skin='blend_grey_moss_wet')
     # the eroded crest (64x256_erroded, 18 k tris, 1 LOD: OVERHAUL_5_STOCK 3.1 caps it at 6): on two ring sides, one stretch each
-    if ring and run['name'] in ('ring_1', 'ring_4'):
+    # (playtest 10) not any more: 18 k triangles each, and they stood where the ring's sloped mossy top belongs
+    if FENCES and ring and run['name'] in ('ring_1', 'ring_4'):
         cand = [b for b in bays if b[1] - b[0] > 300 and not _near_gate(run, (b[0] + b[1]) / 2, 600.0)]
         for b in cand[len(cand) // 3: len(cand) // 3 + 1] + cand[2 * len(cand) // 3: 2 * len(cand) // 3 + 1]:
             p = F.w((b[0] + b[1]) / 2, 0.0)
@@ -718,9 +1137,274 @@ def door_plate(sxy, sz, hw, ceil):
     return out
 
 
+# ---------------------------------------------------------------- E2: the Khmer lintel door
+# round 6 E2 (skink52, 22 Dec 2026: "do the arch ... too"). The full front of the land and blind gopuras was the de_aztec doorframe
+# (aztec_decotrim_facade_a_doorframe_01): a corbelled Mesoamerican arch round the passage, plus the W3 back plates and sill block that hid
+# its open spandrels and threshold backs. An Angkor gopura door (Banteay Srei, Ta Prohm, Preah Khan) is never an arch: a rectangular
+# opening, a carved lintel resting on two octagonal colonnettes, a stepped pediment (fronton) over the lintel with a carved tympanum.
+#   lintel     the kit's carved frieze (trims_style_a_256: the framed-niche band, the stock de_ancient carving) at (1.03, 1, 0.92), 265 x 90,
+#              about 3 : 1 as the Banteay Srei lintels, its underside ON the passage head (zl: the 224-u clear height is not touched),
+#              its back 2.9 u into the face, 13.9 u proud; axes within MAX_STRETCH (1.12)
+#   colonnettes generated (world mesh): a square plinth, an octagonal shaft (r 10) turned with 5 rings (r 12.5), a flared capital (r 14)
+#              and a square abacus (28 u) carrying the lintel; on the footing at GATE_HW + COL_T either side, so their widest part stays
+#              3 u OUTSIDE the passage (clear width 192 kept); axis COL_S proud of the face (they reach D + 18 against the footing's D + 16)
+#   pediment   3 receding stone courses (world mesh) over the lintel: +-150 x 64 (12 proud), +-112 x 30 (9), +-76 x 26 (6); the bottom
+#              course carries the tympanum: 4 relief tiles (the kit's 64x64 surface deco, 0.85) side by side
+#   threshold  (land) 8 plain stones across the passage mouth, 32 u deep, their tops tilted along the face to 1 u over the lowest ground
+#              (never a step: the B court's mouths slope up to 23 u across); the old sill block's job, no doorframe stones to hide now
+# Blind gates keep their 3 x 3 false-door tiles inside the same frame (Khmer false doors are carved the same way); their lintel sits over
+# the top row (g_pass + BLIND_LIN_Z). The relief bands beside the door move out (BAND_T) to clear the colonnettes and the lintel's ends;
+# on the ring their outer column would run into the corner quoins and is left out (its rng draw kept: the stream is unchanged). The
+# blind panels start a course over the pediment (B court outer faces: a 64-81 u frieze). No door plate, no sill block, no doorframe.
+# The water gates and the minor (inner) faces are unchanged. MV_KHMER_LINTEL=0: the arch frame as before, byte for byte.
+KHMER_LINTEL = os.environ.get('MV_KHMER_LINTEL', '1') != '0'
+LIN_SC = (1.03, 1.0, 0.92)                  # lintel (style_a_256) scale: 265 x 16.8 x 89.7
+LIN_H = (KIT['style_a_256'][2][2] - KIT['style_a_256'][1][2]) * LIN_SC[2]
+COL_T = 17.0                                # colonnette axis: GATE_HW + 17 along the face (abacus half 14: 3 u clear of the passage)
+COL_S = 4.0                                 # colonnette axis this far proud of the face
+PED = ((64.0, 150.0, 12.0), (30.0, 112.0, 9.0), (26.0, 76.0, 6.0))     # pediment courses: (height, half length, proud), bottom up
+DRESSED = WALL_RUIN                         # the door's dressed stone: stone_01 at its fine 128-u repeat (add_mesh s01=False), against the
+                                            # body's rough 36-u blocks (Khmer door frames are finely dressed sandstone in a coarser wall)
+PED_H = sum(c[0] for c in PED)
+PED_MIN = 0.4                               # E2b (khmer_door ztop): a pediment squeezed under this share of its height is left out
+TYMP_SC, TYMP_N = 0.85, 4                   # tympanum relief tiles on the bottom course
+BLIND_LIN_Z = 236.0                         # blind gates: lintel over the false door's top tile row (g_pass + 40 + 3 x 64 = 232)
+BAND_T = 70.0 if KHMER_LINTEL else 48.0     # relief bands beside the door: first column centre at GATE_HW + BAND_T (48: under the arch frame)
+QUOIN_REACH = 41.0                          # E2: the band keeps this far off the body's corner (the 1.4-scaled quoins reach 40.0 u in)
+# E2 review: the causeway's B court naga heads (corner_face_02, 0.62) stood with their hoods 2 u off the gopura's face at t +-52..128,
+# through the colonnettes (t +-99..127, to D + 18 proud): 16 u deep, from the deck to 41 u over it (the arch frame's jambs had
+# reached 11.8 u into them). Their head + newel pairs step out along the causeway by this much (the rail between shortens 78 -> 60 u).
+NAGA_CLEAR = COL_S + 14.0 if KHMER_LINTEL else 0.0
+
+
+def tbox(F, t0, t1, s0, s1, z0, zt0, zt1, mat=WALL):
+    """a box in the frame whose top is tilted along t: zt0 at t0, zt1 at t1 (every face planar)"""
+    loc = [(t0, s0, z0), (t1, s0, z0), (t1, s1, z0), (t0, s1, z0), (t0, s0, zt0), (t1, s0, zt1), (t1, s1, zt1), (t0, s1, zt0)]
+    v = [tuple(F.w(t, s).tolist()) + (float(z),) for (t, s, z) in loc]
+    f = [[3, 2, 1, 0], [4, 5, 6, 7], [0, 1, 5, 4], [2, 3, 7, 6], [1, 2, 6, 5], [3, 0, 4, 7]]
+    return P._finish(v, f, [mat] * 6)
+
+
+def door_zl(kind, g_pass, zl):
+    """the lintel's underside on a full land / blind face"""
+    return zl if kind == 'land' else g_pass + BLIND_LIN_Z
+
+
+def door_top(kind, g_pass, zl):
+    """the pediment's top on a full land / blind face (the blind panels start a course over it)"""
+    return door_zl(kind, g_pass, zl) + LIN_H + PED_H
+
+
+# gen 10 (check_world 15 Z5, "ground-hugging faces"): the E2 threshold stones' tops followed the LOWEST analytic ground across their
+# 32-u depth + 1 u, so on the B court's sloping mouths (court_w at (-1489, -921), court_s at (-170, -1595)) each top crossed the drawn
+# terrain mesh at a few degrees and lay within 0.5 u of it over 1,500-1,640 u2 a gate: a z-fight with the ground. Now each edge takes the
+# HIGHEST of the terrain mesh's two triangle splits (mv_terrain's cells, the drawn ground either way) over its depth + 1 u: the top clears
+# the drawn ground everywhere, a kerb of the mesh's own rise across 32 u (2-5 u at these mouths). MV_KHMER_THR_CLEAR=0: as before
+THR_CLEAR = os.environ.get('MV_KHMER_THR_CLEAR', '1') != '0'
+
+
+def mesh_high(x, y):
+    """(gen 10) the highest the terrain mesh can be at points (x, y): mv_terrain.mesh_low's two triangle splits of the tile's cell, the
+    higher one"""
+    x = np.atleast_1d(np.asarray(x, float)); y = np.atleast_1d(np.asarray(y, float)); out = np.empty(x.shape)
+    for n in range(len(x)):
+        tx, ty = math.floor(x[n] / 512.0) * 512.0 + 256.0, math.floor(y[n] / 512.0) * 512.0 + 256.0
+        if (tx, ty) not in TER._TRES: TER._TRES[(tx, ty)] = TER.tile_res(tx, ty)
+        cs = TER._TRES[(tx, ty)]; x0 = math.floor(x[n] / cs) * cs; y0 = math.floor(y[n] / cs) * cs; u = (x[n] - x0) / cs; v = (y[n] - y0) / cs
+        h00, h10, h01, h11 = (float(q) for q in L.height(np.array([x0, x0 + cs, x0, x0 + cs]), np.array([y0, y0, y0 + cs, y0 + cs])))
+        a_ = h00 + u * (h10 - h00) + v * (h11 - h10) if u >= v else h00 + v * (h01 - h00) + u * (h11 - h01)
+        b_ = h00 + u * (h10 - h00) + v * (h01 - h00) if u + v <= 1 else h11 + (1 - u) * (h01 - h11) + (1 - v) * (h10 - h11)
+        out[n] = max(a_, b_)
+    return out
+
+
+def _bottom_nodraw(shape, zmin):
+    """flat bottoms resting on something (at zmin) nodraw, every other face as it is"""
+    v, f, m = shape
+    out = list(m)
+    for i, fc in enumerate(f):
+        P_ = [v[j] for j in fc]; nz = P.newell(v, fc)
+        l_ = math.sqrt(nz[0] ** 2 + nz[1] ** 2 + nz[2] ** 2)
+        if l_ > 0 and nz[2] / l_ < -0.999 and max(abs(p[2] - zmin) for p in P_) < 1e-3: out[i] = TER.NODRAW
+    return v, f, out
+
+
+def colonnette(F, tc, sd, D, z0, z1):
+    """a Khmer octagonal colonnette (world mesh shapes) on the face sd * D at t = tc, from z0 (its plinth's foot, set 2 u into the footing)
+    to z1 (the abacus top, under the lintel): plinth 28 x 28 x 12, octagonal shaft r 10 with 5 turned rings, flared capital, abacus"""
+    sc = sd * (D + COL_S)
+    out = [_bottom_nodraw(fbox(F, tc - 14.0, tc + 14.0, sc - 14.0, sc + 14.0, z0, z0 + 12.0, DRESSED), z0)]
+    za, zb_ = z0 + 12.0, z1 - 6.0                       # shaft from the plinth to the abacus
+    h = zb_ - za
+    prof = [(12.0, 0.0), (12.0, 3.0), (10.0, 6.0)]           # the base moulding
+    for fr in (0.18, 0.34, 0.5, 0.66, 0.8):                  # 5 turned rings (Khmer colonnettes: rings all the way up)
+        zc_ = h * fr
+        prof += [(10.0, zc_ - 4.0), (12.5, zc_ - 1.5), (12.5, zc_ + 1.5), (10.0, zc_ + 4.0)]
+    prof += [(10.0, h - 18.0), (11.0, h - 12.0), (14.0, h - 4.0), (14.0, h)]   # the capital flares to the abacus
+    p = F.w(tc, sc)
+    sh = P.revolve(prof, sides=8, center=(float(p[0]), float(p[1]), za), mat=DRESSED)
+    sh = P.rotate_z(sh, F.yaw_n(sd) + 22.5, pivot=(float(p[0]), float(p[1]), 0.0))   # a flat of the octagon to the front
+    out.append(_bottom_nodraw(sh, za))
+    # the abacus runs 1 u up into the lintel / the body over the passage: its top at z1 lay in the piers' buried tops (check_world 15)
+    out.append(fbox(F, tc - 14.0, tc + 14.0, sc - 14.0, sc + 14.0, z1 - 6.0, z1 + 1.0, DRESSED))
+    return out
+
+
+def khmer_door(W, F, tg, sd, D, hw, kind, g_pass, zl, foot, name, fo, lin_sc=None, ped=None, ztop=None, cols=True, thr=True, tgap=None, tsc=None,
+               lin_key=None, lin_n=1):
+    """E2: the Khmer lintel door on a full face (sd) of a land / blind gopura -> world-mesh shapes (colonnettes, pediment, threshold);
+    places the lintel and the tympanum tiles. foot: {-1: footing top left, 1: right} (the colonnettes stand on it)
+    E2b (temple D's C3 gopuras, mv_temple._gopura3; every default is the khmer gopura's door, unchanged): lin_sc the lintel's scale
+    (LIN_SC), ped the pediment courses (PED), tgap / tsc the tympanum tiles' spacing (58) / scale (TYMP_SC), ztop a cap on the pediment's top (its courses
+    and tiles shrink in height to fit, all of it left out under PED_MIN of its height), cols / thr the colonnettes / threshold stones
+    E2c (temple D's C2 gopuras and libraries): lin_key the lintel's kit trim (style_a_256), lin_n that many of it end to end along the
+    face, centred on tg (1): a long low lintel within MAX_STRETCH"""
+    zd = door_zl(kind, g_pass, zl)
+    lsc = LIN_SC if lin_sc is None else lin_sc
+    ped_ = PED if ped is None else ped
+    lk = 'style_a_256' if lin_key is None else lin_key
+    lin_h = LIN_H if lin_sc is None else (KIT[lk][2][2] - KIT[lk][1][2]) * lsc[2]
+    tsc = TYMP_SC if tsc is None else tsc
+    if ztop is not None:                                     # E2b: the pediment fitted under ztop (a gopura's storey ledge)
+        kz = min(1.0, (ztop - zd - lin_h) / sum(c[0] for c in ped_))
+        ped_ = tuple((c[0] * kz, c[1], c[2]) for c in ped_) if kz >= PED_MIN else ()
+        tsc = tsc * min(1.0, kz)
+    yf = F.yaw_n(sd) - 90.0                                  # +y-front kit pieces face out of this face
+    sh = []
+    for side in ((-1, 1) if cols else ()):
+        tc_ = tg + side * (hw + COL_T); sc_ = sd * (D + COL_S)
+        zdk = deck_top([F.w(tc_ + a_, sc_ + b_) for a_ in (-14.0, 14.0) for b_ in (-14.0, 14.0)])
+        # (E2 review: on the B court east gate the causeway deck covers the footing 20 u over the road: the plinths stood buried in it
+        # and the shafts came out of the pavers bare; they stand on the deck, 2 u into it, as on the footing)
+        sh += colonnette(F, tc_, sd, D, max(foot[side], zdk if zdk is not None else -1e9) - 2.0, zd)
+    pc = F.w(tg, sd * D)
+    lo, hi = KIT[lk][1], KIT[lk][2]
+    for k in range(lin_n):                                   # (E2c: lin_n pieces end to end, their bounds touching)
+        pk = pc if lin_n == 1 else F.w(tg + (k - (lin_n - 1) / 2.0) * (hi[0] - lo[0]) * lsc[0], sd * D)
+        put(W, lk, (pk[0], pk[1], zd), yf, scale=lsc, ref=(0.5, -lo[1] / (hi[1] - lo[1]), 0.0), fade=fo)
+    z = zd + lin_h
+    for (hc, hl_, pr) in ped_:                               # the stepped pediment
+        a_, b_ = sorted((sd * (D - 1.0), sd * (D + pr)))
+        sh.append(face_mats(fbox(F, tg - hl_, tg + hl_, a_, b_, z, z + hc), F, DRESSED, DRESSED, top=DRESSED, ends=DRESSED, bottom=DRESSED))
+        z += hc
+    zp = zd + lin_h; tw = 64.0 * tsc; gap = 58.0 if tgap is None else tgap
+    h0 = zlib.crc32(name.encode()) & 0xffff
+    for k in range(TYMP_N if ped_ else 0):                   # the tympanum: relief tiles on the bottom course
+        tt = tg + (k - (TYMP_N - 1) / 2.0) * gap
+        pt = F.w(tt, sd * (D + ped_[0][2] - 0.5))         # the tile's flat back (model x 0) 0.5 u into the course: no gap
+        put(W, TILES[(h0 + 3 * k + (1 if sd < 0 else 0)) % len(TILES)], (pt[0], pt[1], zp + (ped_[0][0] - tw) / 2.0), F.yaw_n(sd) + 180.0,
+            scale=tsc, ref=(1.0, 0.5, 0.0), fade=fo)
+    on_deck = thr and deck_top([F.w(tg + a_, sd * b_) for a_ in (-hw - 4.0, hw + 4.0) for b_ in (D - 12.0, D + 20.0)]) is not None
+    if kind == 'land' and thr and not on_deck:               # the threshold: 8 plain stones across the mouth, into the footings' ends
+        # (E2 review: not on the B court east gate, where they lay buried in the causeway deck)
+        # (each stone's top is tilted along the face to the lowest ground across its depth + 1 at its two ends, so the stones meet flush
+        # and stand no more than a few u over the ground: a flat stone on the B court's sloping mouths stood up to 23 u, a step; the
+        # terrain mesh lies up to ~8 u under the analytic ground in the passages (W3), so +3 drew a 10-u kerb in the renders)
+        a_, b_ = sorted((sd * (D - 12.0), sd * (D + 20.0)))
+        edges = np.linspace(tg - hw - 4.0, tg + hw + 4.0, 9)
+        if THR_CLEAR:                                        # gen 10: over the drawn ground everywhere (see THR_CLEAR)
+            ss_ = (D - 12.0, D - 8.0, D - 4.0, D, D + 4.0, D + 8.0, D + 12.0, D + 16.0, D + 20.0)
+            zt_ = [float(mesh_high(*np.array([F.w(t_, sd * s_) for s_ in ss_]).T).max()) + 1.0 for t_ in edges]
+        else:
+            zt_ = [min(float(ground(*F.w(t_, sd * s_))[0]) for s_ in (D - 12.0, D - 4.0, D + 4.0, D + 12.0, D + 20.0)) + 1.0 for t_ in edges]
+        for k in range(len(edges) - 1):
+            t0_, t1_ = edges[k], edges[k + 1]
+            g_ = np.concatenate([gline(F, t0_, t1_, sd * s_, 8.0) for s_ in (D - 12.0, D + 4.0, D + 20.0)])
+            sh.append(face_mats(tbox(F, t0_, t1_, a_, b_, float(g_.min()) - 16.0, zt_[k], zt_[k + 1], DRESSED), F, DRESSED, DRESSED,
+                                top=DRESSED, ends=DRESSED))
+    STATS['khmer_doors'] = STATS.get('khmer_doors', 0) + 1
+    return sh
+
+
+# ---------------------------------------------------------------- the water gates' arches
+# playtest 9 (skink52 at (1377, 231, 78) and (-1387, -188, 57): "good but perfectly square ... sharp corners ? ... make more 3d"): a water
+# gate's three openings were plain boxes, 90-degree arrises and a flat lintel. Every pier side and jamb is now laid stone by stone:
+#   - courses on the mortar lines of the wall stone's own texture (ROWS, measured on hr_ancient_wall_stone_04 at the block scale of
+#     mv_khmer.BLOCK_U), so a course's edge in the mesh is a course's edge in the picture;
+#   - the head is a corbelled arch: from ARCH_RISE under the head each course leans further in (ARCH_IN at the top), in short facets;
+#   - every course ends in its own corner stone with its own worn corner (4-12 u, one in five broken off to 14-18), its face 0-3 u back or
+#     forward, so the arris runs uneven from the water to the arch, and the arch's own edge is cut back with it.
+# The drawn mesh is the collision. No snags: under ARCH_FREE (a standing player's head) a course's face runs straight through the
+# passage, a corner stone is never proud of it, and both its ends are splayed; only the arch courses above vary from stone to stone.
+# MV_GATE_ARCH=0: the plain boxes as before
+GATE_ARCH = os.environ.get('MV_GATE_ARCH', '1') != '0'
+# playtest 10 (skink52: the eastern river gate "doesn't get lit properly ... west one is perfect"). Measured in the baked map: same lightmap
+# density (0.044 texels a unit), same probe volume, but the sun stands in the east-north-east and temple D's gallery shades the east gate all day: the
+# light that lands on its passage walls is 0.031 against 0.052 in the west gate (0.056 against 0.118 on the outer face), its dark tenth 0.006
+# against 0.021. What it lacks is the sun's bounce off the bank and the water. These lights give it that: Static, so baked into the
+# lightmap and the light probes and gone at run time (no frame cost), warm like the west gate's walls. (lumens in the passages, before the outer
+# face, colour). How many: a static lamp of L lumens d units away bakes to about 55 L / (4 pi d2) (fitted on a baked map of ours with static lamps),
+# so these add about 0.034 in the passages and 0.038 on the outer face. They are SMALL on purpose: 2,000 lumens here would be a floodlight. MV_GATE_FILL=0: none
+GATE_FILL = {'court_we': (48, 350, '255 236 210')} if os.environ.get('MV_GATE_FILL', '1') != '0' else {}
+ROWS = (0.0555, 0.142, 0.297, 0.431, 0.555, 0.665, 0.745, 0.833, 0.939)      # mortar lines of stone_04, share of the picture from its top
+ARCH_RISE, ARCH_IN, ARCH_FREE = 68.0, 42.0, 92.0         # arch height under the head, reach of its top stones, straight faces up to here over the bank
+
+
+def course_lines(z0, z1, least=9.0):
+    """the wall stone's mortar lines (world z) between z0 and z1, with z0 and z1 themselves"""
+    rep_ = 128.0 * (block_factor(WALL) or 1.0) if STONE_BLOCK_KHMER else 128.0
+    zs = sorted((n - r_) * rep_ for n in range(int(z0 // rep_) - 1, int(z1 // rep_) + 3) for r_ in ROWS)
+    return [z0] + [z for z in zs if z0 + least < z < z1 - least] + [z1]
+
+
+def _gate_stone(F, tb, tf, sg, s0, s1, zs, ins, c0, c1):
+    """one stone of a gate side: from the back plane t = tb to the face t = tf + sg * ins[k] at the heights zs[k] (sg: the way into the
+    opening), s0 .. s1 along the passage; c0 / c1: the splay of its two ends (0: a plain joint). Closed, planar faces"""
+    st = [(s0, c0)] + ([(s0 + c0, 0.0)] if c0 > 0 else []) + ([(s1 - c1, 0.0)] if c1 > 0 else []) + [(s1, c1)]
+    n = len(zs); V = []; f = []
+    for (s, cut) in st:
+        for z, i_ in zip(zs, ins):
+            V.append(tuple(F.w(tf + sg * (i_ - 0.9 * cut), s).tolist()) + (float(z),))
+        for z in (zs[0], zs[-1]): V.append(tuple(F.w(tb, s).tolist()) + (float(z),))
+    w = n + 2; ring = list(range(n)) + [n + 1, n]                            # face bottom .. top, back top, back bottom
+    for a in range(len(st) - 1):
+        A, B = a * w, (a + 1) * w
+        f += [[A + p, B + p, B + q, A + q] for p, q in zip(ring, ring[1:] + ring[:1])]
+    A = (len(st) - 1) * w
+    f += [ring[::1], [A + p for p in ring[::-1]]]                              # the two ends
+    return P._finish(V, f, [WALL_MOSS] * len(f))
+
+
+def gate_side(F, tb, tf, sg, D, zb, zl, bank, seed, back2=None, base=None, arch=True):
+    """a side of a water-gate opening: tb the plane behind the stones, tf its face, sg the way into the opening, D the half depth of the stones
+    along the passage, zb .. zl, bank: the highest ground a player can stand on at its foot. back2: every second corner stone's back
+    (a jamb's toothed quoins). base (playtest 10, the land gates and temple D's): the foot's top, the courses start there (None: 40 u under
+    the water); arch False: straight up to the head. -> shapes"""
+    r = np.random.RandomState(seed); zsp = zl - ARCH_RISE if arch else zl + 9.0; out = []
+    lean = lambda z: 0.0 if z <= zsp else ARCH_IN * (1.0 - math.sqrt(max(0.0, 1.0 - ((z - zsp) / (zl + 2.0 - zsp)) ** 2)))
+    wz = L.WATER_Z if zl < L.WATER_Z + 200.0 else L.UPPER_WATER_Z
+    zf_ = wz - 40.0 if base is None else base
+    zs = course_lines(zf_, zl); zs[-1] = zl + (1.5 if base is None else 2.6)                      # its top 1.5 u up in the body, its foot under the footings: no face in another's plane
+    out.append(_gate_stone(F, tb, tf, sg, -D + 6.0, D - 6.0, [zb - 1.5, zf_], [-1.0, -1.0], 5.0, 5.0))      # the foot under the water
+    for k in range(len(zs) - 1):
+        z0, z1 = zs[k], zs[k + 1]; arch = z1 > zsp + 1.0
+        hs = list(np.linspace(z0, z1, max(2, int(math.ceil((z1 - z0) / 9.0)) + 1))) if arch else [z0, z1]
+        d_ = float(r.uniform(-1.6, 0.0))                                      # the course's own face, never proud of tf below the arch
+        base = [lean(z) + d_ for z in hs]
+        L0, L1 = float(r.uniform(20.0, 40.0)), float(r.uniform(20.0, 40.0))   # corner stones, headers and stretchers
+        thin = 2 * D < 104.0                                                   # (playtest 10) a wall too thin for a stone between the two corners
+        if thin: L0 = float(r.uniform(0.36, 0.64)) * 2 * D; L1 = 2 * D - L0
+        for (a, b, lo) in ((-D, -D + L0, True), (D - L1, D, False)):
+            cut = float(r.uniform(14.0, 18.0) if r.rand() < 0.2 else r.uniform(4.0, 12.0)); cut = min(cut, 0.55 * (b - a)) if thin else cut; e_ = float(r.uniform(-2.5, 1.5)); rec = float(r.uniform(0.0, 2.2))
+            tb_ = back2 if back2 is not None and k % 2 else tb
+            a_, b_ = (a - e_, b) if lo else (a, b + e_)
+            out.append(_gate_stone(F, tb_, tf, sg, a_, b_, hs, [i_ - rec for i_ in base], cut if lo else 0.0, 0.0 if lo else cut))
+        if thin: continue
+        if z0 < bank + ARCH_FREE and not z0 > zsp + 34.0:                       # one straight face, its ends splayed past the corner stones
+            out.append(_gate_stone(F, tb, tf, sg, -D + L0, D - L1, hs, base, 4.0, 4.0))
+        else:
+            m = max(2, int(round((2 * D - L0 - L1) / 46.0))); js = np.linspace(-D + L0, D - L1, m + 1); js[1:-1] += r.uniform(-7.0, 7.0, m - 1)
+            for j in range(m):
+                q = float(r.uniform(-4.0, 2.0)); q = max(q, -2.4) if base is not None and lean(z0) <= 0.0 else q      # (land gates) never back in the pier's own plane
+                g0, g1 = (float(x) for x in r.uniform(1.5, 4.0, 2))
+                out.append(_gate_stone(F, tb, tf, sg, float(js[j]), float(js[j + 1]), hs, [i_ + q for i_ in base], g0, g1))
+    return out
+
+
 # ---------------------------------------------------------------- gopuras
 def gopura(W, run, name, tg, kind, rng):
-    """a gopura on run at tg. 'land': passage GATE_HW x GATE_H on the road (the full front recipe outside, the minor one inside);
+    """a gopura on run at tg. 'land': passage GATE_HW x GATE_H on the road (the full front recipe outside, the minor one inside; E2: the
+    full front is the Khmer lintel door, khmer_door);
     'blind': a sealed gate (the ring: nothing leaves the valley), the full front on the inside face; 'water': an arch over the river,
     solid from WATER_GATE_CLEAR over the water up, two piers in the stream; on the ring it carries a player clip to the arch"""
     F, l_ = run_frame(run); T, H = run['T'], run['H']; h = T / 2; ring = run['kind'] == 'ring'
@@ -745,10 +1429,17 @@ def gopura(W, run, name, tg, kind, rng):
     # (integration) a land gate's footing stops at the passage too, as the water gate's does: across the passage it was a slab 32 u over
     # the centre line's lowest ground, and where the road climbs through the gate that left a 40-u step at the inner face (check_play 9:
     # bots could reach flag B but not leave the B court by its north or south gate). The passage floor is the terrain.
-    sh.append(fbox(F, tg - HL - 16, tg + HL + 16, -D - 16, D + 16, zb, float(min(gl.min(), gc.min())) + 32.0, WALL_RUIN_MOSS) if kind == 'blind' else
-              fbox(F, tg - HL - 16, tg - hw, -D - 16, D + 16, zb, float(gline(F, tg - HL, tg - hw, 0).min()) + 32.0, WALL_RUIN_MOSS))
-    if kind != 'blind':
-        sh.append(fbox(F, tg + hw, tg + HL + 16, -D - 16, D + 16, zb, float(gline(F, tg + hw, tg + HL, 0).min()) + 32.0, WALL_RUIN_MOSS))
+    if kind == 'blind': foot = {-1: float(min(gl.min(), gc.min())) + 32.0}; foot[1] = foot[-1]
+    else: foot = {-1: float(gline(F, tg - HL, tg - hw, 0).min()) + 32.0, 1: float(gline(F, tg + hw, tg + HL, 0).min()) + 32.0}
+    arch_ = GATE_ARCH and (kind == 'water' or (kind == 'land' and WN.ON))      # playtest 10: the four land gates of the B court too
+    if arch_:                                                # playtest 9: the footings' ends worn round too
+        rb_ = np.random.RandomState(zlib.crc32((name + ' foot').encode()) & 0x7fffffff)
+        for a_, b_, sd_ in ((tg - HL - 16, tg - hw, -1), (tg + hw, tg + HL + 16, 1)):
+            sh.append(BV.bbox(F, a_, b_, -D - 16, D + 16, zb, foot[sd_], WALL_RUIN_MOSS, r=9.0, rt=6.0, seg=2, cseg=2, rng=rb_))
+    else: sh.append(fbox(F, tg - HL - 16, tg + HL + 16, -D - 16, D + 16, zb, foot[-1], WALL_RUIN_MOSS) if kind == 'blind' else
+              fbox(F, tg - HL - 16, tg - hw, -D - 16, D + 16, zb, foot[-1], WALL_RUIN_MOSS))
+    if kind != 'blind' and not arch_:
+        sh.append(fbox(F, tg + hw, tg + HL + 16, -D - 16, D + 16, zb, foot[1], WALL_RUIN_MOSS))
     if kind == 'blind':
         sh.append(fbox(F, tg - HL, tg + HL, -D, D, zb + 1.0, ztop))
     else:
@@ -756,16 +1447,17 @@ def gopura(W, run, name, tg, kind, rng):
         sh.append(fbox(F, tg + hw, tg + HL, -D, D, zb + 1.0, zl))
         sh.append(fbox(F, tg - HL, tg + HL, -D, D, zl, ztop))             # lintel block and the body over it
         if kind == 'water':                                               # two piers in the stream (three openings, about 150 u each)
-            for tp in (tg - hw / 3.0, tg + hw / 3.0):
+            for tp in (tg - hw / 3.0, tg + hw / 3.0) if not arch_ else ():
                 sh.append(fbox(F, tp - 24.0, tp + 24.0, -D + 8, D - 8, zb, zl))
     # cornice band, two receding storeys, a stepped cap
-    sh.append(fbox(F, tg - HL - 12, tg + HL + 12, -D - 12, D + 12, ztop, ztop + 24.0, WALL_RUIN))
+    # (playtest 10) worn: rounded arrises, the bands' tops rolled (soft: MV_WORN=0 gives the plain boxes)
+    sh.append(soft(F, tg - HL - 12, tg + HL + 12, -D - 12, D + 12, ztop, ztop + 24.0, WALL_RUIN, r=9.0, rt=7.0))
     z2 = ztop + 24.0
-    sh.append(fbox(F, tg - HL * 0.72, tg + HL * 0.72, -D * 0.78, D * 0.78, z2, z2 + 112.0))
-    sh.append(fbox(F, tg - HL * 0.72 - 8, tg + HL * 0.72 + 8, -D * 0.78 - 8, D * 0.78 + 8, z2 + 112.0, z2 + 128.0, WALL_RUIN))
+    sh.append(soft(F, tg - HL * 0.72, tg + HL * 0.72, -D * 0.78, D * 0.78, z2, z2 + 112.0, r=8.0, rt=0.0))
+    sh.append(soft(F, tg - HL * 0.72 - 8, tg + HL * 0.72 + 8, -D * 0.78 - 8, D * 0.78 + 8, z2 + 112.0, z2 + 128.0, WALL_RUIN, r=8.0, rt=6.0))
     z3 = z2 + 128.0
-    sh.append(fbox(F, tg - HL * 0.48, tg + HL * 0.48, -D * 0.55, D * 0.55, z3, z3 + 96.0))
-    sh.append(fbox(F, tg - HL * 0.48, tg + HL * 0.48, -D * 0.55, D * 0.55, z3 + 96.0, z3 + 150.0, ROOF, top=(HL * 0.30, D * 0.40)))
+    sh.append(soft(F, tg - HL * 0.48, tg + HL * 0.48, -D * 0.55, D * 0.55, z3, z3 + 96.0, r=8.0, rt=0.0))
+    sh.append(soft(F, tg - HL * 0.48, tg + HL * 0.48, -D * 0.55, D * 0.55, z3 + 96.0, z3 + 150.0, ROOF, r=8.0, rt=6.0, taper=(HL * 0.30, D * 0.40)))
     # W3 fix (review W3-R3: the eye-height views along the bridge are mostly gopura and water-gate bodies, which stayed flat boxes): the
     # body's upper face, over the passage ornament and under the crown band, takes blind panels in the grammar's rhythm (proud-only,
     # like temple D's faces): a sill course and a head course (+12), stiles 20 u wide (+10) every ~116 u, every 2nd field a raised
@@ -774,10 +1466,12 @@ def gopura(W, run, name, tg, kind, rng):
     for sd in ([1] if ring else [1, -1]):
         full_ = ring or sd < 0
         if kind == 'water': z0u = zl + 44.0
-        elif kind in ('land', 'blind') and full_: z0u = g_pass + 350.0
+        elif kind in ('land', 'blind') and full_:
+            z0u = door_top(kind, g_pass, zl) + 14.0 if KHMER_LINTEL else g_pass + 350.0      # E2: a course over the pediment
         else: z0u = zl + 52.0
         z1u = ztop - 44.0
-        if z1u - z0u < 96.0: continue
+        kd_ = KHMER_LINTEL and kind in ('land', 'blind') and full_
+        if z1u - z0u < (64.0 if kd_ else 96.0): continue          # E2: on the B court's outer faces a lower frieze of panels (64-81 u)
         ta, tb = tg - HL + 48.0, tg + HL - 48.0; lp = tb - ta; k = max(2, int(round(lp / MODULE)))
         def pb(t0_, t1_, off, z0_, z1_, mat=WALL):
             a_, b_ = sorted((sd * (D - 1.0), sd * (D + off))); return fbox(F, t0_, t1_, a_, b_, z0_, z1_, mat)
@@ -787,10 +1481,28 @@ def gopura(W, run, name, tg, kind, rng):
             c = ta + lp * j / k
             sh.append(pb(c - 10.0, c + 10.0, 10.0, z0u, z1u))
             if j < k and j % 2 == 1:
-                sh.append(pb(c + 26.0, ta + lp * (j + 1) / k - 26.0, 6.0, z0u + 24.0, z1u - 24.0))
+                ip_ = min(24.0, (z1u - z0u) / 4.0)                  # (E2: the inset shrinks on a band under 96 u)
+                sh.append(pb(c + 26.0, ta + lp * (j + 1) / k - 26.0, 6.0, z0u + ip_, z1u - ip_))
         STATS['gopura_panels'] = STATS.get('gopura_panels', 0) + 1
     sh = [face_mats(x, F, WALL, WALL) if x[2][0] == WALL else x for x in sh]
     add_mesh(W, sh, paint=lambda p, zb=zb: 1.0 if p[2] <= zb + 2.0 else 0.0)
+    if arch_:                                                # playtest 9: the piers and jambs, stone by stone (gate_side), one mesh per side
+        sd0 = zlib.crc32(('arch ' + name).encode()) & 0x7fffffff
+        bk = [float(gline(F, a_, b_, 0.0, 8.0).max()) for a_, b_ in ((tg - hw, tg - hw / 3.0), (tg - hw / 3.0, tg + hw / 3.0), (tg + hw / 3.0, tg + hw))]
+        if kind == 'land': wz = float(min(gline(F, tg - hw, tg + hw, s_, 8.0).min() for s_ in (-D, 0.0, D)))      # a dry gate: its lowest ground
+        base_ = None if kind == 'water' else wz - 26.0
+        pm = BV.moss(base=0.10, amp=0.34, seed=sd0 % 997, zb=wz + 6.0, rise=46.0)      # wet moss to a hand over the water line, stone above
+        for j, tp in enumerate((tg - hw / 3.0, tg + hw / 3.0) if kind == 'water' else ()):
+            add_mesh(W, gate_side(F, tp, tp - 24.0, -1.0, D - 5.0, zb, zl, bk[j], sd0 + j) + gate_side(F, tp, tp + 24.0, 1.0, D - 5.0, zb, zl, bk[j + 1], sd0 + 10 + j), paint=pm)
+        for j, sg_ in enumerate((1.0, -1.0)):                # the jambs: 5 u in front of the bodies' ends (a course sits back 3.8 at most), toothed corner stones on both faces
+            te = tg - sg_ * hw
+            add_mesh(W, gate_side(F, te - sg_ * 14.0, te + sg_ * 5.0, sg_, D + 4.4, zb, zl, bk[2 * j], sd0 + 20 + j, back2=te - sg_ * (30.0 if kind == 'water' else 20.0), base=base_), paint=pm)
+        STATS['gate_arches'] = STATS.get('gate_arches', 0) + (3 if kind == 'water' else 1)
+        if name in GATE_FILL and hasattr(W, 'fill_light'):
+            lm_in, lm_out, col_ = GATE_FILL[name]
+            for tp in (tg - hw * 2.0 / 3.0, tg, tg + hw * 2.0 / 3.0):
+                for s_ in (-D * 0.55, D * 0.55): W.fill_light(*F.w(tp, s_), wz + 62.0, lm_in, col_, 420.0)
+            for tp in (tg - hw * 0.62, tg + hw * 0.62): W.fill_light(*F.w(tp, -D - 170.0), wz + 150.0, lm_out, col_, 620.0)
     reg_box(W, F, tg - HL - 16, tg + HL + 16, -D - 16, D + 16, zb, z3 + 150.0, name)
     if kind == 'water' and ring:
         # nobody swims or wades out of the valley: a player clip through every opening from under the bed to the arch
@@ -812,9 +1524,11 @@ def gopura(W, run, name, tg, kind, rng):
             # the court: the passage floor dips behind the face) the lowest ground across the stones' whole depth and the sill block
             # behind them (face - 4 .. face - 30), not along the face line only; and 14 u under it (was 6: the terrain MESH under the
             # passage lies up to ~8 u under the analytic ground it was sampled from, so the stones' open backs still showed, 717 px)
+            if KHMER_LINTEL:                                   # E2: the Khmer lintel door (khmer_door) in place of the arch frame
+                add_mesh(W, khmer_door(W, F, tg, sd, D, hw, kind, g_pass, zl, foot, name, fo), s01=False)
             zf_ = g_pass if kind == 'blind' else min(g_pass, min(float(gline(F, tg - hw, tg + hw, sd * (D - s_), 8.0).min()) for s_ in (4.0, 16.0, 30.0)) + DOOR_SILL[2] * -1.15 - 14.0)
-            put(W, 'doorframe', (pc[0], pc[1], zf_), yf, scale=1.15, ref=(0.5, 54.5 / 64.8, 0.0), fade=fo)
-            if kind == 'land':                                 # W3: close the frame's open spandrels seen from the passage
+            if not KHMER_LINTEL: put(W, 'doorframe', (pc[0], pc[1], zf_), yf, scale=1.15, ref=(0.5, 54.5 / 64.8, 0.0), fade=fo)
+            if kind == 'land' and not KHMER_LINTEL:            # W3: close the frame's open spandrels seen from the passage
                 ub = D - DOOR_BACK * 1.15
                 pl = []
                 for (w_in, w_out, z0, z1) in door_plate(1.15, 1.15, hw, zl - zf_):
@@ -831,7 +1545,10 @@ def gopura(W, run, name, tg, kind, rng):
                 add_mesh(W, [face_mats(x, F, WALL, WALL) for x in pl])
                 STATS['door_plates'] = STATS.get('door_plates', 0) + 1
             pcr = F.w(tg, sd * D)
-            put(W, 'crown_02', (pcr[0], pcr[1], ztop - 26.0), yf, scale=(1.6 if ring else 1.4, 1.0, 1.0), ref=(0.5, 68.6 / 82.4, 0.0), fade=fo)
+            cx_ = 1.6 if ring else 1.4; cyz = min(1.15, crown_yz(cx_))   # round 2: towards MAX_STRETCH (was 1.4-1.6 x 1 x 1); its top kept at ztop - 1
+            # (review: capped at 1.15: at 1.39 its foot ran 6 u into the head course of the blind panels, ztop - 44 .. ztop - 30)
+            put(W, 'crown_02', (pcr[0], pcr[1], ztop - 26.0 - 25.0 * (cyz - 1.0)), yf, scale=(cx_, cyz, cyz), ref=(0.5, 68.6 / 82.4, 0.0), fade=fo,
+                skin=crown_skin())
             if kind == 'blind':                                # the false door: relief tiles in the sealed doorway, 3 x 3
                 for i in range(3):
                     for j in range(3):
@@ -841,10 +1558,12 @@ def gopura(W, run, name, tg, kind, rng):
             for side in (-1, 1):                               # relief tile bands beside the passage, 2 x 3
                 for j in range(3):
                     for i in range(2):
-                        tt = tg + side * (hw + 48.0 + 64.0 * i)
+                        tt = tg + side * (hw + BAND_T + 64.0 * i)          # (E2: BAND_T clears the colonnettes and the lintel)
                         if abs(tt - tg) + 32.0 > HL - 24.0: continue
+                        k_ = rng.randint(len(TILES))
+                        if KHMER_LINTEL and abs(tt - tg) + 32.0 > HL - QUOIN_REACH: continue   # E2: moved out, it would run into the quoins
                         pt = F.w(tt, sd * (D + 0.5))
-                        put(W, TILES[rng.randint(len(TILES))], (pt[0], pt[1], g_pass + 56.0 + 64.0 * j), F.yaw_n(sd) + 180.0, ref=(1.0, 0.5, 0.0), fade=fo)
+                        put(W, TILES[k_], (pt[0], pt[1], g_pass + 56.0 + 64.0 * j), F.yaw_n(sd) + 180.0, ref=(1.0, 0.5, 0.0), fade=fo)
         elif kind == 'land':                                   # the minor recipe: a lintel stone over the passage, two panels
             pl = F.w(tg, sd * (D + 4.0))
             put(W, 'lintel', (pl[0], pl[1], zl + 2.0), F.yaw_u(), scale=(1.3, 1.0, 1.4), ref=(0.5, 0.5, 0.0))
@@ -853,22 +1572,31 @@ def gopura(W, run, name, tg, kind, rng):
                 put(W, 'panel', (pp[0], pp[1], g_pass + 96.0), yf, ref=(0.5, 0.75, 0.0))
         else:                                                  # water gate: a crown band over the arch
             sx_ = min(2.2, (2 * hw) / 261.0)
-            put(W, 'crown_02', (pc[0], pc[1], zl + 6.0), yf, scale=(sx_, 1.0, 1.0), ref=(0.5, 68.6 / 82.4, 0.0), fade=fo)
+            # (review: y / z stay 1.0. At crown_yz (1.8) the frieze stood 45 u tall into the sill course at zl + 30 .. 44, its band 25 u
+            # proud over the 16-u hood (check_world 12) and the two faces' crowns overlapped inside the body (check_world 15))
+            put(W, 'crown_02', (pc[0], pc[1], zl + 6.0), yf, scale=(sx_, 1.0, 1.0), ref=(0.5, 68.6 / 82.4, 0.0), fade=fo,
+                skin=crown_skin())
             # W3 (check_world 12: the frieze hung on the face over the arch with nothing under or over it, 50-57 % supported): a hood
             # course (world mesh) under it, 16 u proud (the frieze's carved band is 13.8), 10 u high, 8 u longer each end
             a_, b_ = sorted((sd * (D - 1.0), sd * (D + 16.0)))
             add_mesh(W, [fbox(F, tg - 130.5 * sx_ - 8.0, tg + 130.5 * sx_ + 8.0, a_, b_, zl - 4.0, zl + 6.0, WALL_RUIN)])
         # ridge trims on the second storey's edge (the only stone set with 2 LODs)
         p2 = F.w(tg, sd * D * 0.78)
-        put(W, 'roof_trim', (p2[0], p2[1], z2 + 112.0), F.yaw_n(sd), scale=(1.0, min(1.6, 2 * HL * 0.72 / 257.0), 1.0), ref=(0.0, 0.5, 1.0))
+        if STACK:                                          # round 2: 256-u units end to end, each within MAX_STRETCH (was one up to 1.6x long)
+            ln_ = 2 * HL * 0.72; nt = max(1, int(round(ln_ / 257.0))); sy_ = ln_ / (257.0 * nt); sxz = min(max(1.0, sy_ / MAX_STRETCH), sy_ * MAX_STRETCH)
+            for it_ in range(nt):
+                p2 = F.w(tg - ln_ / 2 + ln_ * (it_ + 0.5) / nt, sd * D * 0.78)
+                put(W, 'roof_trim', (p2[0], p2[1], z2 + 112.0), F.yaw_n(sd), scale=(sxz, sy_ * 1.003, sxz), ref=(0.0, 0.5, 1.0))
+        else:
+            put(W, 'roof_trim', (p2[0], p2[1], z2 + 112.0), F.yaw_n(sd), scale=(1.0, min(1.6, 2 * HL * 0.72 / 257.0), 1.0), ref=(0.0, 0.5, 1.0))
     # quoins at the body's four corners, the crest on the top storey
     for ct in (-1, 1):
         for cs in (-1, 1):
             if ring and cs < 0: continue                       # the ring's outer corners: helicopters only
             pq = F.w(tg + ct * HL, cs * D); gq = float(ground(pq[0], pq[1])[0])
-            quoin(W, 'quoin_02', pq, gq - 12.0, F.u * ct, F.n * cs, 1.4, max(1.0, (ztop - gq + 8.0) / 178.0))
+            quoin_stack(W, pq, gq - 12.0, F.u * ct, F.n * cs, 1.4, 177.8 * max(1.0, (ztop - gq + 8.0) / 178.0), first=(ct + cs + 2) // 2)
     pt = F.w(tg, 0.0)
-    put(W, 'comb_01', (pt[0], pt[1], z3 + 96.0), F.yaw_n(1) - 90.0, scale=1.4 if ring else 1.2, ref=(0.5, 0.5, 0.0), fade=fo)
+    if FENCES: put(W, 'comb_01', (pt[0], pt[1], z3 + 96.0), F.yaw_n(1) - 90.0, scale=1.4 if ring else 1.2, ref=(0.5, 0.5, 0.0), fade=fo)
     return dict(name=name, t=tg, zl=zl, ztop=ztop, kind=kind)
 
 
@@ -881,11 +1609,29 @@ def breach(W, run, name, t0, t1, rng):
     sh = []
     for side, te in ((1, t0), (-1, t1)):                   # side: +1 the gap is at larger t from this end
         g = float(gline(F, te, te + side * 96.0, 0.0).max())
+        if WN.ON:
+            # playtest 10 (skink52 at (-1395, 838) and (1387, -711), "very square walls persist"): the two stubs were plain boxes with a carved
+            # column hidden inside them. The end is laid course by course now (mv_worn.broken_end): 84 u long to 128 u over the ground (no jump
+            # reaches it, as before), about half that to 0.55 H, ragged to the wall's top. The clip over the ledges stood 56 u out from the wall
+            # from 100 u up, an invisible ceiling for anyone who jumped beside the breach: it lies on the stones now, its top too steep to stand on
+            rec_ = gr_of(run, te - side * 4.0); st_ = (rec_['steps'][-1] if side > 0 else rec_['steps'][0]) if rec_ else (0, 0, g + H - 24.0, True)
+            zs_ = course_lines(g - 24.0, st_[2]); zs_[0] = zb
+            pc = BV.moss(base=0.16, amp=0.34, seed=int(abs(te)) % 997, zb=g - 6.0, rise=52.0)
+            end = WN.broken_end(F, te, side, h, zb, g, st_[2], [(128.0, L.BREACH_END), (H * 0.55, 46.0), (st_[2] - g, 8.0)], name, zs_, WALL_MOSS)
+            if st_[3]:                                         # the coping's last stone, broken off a little past the wall
+                a_, b_ = sorted((te - side * 5.0, te + side * 11.0)); r_ = (0.0, 11.0, 14.0, 0.0) if side > 0 else (13.0, 0.0, 0.0, 10.0)
+                end.append(WN.stone(F, a_, b_, -h - 11.0, h + 11.0, st_[2] - 1.0, st_[2] + 22.0, WALL_RUIN, r=r_, rt=5.0, free=(side < 0, side > 0, True, True)))
+            add_mesh(W, end, paint=pc)
+            a_, b_ = sorted((te, te + side * 87.0)); z0_, z1_ = g + H * 0.55 + 200.0, g + 146.0
+            add_clip(W, tbox(F, a_, b_, -h - 2.5, h + 2.5, g + 114.0, z0_ if side > 0 else z1_, z1_ if side > 0 else z0_, TER.CLIP))
+            pe = F.w(te + side * 70.0, rng.choice([-1, 1]) * (h + 60.0))
+            put_ground(W, 'collapsed_edge', pe[0], pe[1], F.yaw_u() + rng.uniform(-30, 30), scale=0.9, skin='moss_wet', sink=6.0)
+            continue
         a_, b_ = sorted((te, te + side * 48.0)); sh.append(fbox(F, a_, b_, -h, h, zb, g + H * 0.55, WALL_RUIN))
         a_, b_ = sorted((te + side * 48.0, te + side * 84.0)); sh.append(fbox(F, a_, b_, -h + 4, h - 4, zb, g + 128.0, WALL_RUIN_MOSS))
         pj = F.w(te + side * 16.0, 0.0)
-        put(W, 'rubble_corner_01' if side > 0 else 'rubble_corner_02', (pj[0], pj[1], g - 10.0), F.yaw_u() + (0 if side > 0 else 180.0),
-            scale=(1.0, T / 100.0 + 0.2, (H * 0.55 + 20.0) / 263.0), ref=(0.5, 0.5, 0.0), solid='6', skin='moss_wet')
+        put(W, 'rubble_corner_01' if side > 0 else 'rubble_corner_02', (pj[0], pj[1], g - 10.0), F.yaw_u() + 180.0,       # (pt9) 01 climbs toward its +x, 02 toward its -x: here the wall lies behind them (01 leaned out over the gap)
+            scale=(1.0, (T - 14.0) / (101.0 if side > 0 else 75.0), (H * 0.55 + 20.0) / 263.0), ref=(0.5, 0.5, 0.0), solid='6', skin='moss_wet')
         a_, b_ = sorted((te - side * 100.0, te + side * 96.0))
         add_clip(W, fbox(F, a_, b_, -h - 56.0, h + 56.0, g + 100.0, g + H + 80.0, TER.CLIP))
         pe = F.w(te + side * 70.0, rng.choice([-1, 1]) * (h + 60.0))
@@ -914,9 +1660,9 @@ def corner_tower(W, p, u, H, T, name, rng, inside=None):
     gs = ground(*np.array([F.w(a_, b_) for a_ in np.linspace(-hs, hs, 7) for b_ in np.linspace(-hs, hs, 7)]).T)
     zb = float(gs.min()) - L.WALL_FOOT; zt = float(gs.max()) + H + 96.0
     sh = [fbox(F, -hs - 16, hs + 16, -hs - 16, hs + 16, zb, float(gs.min()) + 40.0, WALL_RUIN_MOSS),
-          fbox(F, -hs, hs, -hs, hs, zb + 1.0, zt), fbox(F, -hs - 12, hs + 12, -hs - 12, hs + 12, zt, zt + 24.0, WALL_RUIN),
-          fbox(F, -hs * 0.7, hs * 0.7, -hs * 0.7, hs * 0.7, zt + 24.0, zt + 120.0),
-          fbox(F, -hs * 0.7, hs * 0.7, -hs * 0.7, hs * 0.7, zt + 120.0, zt + 170.0, ROOF, top=(hs * 0.45, hs * 0.45))]
+          fbox(F, -hs, hs, -hs, hs, zb + 1.0, zt), soft(F, -hs - 12, hs + 12, -hs - 12, hs + 12, zt, zt + 24.0, WALL_RUIN, r=9.0, rt=7.0),
+          soft(F, -hs * 0.7, hs * 0.7, -hs * 0.7, hs * 0.7, zt + 24.0, zt + 120.0, r=8.0, rt=0.0),
+          soft(F, -hs * 0.7, hs * 0.7, -hs * 0.7, hs * 0.7, zt + 120.0, zt + 170.0, ROOF, r=8.0, rt=6.0, taper=(hs * 0.45, hs * 0.45))]
     sh = [face_mats(x, F, WALL, WALL) if x[2][0] == WALL else x for x in sh]
     add_mesh(W, sh, paint=lambda q, zb=zb: 1.0 if q[2] <= zb + 2.0 else 0.0)
     reg_box(W, F, -hs - 16, hs + 16, -hs - 16, hs + 16, zb, zt + 170.0, name)
@@ -926,25 +1672,99 @@ def corner_tower(W, p, u, H, T, name, rng, inside=None):
             if inside is not None and not inside(pq): continue
             # W3: its foot under the lowest ground of its footprint (check_world 12: 79 % on a slope at the ground of the corner alone)
             gq = float(min(ground(*F.w(ct * (hs + a_), cs * (hs + b_)))[0] for a_ in (0.0, 30.0) for b_ in (0.0, 30.0)))
-            quoin(W, 'quoin_03', pq, gq - 12.0, F.u * ct, F.n * cs, 1.5, max(1.0, (zt - gq + 8.0) / 177.0))     # (W3: 12 u into the ground: the terrain mesh lies up to 8 u under the analytic ground)
-    put(W, 'comb_01', (p[0], p[1], zt + 120.0), F.yaw_u(), scale=1.1, ref=(0.5, 0.5, 0.0), fade=4000 if name.startswith('ring') else None)     # ov5 fix pass
+            quoin_stack(W, pq, gq - 12.0, F.u * ct, F.n * cs, 1.5, 176.9 * max(1.0, (zt - gq + 8.0) / 177.0), keys=('quoin_03',))     # (round 2: 03 only, its W4 set point; W3: 12 u into the ground: the terrain mesh lies up to 8 u under the analytic ground)
+    if FENCES: put(W, 'comb_01', (p[0], p[1], zt + 120.0), F.yaw_u(), scale=1.1, ref=(0.5, 0.5, 0.0), fade=4000 if name.startswith('ring') else None)     # ov5 fix pass
 
 
 # ---------------------------------------------------------------- the naga causeway (B court east gate -> temple D west gopura)
-def causeway(W, rng):
-    """OVERHAUL_5_STOCK 3.4 / 3.6: a paved deck CAUSEWAY_H over the road, 2 x CAUSEWAY_HW wide, with 40-u ramps inside both gate
-    passages (27 degrees: walkable), round-moulded rails on posts (wall_02_trim_03 on pilaster_05) along both edges between the two
-    gopuras, and a naga head (corner_face_02) at each end of each rail, facing out along it"""
+# playtest 10 (skink52: "some parts have ramps, other parts have stairs - stairs are the preference"): the causeway's deck climbed 60 u as one
+# slope with a 27-degree ramp at its west end. Level terraces and 8-u steps now. MV_CAUSEWAY_STEPS=0: the slope
+CAUSEWAY_STEPS = WN.ON and os.environ.get('MV_CAUSEWAY_STEPS', '1') != '0'
+
+
+def causeway_profile():
+    """the causeway deck's frame and top profile: (F, Lc, ta, tb, ts2, top2) (causeway(); E2: the Khmer door on the B court east gate
+    stands its colonnettes on the deck)"""
     (x0, y0), (x1, y1) = L.CAUSEWAY
     a = np.array([x0, y0]); b = np.array([x1, y1]); u = (b - a) / np.linalg.norm(b - a); n = np.array([-u[1], u[0]])
     F = Frame(a, u, n); Lc = float(np.linalg.norm(b - a)); hw = L.CAUSEWAY_HW; dh = L.CAUSEWAY_H
-    # the deck runs from inside the B court gate passage (t -64) to inside temple D's (Lc + 64); 40-u ramps at both ends
     ta, tb = -64.0, Lc + 64.0
     ts = np.linspace(ta + 40.0, tb - 40.0, max(3, int((tb - ta - 80.0) / 32.0) + 1))
     g = np.array([float(max(gline(F, t_ - 8, t_ + 8, -hw).max(), gline(F, t_ - 8, t_ + 8, hw).max(), gline(F, t_ - 8, t_ + 8, 0).max())) for t_ in ts])
     gs = np.maximum(np.convolve(np.pad(g, 2, mode='edge'), np.ones(5) / 5, mode='valid'), g)
     ga = float(max(gline(F, ta - 8, ta + 8, -hw).max(), gline(F, ta - 8, ta + 8, hw).max())); gb = float(max(gline(F, tb - 8, tb + 8, -hw).max(), gline(F, tb - 8, tb + 8, hw).max()))
     ts2 = np.concatenate([[ta], ts, [tb]]); top2 = np.concatenate([[ga + 0.5], gs + dh, [gb + 0.5]])
+    if CAUSEWAY_STEPS:
+        # the same line as level terraces with 8-u risers (ts2 holds each riser twice, 0.02 u apart). The east end lies under temple D's own flight
+        top2[-1] = top2[-2]; td = np.arange(ta, tb + 0.5, 2.0); z0 = float(top2[0])
+        lev = np.maximum.accumulate(z0 + 8.0 * np.ceil((np.interp(td, ts2, top2) - z0) / 8.0 - 0.35)); tt, zz = [ta], [float(lev[0])]
+        for k in range(1, len(td)):
+            while lev[k] > zz[-1] + 4.0: zz += [zz[-1], zz[-1] + 8.0]; tt += [max(float(td[k]), tt[-1] + 13.0) - 0.02, max(float(td[k]), tt[-1] + 13.0)]
+        ts2 = np.array(tt + [tb]); top2 = np.array(zz + [zz[-1]])
+    return F, Lc, ta, tb, ts2, top2
+
+
+def deck_top(pts):
+    """E2: the causeway deck's lowest top under world points pts [(x, y)], or None if any of them is off the deck"""
+    F, Lc, ta, tb, ts2, top2 = causeway_profile()
+    z = []
+    for p_ in pts:
+        d = np.asarray(p_[:2], float) - F.a; t_, s_ = float(d @ F.u), float(d @ F.n)
+        if not (ta <= t_ <= tb and abs(s_) <= L.CAUSEWAY_HW): return None
+        z.append(float(np.interp(t_, ts2, top2)))
+    return min(z)
+
+
+# playtest 9 (skink52 at (1641, 896, 154): "immediately north and south there are also stone blocks that maybe should be rotated 90 deg"): the
+# four guardian heads stood ACROSS the causeway, each looking into a gopura's wall 2 u away, its 75-u block reaching 32 u into the way
+# through the gate. Now the blocks stand along the deck's edges: one guardian a side, in the middle of the open deck, looking in over
+# the causeway, its newel behind it on the edge, and a low parapet running from it to both gopuras. The way is 158 u wide between the
+# guardians (was 104) and the step into temple D's gate has nothing beside it. MV_CAUSEWAY_TURN=0: the four heads as before
+CAUSEWAY_TURN = os.environ.get('MV_CAUSEWAY_TURN', '1') != '0'
+TURN_NS = 0.72                             # the guardians' scale (two fewer than the four at 0.62: a little larger)
+
+
+def _slab(F, t0, t1, s0, s1, za, zb, h, mat):
+    """a slab h thick lying on a slope: its underside at za at t0 and zb at t1"""
+    v = [tuple(F.w(t, s).tolist()) + (float(z),) for (t, s, z) in ((t0, s0, za), (t1, s0, zb), (t1, s1, zb), (t0, s1, za), (t0, s0, za + h), (t1, s0, zb + h), (t1, s1, zb + h), (t0, s1, za + h))]
+    return P._finish(v, [[3, 2, 1, 0], [4, 5, 6, 7], [0, 1, 5, 4], [2, 3, 7, 6], [1, 2, 6, 5], [3, 0, 4, 7]], [mat] * 6)
+
+
+def _causeway_rails(W, F, tz, t0, t1, hw):
+    """the causeway's two edges between the gopura faces at t0 .. t1 (see CAUSEWAY_TURN): a guardian head with its newel half way, a low
+    parapet on the deck's slope from it to each gopura"""
+    lo, hi = KIT['naga_head'][1], KIT['naga_head'][2]; NS = TURN_NS
+    hl = -lo[1] * NS + 1.5                                                   # half length of the block along the deck
+    tm = (t0 + t1) / 2.0
+    for sd in (-1, 1):
+        s_edge = sd * (hw - 1.0); s_back = sd * (hw - 21.0)                    # the newel: 20 u deep on the deck's edge
+        zs_ = [tz(t_) for t_ in np.linspace(tm - hl, tm + hl, 7)]; zlo, zhi = min(zs_), max(zs_)
+        zh = zhi - 1.0; zt = zh + (hi[2] - lo[2]) * NS + 2.0
+        rx = -lo[0] / (hi[0] - lo[0])                                       # ref fraction of model x 0; the hood's open back 6 u into the newel
+        sh_ = s_back + sd * (6.0 + lo[0] * NS)
+        ph = F.w(tm, sh_)
+        put(W, 'naga_head', (ph[0], ph[1], zh), F.yaw_n(-sd), scale=NS, ref=(rx, 0.5, 0.0), skin='grey_wet')
+        def nb(e_, z0, z1, mat, top=None, out=0.0):                            # a course of the newel, grown e_ along the deck and inward
+            b0, b1 = sorted((s_back - sd * e_, s_edge + sd * out)); return fbox(F, tm - hl - e_, tm + hl + e_, b0, b1, z0, z1, mat, top=top)
+        add_mesh(W, [nb(0.0, zlo - 6.0, zt - 5.0, WALL), nb(3.0, zlo - 6.0, zh + 5.0, WALL_RUIN_MOSS, top=(1.5, 1.5), out=0.5),
+                     nb(2.0, zt - 5.0, zt, WALL_RUIN, out=0.5), nb(0.0, zt, zt + 5.0, WALL_RUIN, top=(9.0, 9.0))])
+        ps = []                                                              # the parapet, on the deck's edge and its slope: wall and coping
+        for (a_, b_) in ((t0, tm - hl + 1.0), (tm + hl - 1.0, t1)):
+            if b_ - a_ < 8.0: continue
+            for (d0, d1, h0, h1, m_) in ((1.5, 19.0, -8.0, 22.0, WALL), (0.5, 21.0, 22.0, 29.0, WALL_RUIN)):
+                c0, c1 = sorted((sd * (hw - d0), sd * (hw - d1)))
+                ps.append(tbox(F, a_, b_, c0, c1, min(tz(a_), tz(b_)) - 8.0, tz(a_) + h1, tz(b_) + h1, m_) if h0 < 0 else _slab(F, a_, b_, c0, c1, tz(a_) + h0, tz(b_) + h0, h1 - h0, m_))
+        if ps: add_mesh(W, ps)
+        STATS['causeway_guardians'] = STATS.get('causeway_guardians', 0) + 1
+
+
+def causeway(W, rng):
+    """OVERHAUL_5_STOCK 3.4 / 3.6: a paved deck CAUSEWAY_H over the road, 2 x CAUSEWAY_HW wide, with 40-u ramps inside both gate
+    passages (27 degrees: walkable), round-moulded rails on posts (wall_02_trim_03 on pilaster_05) along both edges between the two
+    gopuras, and a naga head (corner_face_02) at each end of each rail, facing out along it"""
+    (x0, y0), (x1, y1) = L.CAUSEWAY
+    F, Lc, ta, tb, ts2, top2 = causeway_profile(); hw = L.CAUSEWAY_HW; dh = L.CAUSEWAY_H
+    # the deck runs from inside the B court gate passage (t -64) to inside temple D's (Lc + 64); 40-u ramps at both ends (causeway_profile)
     top = top2
     # a loft of vertical sections (top on the profile, bottom 40 u under the lowest ground): paver top, stone sides, nodraw bottom
     zbot = float(min(gline(F, ta, tb, -hw).min(), gline(F, ta, tb, hw).min())) - 40.0
@@ -958,8 +1778,20 @@ def causeway(W, rng):
         for j, mat in ((0, TER.NODRAW), (1, WALL_RUIN_MOSS), (2, PAVER), (3, WALL_RUIN_MOSS)):
             f.append([a_ + j, b_ + j, b_ + (j + 1) % 4, a_ + (j + 1) % 4]); m.append(mat)
     f.append([0, 1, 2, 3]); m.append(WALL_RUIN_MOSS); f.append([4 * (n_ - 1) + j for j in (3, 2, 1, 0)]); m.append(WALL_RUIN_MOSS)
-    deck = P._finish(v, f, m)                              # _finish turns the faces outward
-    add_mesh(W, [deck])
+    if CAUSEWAY_STEPS:
+        # each terrace its own block; a row of worn stones at every riser (mv_worn.steps), the paving behind it
+        ds, ns = [], []; k_ = [i for i in range(len(ts2) - 1) if abs(top2[i + 1] - top2[i]) < 0.01]
+        for q, i in enumerate(k_):
+            t0_, t1_, z_ = float(ts2[i]), float(ts2[i + 1]), float(top2[i])
+            if q:
+                G = Frame(F.w(t0_, 0.0), F.n, -F.u); ns += WN.steps(G, -hw - 1.2, hw + 1.2, -12.0, 0.0, zbot + 1.0, z_, WALL_RUIN, 'causeway', ln=66.0); t0_ += 15.8
+            b_ = fbox(F, t0_, t1_ + (12.0 if q < len(k_) - 1 else 0.0), -hw, hw, zbot, z_, WALL_RUIN_MOSS)
+            ds.append(P.materials(b_, lambda i_, nn: PAVER if nn[2] > 0.7 else (TER.NODRAW if nn[2] < -0.7 else None)))
+        add_mesh(W, ds, gmoss=0.6); add_mesh(W, ns, s01=False, paint=BV.moss(base=0.10, amp=0.3, seed=77), gmoss=0.3)      # steps stay readable as steps
+        STATS['causeway_steps'] = len(k_) - 1
+    else:
+        deck = P._finish(v, f, m)                              # _finish turns the faces outward
+        add_mesh(W, [deck])
     zdeck = float(np.max(top2[1:-1]))
     W.surface(min(x0, x1) - 10, min(y0, y1) - hw, max(x0, x1) + 10, max(y0, y1) + hw, zdeck)
     # rails between the gopura faces (B court gopura outer face at its half depth, temple D's assumed the same)
@@ -971,11 +1803,12 @@ def causeway(W, rng):
     # rail running between the heads. The line stands 38 u in from the deck edge so the heads' hoods (+-37.5 u) stay on the deck.
     tz = lambda t_: float(np.interp(t_, ts2, top2))
     NS = 0.62; nlo, nhi = KIT['naga_head'][1][0] * NS, KIT['naga_head'][2][0] * NS          # -8.7 .. 20.3 along the look direction
-    ta_h = D + 2.0 + nhi; tb_h = (Lc - DT) - 2.0 - nhi                                       # head origins (model x 0)
+    if CAUSEWAY_TURN: _causeway_rails(W, F, tz, D + 2.0 + NAGA_CLEAR, Lc - DT - 1.0, hw)
+    ta_h = D + 2.0 + nhi + NAGA_CLEAR; tb_h = (Lc - DT) - 2.0 - nhi                          # head origins (model x 0)
     ra, rb = ta_h - nlo - 2.0, tb_h + nlo + 2.0                                              # the rail runs into each head's back by 2 u
     nseg = max(1, int(math.ceil((rb - ra) / 48.0)))
     hd = lambda t_a, t_b: min(tz(t_) for t_ in np.linspace(t_a, t_b, 7))
-    for sd in (-1, 1):
+    for sd in (-1, 1) if not CAUSEWAY_TURN else ():
         s = sd * (hw - 38.0)
         for k in range(nseg):
             t0_, t1_ = ra + (rb - ra) * k / nseg, ra + (rb - ra) * (k + 1) / nseg

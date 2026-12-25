@@ -1,20 +1,21 @@
 // ------------------------------------------------------------------ 60_conquest: flags, tickets, bleed, round phases, round end (DESIGN 3.4)
 // Overhaul 1 (Day of Defeat flow): a round is prep (flags locked, everyone held in the briefing room, "ROUND n") -> battle ("ASSAULT
-// BEGINS", the side bugles) -> end (the win screen with the round's stats, inside CONQUEST.END_DELAY). Flags follow DoD rules: a per-flag
-// number of attackers needed (CONFIG.GAME.FLAGS), more attackers fill faster up to CAPTURE_MAX, and each flag exposes its state
-// (idle / capturing / blocked / contested / reverting) for the objective strip. Captures and losses are team-relative announcements.
+// BEGINS", the side bugles) -> end (the win screen with the round's stats, inside CONQUEST.END_DELAY). Flags go by the majority
+// (skink52, 23 Dec; Coldfront's rule too): one man takes any flag, the side with more men in the circle moves the bar, as fast as it has
+// men more (up to CAPTURE_MAX); equal numbers stand still. Each flag exposes its state for the objective strip: idle / capturing / blocked
+// (the owner's men hold it against men inside) / contested (even, on a neutral flag) / reverting. Captures and losses are team-relative announcements.
 const flags = [];
-const game = { tickets: { 2: 0, 3: 0 }, bleed: { 2: 0, 3: 0 }, bleeding: { 2: false, 3: false }, held: { 2: 0, 3: 0 }, start: 0, over: false, overAt: 0, winner: 0,
+const game = { tickets: { 2: 0, 3: 0 }, full: 0, bleed: { 2: 0, 3: 0 }, bleeding: { 2: false, 3: false }, held: { 2: 0, 3: 0 }, start: 0, over: false, overAt: 0, winner: 0,
                reason: 0, fallback: 0, flagAt: 0, rounds: 0, low: { 2: 0, 3: 0 },
                // overhaul 1: phase 'prep' | 'battle' | 'end' and when it ends (prep), the round number, the match score (GameRules when it
                // answers), the side's next reinforcement wave, one-shot warnings, the win screen's data
                phase: "prep", phaseEnd: 0, round: 0, score: { 2: 0, 3: 0 }, wave: { 2: 0, 3: 0 }, warned: { final: false, 2: false, 3: false },
-               bleedWas: { 2: false, 3: false }, end: null, endDrawAt: 0, capChatAt: -99, why: "" };
+               bleedWas: { 2: false, 3: false }, end: null, endDrawAt: 0, capChatAt: -99, why: "", ai: false };
 // (S5 round 3) time may also be given per side, { 2: t, 3: t } (Day of Defeat sets a capture area's requirement per team): a factor on
 // CAPTURE_SECONDS for that side's attackers. flagTime(f, team) reads either form.
 function flagRule(id) {
   const r = (CONFIG.GAME.FLAGS || {})[id] || {}, tm = (x) => (x > 0 ? +x : 1);
-  return { need: Math.max(1, r.need | 0 || 1), time: r.time && typeof r.time === "object" ? { 2: tm(r.time[2]), 3: tm(r.time[3]) } : tm(r.time) };
+  return { time: r.time && typeof r.time === "object" ? { 2: tm(r.time[2]), 3: tm(r.time[3]) } : tm(r.time) };
 }
 function flagTime(f, team) { return typeof f.time === "object" ? f.time[team] || 1 : f.time || 1; }
 function loadFlags() {
@@ -25,11 +26,11 @@ function loadFlags() {
     let pos = v3(f.x, f.y, f.z), from = "layout";
     try { if (e) { pos = e.GetAbsOrigin(); from = "mv_flag_" + f.id; } else if (pole) { pos = pole.GetAbsOrigin(); from = "pole"; } } catch (err) {}
     const R = flagRule(f.id);
-    // n = men counted in the circle per side; att = attackers counted for the capture; need / time = the flag's rule; state for the HUD
+    // n = men counted in the circle per side; contested = men of both sides in it; time = the flag's rule; state for the HUD
     // box (ov5 fix pass): [x0, y0, x1, y1] the capture area is cut to (flag D: the C2 enclosure inside its outer wall), or null
     flags.push({ id: f.id, name: f.name, pos, r: f.r || 350, box: Array.isArray(f.box) && f.box.length === 4 ? f.box : null, owner: 0, prog: 0, capTeam: 0, n: { 2: 0, 3: 0 }, contested: false, underAt: -99, changes: 0,
-                 need: R.need, time: R.time, att: 0, state: "idle", pole, pose: -1, poseF: 0, skin: -1, seen: false });
-    log("flag " + f.id.toUpperCase() + " at " + Math.round(pos.x) + " " + Math.round(pos.y) + " " + Math.round(pos.z) + " (" + from + "), radius " + (f.r || 350) + ", needs " + R.need);
+                 time: R.time, state: "idle", pole, pose: -1, poseF: 0, skin: -1, seen: false });
+    log("flag " + f.id.toUpperCase() + " at " + Math.round(pos.x) + " " + Math.round(pos.y) + " " + Math.round(pos.z) + " (" + from + "), radius " + (f.r || 350));
   }
   for (const f of flags) drawPole(f, true);
   loadAid();
@@ -107,12 +108,6 @@ function aidSettle(p, pawn) {
 function tickAid(p, pawn, pos, pressed, rackNear) {
   const A = CONFIG.AID; if (!A || !A.ON) return "";
   aidSettle(p, pawn);
-  // the first time his medi-shot is used up while his side holds a crate: one hint where the next one comes from (R2, once per map)
-  if ((tickNo + p.slot) % 16 === 0 && typeof hintOnce === "function") {
-    const has = aidHeld(pawn);
-    if (p.aidHad && !has && !p.aidPend && flags.some((q) => q.aid && q.owner === p.team)) hintOnce(p, "aid");
-    p.aidHad = has;
-  }
   const f = aidNear(p, pos);
   if (!f || p.aidPend || aidHeld(pawn)) return "";
   const left = aidLeft(p);
@@ -168,9 +163,18 @@ function scoreLine() { return TEAM_NAME[T] + " " + teamScore(T) + "  :  " + TEAM
 function heldLine() { return TEAM_NAME[T] + " " + countHeld(T) + "  :  " + TEAM_NAME[CT] + " " + countHeld(CT) + " FLAGS"; }
 // every human of a side (0 = those on no side) gets the same announcement
 function announceTeam(team, title, sub, kind, secs) { for (const q of players.values()) if (!q.bot && (q.team || 0) === team) uiAnnounce(q, title, sub, kind, secs); }
+// (balance, 22 Dec) what a round starts with: CONQUEST.TICKETS, or FULL.TICKETS on a full server (game.full: this round's number, the bars' 100 %)
+function startTickets() {
+  const C = CONFIG.CONQUEST, L = C.FULL; let n = 0;
+  if (L && L.ON) for (const r of roster) if (r.team === T || r.team === CT) n++;
+  return L && L.ON && n > L.ABOVE ? L.TICKETS : C.TICKETS;
+}
+// are there bots? Asked as a round starts and until its battle begins; what holds then holds for the round: roles for bots (pilot, gunner, crew, AT man) or none
+function botRoles() { game.ai = false; for (const q of players.values()) if (q.bot && q.ctl && (q.team === T || q.team === CT)) { game.ai = true; return; } }
 function startGame() {
+  botRoles();
   const C = CONFIG.CONQUEST, G = CONFIG.GAME;
-  game.tickets[T] = C.TICKETS; game.tickets[CT] = C.TICKETS; game.bleed[T] = 0; game.bleed[CT] = 0; game.bleeding[T] = false; game.bleeding[CT] = false;
+  game.full = startTickets(); game.tickets[T] = game.full; game.tickets[CT] = game.full; game.bleed[T] = 0; game.bleed[CT] = 0; game.bleeding[T] = false; game.bleeding[CT] = false;
   game.over = false; game.overAt = 0; game.winner = 0; game.fallback = 0; game.flagAt = 0; game.low[T] = 0; game.low[CT] = 0;
   // prep: the clock (game.start) starts when the battle does
   const prep = game.rounds === 0 && Number.isFinite(G.PREP_FIRST) ? G.PREP_FIRST : G.PREP_SECONDS;
@@ -188,6 +192,9 @@ function startGame() {
 }
 // prep -> battle: the shared moment. Everyone waiting for the round deploys at once (their deployAt is the end of prep).
 function beginBattle() {
+  const full = startTickets(), more = full - game.full;      // (who joined or left during the prep counts)
+  if (more) { game.full = full; for (const tm of TEAMS) game.tickets[tm] = Math.max(1, game.tickets[tm] + more); }
+  botRoles();
   game.phase = "battle"; game.phaseEnd = 0; game.start = TNOW;
   for (const q of players.values()) {
     if (q.bot) continue;
@@ -208,9 +215,8 @@ function tickPhase() {
 function wavePeriod(team) {
   const W = CONFIG.GAME.WAVE;
   let alive = 0; for (const r of roster) if (r.team === team && r.alive && r.p.deployed) alive++;
-  let s = Math.min(W.CAP, W.BASE + W.PER * alive);
-  if (countHeld(team) >= W.HOLD_FLAGS) s -= W.HOLD_BONUS;
-  return Math.max(W.MIN, s);
+  const s = Math.max(W.MIN, Math.min(W.CAP, W.BASE + W.PER * alive));
+  return countHeld(team) >= W.HOLD_FLAGS ? s + W.HOLD_WAIT : s;      // (the winning side waits longer)
 }
 function tickWaves() {
   if (!CONFIG.GAME.WAVE.ON) return;
@@ -242,7 +248,7 @@ function waveDeploy(team, earliest) {
 function captureFlag(f, team) {
   const prev = f.owner, nm = f.name.toUpperCase(), label = f.id.toUpperCase() + " " + nm;
   const to = prev && prev !== team && CONFIG.CONQUEST.NEUTRAL_FIRST ? 0 : team;
-  f.owner = to; f.prog = 0; f.capTeam = 0; f.changes++; f.state = "idle";
+  f.owner = to; f.prog = 0; f.capTeam = 0; f.changes++; f.state = "idle"; f.underAt = -99;      // (the new owner's first UNDER ATTACK does not wait for the old one's)
   fire("mv_flag_snd_" + f.id, "StartSound");                 // optional entity (not in CONTRACT): mv.capture at the pole
   sting(to ? (team === T ? "mv.cap_pavn" : "mv.cap_us") : "mv.flag_lost");
   const held = heldLine(), tag = tagOf(team);
@@ -262,7 +268,7 @@ function captureFlag(f, team) {
   for (const p of players.values()) {
     if (p.team !== team || p.here !== f.id) continue;
     if (!p.bot) p.merit++;
-    p.caps++; reqEarn(p, CONFIG.REQ.CAPTURE, "capture");
+    p.caps++; grantSeat(p); reqEarn(p, "capture"); srvEvent(p, "capture");
     // (overhaul 4: no capture gift: everyone deploys with a medi-shot, and the flag's crate is theirs now)
   }
   log(TEAM_NAME[team] + (to ? " took " : " neutralised ") + label);
@@ -272,25 +278,19 @@ function captureChatFallback(line) {
   if (TNOW - game.capChatAt < CONFIG.GAME.CAPTURE_FALLBACK_GAP) return;
   for (const q of players.values()) if (!q.bot && q.team && !hudReady(q)) { game.capChatAt = TNOW; sayLater(line); return; }
 }
-// a kill near a flag the killer's side owns (either man inside DEFEND_RADIUS) is a defence: credit for the win screen and REQ
+// a kill near a flag the killer's side owns (either man inside DEFEND_RADIUS) is a defence: credit for the win screen and the server's points
 function flagDefence(a, apos, vpos) {
   if (!a || !(a.team === T || a.team === CT) || game.phase !== "battle") return false;
   const R = CONFIG.GAME.DEFEND_RADIUS;
   for (const f of flags) {
     if (f.owner !== a.team) continue;
     if ((apos && dist2(apos, f.pos) < R) || (vpos && dist2(vpos, f.pos) < R)) {
-      a.defs++; reqEarn(a, CONFIG.GAME.DEFEND_REQ, "defend"); stats.defends++;
+      a.defs++; reqEarn(a, "defend"); srvEvent(a, "defend"); stats.defends++;
       if (!a.bot) toast(a, "DEFENDED " + f.id.toUpperCase() + " " + f.name.toUpperCase(), 2);
       return true;
     }
   }
   return false;
-}
-// the men a flag needs from this side: its rule, or 1 while the side is small (CONFIG.GAME.NEED_FULL)
-function flagNeed(f, team) {
-  if (f.need <= 1) return 1;
-  let n = 0; for (const r of roster) if (r.team === team && r.p.role === "infantry" && !r.p.afk) n++;
-  return n < CONFIG.GAME.NEED_FULL ? 1 : f.need;
 }
 function countHeld(team) { let n = 0; for (const q of flags) if (q.owner === team) n++; return n; }
 function tickFlags(dt) {
@@ -298,7 +298,7 @@ function tickFlags(dt) {
   for (const f of flags) { f.n[T] = 0; f.n[CT] = 0; }
   for (const r of roster) {
     r.p.hereWas = r.p.here; r.p.here = "";
-    if (!r.alive || r.seated || !r.p.deployed || r.p.afk || (r.team !== T && r.team !== CT)) continue;
+    if (!r.alive || r.seated || !r.p.deployed || r.p.afk || r.p.chute || (r.team !== T && r.team !== CT) || !(nearBits(r.pos) & NEAR_FLAG)) continue;      // (perf pass: only men near a circle are measured against the five)
     for (const f of flags) {
       if (Math.abs(r.pos.z - f.pos.z) > C.CAP_HEIGHT || dist2(r.pos, f.pos) > f.r) continue;
       if (f.box && (r.pos.x < f.box[0] || r.pos.y < f.box[1] || r.pos.x > f.box[2] || r.pos.y > f.box[3])) continue;
@@ -307,45 +307,39 @@ function tickFlags(dt) {
       // on entry (the strip's ring lights too): IN THE ZONE, and the rule for his side
       if (!r.bot && r.p.hereWas !== f.id && game.phase === "battle" && !game.over && TNOW - (r.p.zoneToastAt || -99) > 6) {
         r.p.zoneToastAt = TNOW; stats.zoneToasts = (stats.zoneToasts || 0) + 1;
-        const nd = flagNeed(f, r.team);
-        toast(r.p, f.id.toUpperCase() + " " + f.name.toUpperCase() + (f.owner === r.team ? "" : nd > 1 ? ": " + nd + " MEN" : ""), 2);
+        toast(r.p, f.id.toUpperCase() + " " + f.name.toUpperCase(), 2);
       }
       if (!f.seen && !r.bot) { f.seen = true; log("flag " + f.id.toUpperCase() + ": first human in the circle (slot " + r.slot + ", " + Math.round(dist2(r.pos, f.pos)) + " u from the pole)"); }
       break;
     }
   }
   // flags are locked outside the battle (prep, the win screen)
-  if (game.over || game.phase !== "battle") { for (const f of flags) { f.contested = false; f.att = 0; f.state = "idle"; drawPole(f, false, dt); } return; }
+  if (game.over || game.phase !== "battle") { for (const f of flags) { f.contested = false; f.state = "idle"; drawPole(f, false, dt); } return; }
   for (const f of flags) {
     const nT = f.n[T], nC = f.n[CT];
     f.contested = nT > 0 && nC > 0;
-    if (f.contested) {                                       // frozen: a defender blocks an owned flag; both sides on a neutral one contest it
-      f.state = f.owner ? "blocked" : "contested"; f.att = f.owner ? f.n[otherTeam(f.owner)] : Math.max(nT, nC);
-      continue;
-    }
-    const team = nT > 0 ? T : nC > 0 ? CT : 0, men = Math.max(nT, nC), cnt = Math.min(C.CAPTURE_MAX, men);
+    const team = nT > nC ? T : nC > nT ? CT : 0;             // the side with more men
+    if (f.contested && !team) { f.state = f.owner ? "blocked" : "contested"; continue; }      // even: the bar stands still
     if (team && f.owner !== team) {
-      f.att = men;
-      if (men < flagNeed(f, team)) { f.state = "blocked"; continue; }   // not enough men to move the bar ("1/2" on the strip); it holds
-      const rate = cnt * dt / (C.CAPTURE_SECONDS * flagTime(f, team));
+      const rate = Math.min(C.CAPTURE_MAX, Math.abs(nT - nC)) * dt / (C.CAPTURE_SECONDS * flagTime(f, team));      // the men it has more
       f.state = "capturing";
       if (f.capTeam && f.capTeam !== team && f.prog > 0) { f.prog -= rate; if (f.prog <= 0) { f.prog = 0; f.capTeam = team; } }
       else {
         f.capTeam = team; f.prog += rate;
         if (f.owner && TNOW - f.underAt > CONFIG.FEED.UNDER_ATTACK) {
           f.underAt = TNOW;
-          feed(f.owner, f.id.toUpperCase() + " " + f.name.toUpperCase() + " is under attack", "bad", false);
+          feed(f.owner, f.id.toUpperCase() + " " + f.name.toUpperCase() + " under attack", "bad", false);
           announceTeam(f.owner, f.name.toUpperCase() + " UNDER ATTACK", TEAM_NAME[team] + " AT THE FLAG", "warn", 3);
         }
         if (f.prog >= 1) captureFlag(f, team);
       }
     } else {
-      f.att = 0;
       if (f.prog > 0) {
         f.state = "reverting";
         f.prog = Math.max(0, f.prog - (team ? 3 : 1) * C.DECAY * dt);
         if (f.prog <= 0) { f.capTeam = 0; f.state = "idle"; }
       } else f.state = "idle";
+      if (f.contested) f.state = "blocked";                  // the owner's side has more: the bar falls back as above, the attackers still stand there
     }
   }
   for (const f of flags) drawPole(f, false, dt);
@@ -356,13 +350,13 @@ function loseTicket(team, n) {
   const marks = CONFIG.FEED.TICKETS_LOW;
   while (game.low[team] < marks.length && game.tickets[team] <= marks[game.low[team]]) {
     const m = marks[game.low[team]++];
-    if (game.tickets[team] > 0) { feed(team, "We are down to " + m + " tickets", "bad", false); feed(otherTeam(team), "The enemy is down to " + m + " tickets", "good", false); }
+    if (game.tickets[team] > 0) { feed(team, "Our tickets: " + m, "bad", false); feed(otherTeam(team), "Enemy tickets: " + m, "good", false); }
   }
   const G = CONFIG.GAME;
   if (!game.warned[team] && game.tickets[team] > 0 && game.tickets[team] <= G.LAST_TICKETS) {
     game.warned[team] = true;
-    announceTeam(team, "LAST " + G.LAST_TICKETS + " TICKETS", "TAKE FLAGS BACK", "warn", 5);
-    announceTeam(otherTeam(team), TEAM_NAME[team] + " NEARLY BEATEN", "HOLD THE FLAGS", "info", 5);
+    announceTeam(team, "LAST " + G.LAST_TICKETS + " TICKETS", heldLine(), "warn", 5);
+    announceTeam(otherTeam(team), TEAM_NAME[team] + " NEARLY BEATEN", heldLine(), "info", 5);
     sting("mv.last_tickets");
   }
 }
@@ -388,7 +382,7 @@ function tickTickets(dt) {
     if (game.bleeding[team]) {
       announceTeam(team, "WE ARE BLEEDING", TEAM_NAME[holder] + " HOLDS " + n + " FLAGS", "warn", 4);
       announceTeam(holder, TEAM_NAME[team] + " IS BLEEDING", "WE HOLD " + n + " FLAGS", "info", 4);
-    } else feed(team, "The bleed has stopped", "good", false);
+    } else feed(team, "Bleed stopped", "good", false);
   }
   const left = C.ROUND_SECONDS - (TNOW - game.start);
   if (!game.warned.final && left <= G.FINAL_WARN && left > 0) {
@@ -411,6 +405,9 @@ function endGame() {
   const why = !w ? "draw" : game.tickets[otherTeam(w)] <= 0 ? "tickets" : game.tickets[T] !== game.tickets[CT] ? "time" : "flags";
   game.over = true; game.overAt = TNOW; game.winner = w; game.fallback = 0; game.rounds++; game.phase = "end"; game.phaseEnd = TNOW + C.END_DELAY; game.why = why;
   if (w) game.score[w]++;
+  // the winners' event for the server: each man of the side who first deployed for it at least WIN_SECS ago (nobody goes over to the winners
+  // for the last minute's pay) and is not AFK. A draw: none
+  if (w) for (const p of players.values()) if (p.team === w && p.fought === w && TNOW - p.foughtAt >= CONFIG.SERVER.WIN_SECS && !p.afk) srvEvent(p, "roundwon");
   stats.results.push({ secs: Math.round(TNOW - game.start), winner: w, t: game.tickets[T], ct: game.tickets[CT], flags: flags.map((f) => f.changes).join("/") });
   if (stats.results.length > 50) stats.results.shift();
   game.reason = w === T ? CSRoundEndReason.TERRORISTS_WIN : w === CT ? CSRoundEndReason.CTS_WIN : CSRoundEndReason.DRAW;

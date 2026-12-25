@@ -188,15 +188,17 @@ def missile_seek(S, rng):
 
 # ================================================================ guns
 # rec: [(stock path, varispeed, gain)]; sub: (f0, f1, tau, decay, gain) the chest thump; mech: [(Hz, decay s)] the action / chain
+# (24 Dec, second live test: the PAVN gun "blunted and sounds muted") low = a high-pass (Hz), edge = that much of what lies above 2.2 kHz added again:
+# for the three helicopter guns, which put 55 to 85 % of a round's energy under 150 Hz
 GUNS = {
-    'm230': dict(rec=[('weapons/50cal_shoot.wav', 0.66, 1.0), ('weapons/awp/awp_01.wav', 0.62, 0.5)], sub=(130, 40, 0.04, 0.075, 1.0),
-                 crack=0.6, mech=((1120, 0.03), (2730, 0.02), (4310, 0.012)), mechg=0.10, tau=0.30, cut=5200, ring=0.12),
-    'a127': dict(rec=[('weapons/50cal_shoot.wav', 0.93, 1.0), ('weapons/ak47/ak47_01.wav', 0.80, 0.35)], sub=(160, 52, 0.03, 0.08, 0.7),
-                 crack=0.9, mech=((930, 0.05), (1740, 0.03), (2890, 0.02)), mechg=0.08, tau=0.26, cut=9000),
+    'm230': dict(rec=[('weapons/50cal_shoot.wav', 0.76, 1.0), ('weapons/awp/awp_01.wav', 0.72, 0.6)], sub=(130, 45, 0.03, 0.06, 0.35),
+                 crack=0.9, mech=((1120, 0.03), (2730, 0.02), (4310, 0.012)), mechg=0.12, tau=0.26, cut=12000, ring=0.12, low=70, edge=0.35, drive=2.2),
+    'a127': dict(rec=[('weapons/50cal_shoot.wav', 0.93, 1.0), ('weapons/ak47/ak47_01.wav', 0.85, 0.5)], sub=(160, 52, 0.03, 0.06, 0.3),
+                 crack=0.9, mech=((930, 0.05), (1740, 0.03), (2890, 0.02)), mechg=0.10, tau=0.24, cut=12000, low=80, edge=0.3, drive=2.2),
     'm60':  dict(rec=[('weapons/m249/m249-1.wav', 0.86, 1.0), ('weapons/ak47/ak47_01.wav', 0.92, 0.45)], sub=(190, 70, 0.02, 0.05, 0.4),
                  crack=1.0, mech=((1460, 0.03), (2380, 0.02), (3710, 0.014)), mechg=0.08, tau=0.22, cut=11000),
-    'pk':   dict(rec=[('weapons/negev/negev-1.wav', 0.92, 1.0), ('weapons/ak47/ak47_01.wav', 0.97, 0.45)], sub=(200, 72, 0.02, 0.05, 0.4),
-                 crack=1.0, mech=((1580, 0.03), (2520, 0.02), (3900, 0.014)), mechg=0.08, tau=0.22, cut=11000),
+    'pk':   dict(rec=[('weapons/negev/negev-1.wav', 0.95, 1.0), ('weapons/ak47/ak47_01.wav', 1.0, 0.7)], sub=(200, 72, 0.02, 0.04, 0.15),
+                 crack=1.0, mech=((1580, 0.03), (2520, 0.02), (3900, 0.014)), mechg=0.10, tau=0.18, cut=11000, low=100, edge=0.15, drive=2.2),
     'mount': dict(rec=[('weapons/50cal_shoot.wav', 0.97, 1.0), ('weapons/m249/m249-1.wav', 0.82, 0.3)], sub=(165, 50, 0.03, 0.09, 0.75),
                   crack=0.9, mech=((880, 0.05), (1690, 0.03), (2810, 0.02)), mechg=0.07, tau=0.28, cut=9000),
 }
@@ -232,7 +234,8 @@ def gun_shot(S, rng, kind, v):
     mech = sum(np.sin(2 * np.pi * f * r * t + i) * S.env(m, 0.001, d) for i, (f, d) in enumerate(g['mech']))
     x = body / (np.max(np.abs(body)) + 1e-9) + crack * g['crack'] * 0.35 + sub * sg * 0.8 + mech * g['mechg']
     x = S.lp(x, g['cut'], 2) if g['cut'] < 10000 else x
-    return S.clip(x / np.max(np.abs(x)), 1.4)
+    if 'low' in g: x = S.hp(x, g['low'], 1); x = x + g['edge'] * S.hp(x, 2200, 2)
+    return S.clip(x / np.max(np.abs(x)), g.get('drive', 1.4))
 
 
 def gun_event(S, rng, kind, v, rounds):
@@ -357,6 +360,16 @@ CABIN = [(0, 1), (220, 1), (500, 0.25), (800, 0)]                               
 CREW = [(0, 1), (200, 1), (450, 0.2), (700, 0)]
 
 
+def ev_gun(S, name, fl, reach):
+    """a helicopter gun's report. csgo_mega's own defaults (soundstacks_csgo_mega.vsndstck) are mixgroup "Dialog", which CS2's mixer table does not
+    even have, and never the plain recording near the ear: every report went through the 3D and distance filters, 100 u off as at 3000. So, as CS2's
+    own guns: the Weapons group (0.6 in Default_Mix, hence the volume), and the recording as it is within 260 u (the crew), all 3D from 600 u on.
+    No occlusion: the pivot lies inside the hull's own collision"""
+    near = ['mixgroup = "Weapons"', 'preload_vsnds = true', 'occlusion_intensity = 0.0', 'distance_effect_mix = 1.0', 'use_distance_volume_mapping_curve = true',
+            'use_distance_unfiltered_stereo_mapping_curve = true', 'distance_unfiltered_stereo_mapping_curve ='] + S.E.curve([(0, 1), (260, 1), (600, 0)])
+    return S.ev3d(name, fl, 1.6, S.far(reach), pitch=(0.97, 1.03), extra=near)
+
+
 def events(S, have_mount):
     """the overhaul 2 events (contract names from the overhaul 2 brief; docs/SOUNDS.md), plus the overhaul 1 names re-pointed at the
     new files so the map's existing emitters (mv_heli_eng/gun/gun2/rkt_*, mv_mount_snd_*) get the new sounds without a rewire"""
@@ -371,10 +384,10 @@ def events(S, have_mount):
         ev3d('mv.heli_turbine_stop', files('heli_turbine_stop'), 0.9, far(6000, 0.1, 0.35, 0.45)),
         ev3d('mv.heli_warn_lowrpm', files('heli_warn_lowrpm'), 0.55, CREW),
         ev3d('mv.heli_warn_overtq', files('heli_warn_overtq'), 0.5, CREW),
-        ev3d('mv.heli_gun_m230', files('gun_m230', 3), 1.0, far(8000), pitch=(0.97, 1.03)),
-        ev3d('mv.heli_gun_a127', files('gun_a127', 3), 1.0, far(8000), pitch=(0.97, 1.03)),
-        ev3d('mv.heli_gun_m60_door', files('gun_m60', 3), 1.0, far(6500), pitch=(0.97, 1.03)),
-        ev3d('mv.heli_gun_pk_door', files('gun_pk', 3), 1.0, far(6500), pitch=(0.97, 1.03)),
+        ev_gun(S, 'mv.heli_gun_m230', files('gun_m230', 3), 8000),
+        ev_gun(S, 'mv.heli_gun_a127', files('gun_a127', 3), 8000),
+        ev_gun(S, 'mv.heli_gun_m60_door', files('gun_m60', 3), 6500),
+        ev_gun(S, 'mv.heli_gun_pk_door', files('gun_pk', 3), 6500),
         ev3d('mv.heli_gun_tail_heavy', files('gun_tail_heavy'), 0.8, far(9000, 0.1, 0.4, 0.5)),
         ev3d('mv.heli_gun_tail_light', files('gun_tail_light'), 0.7, far(7000, 0.1, 0.4, 0.5)),
         ev3d('mv.heli_rocket', files('heli_rocket', 2), 1.0, far(7000), pitch=(0.95, 1.05)),

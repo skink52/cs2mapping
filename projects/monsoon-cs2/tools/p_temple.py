@@ -773,5 +773,11 @@ FIT_HULLS = {'enclosure_wall_ruin': 'fit', 'khmer_gate': {'max': 96}, 'khmer_tow
 
 
 def specs():
-    import hull_fit
-    return hull_fit.fitted(_specs(), FIT_HULLS)
+    """the props of this file. MV_TV_TEMPLE=0 is the one switch back to the old models; otherwise the rebuilt ones of p_temple_tv.py (22 Dec 2026)
+    take their place under the same names, with the old models' hulls (fitted to the OLD mesh, so nothing a player walks into moves)"""
+    import os, hull_fit
+    sp = hull_fit.fitted(_specs(), FIT_HULLS)
+    if os.environ.get('MV_TV_TEMPLE', '1') != '0':
+        import p_temple_tv
+        sp.update(p_temple_tv.specs(sp))
+    return sp

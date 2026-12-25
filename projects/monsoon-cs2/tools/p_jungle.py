@@ -17,6 +17,14 @@ import shaders as S
 from noise import fbm, smoothstep
 
 _IMG = {}
+
+
+def _r7(part):
+    """(round 7 R7-E) MV_FOLIAGE_R7: 1 = all (default), 0 = the foliage as before, or letters: m the crowns (models), v the second rubber tree
+    and c the colours (both mv_tint)"""
+    v = os.environ.get('MV_FOLIAGE_R7', '1'); return v == '1' or part in v
+
+
 SS = 3      # supersampling of the painted strips
 
 
@@ -627,14 +635,12 @@ def _spec(fn, imgs=None, size=1024, cut=1024, hulls=None, surface='wood', lod1=F
 
 
 def _specs():
-    eg = lambda: [grass_img('elephant', 1), grass_img('elephant', 2), grass_img('elephant', 3)]
     rc = lambda: [grass_img('rice', 4, 192, 256), grass_img('rice', 5, 192, 256)]
     rd = lambda: [grass_img('reed', 6), grass_img('reed', 7)]
     B = MG.pts_box
-    return {
-        'elephant_grass_a': lambda: _spec(clump, eg(), surface='grass', seed=31, n=10, radius=28, height=92, width=58),
-        'elephant_grass_b': lambda: _spec(clump, eg(), surface='grass', seed=32, n=15, radius=46, height=96, width=60, elong=1.5),
-        'elephant_grass_c': lambda: _spec(clump, eg(), surface='grass', cut=512, seed=33, n=6, radius=13, height=84, width=50),
+    sp = {
+        # elephant_grass_a / b / c: p_grass.py (round 7 K1: irregular foot, splayed and dead rim leaves, LODs; the old card clumps stood
+        # in a square, dense 58-u foot)
         'rice_clump_a': lambda: _spec(rice, rc(), surface='grass', cut=512, seed=34),
         'rice_clump_b': lambda: _spec(rice, rc(), surface='grass', cut=512, seed=35, patch=True),
         'reeds': lambda: _spec(clump, rd(), surface='grass', cut=1024, seed=36, n=9, radius=20, height=72, width=38, nimg=2, lean=0.08),
@@ -653,6 +659,12 @@ def _specs():
         'zone_stake': lambda: _spec(zone_stake, size=256, surface='wood'),
         'supply_crate': lambda: _spec(supply_crate, size=1024, hulls=[B(-26, -32, 0, 28, 32, 24), B(-26, -22, 24, 22, 10, 45)]),
     }
+    if _r7('m'):          # (round 7 R7-E) rubber_tree, rubber_tree_b (new) and bamboo_clump with rebuilt crowns, same trunks, hulls and bounds
+        import p_crowns
+        sp.update(p_crowns.specs())
+    import p_deadwood                                # fix round 24 Dec: log_fallen and root_tangle modelled again (bark, broken ends, moss, roots into the ground)
+    if p_deadwood.ON: sp.update(p_deadwood.specs())
+    return sp
 
 
 

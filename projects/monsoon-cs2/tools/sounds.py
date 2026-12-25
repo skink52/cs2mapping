@@ -31,6 +31,8 @@ Events (docs/CONTRACT.md "Sound events"; overhaul 2 helicopter / gun set: tools/
                      A minor pentatonic. Different key and timbre on purpose (TEAM_CHECK). Emitters mv_snd_<stem> in mv_entities.py
   mv.amb.valley      soundscape parent -> mv.amb.cicadas (stereo loop), mv.amb.river (stereo loop), mv.amb.birds, mv.amb.gecko,
                      mv.amb.frogs, mv.amb.thunder, mv.amb.guns (intermittent, random around the player)
+  mv.amb.riverlap / mv.amb.drone / mv.amb.palms / mv.amb.swamp   (overhaul 7 round 3) 3D loops on Valve's stock looping vsnds,
+                     placed by tools/mv_atmos.py (river banks, galleries / bunkers, palm groves, paddies / oxbow / marsh), 520-1300 u
 """
 import os, sys, json, struct
 import numpy as np
@@ -360,6 +362,67 @@ def make_impact(rng, v):
     x = clip(crack * 1.3 + punch * 1.6 + blast * 1.9 + boom * 0.85 + sub * 0.4 + deb * 0.9 + rain * 0.30, 2.4)
     x = reverb(x, 2.6, rng, 0.75, 0.50, 50, 1900, pre=0.05, echoes=((0.37 + 0.06 * v, 0.20, 450), (0.9, 0.12, 280), (1.5, 0.07, 190)))
     return fade_out(x, 1.0)
+
+
+# ---- combat effects (22 Dec 2026, src/45_combatfx.js): layers of a burst that only some distances hear (the events' curves do that)
+def make_cfx_far(rng, v):
+    """a shell somewhere in the valley: no crack, a dull double thump that arrives late and rolls off the ridges (about 3.5 s)"""
+    n = int(SR * 1.6); x = np.zeros(int(SR * 1.9))
+    th = sweep(n, 62 - 5 * v, 30, 0.09) * env(n, 0.018, 0.34) + ln(rng, n, 210) * env(n, 0.02, 0.24) * 0.6
+    place(x, th, 0.30); place(x, th * 0.45, 0.44 + 0.03 * v)
+    return fade_out(reverb(lp(x, 420), 2.0, rng, 0.9, 0.75, 28, 360, pre=0.09, echoes=((0.7, 0.32, 240), (1.4, 0.2, 170))), 1.3)
+
+
+def make_cfx_debris(rng, v):
+    """what a near shell threw up comes down: splinters whirring past, then clods and gravel for a second and a half"""
+    n = int(SR * 1.9); x = np.zeros(n)
+    for _ in range(3 + v):                                # splinters: short falling buzzes
+        m = int(SR * rng.uniform(0.10, 0.20)); t = np.arange(m) / SR; f = rng.uniform(900, 1900) * np.exp(-t / 0.35)
+        buzz = np.sin(2 * np.pi * np.cumsum(f) / SR) * (0.6 + 0.4 * np.sign(np.sin(2 * np.pi * rng.uniform(55, 95) * t))) + bp(rng.normal(0, 1, m), 1200, 5000) * 0.5
+        place(x, buzz * np.hanning(m) * rng.uniform(0.25, 0.5), rng.uniform(0.0, 0.22))
+    for _ in range(120):
+        at = 0.12 + rng.gamma(2.4, 0.2)
+        if at > 1.75: continue
+        m = int(SR * rng.uniform(0.008, 0.045)); clod = bp(rng.normal(0, 1, m + 64), rng.uniform(200, 900), rng.uniform(1600, 6000))[:m] * env(m, 0.0006, m / SR / 4)
+        place(x, clod * rng.uniform(0.2, 1.0) * np.exp(-at / 0.8), at)
+    return fade_out(x + hn(rng, n, 2200) * env(n, 0.2, 0.35) * 0.06, 0.3)
+
+
+def make_cfx_ring(rng):
+    """too close: a soft high tone that swells in 0.1 s and dies over 2 s with a muffled thud under it. Mild on purpose (docs: design/monsoon_combat)"""
+    n = int(SR * 2.4); t = np.arange(n) / SR; tone = np.sin(2 * np.pi * 3150 * t) + 0.5 * np.sin(2 * np.pi * 3163 * t) + 0.25 * np.sin(2 * np.pi * 4710 * t)
+    return fade_out(tone * np.minimum(t / 0.1, 1) * np.exp(-t / 0.6) * 0.30 + ln(rng, n, 160) * env(n, 0.01, 0.28) * 0.7, 0.4)
+
+
+def make_chute(rng, v):
+    """a parachute opening just over the man: the cloth streams out rattling, fills with a dull whump, and flutters out (1.5 s)"""
+    n = int(SR * 1.5); t = np.arange(n) / SR; at = 0.26 + 0.05 * v
+    flap = lambda f: 0.35 + 0.65 * np.abs(np.sin(np.pi * np.cumsum(f) / SR)) ** 3
+    run = bn(rng, n, 500, 4200) * flap(26 + 22 * t / at) * np.minimum(t / at, 1) ** 2 * (t < at) * 0.55
+    k = int(SR * at); m = n - k
+    fill = sweep(m, 118.0 - 12 * v, 44.0, 0.07) * env(m, 0.006, 0.12) * 1.5 + bn(rng, m, 90, 620) * env(m, 0.004, 0.09) * 0.8 + bn(rng, m, 700, 3600) * env(m, 0.002, 0.045) * 0.7
+    tm = np.arange(m) / SR; settle = bn(rng, m, 260, 2600) * flap(17 - 7 * np.minimum(tm, 1)) * np.exp(-tm / 0.38) * 0.30
+    x = run; x[k:] += fill + settle
+    return fade_out(clip(x, 1.2), 0.3)
+
+
+def make_recon(rng):
+    """4.0 s loop: a light aircraft overhead. Flat six at 2,340 rpm (39 turns a second: 117 firings), two blades (78 passes), the exhaust's rasp on every
+    firing, the slow beat of engine against propeller, air. Every tone is a whole number of cycles in the loop"""
+    L = 4.0; n = int(SR * L); t = np.arange(n) / SR; x = np.zeros(n); wow = 0.35 * np.sin(2 * np.pi * 0.5 * t) + 0.2 * np.sin(2 * np.pi * 1.25 * t + 1)
+    for f0, amp, top, fall in ((78.0, 1.0, 16, 0.80), (117.0, 0.85, 14, 0.95), (39.0, 0.35, 9, 0.9), (19.5, 0.16, 11, 0.7)):
+        for k in range(1, top): x += amp / k ** fall * np.exp(-(k * f0 / 900.0) ** 2) * np.sin(2 * np.pi * k * f0 * t + 2.4 * np.sin(1.9 * k) + wow * k * f0 / 78.0)
+    fire_ = (t * 117.0) % 1.0; rasp = shaped_noise(n, rng, band(220, 1700)) * np.exp(-fire_ / 0.22); air = shaped_noise(n, rng, band(120, 900)) * (0.85 + 0.15 * np.sin(2 * np.pi * 0.25 * t))
+    x = x / np.std(x) + rasp / np.std(rasp) * 0.34 + air / np.std(air) * 0.20; x *= 1 + 0.07 * np.sin(2 * np.pi * 0.75 * t) + 0.05 * np.sin(2 * np.pi * 1.5 * t + 2)
+    return clip(x / np.max(np.abs(x)), 1.3)
+
+
+def make_cfx_crack(rng, v):
+    """a heavy round passing: the supersonic snap and the ground's slap back (0.3 s)"""
+    n = int(SR * 0.3); snap = np.zeros(n); m = int(SR * 0.0012); snap[:m] = np.linspace(1, -1, m)
+    x = snap * 1.6 + hn(rng, n, 1500 + 300 * v) * env(n, 0.0003, 0.012) + bn(rng, n, 300, 1600) * env(n, 0.001, 0.03) * 0.5
+    slap = hn(rng, n, 900) * env(n, 0.001, 0.02) * 0.3; k = int(SR * (0.035 + 0.01 * v)); x[k:] += slap[:n - k]
+    return fade_out(lp(clip(x, 1.6), 6500), 0.05)
 
 
 # ================================================================ stingers (2D)
@@ -764,6 +827,12 @@ def build():
     for v in range(2): add('rocket_fire_%d' % (v + 1), make_rocket_fire(R(55 + v), v), centroid=(200, 2500), dur=(4.0, 5.2))
     add('shell_whistle', make_whistle(R(60)), centroid=(700, 2200), dur=(1.98, 2.02), late=True)
     for v in range(3): add('shell_impact_%d' % (v + 1), make_impact(R(65 + v), v), low=(0.4, 20, 200), mid=(0.06, 400, 8000), dur=(4.0, 5.0), tail=0.012)
+    for v in range(2): add('cfx_far_%d' % (v + 1), make_cfx_far(R(80 + v), v), centroid=(30, 300), dur=(3.0, 4.5))
+    for v in range(3): add('cfx_debris_%d' % (v + 1), make_cfx_debris(R(83 + v), v), centroid=(700, 5500), dur=(1.8, 2.0))
+    add('cfx_ring', make_cfx_ring(R(87)), centroid=(1200, 4200), dur=(2.3, 2.5))
+    for v in range(4): add('cfx_crack_%d' % (v + 1), make_cfx_crack(R(88 + v), v), centroid=(1200, 9000), dur=(0.28, 0.32))
+    for v in range(2): add('chute_open_%d' % (v + 1), make_chute(R(193 + v), v), centroid=(120, 2600), dur=(1.4, 1.6))
+    add('recon_plane', make_recon(R(197)), loop=True, centroid=(90, 900))
     add('capture', make_capture(R(70)), centroid=(350, 2600), dur=(1.8, 2.6))
     add('flag_lost', make_flag_lost(R(71)), centroid=(120, 1200), dur=(1.8, 2.7))
     add('radio_blip', make_radio(R(72)), centroid=(800, 2600), dur=(0.3, 0.4))
@@ -925,6 +994,13 @@ def events():
     ev.append(ev3d('mv.rocket_fire', files('rocket_fire', 2), 1.0, [(0, 1), (1400, 1), (4500, 0.5), (9000, 0.22), (14000, 0)], pitch=(0.96, 1.04)))
     ev.append(ev3d('mv.shell_whistle', files('shell_whistle'), 0.9, [(0, 1), (700, 1), (2000, 0.45), (4200, 0)], pitch=(0.95, 1.06)))
     ev.append(ev3d('mv.shell_impact', files('shell_impact', 3), 1.0, [(0, 1), (1200, 1), (3800, 0.55), (7500, 0.22), (11000, 0)], pitch=(0.94, 1.05)))
+    # combat effects: far = nothing under 2000 u (mv.shell_impact is there), debris / ring = only beside the burst, crack = only at the man it passes
+    ev.append(ev3d('mv.cfx_far', files('cfx_far', 2), 0.9, [(0, 0), (2000, 0), (4500, 0.6), (9000, 0.4), (15000, 0)], pitch=(0.93, 1.05)))
+    ev.append(ev3d('mv.cfx_debris', files('cfx_debris', 3), 0.7, [(0, 1), (350, 1), (700, 0.45), (1100, 0)], pitch=(0.92, 1.08)))
+    ev.append(ev3d('mv.cfx_ring', files('cfx_ring'), 0.30, [(0, 1), (140, 1), (260, 0.4), (400, 0)]))
+    ev.append(ev3d('mv.chute_open', files('chute_open', 2), 0.75, [(0, 1), (300, 1), (1200, 0.4), (3000, 0)], pitch=(0.94, 1.06)))      # (src/33_chute.js)
+    ev.append(ev3d('mv.recon_plane', files('recon_plane'), 0.80, [(0, 1), (1700, 1), (3200, 0.55), (5500, 0.2), (8000, 0)]))      # (src/36_recon.js: it circles 1,300 u up)
+    ev.append(ev3d('mv.cfx_crack', files('cfx_crack', 4), 0.75, [(0, 1), (150, 1), (320, 0.3), (520, 0)], pitch=(0.9, 1.12)))
     ev.append(ev2d('mv.capture', files('capture'), 0.60))
     ev.append(ev2d('mv.flag_lost', files('flag_lost'), 0.60))
     ev.append(ev2d('mv.radio_blip', files('radio_blip'), 0.45))
@@ -945,6 +1021,14 @@ def events():
     # Valve's de_aztec swamp waterfall loop (its vsnd_c has LoopStart 0: it loops; one-shots have -1), on a 3D curve so it is heard
     # from the banks and the shelf and gone by the A ford. check_events checks the path against the game's pak01 index.
     ev.append(ev3d('mv.amb.waterfall', ['sounds/ambient/aztec2/swamp_waterfall.vsnd'], 0.60, [(0, 1), (260, 1), (900, 0.38), (1700, 0.1), (2600, 0)]))
+    # overhaul 7 round 3 (tools/mv_atmos.py, point_soundevent mv_atmos_snd_*): positional ambience on Valve's own LOOPING vsnds (each one's
+    # vsnd_c header has LoopStart 0; the one-shots riverlap_01..10 / anubis_cricket_* have -1 and are not used). Quieter than the
+    # waterfall (0.60) and short reaches, so they sit under footsteps and gunfire and are heard only near their water / room / grove.
+    ev.append(ev3d('mv.amb.riverlap', ['sounds/ambient/anubis/anubis_riverlap.vsnd'], 0.32, [(0, 1), (220, 1), (550, 0.45), (850, 0.12), (1100, 0)]))
+    ev.append(ev3d('mv.amb.drone', ['sounds/ambient/aztec2/drone_interior_0%d.vsnd' % k for k in (1, 2, 3, 4)], 0.26,
+                   [(0, 1), (140, 1), (360, 0.3), (520, 0)], pitch=(0.96, 1.04)))
+    ev.append(ev3d('mv.amb.palms', ['sounds/ambient/anubis/anubis_palms_lp.vsnd'], 0.24, [(0, 1), (260, 1), (650, 0.35), (950, 0)]))
+    ev.append(ev3d('mv.amb.swamp', ['sounds/ambient/aztec2/swamp_exterior_01.vsnd'], 0.28, [(0, 1), (350, 1), (850, 0.35), (1300, 0)]))
     return ev
 
 
@@ -956,7 +1040,7 @@ def check_events(text):
         if f.split('/')[-1] not in SOUNDS: prob.append('event names a missing sound: %s' % f)
     names = set(E.event_names(E.body_of(text, TAG)))
     want = ['mv.heli_rotor', 'mv.heli_turbine', 'mv.heli_gun', 'mv.rocket_launch', 'mv.rocket_fly', 'mv.howitzer_fire', 'mv.rocket_fire',
-            'mv.shell_whistle', 'mv.shell_impact', 'mv.mount_gun', 'mv.capture', 'mv.flag_lost', 'mv.radio_blip', 'mv.amb.valley',
+            'mv.shell_whistle', 'mv.shell_impact', 'mv.cfx_far', 'mv.cfx_debris', 'mv.cfx_ring', 'mv.cfx_crack', 'mv.chute_open', 'mv.recon_plane', 'mv.mount_gun', 'mv.capture', 'mv.flag_lost', 'mv.radio_blip', 'mv.amb.valley',
             'mv.cap_us', 'mv.cap_pavn', 'mv.round_prep', 'mv.round_go_us', 'mv.round_go_pavn', 'mv.last_tickets', 'mv.win_us', 'mv.win_pavn'] + H.CONTRACT
     prob += ['contract event missing: %s' % w for w in want if w not in names]
     idx = os.path.join(HERE, '..', 'out', 'vpk_index', 'cs2_index.pkl')

@@ -12,7 +12,7 @@ props; then every argument is a prop name: build_all_props.py [prop names...] [-
 
 From trenchwarfare-cs2/tools/build_all_props.py (MIT), made project-neutral.
 """
-import os, sys, json, importlib, traceback
+import os, sys, json, importlib, time, traceback
 sys.path.insert(0, os.getcwd())
 import build_prop
 
@@ -30,6 +30,23 @@ def all_specs(modules, calls=None):
         elif hasattr(mod, 'spec'): sp[name[2:] if name.startswith('p_') else name] = mod.spec()
         else: print('%s: no specs() or spec()' % name)
     return sp
+
+
+def save(n, info):
+    """adds one prop to props.json as it is on disk now, so that two builds side by side keep each other's entries"""
+    lock = PROPS_JSON + '.lock'; t = time.time()
+    while True:
+        try: os.close(os.open(lock, os.O_CREAT | os.O_EXCL)); break
+        except OSError:
+            if time.time() - t > 30: break                      # left behind by a build that was ended
+            time.sleep(0.1)
+    try:
+        now = json.load(open(PROPS_JSON)) if os.path.exists(PROPS_JSON) else {}
+        now[n] = info[n]; info.update(now); tmp = '%s.%d' % (PROPS_JSON, os.getpid())
+        with open(tmp, 'w') as f: json.dump(now, f, indent=1)
+        os.replace(tmp, PROPS_JSON)
+    finally:
+        if os.path.exists(lock): os.remove(lock)
 
 
 def main(argv):
@@ -54,7 +71,7 @@ def main(argv):
         except Exception:
             traceback.print_exc(); bad += 1
         os.makedirs(os.path.dirname(PROPS_JSON), exist_ok=True)
-        json.dump(info, open(PROPS_JSON, 'w'), indent=1)
+        if n in info: save(n, info)
     print('done: %d props in %s, %d failed' % (len(info), PROPS_JSON, bad))
     return 1 if bad else 0
 

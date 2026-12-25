@@ -55,15 +55,16 @@ function tickSteal(p, pawn, pos, held, pressed) {
   if (!h) return null;
   // a new hold only from a fresh press (an E still held from the seat he just left does not start one)
   if ((pressed & CSInputs.USE) && (held & CSInputs.USE)) { p.steal = { h, at: TNOW }; stats.stealStarts = (stats.stealStarts || 0) + 1; return { prompt: "", hold: 0.001 }; }
-  return { prompt: "HOLD E  STEAL " + h.M.label, hold: 0 };
+  return { prompt: "", hold: 0 };                    // nobody is told: the hold shows its bar once E is down
 }
-// a spare pad of the side (no live airframe on it, no other stolen one parked there), else beside the side's own pad
+// a spare pad of the side (no live airframe on it, no other stolen one parked there), else beside the side's own pad. (PT9) Never the
+// reserve pad of the second helicopter (activePads().reserve), locked or not: its airframe comes out there.
 function awayPad(team, h) {
   const tg = tagOf(team), lay = LAYOUT[tg], yaw = Number.isFinite(lay.pad_yaw) ? lay.pad_yaw : 0;
   const taken = (q) => allHelis.some((x) => x !== h && x.state !== "dead" && dist2(x.pos, q) < CONFIG.HELI.PAD_RADIUS);
   const AP = activePads(team);
   for (const n of AP.all) {
-    if (AP.live.includes(n)) continue;
+    if (AP.live.includes(n) || (AP.reserve || []).includes(n)) continue;
     const q = padPosOf(team, n);
     if (q && !taken(q)) return { pos: v3(q.x, q.y, q.z), yaw };
   }
@@ -138,6 +139,6 @@ function tickStolen() {
     recallHeli(h);
     stats.stealAbandoned = (stats.stealAbandoned || 0) + 1;
     log("steal: a stolen " + h.M.label + " left empty " + S.ABANDON + " s went home (" + TEAM_NAME[thief] + " -> " + TEAM_NAME[h.team] + ")");
-    if (S.FEED) feed(h.team, "Our " + h.M.label + " is back on its pad", "good", false);
+    if (S.FEED) feed(h.team, "Our " + h.M.label + " back on pad", "good", false);
   }
 }

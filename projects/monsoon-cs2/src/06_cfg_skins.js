@@ -3,7 +3,7 @@
 // docs/SKINS.md. The game track wears them (applySkin / skinList in 20_players.js): list[p.slot % list.length] of the models the map
 // holds (an mv_cache_N prop or LAYOUT.precache / LAYOUT.skins), so a model that is not cached is skipped, never set. An empty list (or
 // one with nothing cached) falls back on RIFLEMAN (not for PILOT), then on CONFIG.UNIFORMS, then on the player's own agent.
-// Keys: RIFLEMAN ASSAULT SUPPORT SNIPER RTO AT (CONFIG.SKIN_KEY maps the classes), ARTILLERY (the battery crews), PILOT (role "air" or a
+// Keys: RIFLEMAN ASSAULT SUPPORT MEDIC SNIPER RTO AT (CONFIG.SKIN_KEY maps the classes), ARTILLERY (the battery crews), PILOT (role "air" or a
 // pilot seat). Teams are numbers here: 10_util's T / CT are declared after this file.
 
 // Where the models live. gm: converted GMod player models (create/playermodels, shadow build), shipped in the addon at their own path.
@@ -37,7 +37,9 @@ const SKN = {
   usmc1: SKN_GM("ms_usmc_1"),             // the USMC variants: ERDL-style camo
   usmc2: SKN_GM("ms_usmc_2"),
   usPilot: SKN_GM("ms_us_pilot_1"),       // flight helmet with visor, chicken-plate vest
-  pavnInf: SKN_GM("ms_pavn_infantry"),    // PAVN & ARVN (2383318576): khaki regular with pack
+  // PAVN & ARVN (2383318576): regular with pack. 22 Dec: the pith helmet of the same pack (body group helmet 1) on the same body; the
+  // bare-headed ms_pavn_infantry stays in the addon, no list and no cache prop names it
+  pavnInf: SKN_GM("ms_pavn_inf_pith"),
   pavnOfficer: SKN_GM("ms_pavn_officer"), // khaki tunic and peaked cap
   pavnSf: SKN_GM("ms_pavn_sf"),           // camo hood and smock
   vc1: SKN_GM("ms_vc_1"),                 // RS2 Vietcong (Sleeping Sootman, 2385459724): black pyjamas, boonie, scarf
@@ -54,6 +56,7 @@ CONFIG.SKINS = {
     RIFLEMAN: [SKN.pavnInf],
     ASSAULT: [SKN.vc1, SKN.vc5],          // sappers / main-force assault: the VC look
     SUPPORT: [SKN.pavnInf],
+    MEDIC: [SKN.pavnOfficer],             // (24 Dec) khaki tunic and cap: an army doctor's look; no model with a medic's bag or armband is in the addon
     SNIPER: [SKN.pavnSf],                 // camo hood
     RTO: [SKN.pavnOfficer],
     AT: [SKN.vc5, SKN.vc1],
@@ -64,6 +67,7 @@ CONFIG.SKINS = {
     RIFLEMAN: [SKN.usArmy1, SKN.usArmy3],
     ASSAULT: [SKN.usArmy3, SKN.usArmy1],
     SUPPORT: [SKN.usArmy1],
+    MEDIC: [SKN.usmc2],                   // (24 Dec) a corpsman with the Marines
     SNIPER: [SKN.usmc1],
     RTO: [SKN.usmc2],
     AT: [SKN.usmc2, SKN.usmc1],

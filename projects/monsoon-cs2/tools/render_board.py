@@ -33,13 +33,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import layout as LY
 import make_radar as R
-import loading
+import loading, radarvtex
 
 MAP = 'mg_monsoon'
 BOARD_EXT = 6400.0
 BOARD_STEPS = 160
 BOARD_PX = 640              # size of the map on the HUD (px at 1080 high): 4 px per reticle step (mv_hud.py BOARD_PX)
 BOARD_TEX = 1280            # texture size
+R.FONT_B = [os.path.join(HERE, 'fonts', 'NotoSansJP-Bold-latin.ttf')] + list(R.FONT_B)      # the HUD's own face, on every machine
 font = R.font
 
 
@@ -51,7 +52,13 @@ def board(out):
     a = np.asarray(im, np.float32) / 255.0
     a = (a - 0.5) * 0.88 + 0.47
     im = Image.fromarray((a.clip(0, 1) * 255).astype(np.uint8))
+    # the flags' letters, large enough to match them to the strip above the board
+    dr = ImageDraw.Draw(im); q = BOARD_TEX / (2.0 * BOARD_EXT)
+    for l, name, (fx, fy) in LY.FLAGS:
+        x, y = (fx + BOARD_EXT) * q, (BOARD_EXT - fy) * q
+        dr.ellipse((x - 21, y - 21, x + 21, y + 21), fill=(232, 221, 186), outline=(30, 28, 22), width=4); dr.text((x, y), l.upper(), font=font(30), fill=(30, 28, 22), anchor='mm')
     im.save(os.path.join(d, 'board.png'), optimize=True)
+    open(os.path.join(d, 'board_png.vtex'), 'w', newline='\n').write(radarvtex.text('panorama/images/custom_game/mv/board.png', BOARD_TEX))      # lossless, like the radar: a picture only a css names comes out as DXT5. mv_hud.py names this .vtex
     # enemy-at-the-top variants: T looks south-east (the firebase), CT north-west (the camp): a half turn apart
     for team, rot in (('ct', 0), ('t', 180)):
         im.rotate(rot).save(os.path.join(d, 'board_%s.png' % team), optimize=True)
@@ -171,10 +178,9 @@ def facts():
         v = float(m.group(1)); return int(v) if v == int(v) else v
     F = dict(tickets=num('TICKETS', 'CONQUEST: {'), death=num('DEATH_COST'), bleed_flags=num('BLEED_FLAGS'), bleed_s=num('BLEED_SECONDS'),
              round_min=num('ROUND_SECONDS') // 60, cap_s=num('CAPTURE_SECONDS'), cap_max=num('CAPTURE_MAX'),
-             prep=num('PREP_SECONDS'), wave_min=num('MIN', 'WAVE: {'), wave_cap=num('CAP', 'WAVE: {'),
+             prep=num('PREP_SECONDS'), wave_min=num('BASE', 'WAVE: {'), wave_cap=num('CAP', 'WAVE: {') + num('HOLD_WAIT', 'WAVE: {'),
              aid_cd=num('COOLDOWN', 'CONFIG.AID = {'), gate=num('GATE', 'Object.assign(CONFIG.HELI.MSL'), lock_s=num('LOCK_TIME'),
-             msl=num('COUNT', 'CONFIG.HELI_MODELS.apache.MSL'), respawn=num('CONFIG.HELI.RESPAWN'),
-             need=num('need', 'FLAGS: { b:'))
+             msl=num('COUNT', 'CONFIG.HELI_MODELS.apache.MSL'), respawn=num('CONFIG.HELI.RESPAWN'))
     # overhaul 6 W7: the classes and weapons as S2 / S3 left them, read from src/ (03_cfg_game CLASSES, 00_config KITS / PISTOL_NAME /
     # REQ / UNLOCKS, 05_cfg_game2 PILOT_PISTOL_NAME); a renamed key or a new shape fails here instead of printing a stale slide
     kits = {}
@@ -182,22 +188,26 @@ def facts():
         kits.setdefault(k, (n2, n3))
     cls = []
     i0 = s.index('CLASSES: {'); i1 = s.index('CLASS_ORDER', i0)
-    for m in re.finditer(r'^\s*(\w+):\s*\{ label: "([^"]+)",\s*kit: "(\w+)"(?:,\s*up: "(\w+)")?(?:,\s*max: (\d+))?.*?card: "([^"]+)" \}', s[i0:i1], re.M):
+    for m in re.finditer(r'^\s*(\w+):\s*\{ label: "([^"]+)",\s*kit: "(\w+)"(?:,\s*up: "(\w+)")?(?:,\s*max: (\d+))?.*?card: "([^"]*)" \}', s[i0:i1], re.M):
         cls.append(dict(id=m.group(1), label=m.group(2), kit=m.group(3), up=m.group(4), max=int(m.group(5)) if m.group(5) else None, card=m.group(6)))
     order = re.search(r'CLASS_ORDER: \[([^\]]+)\]', s).group(1)
     order = [w.strip().strip('"') for w in order.split(',')]
     assert [c['id'] for c in cls] == order and len(cls) >= 3, 'render_board: CLASSES in src/ changed shape: %s' % [c['id'] for c in cls]
     assert all(c['kit'] in kits or c['kit'] == 'pilot' for c in cls), 'render_board: a class kit has no name in KITS'
-    unl = {k: int(v) for k, v in re.findall(r'^\s*(\w+):\s*\{ cost: (\d+)', s, re.M)}
     pist = re.search(r'PISTOL_NAME: \{ 2: "([^"]+)", 3: "([^"]+)" \}', s).groups()
     ppist = re.search(r'PILOT_PISTOL_NAME\) \|\| \{ 2: "([^"]+)", 3: "([^"]+)" \}', s).groups()
+    # (25 Dec) the period guns: src/09_cfg_own_guns.js renames kits and the PAVN pistol after CONFIG was read; the slides print those names
+    og = re.search(r'CONFIG\.OWN_GUNS = \{ ON: (true|false), RPD: (true|false), BOLT: (true|false) \}', s)
+    if og and og.group(1) == 'true':
+        o = s[og.end():]; new = re.findall(r'K\.(\w+)\.name = \{ 2: "([^"]+)", 3: "([^"]+)" \}', o); p2 = re.search(r'PISTOL_NAME\[2\] = "([^"]+)"', o); rpd = re.search(r'K\.mg\.name\[2\] = "([^"]+)"', o)
+        assert len(new) >= 4 and p2 and rpd, 'render_board: 09_cfg_own_guns.js changed shape'
+        for k, n2, n3 in new:
+            if og.group(3) == 'true' or k not in ('scout', 'awp'): kits[k] = (n2, n3)
+        if og.group(2) == 'true': kits['mg'] = (rpd.group(1), kits['mg'][1])
+        pist = (p2.group(1), pist[1])
     m4s = kits.get('m4s')
     for k in ('rifle', 'ak', 'awp', 'mg', 'scout'): assert k in kits, 'render_board: KITS.%s missing' % k
-    for k in ('rifle', 'awp', 'pilot', 'grenades'): assert k in unl, 'render_board: UNLOCKS.%s missing' % k
-    F.update(kits=kits, classes=cls, unlocks=unl, pistol=pist, pilot_pistol=ppist, m4s=m4s,
-             pts=dict(kill=num('KILL', 'REQ: {'), assist=num('ASSIST', 'REQ: {'), capture=num('CAPTURE', 'REQ: {'), heli=num('HELI', 'REQ: {'),
-                      cap=num('CAP', 'REQ: {')),
-             bipod=int(round((num('DAMAGE', 'BIPOD: {') - 1) * 100)))
+    F.update(kits=kits, classes=cls, pistol=pist, pilot_pistol=ppist, m4s=m4s)
     # W7 review (W7-R1): the aid line follows CONFIG.AID's CAPTURE / DEPLOY flags (overhaul 4 turned the capture gift off, DEPLOY on)
     aid = re.search(r'CONFIG\.AID = \{[^}]*\}', s); assert aid, 'render_board: CONFIG.AID not found in src/'
     fl = lambda k: (re.search(r'\b%s: (true|false)' % k, aid.group(0)) or [None, 'false'])[1] == 'true'
@@ -270,8 +280,8 @@ def slide_round(F):
     nb = '\u00a0'                                              # no break inside "15 s"
     steps = [('PREP', '%d%ss in the briefing room. MOUSE1 / MOUSE2 picks your class, R your deploy point. Flags are locked.' % (F['prep'], nb)),
              ('WAVES', 'The battle opens for both sides at once. The dead redeploy together in waves every %d-%d%ss.' % (F['wave_min'], F['wave_cap'], nb)),
-             ('CAPTURE', 'Stand in the ring on foot: %d%ss alone, faster with up to%s%d. Bridge and Temple need%s%d men. An enemy inside freezes it.'
-              % (F['cap_s'], nb, nb, F['cap_max'], nb, F['need'])),
+             ('CAPTURE', 'Stand in the ring on foot: %d%ss alone, faster with up to%s%d. One man is enough. With enemies inside, the side with more men gets it.'
+              % (F['cap_s'], nb, nb, F['cap_max'])),
              ('TICKETS', '%d a side, a death costs %d. Hold %d of 5 flags and the enemy bleeds. 0 tickets or %d%sminutes ends it.'
               % (F['tickets'], F['death'], F['bleed_flags'], F['round_min'], nb))]
     x0, y0, x1, y1 = 268, 628, 1340, 936; cw = (x1 - x0 - 24) / 4
@@ -290,8 +300,6 @@ def slide_round(F):
 
 # ---------------------------------------------------------------- slide 2: classes and the pilot kit
 # overhaul 6 W7: the S3 classes (INFANTRY, SNIPER, SUPPORT, PILOT) and the S2 armory, every name and number read from src/ (facts())
-CLASS_NOTE = {'rifleman': 'Takes and holds the flags', 'sniper': 'Scope, long range',
-              'support': 'F: ammo crate. Crouched: bipod +%d %%', 'pilot': 'E: fly. Hold E: steal an enemy one'}
 
 
 def slide_classes(F):
@@ -300,49 +308,7 @@ def slide_classes(F):
     v = R.View(cx - 960 * upp, cy + 540 * upp, upp, loading.W, loading.H)
     im = table_light(R.render_topo(v, ss=1, label_scale=2.4, grid_labels=False, age=1.0), cx=0.55, cy=0.5, strength=0.7)
     im = darken(im, 0.8)
-    title_plate(im, (268, 134, 1040, 282), 'CLASSES AND PILOTS', 'BRIEFING ROOM: MOUSE1 / MOUSE2 PICKS A CLASS   OR   !class <name>')
-    x0, y0, x1, y1 = 268, 304, 1340, 900
-    plate(im, (x0, y0, x1, y1))
-    d = ImageDraw.Draw(im)
-    cols = [x0 + 30, x0 + 232, x0 + 468, x0 + 680]
-    hy = y0 + 46
-    for x, h, col in zip(cols, ('CLASS', 'US', 'PAVN', 'IN THE FIELD'), (AMBER, R.CT_COL, R.T_COL, AMBER)):
-        tracked(d, (x, hy), h, font(17), col + (255,), 0.18)
-    d.line([(x0 + 28, hy + 14), (x1 - 28, hy + 14)], fill=KHAKI + (120,), width=1)
-    K = F['kits']; U = F['unlocks']
-    rh = 86; y = hy + 62
-    for i, c in enumerate(F['classes']):
-        if i % 2 == 0:
-            lay = Image.new('RGBA', im.size, (0, 0, 0, 0)); ImageDraw.Draw(lay).rectangle((x0 + 22, y - 40, x1 - 22, y + 40), fill=(255, 255, 230, 13))
-            im.alpha_composite(lay); d = ImageDraw.Draw(im)
-        tracked(d, (cols[0], y), c['label'], TITLE_F(26), (GREEN if c['id'] == 'pilot' else CREAM) + (255,), 0.06)
-        if c['max']: d.text((cols[0], y + 26), '%d a side' % c['max'], font=REG_F(17), fill=DIM + (255,), anchor='ls')
-        if c['kit'] == 'pilot': us, pv = F['pilot_pistol'][1], F['pilot_pistol'][0]; up_us = up_pv = ''
-        else:
-            pv, us = K[c['kit']]
-            up_us = up_pv = ''
-            if c['up'] and c['up'] in K:
-                uid = c['up'] if c['up'] in U else ('rifle' if c['up'] in ('ak', 'rifle') else c['up'])
-                kup = 'ak' if c['up'] == 'rifle' else c['up']
-                pv_u, us_u = K[kup]
-                if c['up'] == 'rifle' and F['m4s']: us_u = us_u + ' / ' + F['m4s'][1]
-                up_us = '%d pts: %s' % (U.get(uid, 0), us_u); up_pv = '%d pts: %s' % (U.get(uid, 0), pv_u)
-        d.text((cols[1], y), us, font=SEMI_F(22), fill=BODY + (255,), anchor='ls')
-        d.text((cols[2], y), pv, font=SEMI_F(22), fill=BODY + (255,), anchor='ls')
-        if up_us:
-            d.text((cols[1], y + 26), up_us, font=REG_F(16), fill=DIM + (255,), anchor='ls')
-            d.text((cols[2], y + 26), up_pv, font=REG_F(16), fill=DIM + (255,), anchor='ls')
-        note = CLASS_NOTE.get(c['id'], c['card'].capitalize())
-        if '%d' in note: note = note % F['bipod']
-        d.text((cols[3], y), note, font=REG_F(19), fill=BODY + (255,), anchor='ls')
-        if c['id'] == 'pilot':
-            d.text((cols[3], y + 26), 'Seat: %d pts or a capture, until death' % U['pilot'], font=REG_F(16), fill=DIM + (255,), anchor='ls')
-        y += rh
-    d.line([(x0 + 28, y - 34), (x1 - 28, y - 34)], fill=KHAKI + (90,), width=1)
-    P = F['pts']
-    for ln in ('Every class carries its side\'s pistol: %s (US), %s (PAVN); pilots a %s / %s and a medi-shot.' % (F['pistol'][1], F['pistol'][0], F['pilot_pistol'][1], F['pilot_pistol'][0]),
-               'Points = your score: kill %d, assist %d, capture %d, helicopter %d (at most %d). F in the briefing room: the armory.' % (P['kill'], P['assist'], P['capture'], P['heli'], P['cap'])):
-        d.text((cols[0], y), ln, font=REG_F(19), fill=(176, 180, 156, 255), anchor='ls'); y += 29
+    # (the sheets with the classes: warfare/slides_monsoon.py s_classes; no points or prices, they are the server's)
     return im.convert('RGB')
 
 
@@ -382,7 +348,7 @@ def sight(im, cx, cy):
     d.rectangle((tx - 22, ty - 22, tx + 22, ty + 22), outline=redc, width=3)
     d.polygon([(tx, ty - 11), (tx + 11, ty), (tx, ty + 11), (tx - 11, ty)], outline=redc, width=2)
     d.rectangle((tx - 60, ty + 30, tx + 60, ty + 54), fill=(176, 36, 28, 235))
-    d.text((tx, ty + 42), 'LOCK - FIRE', font=TITLE_F(15), fill=(255, 238, 228, 255), anchor='mm')
+    d.text((tx, ty + 42), 'MOUSE1 MISSILE', font=TITLE_F(15), fill=(255, 238, 228, 255), anchor='mm')
     # torque / rotor rpm / collective
     for i, (lab, v_) in enumerate((('TQ', 0.82), ('NR', 0.97), ('COL', 0.6))):
         bx, by = cx - 200 + i * 30, cy + 66
@@ -392,9 +358,9 @@ def sight(im, cx, cy):
     # slip ball, the two lamps, the airframe bar and weapons line
     d.rounded_rectangle((cx - 50, cy + 142, cx + 30, cy + 160), 9, outline=g, width=2); d.ellipse((cx - 18, cy + 143, cx - 2, cy + 159), fill=g)
     d.rounded_rectangle((cx + 54, cy + 128, cx + 206, cy + 154), 3, outline=gd, width=2)
-    d.text((cx + 130, cy + 142), '[R] HOVER HOLD', font=f13, fill=gd, anchor='mm')
+    d.text((cx + 130, cy + 142), 'R  HOVER HOLD', font=f13, fill=gd, anchor='mm')
     d.rounded_rectangle((cx + 54, cy + 162, cx + 206, cy + 188), 3, outline=g, width=2)
-    d.text((cx + 130, cy + 176), '[F] VIEW COCKPIT', font=f13, fill=g, anchor='mm')
+    d.text((cx + 130, cy + 176), 'F  COCKPIT', font=f13, fill=g, anchor='mm')
     d.text((cx - 202, cy + 224), 'AIRFRAME', font=f13, fill=g, anchor='ls')
     for k in range(10):
         x = cx - 128 + k * 15; d.rectangle((x, cy + 212, x + 11, cy + 224), fill=(G + (220,)) if k < 7 else None, outline=gd, width=1)
@@ -410,10 +376,8 @@ CTRL_ROWS = [
     ('SHIFT', 'held: free look'),
     ('R', 'hover hold on / off'),
     ('F', 'cockpit / chase view'),
-    ('MOUSE1', 'rockets along the nose'),
+    ('MOUSE1', 'rockets along the nose; on LOCK: a missile'),      # (one key since overhaul 4: src/30_heli.js tickMissileSeat)
     ('MOUSE2', 'gun: Mi-8 nose, Apache chin (no gunner)'),
-    ('SHIFT + MOUSE1', 'guided missile at a LOCK'),
-    ('2x SHIFT', 'MSL ARMED: MOUSE1 = command-guided'),
 ]
 
 
@@ -574,10 +538,19 @@ def grid_ref(x, y):
     return chr(65 + int(u * 16)) + str(1 + int(w * 16))
 
 
-ICON = ('M4 13 H60 V16 H35 V21 H40 C46 21 50 24 52 28 L61 27 L62 20 H64 V33 L52 34 C51 40 47 44 41 44 H22 C15 44 11 39 11 32 '
-        'C11 25 16 21 23 21 H29 V16 H4 Z '
-        'M17 26 C15 28 14 30 14 33 H26 V26 Z '            # the cockpit glass (a hole)
-        'M12 50 H46 V53 H12 Z M20 44 H23 V50 H20 Z M36 44 H39 V50 H36 Z')
+# the W of WARFARE cut by Monsoon's front line (design/warfare/export/icons)
+ICON = ('M54.17 33.59L56.85 7.29L59.03 4.74L59.03 3L48.24 3L48.24 4.74L49.77 7.29L47.52 29.39L45.94 29.39L42.13 7.29L41.4 3L26.78 3L26.78 4.74L29.03 7.29L30.77'
+        ' 17.43L26.27 37.68L24.77 37.68L20.33 7.29L21.21 4.74L21.21 3L4.97 3L4.97 4.74L7.22 7.29L11.07 33.62L11.48 33.83L12.24 34.23L12.99 34.66L13.72 35.1L14.'
+        '45 35.55L15.16 36L15.86 36.45L16.55 36.89L17.24 37.32L17.91 37.74L18.57 38.14L19.22 38.52L19.86 38.87L20.48 39.2L21.1 39.48L21.7 39.74L22.28 39.96L22.'
+        '85 40.14L23.41 40.29L23.96 40.4L24.5 40.48L25.03 40.52L25.56 40.52L26.1 40.49L26.63 40.43L27.18 40.33L27.73 40.2L28.3 40.03L28.88 39.82L29.48 39.57L30'
+        '.09 39.3L30.71 38.98L31.34 38.64L31.99 38.27L32.65 37.88L33.31 37.47L33.99 37.04L34.68 36.6L35.38 36.15L36.09 35.7L36.81 35.25L37.54 34.81L38.28 34.37'
+        'L39.04 33.96L39.8 33.57L40.58 33.2L41.38 32.86L42.18 32.56L43 32.3L43.83 32.08L44.68 31.91L45.53 31.79L46.39 31.72L47.25 31.71L48.11 31.76L48.97 31.86'
+        'L49.81 32.01L50.65 32.22L51.47 32.47L52.29 32.76L53.08 33.08L53.87 33.44L54.17 33.59ZM35.06 42.38L38.26 61L51.37 61L53.61 39.09L53.56 39.07L52.92 38.7'
+        'L52.28 38.36L51.66 38.04L51.05 37.77L50.46 37.52L49.88 37.31L49.31 37.14L48.75 37.01L48.21 36.91L47.67 36.85L47.14 36.82L46.61 36.82L46.08 36.86L45.54'
+        ' 36.94L44.99 37.05L44.43 37.2L43.86 37.38L43.27 37.6L42.67 37.86L42.06 38.14L41.43 38.47L40.8 38.82L40.15 39.2L39.48 39.6L38.81 40.02L38.13 40.45L37.4'
+        '4 40.89L36.73 41.34L36.02 41.79L35.3 42.24L35.06 42.38ZM15.06 61L28.17 61L31.93 44.06L31.51 44.26L30.71 44.58L29.9 44.87L29.07 45.12L28.24 45.33L27.39'
+        ' 45.48L26.54 45.58L25.68 45.63L24.81 45.62L23.95 45.55L23.1 45.43L22.26 45.26L21.43 45.04L20.61 44.78L19.8 44.48L19.01 44.14L18.23 43.77L17.46 43.38L1'
+        '6.71 42.97L15.97 42.53L15.24 42.09L14.52 41.64L13.81 41.19L13.11 40.74L12.42 40.3L12 40.04Z')
 
 
 # ---------------------------------------------------------------- overhaul 6 W7: the overview and the three map pictures
@@ -641,10 +614,14 @@ def slide_shot(name, title, sub):
 
 
 def slides(out):
-    F = facts()
     # overhaul 6 W7: 8 slides; the map pictures sit between the rules so a short load still shows both (tools/mv_hud.py SLIDES = 8)
-    shots = [slide_shot(*t) for t in SHOT_SLIDES]
-    ims = [slide_round(F), slide_overview(F), shots[0], slide_classes(F), shots[1], slide_flying(F), shots[2], slide_ground(F)]
+    # (WARFARE identity) warfare/slides_monsoon.py lays its sheets over the slide_* pictures here and reads the same facts()
+    from warfare import slides_monsoon as WS
+    raw = os.path.join(HERE, '..', 'out', 'slides', 'sheets')
+    for name, _, _ in SHOT_SLIDES:
+        if not os.path.exists(os.path.join(SHOT_DIR, 'shot_%s.png' % name)): raise SystemExit('render_board: shot_%s.png is missing in %s: run python tools/mv_shots.py shots out/addon/maps/mg_monsoon.vmap out/shots first' % (name, SHOT_DIR))
+    WS.main(HERE, raw, None, ['round', 'overview', 'walls', 'classes', 'temple', 'flying', 'waterfall', 'ground'])
+    ims = [Image.open(os.path.join(raw, MAP + ('_%d' % n if n else '') + '.png')).convert('RGB') for n in range(8)]
     names = loading.write_slides(out, MAP, ims, css_check='--css-check' in sys.argv)
     od = os.path.join(HERE, '..', 'out', 'slides'); os.makedirs(od, exist_ok=True)
     for f in os.listdir(od):                                     # no stale overlay previews from a longer set
@@ -741,16 +718,22 @@ def workshop():
         subprocess.check_call([sys.executable, lp, 'workshop', s_, os.path.join(od, o), wh])
 
 
+def workshop_art():
+    """the finished Workshop pictures: workshop()'s views with the WARFARE title on steel"""
+    from warfare import slides_monsoon as WS
+    WS.main(HERE, os.path.join(HERE, '..', 'out', 'workshop'), None, ['workshop'])
+
+
 def main(argv):
     args = [a for i, a in enumerate(argv) if not a.startswith('--') and not (i and argv[i - 1] == '--vmap')]
     out = args[0] if args else os.path.join(HERE, '..', 'out', 'addon')
-    if '--workshop-only' in argv: workshop(); return
+    if '--workshop-only' in argv: workshop_art(); return
     # overhaul 6 W7: the pictures draw the generated map's walls, buildings and trees (make_radar.use_world)
     vm = argv[argv.index('--vmap') + 1] if '--vmap' in argv else os.path.join(out, 'maps', MAP + '.vmap')
     if not R.use_world(vm): print('render_board: no generated map at %s: stand-ins from layout.py' % vm)
     if '--no-board' not in argv: board(out)
     if '--no-slides' not in argv: slides(out)
-    if '--workshop' in argv: workshop()
+    if '--workshop' in argv: workshop_art()
 
 
 if __name__ == '__main__':

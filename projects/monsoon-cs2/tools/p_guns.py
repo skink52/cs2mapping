@@ -2,6 +2,7 @@
 M60 and PK door guns on pintles. Each weapon is two props: the mount (static) and the gun (`*_gun`, pivots at its origin = pintle;
 the script aims it). Barrels point +x.
 """
+import os
 import numpy as np
 import geo
 import mv_geo as MG
@@ -202,4 +203,10 @@ FIT_HULLS = ('quad50_mount', 'quad50_gun')   # quad50_gun: overhaul 3 fix pass (
 
 def specs():
     import hull_fit
-    return hull_fit.fitted(_specs(), FIT_HULLS)
+    sp = hull_fit.fitted(_specs(), FIT_HULLS)
+    if os.environ.get('MV_GUNS2', '1') != '0':      # 22 Dec 2026 rebuild (p_guns2.py); MV_GUNS2=0 = the models of this file
+        import p_guns2
+        sp.update(p_guns2.specs())
+    import p_zpu                                    # round 9: the ZPU-4 (zpu4_mount, zpu4_gun), counterpart of quad50
+    sp.update(p_zpu.specs())
+    return sp

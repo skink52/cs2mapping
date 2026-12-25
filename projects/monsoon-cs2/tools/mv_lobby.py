@@ -44,6 +44,17 @@ SPAWN_DZ = 8.0              # spawn origin over the floor (as before W7)
 COLS, ROWS, DX, DY, ROW0 = 8, 4, 160.0, 88.0, 176.0     # spawn grid: 8 x 4, 160 x 88 apart, first row ROW0 in from the south wall
 BANNER_W, BANNER_H, BANNER_Z = 1100.0, 260.0, 60.0
 
+# round 7 job F (PLAN_R7 item 6): two identities, a bunker and a dug earth room. MV_LOBBY_R7=0: the rooms as they were. Surfaces:
+# mv_lobby_art.py; models: p_lobby.py; here: what both and make_map need. Spawns, banner, rooms and script entities do not change.
+R7 = os.environ.get('MV_LOBBY_R7', '1') != '0'
+R7_WALL_POSTS = (208.0, 416.0, 624.0)                 # posts on the long side walls (y from the south wall)
+R7_JOIST, R7_JOIST_Y = (12.0, 14.0), (52.0, 104.0, 156.0, 208.0, 260.0, 312.0, 364.0, 416.0, 468.0, 520.0, 572.0, 624.0, 676.0, 728.0, 780.0)   # CT roof joists: width, depth
+R7_LAMP_DZ = 6.0                                       # the drawn bulb / flame stands this far over its light
+# the same four lights a room, moved: one on the banner, three on working corners. (x, y from the south wall, z over the floor, lumens)
+R7_LIGHTS = {'ct': [(0.0, 640.0, 306.0, 5600), (-640.0, 660.0, 206.0, 4300), (640.0, 690.0, 206.0, 4300), (-640.0, 300.0, 206.0, 4000)],
+             't': [(0.0, 640.0, 304.0, 5200), (-640.0, 690.0, 206.0, 3900), (640.0, 660.0, 206.0, 4300), (640.0, 300.0, 206.0, 3700)]}
+R7_FRAME = ('lobby_',)                                 # models built into the room (no hull, placed non-solid): check 4 tests their triangles, not their bounds
+
 
 def room(team):
     return ROOMS[team]
@@ -72,11 +83,34 @@ DRESSING = {
            ('drum_od', 725.0, 620.0, 0.0, 0.0), ('drum_od', 700.0, 660.0, 40.0, 0.0), ('jerry_can', 664.0, 700.0, 15.0, 0.0),
            ('cot', 724.0, 420.0, 90.0, 0.0), ('rucksack', 690.0, 360.0, 120.0, 0.0), ('ammo_can', 650.0, 470.0, 10.0, 0.0)],
     't': [('plot_table_t', -660.0, 640.0, 90.0, 0.0), ('rucksack', -700.0, 520.0, 60.0, 0.0), ('arms_rack_t', -716.0, 300.0, 0.0, 0.0),
-          ('rocket_crate', -260.0, 40.0, 0.0, 0.0), ('rocket_crate', -260.0, 40.0, 0.0, 28.0), ('rocket_crate', -160.0, 40.0, 0.0, 0.0),
+          ('rocket_crate', -260.0, 40.0, 0.0, 0.0), ('rocket_crate', -260.0, 40.0, 0.0, 24.0), ('rocket_crate', -160.0, 40.0, 0.0, 0.0),
           ('ammo_case_nva', 160.0, 44.0, 0.0, 0.0), ('ammo_case_nva', 194.0, 44.0, 0.0, 0.0), ('ammo_case_nva', 177.0, 44.0, 6.0, 15.2),
           ('rice_basket', 260.0, 50.0, 0.0, 0.0), ('water_jar', 720.0, 640.0, 0.0, 0.0), ('water_jar', 690.0, 700.0, 0.0, 0.0),
           ('rice_basket', 725.0, 560.0, 0.0, 0.0), ('rocket_crate', 715.0, 260.0, 90.0, 0.0), ('ammo_case_nva', 724.0, 380.0, 0.0, 0.0),
           ('ammo_case_nva', 724.0, 460.0, 4.0, 0.0), ('ammo_can', 660.0, 470.0, 80.0, 0.0)],
+}
+
+# round 7 job F: the same 17 props a room, regrouped, and the room's own merged models (p_lobby: lobby_*, non-solid). Wall models: yaw 0
+# south, -90 west, 90 east, 180 north, on the wall's plane; room models: (0, RD / 2). West wall CT: stores, rack, rifles and pegs, map;
+# east wall CT: stores, cot, drums, commo. T is the mirror: map and rifles on the east wall, signals and hammock on the west.
+DRESSING_R7 = {
+    'ct': [('lobby_ct_bags', -768.0, 416.0, -90.0, 0.0), ('lobby_ct_bags', 768.0, 416.0, 90.0, 0.0), ('lobby_ct_bags_n', 0.0, 416.0, 0.0, 0.0), ('lobby_ct_overhead', 0.0, 416.0, 0.0, 0.0), ('lobby_ct_middle', 0.0, 416.0, 0.0, 0.0),
+           ('lobby_ct_door', 192.0, 0.0, 0.0, 0.0), ('lobby_ct_board', -768.0, 724.0, -90.0, 0.0), ('lobby_ct_commo', 768.0, 712.0, 90.0, 0.0), ('lobby_ct_pegs', -768.0, 520.0, -90.0, 0.0), ('lobby_ct_pegs', 768.0, 312.0, 90.0, 0.0),
+           ('lobby_ct_stack', -768.0, 112.0, -90.0, 0.0), ('lobby_ct_stack', 768.0, 104.0, 90.0, 0.0), ('lobby_ct_shelf', -768.0, 312.0, -90.0, 0.0),
+           ('plot_table', -682.0, 706.0, 90.0, 0.0), ('radio_prc25', -716.0, 596.0, 200.0, 0.0), ('rucksack', -704.0, 572.0, 30.0, 0.0), ('arms_rack_ct', -712.0, 470.0, 0.0, 0.0),
+           ('sandbag_w_h2', -250.0, 30.0, 0.0, 10.0), ('sandbag_w_h2', -150.0, 30.0, 180.0, 10.0), ('sandbag_w_h2', 296.0, 30.0, 0.0, 10.0), ('sandbag_w_h2', 472.0, 30.0, 180.0, 10.0),
+           ('ammo_crate', 734.0, 470.0, 90.0, 0.0), ('ammo_crate', 734.0, 470.0, 90.0, 14.0), ('ammo_crate', 712.0, 474.0, 90.0, 0.0),
+           ('drum_od', 738.0, 590.0, 0.0, 0.0), ('drum_od', 712.0, 592.0, 90.0, 0.0), ('jerry_can', 688.0, 588.0, 15.0, 0.0),
+           ('cot', 730.0, 320.0, 90.0, 0.0), ('rucksack', 730.0, 390.0, 120.0, 0.0), ('ammo_can', 690.0, 490.0, 10.0, 0.0)],
+    't': [('lobby_t_frame', 0.0, 416.0, 0.0, 0.0), ('lobby_t_overhead', 0.0, 416.0, 0.0, 0.0), ('lobby_t_middle', 0.0, 416.0, 0.0, 0.0), ('lobby_t_mouth', -192.0, 0.0, 0.0, 0.0), ('lobby_t_board', 768.0, 724.0, 90.0, 0.0),
+          ('lobby_t_signals', -768.0, 706.0, -90.0, 0.0), ('lobby_t_hammock', -768.0, 312.0, -90.0, 0.0), ('lobby_t_pegs', 768.0, 520.0, 90.0, 0.0), ('lobby_t_pegs', -768.0, 520.0, -90.0, 0.0),
+          ('lobby_t_stack', 768.0, 112.0, 90.0, 0.0), ('lobby_t_stack', -768.0, 104.0, -90.0, 0.0), ('lobby_t_shelf', 768.0, 312.0, 90.0, 0.0),
+          ('plot_table_t', 680.0, 706.0, 90.0, 0.0), ('rucksack', 716.0, 610.0, 60.0, 0.0), ('arms_rack_t', 712.0, 470.0, 0.0, 0.0),
+          ('rocket_crate', -326.0, 44.0, 0.0, 0.0), ('rocket_crate', -326.0, 44.0, 0.0, 24.0), ('rocket_crate', 104.0, 44.0, 0.0, 0.0),
+          ('ammo_case_nva', 184.0, 48.0, 0.0, 0.0), ('ammo_case_nva', 218.0, 48.0, 0.0, 0.0), ('ammo_case_nva', 201.0, 48.0, 6.0, 15.2),
+          ('rice_basket', 286.0, 56.0, 0.0, 0.0), ('water_jar', -726.0, 597.0, 0.0, 0.0), ('water_jar', -726.0, 547.0, 0.0, 0.0),
+          ('rice_basket', -679.0, 572.0, 0.0, 0.0), ('rocket_crate', 470.0, 44.0, 0.0, 0.0), ('ammo_case_nva', -732.0, 456.0, 0.0, 0.0),
+          ('ammo_case_nva', -700.0, 458.0, 4.0, 0.0), ('ammo_can', 664.0, 560.0, 80.0, 0.0)],
 }
 
 
@@ -139,6 +173,8 @@ def trim(team):
     yf0, yf1 = y1 - 2.0 - fd, y1 + e
     out += [((bx0 - fw, yf0, bz0 - fw, bx1 + fw, yf1, bz0), 'timber'), ((bx0 - fw, yf0, bz1, bx1 + fw, yf1, bz1 + fw), 'timber'),
             ((bx0 - fw, yf0, bz0, bx0, yf1, bz1), 'timber'), ((bx1, yf0, bz0, bx1 + fw, yf1, bz1), 'timber')]
+    if R7 and team == 't':       # the same solid boxes: matting for the panels, the frame's as player clip (lobby_t_frame draws its logs and poles)
+        out = [(b, {'plank': 'mat', 'timber': 'clip'}[k]) for (b, k) in out]
     return out
 
 
@@ -161,11 +197,16 @@ def model(name):
 def dressing(team):
     """[(name, x, y, z, yaw)] in world coordinates"""
     x0, y0, z0, x1, y1, z1 = ROOMS[team]
-    return [(n, x, y0 + y, z0 + dz, yaw) for (n, x, y, yaw, dz) in DRESSING[team]]
+    return [(n, x, y0 + y, z0 + dz, yaw) for (n, x, y, yaw, dz) in (DRESSING_R7 if R7 else DRESSING)[team]]
+
+
+def solid(name):
+    """prop_static solid key of a dressing name: the room's own merged models are non-solid"""
+    return '0' if name.startswith(R7_FRAME) else '6'
 
 
 # ================================================================ check
-SOLID_SKIP = ('toolsnavattribute', 'toolslightmapres', 'toolstrigger', 'toolsskybox', 'toolsinvisibleladder')
+SOLID_SKIP = ('toolsnavattribute', 'toolslightmapres', 'toolstrigger', 'toolsskybox', 'toolsinvisibleladder', '_overlay')      # (round 7: overlays are decals)
 
 
 def read_lobby(path):
@@ -208,6 +249,18 @@ def read_lobby(path):
         ents.append(dict(cls=m.cls(e), name=m.name(e), o=tuple(float(v) for v in o), a=tuple(float(v) for v in m.g(e, b'angles', [0, 0, 0])),
                          model=m.P(e, 'model', '') or '', s=tuple(float(v) for v in (m.g(e, b'scales', None) or (1, 1, 1)))))
     return np.array(tris, float).reshape(-1, 3, 3), mats_t, meshes, ents
+
+
+def smd_tris(path):
+    """(n, 3, 3) model-space triangles of an SMD of ours (written (-y, x, z), as mv_shots.smd_parts reads it)"""
+    P = []
+    for line in open(path, errors='ignore'):
+        q = line.split()
+        if len(q) >= 9:
+            try: v = [float(x) for x in q[1:4]]
+            except ValueError: continue
+            P.append((-v[1], v[0], v[2]))
+    return np.array(P, float).reshape(-1, 3, 3)
 
 
 def seg_hits(T, A, B, eps=1e-9):
@@ -329,12 +382,19 @@ def check(path, out_json=None, verbose=True, add_trim=False):
     OUTD = os.path.normpath(os.path.join(HERE, '..', 'out'))
     table, _ = S.bounds_table(os.path.join(OUTD, 'props.json'))
     Bd = placer.Bounds(props_json=os.path.join(OUTD, 'props.json'), out=os.path.join(OUTD, 'addon'), prefix='mv', table=table)
-    props = []
+    props = []; built = []
     for e in ents:
         if e['cls'] not in ('prop_static', 'prop_dynamic') or not e['model'].endswith('.vmdl') or not (LZ - 16 <= e['o'][2] <= LZ + LH): continue   # (the parked effect props at PARK_Z are not dressing)
         lo, hi = Bd(e['model']); R = CP.rot_matrix(e['a']); s = np.array(e['s'])
         c8 = np.array([(x, y, z) for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])], float) * s
         w = c8 @ R.T + np.array(e['o'])
+        nm = e['model'].split('/')[-1]
+        if nm.startswith(R7_FRAME):
+            # (round 7 job F) a merged, non-solid model built into the room: it reaches into the finish and round other props by design,
+            # so its triangles are tested (inside the room; clear of every spawn hull), not its bounds
+            sp_ = os.path.join(OUTD, 'addon', e['model'][:-5] + '_lod0.smd')
+            if not os.path.exists(sp_): built.append(dict(model=nm, T=None, o=e['o'])); continue
+            built.append(dict(model=nm, T=(smd_tris(sp_).reshape(-1, 3) * s @ R.T + np.array(e['o'])).reshape(-1, 3, 3), o=e['o'])); continue
         props.append(dict(model=e['model'], lo=w.min(0), hi=w.max(0), o=e['o']))
     hull_bad = []
     floor = TS[(np.abs(nrm[:, 2]) > 0.9 * np.linalg.norm(nrm, axis=1))]
@@ -345,6 +405,8 @@ def check(path, out_json=None, verbose=True, add_trim=False):
             if tri_box_overlap(TS, lo, hi).any(): hull_bad.append((team, e['o'], 'touches the room')); continue
             hp = [p['model'].split('/')[-1] for p in props if all(p['lo'][i] < hi[i] and p['hi'][i] > lo[i] for i in range(3))]
             if hp: hull_bad.append((team, e['o'], 'inside ' + hp[0])); continue
+            hp = [b['model'] for b in built if b['T'] is not None and tri_box_overlap(b['T'], lo, hi).any()]
+            if hp: hull_bad.append((team, e['o'], 'touches ' + hp[0])); continue
             t, k = ray_first(TS, np.array((x, y, z)), np.array([[0.0, 0.0, -1.0]]))
             if not (0.0 <= t[0] <= 16.0): hull_bad.append((team, e['o'], 'floor %.1f u under' % t[0]))
     # dressing: each prop inside its room, on the floor (or on the prop under it)
@@ -352,6 +414,10 @@ def check(path, out_json=None, verbose=True, add_trim=False):
     for p in props:
         rm = [k for k, (x0, y0, z0, x1, y1, z1) in ROOMS.items() if x0 - 1 <= p['lo'][0] and p['hi'][0] <= x1 + 1 and y0 - 1 <= p['lo'][1] and p['hi'][1] <= y1 + 1 and p['hi'][2] <= z1]
         if not rm: prop_bad.append((p['model'].split('/')[-1], [round(v) for v in p['o']], 'not inside one room'))
+    for b in built:
+        if b['T'] is None: prop_bad.append((b['model'], [round(v) for v in b['o']], 'model missing')); continue
+        lo, hi = b['T'].min((0, 1)), b['T'].max((0, 1))
+        if not any(all(lo[i] >= rm[i] - 6.0 and hi[i] <= rm[i + 3] + 6.0 for i in range(3)) for rm in ROOMS.values()): prop_bad.append((b['model'], [round(v) for v in b['o']], 'reaches out of its room'))
     # (W7 review) no dressing prop sinks more than 2 u into the room's finish (panelling, posts, rail, skirting)
     TB = [b for team in ROOMS for (b, _) in trim(team)]
     for p in props:
@@ -367,9 +433,9 @@ def check(path, out_json=None, verbose=True, add_trim=False):
             a_, b_ = props[i], props[j]
             pen = [min(a_['hi'][k], b_['hi'][k]) - max(a_['lo'][k], b_['lo'][k]) for k in range(3)]
             if min(pen) > 2.0: prop_bad.append((a_['model'].split('/')[-1] + ' + ' + b_['model'].split('/')[-1], [round(v) for v in a_['o']], 'overlap %.0f u' % min(pen)))
-    res['4_hulls'] = dict(spawns=sum(len(v) for v in sp.values()), bad=hull_bad[:10], props=len(props), props_bad=prop_bad[:10])
+    res['4_hulls'] = dict(spawns=sum(len(v) for v in sp.values()), bad=hull_bad[:10], props=len(props), built_in=len(built), props_bad=prop_bad[:10])
     if verbose:
-        print('4 hulls: %d spawn hulls, %d bad; %d dressing props, %d outside their room / missing / overlapping' % (sum(len(v) for v in sp.values()), len(hull_bad), len(props), len(prop_bad)))
+        print('4 hulls: %d spawn hulls, %d bad; %d dressing props, %d outside their room / missing / overlapping' % (sum(len(v) for v in sp.values()), len(hull_bad), len(props) + len(built), len(prop_bad)))
         for b in hull_bad[:8] + prop_bad[:8]: print('   ', b)
     if hull_bad or prop_bad: fails.append('hulls')
     # ---- 5 separation

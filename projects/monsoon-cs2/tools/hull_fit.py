@@ -83,7 +83,7 @@ def vmdl_parts(vmdl, addon=ADDON):
         if not f: continue
         p = os.path.join(addon, f.group(1).replace('/', os.sep))
         if m.group(1) == 'RenderMeshFile':
-            if not re.search(r'_lod[1-9]d?\.smd$', f.group(1)): rend.append(p)
+            if not re.search(r'_(lod[1-9]d?|q[1-9])\.smd$', f.group(1)): rend.append(p)
         else:
             md = re.search(r'import_mode\s*=\s*"([^"]*)"', blk)
             s = re.search(r'surface_prop\s*=\s*"([^"]*)"', blk)
@@ -447,6 +447,8 @@ def write_hulls(vmdl, sets, addon=ADDON, surface=None):
     for f in glob.glob(os.path.join(d, base + '_hull*.smd')): os.remove(f)
     names = []
     sets = [h[0] for h in (hull_eq(P) for P in sets) if h is not None]      # flat pieces thickened to 1.5 u (qhull refuses a plane)
+    from scipy.spatial import ConvexHull
+    sets = [P for P in sets if ConvexHull(np.asarray(P, float)).volume >= 1.0] or sets      # crumbs under 1 u3: prop_lint rejects them
     for k, P in enumerate(sets):
         hn = '%s_hull%d' % (base, k)
         modelio.write_hull_smd(os.path.join(d, hn + '.smd'), [np.asarray(P, float)])

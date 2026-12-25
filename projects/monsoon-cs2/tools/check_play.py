@@ -12,6 +12,9 @@ and a directed walk graph is built over it (step up 18 u per cell, drops allowed
  1 walkability   both base spawn rings in one strongly connected component; every flag, kit station, rack, board seat, mount seat,
                  pad, tunnel portal, flag spawn reachable on foot and back; stuck pockets (places a player can get into from the
                  walkable world and never out of, > 200 u2) with and without a jump (54 u)
+1c from above    (24 Dec 2026) where a man under a parachute, off a rope or out of a helicopter can stand (open to the sky, floor under 45 degrees)
+                 and from where not even a crouch jump (66 u) leads back to the walkable world, inside the FOOT line: FAILS on a patch of
+                 3 cells or more. The band behind the line (up to RING.FOOT_M 200, where the script does not call him out) is listed
 1b routes        walking distance (on the walk graph) from each base's spawn ring to each flag; mirror balance A-D, C-E, B-B
  2 sightlines    no line of sight between enemy base spawns; flag-to-flag exposure table; per flag the share of the ground within
                  2500 u that sees it (hard = solid only, soft = with tree crowns and tall grass) and the worst overlook
@@ -29,6 +32,11 @@ and a directed walk graph is built over it (step up 18 u per cell, drops allowed
                  NONAV boxes taken out (16-u cells, m2, and nav areas projected linearly from a compile: NAV_CAL); every flag,
                  spawn, flag spawn, kit, rack, board seat, mount seat and tunnel portal on that nav; bots route from both spawn rings to
                  every flag and back on it (fails otherwise); warns over NAV_TARGET areas or a nav route NAV_DETOUR x the walking one
+                 (24 Dec 2026) and the nav as CS2's generator makes it: it walks THROUGH player clip (1,601 of 20,934 areas of a compile stand
+                 inside one), crouches, jumps 54 u and makes no link over an open slot in a floor. FAILS on a slot (4 u or wider, deeper than a
+                 step) across a floor bots use: the walk graph above strides over it, so all four gates of the temple gallery were
+                 shut for bots unnoticed. Listed: patches bots can enter and not leave (the model errs on the paddy bunds: compare a
+                 compile), and the ways on that nav which only a player clip shuts (bots run against it: World sites 'nav_shut')
     --nav-plan   check 9 with the NONAV boxes mv_entities.nonav_boxes() would write now instead of the vmap's (before a regenerate)
 10 spawn hull    every teleport destination (base and flag spawns, tunnel portals, board, mount and gun sight seats): a 32 x 32 x 72 player hull
                  from 0.5 u over its origin touches no terrain, world mesh, player clip, solid prop hull or trunk (playtest 1)
@@ -68,7 +76,8 @@ import os, sys, json, math, glob, re, time, pickle
 from collections import Counter, defaultdict
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE); sys.path.insert(0, os.path.normpath(os.path.join(HERE, '..', '..', '..', 'tools')))
+sys.path.insert(0, HERE); import dmx; dmx.COMPACT = True      # big maps as packed arrays: a tenth of the memory (dmx.COMPACT)
+sys.path.insert(0, os.path.normpath(os.path.join(HERE, '..', '..', '..', 'tools')))
 import layout as L
 import mv_stock as S
 import mv_models as M
@@ -100,8 +109,8 @@ def _terrain_mats():
     ks.append('mv_blend_mud_grass')
     return tuple(dict.fromkeys(ks))
 TERRAIN_MATS = _terrain_mats()
-WATER_OK = ('reeds', 'rice_clump', 'sampan', 'pbr', 'mangrove', 'nypa', 'fish_trap', 'water_wall', 'dead_tree', 'bridge_pier', 'truss_span')
-FOLIAGE = ('foliage', 'palm', 'weeds', 'grass', 'rice_clump', 'reeds', 'bamboo', 'rubber_tree', 'dead_tree', 'vine', 'root', 'ext/rs_', 'banyan', 'fern',
+WATER_OK = ('reeds', 'rice_clump', 'rice_row', 'sampan', 'pbr', 'mangrove', 'nypa', 'fish_trap', 'water_wall', 'dead_tree', 'bridge_pier', 'truss_span')
+FOLIAGE = ('foliage', 'palm', 'weeds', 'grass', 'rice_clump', 'rice_row', 'reeds', 'bamboo', 'rubber_tree', 'dead_tree', 'vine', 'root', 'ext/rs_', 'banyan', 'fern',
            'taro', 'yucca', 'tropical', 'ground_', 'hosta', 'generic_leaf')
 TREES = ('banyan', 'palm_tree_0', 'palm_tree_hr', 'palm_tree_small', 'rubber_tree', 'dead_tree', 'rs_jungle_tree', 'rs_jungle_palm', 'rs_coconut_palm', 'generic_tree', 'rs_mangrove',
          'rs_bamboo_bundle', 'bamboo_clump', 'rs_nypa')         # pass 3: the nypa palm is a tree here as in the placer (crown from the trunk)
@@ -178,6 +187,15 @@ def vmdl_hull_tris(model):
     return np.concatenate(T) if T else None
 
 
+# (25 Dec) the bounds of the convex hulls in Valve's own .vmdl_c (PHYS block) of the rice sacks, which are solid now
+SACK_HULLS = {
+    'dust_flour_sack': (((-16.5, -12.7, 0.0), (17.9, 11.8, 8.5)),),
+    'dust_flour_sack_stack_01': (((-11.9, -50.1, 0.0), (11.2, -15.5, 33.6)), ((-11.9, -22.6, 0.0), (11.2, 2.0, 40.6)), ((-11.9, -2.0, 0.0), (11.2, 17.8, 31.6)), ((-12.3, 16.8, 0.0), (12.7, 51.8, 14.9)), ((-11.9, -1.5, 30.1), (11.2, 13.7, 40.5))),
+    'dust_flour_sack_stack_02': (((-12.3, -11.4, 0.0), (11.6, 44.1, 16.6)), ((-12.2, -45.0, 0.0), (11.6, -7.6, 19.6))),
+    'dust_detruis_sack_01': (((-14.0, -11.7, 0.6), (13.4, 14.5, 34.1)),),
+    'dust_detruis_sack_02': (((-16.0, -16.0, 0.0), (15.9, 15.9, 46.4)),)}
+
+
 def model_hull(model, B):
     """-> ('tris', (N,3,3) model space) | ('trunk', radius, height) | None (no collision)"""
     if model in _HULL: return _HULL[model]
@@ -192,6 +210,7 @@ def model_hull(model, B):
         if t is not None: r = ('tris', t)
     elif model in S.TRUNK: r = ('trunk', S.TRUNK[model], B(model)[1][2])
     elif model == S.APACHE['model']: r = ('tris', box_tris((-250, -50, 0), (230, 50, 150)))
+    elif name in SACK_HULLS: r = ('tris', np.concatenate([box_tris(a, b) for a, b in SACK_HULLS[name]]))
     elif any(k in model for k in ('aztec_wall', 'rock')):
         lo, hi = B(model); cx, cy = (lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2
         r = ('tris', box_tris((cx + (lo[0] - cx) * 0.8, cy + (lo[1] - cy) * 0.8, lo[2]), (cx + (hi[0] - cx) * 0.8, cy + (hi[1] - cy) * 0.8, lo[2] + (hi[2] - lo[2]) * 0.85)))
@@ -218,10 +237,11 @@ def hull_sig():
 def load_scene(path, verbose=False):
     """entities + triangle soup of the vmap, cached in out/cache by the vmap's size and time and by the state of our models'
     collision (collision track: a hull refit changes the scene without touching the vmap)"""
-    st = os.stat(path); key = '%d_%d_%s_%s' % (st.st_size, int(st.st_mtime), '-'.join(TERRAIN_MATS)[-40:].replace('/', '_'), hull_sig()) + '_bc1_fx1'   # (+ how terrain is told apart; _bc1: banyan copies read as stock)
+    st = os.stat(path); key = '%d_%d_%s_%s' % (st.st_size, int(st.st_mtime), '-'.join(TERRAIN_MATS)[-40:].replace('/', '_'), hull_sig()) + '_bc1_fx2_sk1'   # (+ how terrain is told apart; _bc1: banyan copies read as stock)
     cp = os.path.join(OUT, 'cache', 'play_scene_%s.pkl' % key)
-    if os.path.exists(cp):
-        return pickle.load(open(cp, 'rb'))
+    if os.path.exists(cp) and os.path.getsize(cp) > 0:
+        try: return pickle.load(open(cp, 'rb'))
+        except Exception: pass                      # partial / old file: rebuild (PLAN_SPAWN S4 review)
     import vmapedit as V
     t0 = time.time()
     m = V.Map(path)
@@ -232,6 +252,7 @@ def load_scene(path, verbose=False):
     # only); read them as the stock tree (trunk, crown, bounds), or every check loses the 858 banyans as cover and occluders
     import lod_banyan
     canon = {lod_banyan.our_model(sm): sm for sm in lod_banyan.stock_models()}
+    canon.update(__import__('mv_foliage_lod').canon())      # round 8: the wrappers of the ground foliage, palms and vines, judged as the stock plant
     for e in m.entities():
         o = m.origin(e)
         ents.append(dict(cls=m.cls(e), name=m.name(e), model=canon.get(m.P(e, 'model', '') or '', m.P(e, 'model', '') or ''), o=tuple(float(v) for v in o), a=tuple(float(v) for v in m.g(e, b'angles', [0, 0, 0])),
@@ -262,9 +283,12 @@ def load_scene(path, verbose=False):
         if 'toolsnavattribute' in mat0:
             p_ = par.get(n); prop = m.P(p_, 'navProperty_NavGen', '') if p_ is not None else ''
             navboxes.append((prop, m.name(p_) if p_ is not None else '', P.min(0).tolist() + P.max(0).tolist())); continue
+        if (m.g(n, b'physicsType') or b'') == b'none' and 'water' not in mat0: fxmeshes.append(dict(mat=mat0, mats=mats, lo=P.min(0).tolist(), hi=P.max(0).tolist(), faces=len(fei))); continue      # (playtest 10) drawn, never touched
         if 'toolsinvisibleladder' in mat0: ladders.append(P.min(0).tolist() + P.max(0).tolist()); continue
         if any(k in mat0 for k in ('toolstrigger', 'toolslightmapres', 'toolsskybox', 'toolsnodraw', 'briefing')): continue
-        if 'materials/mv/water/mv_fall_' in mat0:
+        if 'materials/mv/water/mv_fall_' in mat0 or 'banyan_trunk-moss02' in mat0 or any(k_ in mat0 for k_ in ('overlay_ground', 'decals/inferno_trim_decal_leakage', 'decals/moss/moss_decal', 'lightshaft', 'crane_wires', 'cable_kit_01', 'antenna_kit_01', 'dust_grain_basket_color', 'mv/parachute_silk')):   # (mv_village_life: the mat and the kite) (ov7b) overlays / shafts: physicsType none
+            # (gen 8, round 5B R8: mv_dress_mil's cable and mast meshes, crane_wires / cable_kit_01 / antenna_kit_01, are physicsType none)
+            # (overhaul 7 V5: the liana ropes, tools/mv_vines.py, are physicsType none: nothing touches them; listed like the falls)
             # overhaul 6 W5: the waterfall's sheets and foam ring (tools/mv_waterfall.py) are non-solid visuals (mapbuilder.nonsolid),
             # not water surfaces: read as water, the vertical sheets raised the cells' water level to the lip (80 u) and the foam's
             # edges in mid-pool would read as hanging water edges (check 7). Listed, not used
@@ -301,10 +325,20 @@ def load_scene(path, verbose=False):
     sc_ = dict(ents=ents, tris=np.array(tris, float), kinds=np.array(kinds, np.int8), srcs=np.array(srcs, np.int64), meshes=meshes, props=props, trunks=trunks,
                ladders=ladders, navboxes=navboxes, key=key, fxmeshes=fxmeshes)
     os.makedirs(os.path.dirname(cp), exist_ok=True)
-    for old in glob.glob(os.path.join(OUT, 'cache', 'play_scene_*.pkl')):
-        try: os.remove(old)
+    # (gen 9 check, gen 11) other generations' scenes stay by default: a plain run deleted gen 9's while another check was reading them.
+    # MV_CP_KEEP_CACHES=0 removes them (each is one vmap's scene; delete out/cache/play_scene_*.pkl by hand when no check is running)
+    if os.environ.get('MV_CP_KEEP_CACHES', '1') == '0':
+        for old in glob.glob(os.path.join(OUT, 'cache', 'play_scene_*.pkl')):
+            if os.path.normcase(old) == os.path.normcase(cp): continue
+            try: os.remove(old)
+            except OSError: pass
+    tmp_ = '%s.%d.tmp' % (cp, os.getpid())                  # (gen 9 check) per-process: two checks building one key no longer share a .tmp
+    with open(tmp_, 'wb') as f: pickle.dump(sc_, f, protocol=4)            # (S4 review) atomic: no 0-byte / partial cache for a reader
+    try: os.replace(tmp_, cp)
+    except PermissionError:                  # (gen 9 check) Windows (WinError 32): another check holds the same key's file open: it is the same scene
+        if not (os.path.exists(cp) and os.path.getsize(cp) > 0): raise
+        try: os.remove(tmp_)
         except OSError: pass
-    pickle.dump(sc_, open(cp, 'wb'), protocol=4)
     if verbose: print('  scene: %d tris, %d props, %.1fs' % (len(tris), len(props), time.time() - t0))
     return sc_
 
@@ -417,6 +451,22 @@ def _tri_zrange_in_box(T, cx, cy, h):
 # models in HANG_SKIP (hanging or draped by design)
 HANG_AT, HANG_LIM, HANG_LIM_STACK = 0.97, 12.0, 16.0
 HANG_SKIP = ('vine', 'parachute', 'camo_net', 'wire_', 'flag_pole')
+# round 6B (F3, the 5B R8 markers; MV_CP_R8_EXC=0: as gen 8): props mv_dress_mil places off the ground on purpose, by their world_sites
+# exception tag: 'hang' (the B pole's lantern, hung 34 u under the pole's arm) and 'offset' (the C snag rooted inside a banyan trunk, the
+# E c123 wing with its root in the engine, origin 300 u up) are neither floating nor a corner over a drop nor buried. A pole (POLE_SET:
+# the B telephone_pole001, set 3 u into a sandbag_w_h4 core) stands on its post: its bounds corners are the cross-arm 435 u up, not a
+# foot, and its origin inside the bag wall it is set in is by design (tag 'pole' if the build gives one, or the model in a sandbag host)
+R8_EXC = os.environ.get('MV_CP_R8_EXC', '1') != '0'
+R8_TAGS = ('hang', 'offset') if R8_EXC else ()
+# (review) mv_places.World.prop also tags 'offset' on its own, for ANY prop placed with dz > 6: that one is not an R8 marker, so its
+# support is still tested. 'offset' is honoured only on the R8 markers' models (the C snag, the E wing)
+R8_OFFSET_MODELS = ('dead_tree', 'c123_wing')
+def r8_tag(t, nm):
+    """the prop's world_sites tag when it is an R8 exception ('hang', or 'offset' on an R8 marker model), else None"""
+    if t == 'hang' and 'hang' in R8_TAGS: return t
+    if t == 'offset' and 'offset' in R8_TAGS and any(k in nm for k in R8_OFFSET_MODELS): return t
+    return None
+POLE_SET = ('telephone_pole',) if R8_EXC else ()
 # vehicles: the bounds corners are the hull's overhang (glacis, tail, bumpers) over the track / wheel contact, not a foot: 20 u
 HANG_VEHICLE, HANG_LIM_VEH = ('m113', 'apc', 'truck', 'jeep', 't54', 'bm21', 'zpu', 'gaz', 'btr', 'm35', 'm151', 'm48'), 20.0
 
@@ -906,13 +956,125 @@ def nav_estimate(G, sc, ents, boxes=None, seeds=None):
                 nav=nav, Wn=Wn, start=start)
 
 
+def nav_slots(G, sc, ok, smin=4.0, st=2.0):
+    """pairs of neighbouring walk nodes (one of them on world mesh) with an open slot between them: smin u or more of the 16 u way from
+    centre to centre (looked at every st u) without a floor within a step of theirs -> (a, b) node ids"""
+    w = G.walk.tocoo(); m = w.row < w.col; a = w.row[m]; b = w.col[m]; kd = G.kind.ravel(); Z = G.Z.ravel(); ca, cb = a % NC, b % NC
+    q = ((np.abs(ca // NY - cb // NY) + np.abs(ca % NY - cb % NY)) == 1) & ok[a] & ok[b] & ((kd[a] == K_WORLD) | (kd[b] == K_WORLD)) & (np.abs(Z[a] - Z[b]) <= STEP)
+    a, b, ca, cb = a[q], b[q], ca[q], cb[q]
+    if not len(a): return a, b
+    T = sc['tris']; n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); T = T[(n[:, 2] > 0.05 * np.linalg.norm(n, axis=1)) & (sc['kinds'] != K_WATER)]
+    lo = T.min(1); hi = T.max(1); B = 64.0
+    ax, ay = X0 + (ca // NY + 0.5) * CELL, Y0 + (ca % NY + 0.5) * CELL; bx, by = X0 + (cb // NY + 0.5) * CELL, Y0 + (cb % NY + 0.5) * CELL
+    want = set(zip((ax // B).astype(int).tolist(), (ay // B).astype(int).tolist())) | set(zip((bx // B).astype(int).tolist(), (by // B).astype(int).tolist()))
+    i0, i1, j0, j1 = [(v // B).astype(int).tolist() for v in (lo[:, 0], hi[:, 0], lo[:, 1], hi[:, 1])]; bk = defaultdict(list)
+    for t in range(len(T)):
+        for i in range(i0[t], i1[t] + 1):
+            for j in range(j0[t], j1[t] + 1):
+                if (i, j) in want: bk[(i, j)].append(t)
+    ts = np.arange(st / 2, CELL, st); bad = np.zeros(len(a), bool)
+    for e in range(len(a)):
+        px = ax[e] + (bx[e] - ax[e]) * ts / CELL; py = ay[e] + (by[e] - ay[e]) * ts / CELL; zl = min(Z[a[e]], Z[b[e]]) - STEP; zh = max(Z[a[e]], Z[b[e]]) + STEP
+        t = np.array(sorted({v for k in {(int(u // B), int(v // B)) for u, v in zip(px, py)} for v in bk.get(k, ())}), np.int64)
+        if len(t): t = t[(lo[t, 0] <= px.max()) & (hi[t, 0] >= px.min()) & (lo[t, 1] <= py.max()) & (hi[t, 1] >= py.min()) & (hi[t, 2] >= zl) & (lo[t, 2] <= zh)]
+        has = np.zeros(len(ts), bool)
+        if len(t):
+            A = T[t]; e1 = A[:, 1] - A[:, 0]; e2 = A[:, 2] - A[:, 0]; den = e1[:, 0] * e2[:, 1] - e2[:, 0] * e1[:, 1]; den = np.where(np.abs(den) < 1e-9, np.nan, den)
+            rx = px[:, None] - A[None, :, 0, 0]; ry = py[:, None] - A[None, :, 0, 1]
+            u = (rx * e2[:, 1] - e2[:, 0] * ry) / den; v = (e1[:, 0] * ry - rx * e1[:, 1]) / den; z = A[:, 0, 2] + u * e1[:, 2] + v * e2[:, 2]
+            has = ((u >= -1e-4) & (v >= -1e-4) & (u + v <= 1.0001) & (z >= zl) & (z <= zh)).any(1)
+        run = best = 0
+        for h in has: run = 0 if h else run + 1; best = max(best, run)
+        bad[e] = best * st >= smin
+    return a[bad], b[bad]
+
+
+def nav_like(sc, boxes):
+    """the nav as CS2's generator makes it (measured on the test compile of 24 Dec 2026, which has the same two paddy traps and the same
+    shut gates): no player clips, crouched where it is low, jumps of 54 u, no nav in the NONAV boxes, no link over an open slot.
+    -> dict(G, W (links), main (one connected part with the base spawns), trap (entered and never left), slots (a, b))"""
+    global BODY1
+    from scipy import sparse
+    from scipy.sparse import csgraph
+    k = sc['kinds'] != K_CLIP; s = dict(sc, tris=sc['tris'][k], kinds=sc['kinds'][k], srcs=sc['srcs'][k])
+    b1 = BODY1; BODY1 = DUCK
+    try:
+        G = Grid(s); bl = G.blocked; G.blocked = G.blocked_jump; J = G.graph(JUMP); G.blocked = bl
+    finally: BODY1 = b1
+    ok = (G.exists & ~G.blocked_jump & (G.nz >= 0.7)).ravel() & ~nonav_nodes(G, boxes).ravel()
+    D = sparse.diags(ok.astype(np.int8)); W = (D @ (G.walk + J) @ D).tocsr(); W.eliminate_zeros()
+    st = sorted({i for e in sc['ents'] if re.fullmatch(r'mv_spawn_(ct|t)_\d+', e['name']) for i in G.nodes_near(e['o'][0], e['o'][1], e['o'][2] - 8.0, 40.0, 40.0) if ok[i]})
+    seen = reach(W, st); a, b = nav_slots(G, s, seen)                         # (only floors somebody gets to: not the tops inside solid piers)
+    if len(a):
+        Z = G.Z.ravel(); S_ = defaultdict(list)
+        for p, q in zip(a.tolist(), b.tolist()): S_[(p % NC, q % NC)].append(Z[p]); S_[(q % NC, p % NC)].append(Z[p])
+        c = W.tocoo(); r, cc = c.row, c.col; keep = np.ones(len(r), bool); at = np.array(sorted({k_[0] for k_ in S_}))
+        for i in np.nonzero(np.isin(r % NC, at) | np.isin(cc % NC, at))[0]:   # straight, slantwise or two cells on
+            u, v = int(r[i]) % NC, int(cc[i]) % NC; sx = int(np.sign(v // NY - u // NY)); sy = int(np.sign(v % NY - u % NY))
+            if any(abs(z - Z[r[i]]) <= STEP for k_ in ((u, v), (u, u + sx * NY), (u, u + sy), (v, v - sx * NY), (v, v - sy)) for z in S_.get(k_, ())): keep[i] = False
+        W = sparse.csr_matrix((np.ones(int(keep.sum()), np.int8), (r[keep], cc[keep])), shape=W.shape)
+    lab = csgraph.connected_components(W, directed=True, connection='strong')[1]
+    main_ = lab == Counter(lab[st].tolist()).most_common(1)[0][0] if st else np.zeros(len(ok), bool)
+    f = reach(W, np.nonzero(main_)[0]); bk_ = reach(W, np.nonzero(main_)[0], reverse=True)
+    return dict(G=G, W=W, main=main_, trap=f & ~bk_, slots=(a, b))
+
+
+def node_patches(G, m, least=1):
+    """bool per node -> [(cells, [x0, x1, y0, y1, z0, z1] of the cell centres)] of the connected patches, the largest first"""
+    from scipy import ndimage
+    mm = m.reshape(G.K, NX, NY); lab, n = ndimage.label(mm.any(0), structure=np.ones((3, 3))); out = []
+    if not n: return out
+    ii, jj = np.nonzero(lab); ll = lab[ii, jj]; z = G.Z.reshape(G.K, NX, NY)[mm[:, ii, jj].argmax(0), ii, jj]; x = X0 + (ii + 0.5) * CELL; y = Y0 + (jj + 0.5) * CELL
+    for q in range(1, n + 1):
+        k = ll == q
+        if k.sum() >= least: out.append((int(k.sum()), [int(round(float(v))) for v in (x[k].min(), x[k].max(), y[k].min(), y[k].max(), z[k].min(), z[k].max())]))
+    return sorted(out, key=lambda o: -o[0])
+
+
+def clip_ways(N, G0):
+    """the ways on that nav which only a player clip shuts: patches of its nodes where a player cannot stand (G0: the grid with the clips)
+    whose two sides do not hang together within 96 u round them. -> [(cells round it, box)], the largest first"""
+    from scipy import sparse
+    from scipy.sparse import csgraph
+    G, W, main_ = N['G'], N['W'], N['main'] | N['trap']
+    free = np.zeros((G.K, NC), bool); z0 = np.where(G0.exists & ~G0.blocked_jump, G0.Z, np.inf)
+    for k in range(G.K):
+        for j in range(G0.K): free[k] |= np.isfinite(G.Z[k]) & (np.abs(z0[j] - G.Z[k]) < 2.0)
+    shut = main_ & ~free.ravel(); c = W.tocoo(); e = shut[c.row] & shut[c.col]
+    lab = csgraph.connected_components(sparse.csr_matrix((np.ones(int(e.sum()), np.int8), (c.row[e], c.col[e])), shape=W.shape), directed=False)[1]
+    i_ = ~shut[c.row] & shut[c.col] & main_[c.row]; o_ = shut[c.row] & ~shut[c.col] & main_[c.col]; I = defaultdict(set); O = defaultdict(set)
+    for a, b in zip(c.row[i_].tolist(), lab[c.col[i_]].tolist()): I[b].add(a)
+    for a, b in zip(lab[c.row[o_]].tolist(), c.col[o_].tolist()): O[a].add(b)
+    go = main_ & ~shut; out = []
+    for l in set(I) & set(O):
+        B = np.array(sorted(I[l] | O[l])); cx = (B % NC) // NY; cy = (B % NC) % NY
+        ii, jj = np.meshgrid(np.arange(max(cx.min() - 6, 0), min(cx.max() + 7, NX)), np.arange(max(cy.min() - 6, 0), min(cy.max() + 7, NY)), indexing='ij')
+        S_ = np.concatenate([k * NC + (ii * NY + jj).ravel() for k in range(G.K)]); S_ = S_[go[S_]]; pos = {int(v): q for q, v in enumerate(S_)}
+        lb = csgraph.connected_components(W[S_][:, S_], directed=False)[1]
+        gi = {lb[pos[v]] for v in I[l] if v in pos}; go_ = {lb[pos[v]] for v in O[l] if v in pos}
+        if any(p != q for p in gi for q in go_):
+            z = G.Z.ravel()[B]; out.append((len(B), [int(round(float(v))) for v in (X0 + (cx.min() + 0.5) * CELL, X0 + (cx.max() + 0.5) * CELL, Y0 + (cy.min() + 0.5) * CELL, Y0 + (cy.max() + 0.5) * CELL, z.min(), z.max())]))
+    return sorted(out, key=lambda o: -o[0])
+
+
+def from_above(G, R, up=66.0):
+    """check 1c: (nodes inside the FOOT line, nodes in the band 0 .. 200 u behind it) that are open to the sky and flat enough to stand on, with
+    no way back to the walkable world R even with a crouch jump"""
+    bl = G.blocked; G.blocked = G.blocked_jump; J = G.graph(up); G.blocked = bl
+    back = reach(J, np.nonzero(R)[0], reverse=True).reshape(G.K, NX, NY)
+    X, Y = np.meshgrid(X0 + (np.arange(NX) + 0.5) * CELL, Y0 + (np.arange(NY) + 0.5) * CELL, indexing='ij')
+    fd = L.foot_dist(X, Y); rd = L.ring_dist(X, Y)
+    m = np.zeros((G.K, NX, NY), bool); m[0] = (G.exists & ~G.blocked & (G.nz >= 0.7))[0].reshape(NX, NY) & ~back[0] & (rd < 120.0)      # (rd 120: CONFIG.RING.OUT_M)
+    return (m & (fd < 0.0)).ravel(), (m & (fd >= 0.0) & (fd < 200.0)).ravel(), fd
+
+
 def planned_navboxes(sc):
     """--nav-plan: the vmap's own WALKABLESEED boxes with the NONAV boxes mv_entities.nonav_boxes() would write now (layout + the
     vmap's seeds + out/world_sites.json waypoints): the effect of a nav markup change measured before the map is regenerated"""
     import mv_entities as ME
     ws = json.load(open(os.path.join(OUT, 'world_sites.json'))) if os.path.exists(os.path.join(OUT, 'world_sites.json')) else {}
     seeds = [b for b in sc['navboxes'] if b[0] == 'WALKABLESEED']
-    sites = dict(waypoints=ws.get('waypoints', []), seeds=[((b[0] + b[3]) / 2, (b[1] + b[4]) / 2) for p, n, b in seeds])
+    sites = dict(ws, waypoints=ws.get('waypoints', []), seeds=[((b[0] + b[3]) / 2, (b[1] + b[4]) / 2) for p, n, b in seeds])    # (gen 9 check) every world_sites key (interiors, vis_blockers)
     return seeds + [('NONAV', 'plan_%d' % (k + 1), list(b)) for k, b in enumerate(ME.nonav_boxes(None, sites=sites))]
 
 
@@ -1057,6 +1219,16 @@ def main(path, only=None, out_json=None, verbose=False, nav_plan=False):
         # player box walks or jumps out of (or does not fit in) is listed, not failed
         if c_ok < len(ct_sp) or t_ok < len(t_sp) or unreach or stuck_prec: fails.append('walkability')
 
+    # ---------------------------------------------------------------- 1c from above
+    if want(1):
+        in_, band, fd_ = from_above(G, R); ip = node_patches(G, in_); bb = [int((band.reshape(G.K, NX, NY).any(0) & (fd_ >= a_) & (fd_ < b_)).sum()) for a_, b_ in ((0, 50), (50, 100), (100, 140), (140, 200))]
+        big_ = [q_ for q_ in ip if q_[0] >= 3]
+        res['1c'] = dict(inside=ip[:40], band=bb)
+        print('1c from above (parachute, rope, helicopter): %d patches inside the FOOT line a man cannot leave (%d of 3 cells or more); behind the line 0-50 / 50-100 / 100-140 / 140-200 u: %s cells'
+              % (len(ip), len(big_), ' / '.join(map(str, bb))))
+        for q_ in big_[:12]: print('    no way out:', *q_)
+        if big_: fails.append('places from above')
+
     # ---------------------------------------------------------------- 1b walking routes base -> flag (along the walk graph)
     if want(1) or want(10):
         from scipy.sparse import csgraph as _cg
@@ -1072,7 +1244,7 @@ def main(path, only=None, out_json=None, verbose=False, nav_plan=False):
             if e is None: continue
             ids = [i for i in G.nodes_near(e['o'][0], e['o'][1], e['o'][2] - 8.0, 120.0, 80.0)]
             a_ = min((dct[i] for i in ids), default=np.inf); b_ = min((dt_[i] for i in ids), default=np.inf)
-            routes[l] = dict(ct=round(float(a_)), t=round(float(b_)), ratio=round(float(a_ / b_), 3) if np.isfinite(a_) and np.isfinite(b_) and b_ > 0 else None)
+            routes[l] = dict(ct=round(float(a_)) if np.isfinite(a_) else None, t=round(float(b_)) if np.isfinite(b_) else None, ratio=round(float(a_ / b_), 3) if np.isfinite(a_) and np.isfinite(b_) and b_ > 0 else None)
         # the layout is point-symmetric for distances: A mirrors D, C mirrors E, B mirrors itself. A flag's CT/T ratio should be the
         # inverse of its mirror's (B: 1) within about 15 %
         bal = {}
@@ -1080,7 +1252,7 @@ def main(path, only=None, out_json=None, verbose=False, nav_plan=False):
             rp, rq = routes.get(p_, {}).get('ratio'), routes.get(q_, {}).get('ratio')
             if rp and rq: bal[p_ + q_] = round(rp if p_ == q_ else rp * rq, 3)     # 1.0 = balanced pair (B: its own ratio)
         res['1b'] = dict(routes=routes, mirror_products=bal)
-        print('1b routes (walking distance base spawns -> flag, CT / T, ratio): ' + ', '.join('%s %d / %d %.2f' % (l.upper(), v['ct'], v['t'], v['ratio'] or 0) for l, v in routes.items()))
+        print('1b routes (walking distance base spawns -> flag, CT / T, ratio): ' + ', '.join('%s %s / %s %.2f' % (l.upper(), v['ct'], v['t'], v['ratio'] or 0) for l, v in routes.items()))
         print('    mirror balance (ratio x mirror ratio, 1.00 = even; A-D, C-E, B-B): ' + ', '.join('%s %.2f' % (k.upper(), v) for k, v in bal.items()))
         if any(abs(v - 1.0) > 0.15 for v in bal.values()): warn.append('route balance off by more than 15 %%: %s' % ', '.join('%s %.2f' % kv for kv in bal.items() if abs(kv[1] - 1.0) > 0.15))
 
@@ -1217,7 +1389,7 @@ def main(path, only=None, out_json=None, verbose=False, nav_plan=False):
     if want(4):
         lay = json.load(open(os.path.join(OUT, 'layout.json'))) if os.path.exists(os.path.join(OUT, 'layout.json')) else {}
         pads = []; bad_pad = []
-        heli_parts = re.compile(r'mv_(heli|rotor|tail|pad|flagpole)_')
+        heli_parts = re.compile(r'mv_(heli|rotor|tail|pad|flagpole|dgun)_')
         for tg in ('ct', 't'):
             for i in (1, 2, 3):
                 e = by.get('mv_pad_%s_%d' % (tg, i)); hb = by.get('mv_heli_%s_%d' % (tg, i))
@@ -1319,6 +1491,7 @@ def main(path, only=None, out_json=None, verbose=False, nav_plan=False):
                 d = math.hypot(sp['o'][0] - mo[0], sp['o'][1] - mo[1])
                 if d > 900: continue
                 if mn.startswith('mv_mountinfo') and abs((math.degrees(math.atan2(sp['o'][1] - mo[1], sp['o'][0] - mo[0])) - mo[3] + 180) % 360 - 180) > MOUNT_CONE + 10.0: continue
+                if mn.startswith('mv_mountinfo') and math.degrees(math.atan2(mo[2] - 20.0 - sp['o'][2] - 40.0, max(d, 1.0))) > 23.0: continue      # no mount points lower than MOUNT.DOWN = 20 deg: a spawn under a terrace is out of its reach
                 a = np.array([[mo[0], mo[1], mo[2] + 20.0]]); b = np.array([eye(sp, 40.0)])
                 if SG.los(a, b, skip=40.0)[0]: bad.append((sp['name'], mn, round(d), label))
         for e in ct_sp: test(e, 'ct', 'base')
@@ -1353,6 +1526,9 @@ def main(path, only=None, out_json=None, verbose=False, nav_plan=False):
             if p['cls'] != 'prop_static' or any(k in p['model'] for k in FOLIAGE): continue
             for i in range(int(p['lo'][0] // 256), int(p['hi'][0] // 256) + 1):
                 for j in range(int(p['lo'][1] // 256), int(p['hi'][1] // 256) + 1): pgrid[(i, j)].append(p)
+        def _tag_of(q_):                   # the world_sites exception tag of a prop (x.5 rounds either way)
+            return next((tag[k_] for k_ in ((q_['model'], round(q_['o'][0]) + i_, round(q_['o'][1]) + j_) for i_ in (0, -1, 1) for j_ in (0, -1, 1)) if k_ in tag), None)
+        stack_ids = {q_['_n'] for q_ in props if q_['cls'] == 'prop_static' and _tag_of(q_) == 'stack'}
         # every raw surface per cell (the walk layers merge surfaces within 12 u: a bag sunk 10 u into a crown hid the crown)
         so_ = np.argsort(G.s_cell, kind='stable'); s_c = G.s_cell[so_]; s_zz = G.s_z[so_]; s_sr = G.s_src[so_]
         for p in props:
@@ -1362,7 +1538,7 @@ def main(path, only=None, out_json=None, verbose=False, nav_plan=False):
             px = np.array(p['poly']); c0 = px.mean(0)
             samp = [tuple(c0)] + [tuple(c0 + (q - c0) * 0.6) for q in px]
             if any(k in p['model'] for k in TREES): samp = [(p['o'][0], p['o'][1])]       # a tree stands on its trunk, not on its crown's shadow
-            t = next((tag[k_] for k_ in ((p['model'], round(p['o'][0]) + i_, round(p['o'][1]) + j_) for i_ in (0, -1, 1) for j_ in (0, -1, 1)) if k_ in tag), None)   # x.5 rounds either way
+            t = _tag_of(p)
             fr = []; gaps = []
             for (x, y) in samp:
                 c = cell_of(x, y)
@@ -1373,6 +1549,14 @@ def main(path, only=None, out_json=None, verbose=False, nav_plan=False):
                 fr.append(float(np.clip((tw.max() - zlo) / h, 0, 1)) if len(tw) else 0.0)
                 i0_, i1_ = np.searchsorted(s_c, c, 'left'), np.searchsorted(s_c, c, 'right')
                 zr_ = s_zz[i0_:i1_][s_sr[i0_:i1_] != p['_n']]
+                # PT9 (round 3d temple: +35 false floating): a stacked item (tag 'stack') stands on the item under it, which is often
+                # non-solid dressing with no hull in the surfaces. As in the corner test below, the top of a prop whose footprint holds
+                # the sample counts as support, here only between stacks: under a 'stack' prop any prop's top (its base, solid or not),
+                # under any prop the top of a 'stack' prop (a third layer)
+                if t == 'stack' or stack_ids:
+                    zq_ = [q_['hi'][2] for q_ in pgrid.get((int(x // 256), int(y // 256)), ()) if q_ is not p and (t == 'stack' or q_['_n'] in stack_ids)
+                           and abs(q_['hi'][2] - zlo) <= 12.0 and _inside(x, y, q_['poly'])]
+                    if zq_: zr_ = np.concatenate([zr_, np.array(zq_, float)])
                 sup = zr_[zr_ <= zlo + 12.0]
                 gaps.append(zlo - float(sup.max()) if len(sup) else -1e9)       # nothing under it within reach: it is sunk in, not floating
             if not fr: continue
@@ -1380,13 +1564,14 @@ def main(path, only=None, out_json=None, verbose=False, nav_plan=False):
             rock = p['model'] in S.ROCKS or p['model'] in getattr(S, 'RUBBLE', ())      # boulders are set into the ground on purpose
             # (overhaul 5 integration: tag 'wall' = ornament hung on a world-mesh wall face (mv_khmer.put / mv_temple.put: trims, quoins,
             # crowns, root cards): its origin is off the terrain on purpose, so it is neither buried nor floating against the ground)
-            if np.mean(fr) > 0.35 and t not in ('rock', 'water', 'wall') and not rock and not fol and 'bridge_pier' not in nm and 'water_wall' not in nm:
+            if np.mean(fr) > 0.35 and t not in ('rock', 'water', 'wall') and not r8_tag(t, nm) and not rock and not fol and 'bridge_pier' not in nm and 'water_wall' not in nm:
                 buried.append((round(float(np.mean(fr)), 2), nm, round(p['o'][0]), round(p['o'][1]), round(p['o'][2]), t or ''))
             lim = 6.0
+            # (map join) tag 'heap': a plant on a mound's 55-deg flank; the 16-u cells read the heap up to 13 u under a root that the triangles have 2-7 u in it
             # overhaul 3: a stacked rocket_crate rests on the 2-u walls of the open crate under it (mv_places.STACK_H); the five samples
             # fall into the open top (rocket tops about 9 u lower) once the lower crate's hulls follow the drawn crate
             if nm == 'rocket_crate' and t == 'stack': lim = 12.0
-            if min(gaps) > lim and t not in ('water', 'bridge', 'wall') and 'vine' not in nm and 'water_wall' not in nm and 'parachute' not in nm:
+            if min(gaps) > lim and t not in ('water', 'bridge', 'wall', 'liana', 'heap') and not r8_tag(t, nm) and 'vine' not in nm and 'water_wall' not in nm and 'parachute' not in nm:
                 floating.append((round(min(gaps), 1), nm, round(p['o'][0]), round(p['o'][1]), round(p['o'][2]), t or ''))
             # overhaul 5 Q1: a corner over a drop. The samples above sit at 60 % of the footprint and the floating test takes their
             # MINIMUM, so a stone or balustrade with one corner 30-70 u out over a slope or a terrace edge passed. Each footprint corner
@@ -1395,7 +1580,8 @@ def main(path, only=None, out_json=None, verbose=False, nav_plan=False):
             # left out, and so is a corner with no support at all within reach (sunk into something higher)
             # (bamboo_fence is a built rail, not the bamboo plant FOLIAGE means)
             # (tag 'wall': overhaul 5 track W's trims and panels hung on the ring / court wall faces stand on the wall, not the ground)
-            if (not fol or 'bamboo_fence' in nm) and not any(k in p['model'] for k in TREES) and t not in ('water', 'bridge', 'wall') and not any(k in nm for k in HANG_SKIP):
+            if (not fol or 'bamboo_fence' in nm) and not any(k in p['model'] for k in TREES) and t not in ('water', 'bridge', 'wall', 'liana') and not r8_tag(t, nm) and not any(k in nm for k in HANG_SKIP + POLE_SET) \
+                    and not (R8_EXC and t == 'pole'):
                 worst = None
                 for q in px:
                     hx_, hy_ = c0 + (q - c0) * HANG_AT
@@ -1440,7 +1626,10 @@ def main(path, only=None, out_json=None, verbose=False, nav_plan=False):
                 for b in sgrid.get((int(p['o'][0] // 256), int(p['o'][1] // 256)), ()):
                     if b is p or b['hi'][2] < p['o'][2] + 6 or b['lo'][2] > p['o'][2] + 0.5 * h: continue
                     if any(k in b['model'] for k in ('truss_span', 'camo_net', 'c123_fuselage', 'checkpoint', 'school', 'camp_hut', 'french_bunker', 'khmer', 'guard_tower')): continue
+                    if 'ivy' in nm and 'trims_style' in b['model']: continue        # playtest 10: ivy through a carved frieze's openings; the temple's trims are solid now
                     if '_roots' in nm and 'root_wall' in b['model']: continue      # overhaul 3: roots grip the ruin wall by design (its fitted hulls now reach them)
+                    # round 6B (R8): a pole set in the bag wall it stands in, a tagged 'pole' / 'offset' marker rooted in its host
+                    if (any(k in nm for k in POLE_SET) and 'sandbag' in b['model']) or (R8_EXC and t == 'pole') or r8_tag(t, nm) == 'offset': continue
                     if not (b['lo'][0] < p['o'][0] < b['hi'][0] and b['lo'][1] < p['o'][1] < b['hi'][1]): continue
                     if _in_hull(sc, hull_idx, b['_n'], p['o'][0], p['o'][1], p['o'][2] + min(10.0, 0.4 * h)):
                         inside.append((nm, short(b['model']), round(p['o'][0]), round(p['o'][1]))); break
@@ -1538,6 +1727,16 @@ def main(path, only=None, out_json=None, verbose=False, nav_plan=False):
     if want(8):
         tz = lambda x, y: float(G.terr[cell_of(x, y)]) if 0 <= cell_of(x, y) < NC else -1e9
         road = []; worst_s = 0.0; worst_x = 0.0; steep = []; cross = []; gul = []
+        # (gen 10 check) mv_perimeter's T screen crib cores and T wall berms are on TER.BLEND_VALLEY (gen 10 Z1), so they read as terrain
+        # here, and the T screen is closed across both gate cones on purpose (layout_perim.gate_cones: roads 1 and 6 run into it). Road
+        # samples on a T screen piece or at a palisade gate's jambs are listed (perim_road), not failed
+        _pj = os.path.join(OUT, 'perimeter.json'); _perim = []
+        if os.path.exists(_pj):
+            _PB = json.load(open(_pj))
+            _perim = [(q['a'], q['b'], q.get('t', 30.0) / 2.0 + 16.0) for q in _PB.get('pieces', []) if q.get('kind') == 'T screen']
+            _perim += [(g_['p'], g_['p'], g_.get('w', 160.0) / 2.0 + 40.0) for g_ in _PB.get('gates', [])]
+        _on_perim = lambda *ps: any(_seg_d(q_[0], q_[1], a_, b_) < r_ for q_ in ps for a_, b_, r_ in _perim)
+        perim_road = []
         for k, (hw, pts) in enumerate(L.ROADS):
             Pp = np.array(pts, float); seg = np.linalg.norm(np.diff(Pp, axis=0), axis=1)
             for a, b, d in zip(Pp[:-1], Pp[1:], seg):
@@ -1549,12 +1748,16 @@ def main(path, only=None, out_json=None, verbose=False, nav_plan=False):
                         if z0 < -1e8 or z1 < -1e8: continue
                         sl = math.degrees(math.atan(abs(z1 - z0) / 64.0))
                         if sl > worst_s: worst_s = sl
-                        if sl >= 20.0: steep.append((k, round(p[0]), round(p[1]), round(sl, 1)))
+                        if sl >= 20.0:
+                            if _on_perim(p + nr * off, q + nr * off): perim_road.append(('slope', k, round(p[0]), round(p[1]), round(sl, 1)))
+                            else: steep.append((k, round(p[0]), round(p[1]), round(sl, 1)))
                     zl = tz(*(p + nr * hw * 0.8)); zr = tz(*(p - nr * hw * 0.8)); zc = tz(*p)
                     if min(zl, zr, zc) > -1e8:
                         cf = max(abs(zl - zc), abs(zr - zc))
                         worst_x = max(worst_x, cf)
-                        if cf > 14.0: cross.append((k, round(p[0]), round(p[1]), round(cf, 1)))
+                        if cf > 14.0:
+                            if _on_perim(p, p + nr * hw * 0.8, p - nr * hw * 0.8): perim_road.append(('cross', k, round(p[0]), round(p[1]), round(cf, 1)))
+                            else: cross.append((k, round(p[0]), round(p[1]), round(cf, 1)))
                         dt = float(abs(L.detail(np.array([p[0]]), np.array([p[1]]))[0]))
                         if dt > 1.0: gul.append((k, round(p[0]), round(p[1]), round(dt, 1)))
         # bridge: the foot of each ramp against the ground, the head against the deck
@@ -1622,12 +1825,13 @@ def main(path, only=None, out_json=None, verbose=False, nav_plan=False):
         gap_cl = _cluster([cell_xy(cc) for cc in open_gap], 100.0)
         res['8'] = dict(road_max_slope=round(worst_s, 1), road_steep=len(steep), road_cross_fall_max=round(worst_x, 1), road_cross=len(cross), road_detail=len(gul), bridge=bridge,
                         floor_poke=poke, hole_cells=int(len(hole_cells) - kcut.sum()), hole_uncovered=len(open_gap),
-                        steep_list=steep[:40], cross_list=cross[:40], hole_gap_list=[dict(x=round(a), y=round(b), n=n) for a, b, n in gap_cl[:20]])
+                        steep_list=steep[:40], cross_list=cross[:40], perim_road=perim_road[:40], hole_gap_list=[dict(x=round(a), y=round(b), n=n) for a, b, n in gap_cl[:20]])
         print('8 terrain: roads max slope %.1f deg (%d samples >= 20), max cross fall %.1f u (%d > 14), %d road samples with erosion detail; bridge foot step S %.1f N %.1f, deck joint S %.1f N %.1f; '
               'ground through %d walk-in floors; %d hole cells, %d with nothing under them'
               % (worst_s, len(steep), worst_x, len(cross), len(gul), bridge['south']['foot_step_max'], bridge['north']['foot_step_max'], bridge['south']['deck_joint'], bridge['north']['deck_joint'],
                  len(poke), res['8']['hole_cells'], len(open_gap)))
         for s_ in _cluster([(s[1], s[2]) for s in steep], 250.0)[:8]: print('    steep road near (%d, %d): %d samples' % s_)
+        if perim_road: print('    road samples on a T screen piece / at a gate (listed, not failed): %d, worst %s' % (len(perim_road), max(perim_road, key=lambda t: t[-1])))
         for s_ in _cluster([(s[1], s[2]) for s in cross], 250.0)[:8]: print('    road cross fall near (%d, %d): %d samples' % s_)
         for p in poke[:10]: print('    ground %.1f u through the floor of %s at (%d, %d)' % p)
         for a, b, n in gap_cl[:8]: print('    uncovered hole near (%d, %d): %d cells' % (a, b, n))
@@ -1689,7 +1893,12 @@ def main(path, only=None, out_json=None, verbose=False, nav_plan=False):
             if any(nav[i] for i in G.nodes_near(x, y, z, 40.0, 30.0)): continue
             # a room only the precise flood enters (check 1: the 16-u grid is too coarse for a diagonal door) is on the nav when no NONAV
             # box covers it (CS2's generator walks a real hull, not this grid)
-            if n_ in getattr(G, 'precise_rooms', set()) and not any(b[0] < x < b[3] and b[1] < y < b[4] and b[2] < z + 36.0 and b[5] > z for _, _, b in nonav): continue
+            # (round 6B review; MV_CP_NAV_PRECISE=0: as gen 8) run without check 1 (--only 9) there is no verdict yet: take check 1's own
+            # (a room the main walk graph misses but the precise flood walks out of), so --only 9 lists what the full run lists
+            if not hasattr(G, 'precise_rooms') and os.environ.get('MV_CP_NAV_PRECISE', '1') != '0' and not any(G.R[i] for i in G.nodes_near(x, y, z, 40.0, 30.0)):
+                if precise(sc, float(x), float(y), float(z) + 8.0, None, lambda px, py, pz: any(G.R[i] for i in G.nodes_near(px, py, pz, 12.0, 20.0)))['walk']:
+                    G.precise_rooms_9 = getattr(G, 'precise_rooms_9', set()) | {n_}
+            if n_ in getattr(G, 'precise_rooms', getattr(G, 'precise_rooms_9', set())) and not any(b[0] < x < b[3] and b[1] < y < b[4] and b[2] < z + 36.0 and b[5] > z for _, _, b in nonav): continue
             need.append(n_)
         wp_off = [w[0] for w in json.load(open(os.path.join(OUT, 'world_sites.json'))).get('waypoints', []) if not any(nav[i] for i in G.nodes_near(w[1], w[2], w[3], 60.0, 30.0))]
         # bot routes: the nav graph (directed walk graph inside the nav) from each base's spawn ring to each flag and back
@@ -1719,6 +1928,15 @@ def main(path, only=None, out_json=None, verbose=False, nav_plan=False):
         for x_ in lost: print('    bots cannot route', x_)
         if need or lost: fails.append('nav')
         if detour: warn.append('bot nav detours over %.2f x the walking route: %s' % (NAV_DETOUR, '; '.join(detour)))
+        N_ = nav_like(sc, [b for p, n, b in nonav]); sm_ = np.zeros(len(N_['main']), bool)
+        for v_ in N_['slots']: sm_[v_] = True
+        slots_ = node_patches(N_['G'], sm_); traps_ = node_patches(N_['G'], N_['trap'], 12); ways_ = clip_ways(N_, G)
+        res['9'].update(slots=slots_, nav_traps=traps_, clip_ways=ways_)
+        print('    as the generator makes it (through player clip, no link over a slot): %d slots across a floor, %d patches of 12+ cells entered and not left, %d ways shut by a player clip alone' % (len(slots_), len(traps_), len(ways_)))
+        for q_ in slots_[:12]: print('    slot in the floor:', *q_)
+        for q_ in traps_[:12]: print('    bots get in, not out:', *q_)
+        if any(q_[0] >= 4 for q_ in slots_): fails.append('nav')
+        if traps_: warn.append('nav: %d patches bots can enter and not leave (model)' % len(traps_))
         if ne['areas'] and ne['areas'] > NAV_TARGET: warn.append('nav estimate ~%d areas (target under %d)' % (ne['areas'], NAV_TARGET))
 
     # ---------------------------------------------------------------- 10 spawn hull clearance
@@ -2032,10 +2250,10 @@ def _tunnel_sweep_sys(sc, G_, sy, res, gi0=0):
 # skink52, playtest 3: "collision around the buildings near flag A is dodgy". Two causes found: the farm huts' player clip was their
 # whole bounds (roof overhang + 2 u) from the ground up, so a player stopped 24 u short of every wall and the door; and the models'
 # own hulls were boxes (a hut a solid block behind an open door, a round haystack in a square box, a box under the ox cart).
-COLL_MODELS = BUILDINGS + ('haystack', 'pig_pen', 'ox_cart', 'well', 'drying_rack', 'market_stall', 'supply_crate', 'cot', 'water_jar', 'rice_basket',
+COLL_MODELS = BUILDINGS + ('haystack', 'pig_pen', 'ox_cart', 'well', 'drying_rack', 'market_stall', 'supply_crate', 'aid_post', 'supply_stack', 'cot', 'water_jar', 'rice_basket',
                            'bamboo_fence', 'cook_fire', 'm35', 'm113', 'm151', 'gaz69', 'ural', 't54', 'bm21', 'zpu4', 'c123_engine', 'sampan', 'propaganda_board',
                            # (overhaul 3 fix pass) the firebase sandbag walls, the T rocket tripods in their pits, the quad .50, the culvert bunker
-                           'sandbag_w_', 'sandbag_a118', 'sandbag_a232', 'rocket_tripod', 'quad50', 'culvert_bunker')
+                           'sandbag_w_', 'sandbag_a118', 'sandbag_a232', 'rocket_tripod', 'quad50', 'zpu4_', 'culvert_bunker')
 HEAD_BAND = 46.0                     # (fix pass) interior sweep: free from STEP + 0.5 to this, blocked above it up to 72 = a head-height obstacle
 JUMP_HEAD = BODY1 + JUMP             # (fix pass) a jump's head height over the floor: no player clip inside a room below it
 HEAD_TOL = 2                         # interior spots a head-height obstacle may block before it fails (sampling noise of fitted pieces)
@@ -2046,13 +2264,16 @@ CLIP_KEEPOUT = ('pig_pen',     # a deliberate lid (mv_places World.prop: the pen
                 # (overhaul 3 fix pass) the sandbag walls and the quad .50's mount came into check 12 with the fix pass: their wall-top caps
                 # (nobody stands on the walls; pass 2) and the POCKET_FILL columns beside them are deliberate. Listed, not failed
                 'sandbag_w_h1', 'sandbag_w_h2', 'sandbag_w_h3', 'sandbag_w_h4', 'sandbag_a118_h1', 'sandbag_a118_h2', 'sandbag_a232_h1',
-                'sandbag_a232_h2', 'quad50_mount')
-SNAG_SKIP = ('rice_basket', 'water_jar', 'supply_crate', 'cot', 'cook_fire')   # clutter: a gap between two baskets is no snag
+                'sandbag_a232_h2', 'quad50_mount', 'zpu4_mount')
+SNAG_SKIP = ('rice_basket', 'water_jar', 'supply_crate', 'aid_post', 'supply_stack', 'cot', 'cook_fire')   # clutter: a gap between two baskets is no snag
 # doors: model -> (local x of the door plane, local y of its centre, width, floor z over the origin, outward sign (+1: the door faces
 # local +x), how deep the walk goes inside). Collision track (16 Dec 2026): the walk goes on into the room (to a standing spot clear of
 # the furniture), and the bunkers' open backs are doors too (they face local -x; their floor is the ground since the track)
 DOORS = {'hooch_a': (110.0, 0.0, 56.0, 10.0, 1, 60.0), 'hooch_b': (90.0, 0.0, 56.0, 10.0, 1, 50.0), 'hooch_c': (130.0, 0.0, 56.0, 10.0, 1, 60.0),
-         'bunker_large': (-100.0, 0.0, 64.0, 2.0, -1, 90.0), 'bunker_small': (-75.0, 0.0, 64.0, 2.0, -1, 70.0)}
+         'bunker_large': (-100.0, 0.0, 64.0, 2.0, -1, 90.0), 'bunker_small': (-75.0, 0.0, 64.0, 2.0, -1, 70.0),
+         # PT9 #10: the French blockhouse's door (local -x wall at x -91, 58 wide, 87 tall since PT9) behind its blast wall; the walk
+         # starts in the 55-u passage (local x -131), goes through the door and on to the far bench (p_bridge.french_bunker)
+         'french_bunker': (-91.0, 0.0, 56.0, 1.0, -1, 150.0)}
 # the school's door is shut by design since the collision track (p_village.school: closed leaves, a bar and a padlock), so it is not walked.
 # The box walked is square to the WORLD axes like a CS2 player's: a door turned 45 degrees needs 45.3 u (the hooch doors were 44)
 FOCUS = None                         # check 12 --focus (x, y, r)

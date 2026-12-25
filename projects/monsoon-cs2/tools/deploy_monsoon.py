@@ -30,13 +30,22 @@ Rules (docs/reference/file-safety.md, tools/safepath.py)
     not write: postprocess/mg_monsoon.vpost (the template's xxx_mapname_xxx.vpost under the map's name),
     postprocess/basic_linear_post.vpost, and an empty game-side addoninfo.txt. These are only ever created, never replaced.
   - "<addon> STEAM DESCRIPTION.txt" is replaced only while it still holds what the last deploy wrote; a hand-edited copy is kept.
+  - Cubemaps (round 6, V1). Command-line builds ship none (docs/reference/cs2-gotchas.md, "Command-line builds ship no cubemaps"):
+    every wet, metal and glass surface then shows the fallback reflection. The report reads the live compiled map
+    (<game addon>/maps/mg_monsoon.vpk, and the 3D skybox's) for maps/<map>/cubemaps/env_cubemap_array.vtex_c and prints a
+    CUBEMAPS NOT BAKED warning when the map has cubemap-capturing entities and the array is missing. The bake is an in-game step
+    after each compile (docs/TESTING_MONSOON.md, "Cubemap bake"); a new compile replaces the .vpk and drops it again.
+    --require-cubemaps turns the warning into a hold (exit 5, nothing written). A deploy that would replace a baked map .vpk
+    with one that has no cubemap array is always held for that file (pass --overwrite-baked to replace it anyway).
+    MV_DEPLOY_CUBEMAP_CHECK=0 turns the whole check off (the round-5 behaviour).
 
 Record: out/deploy/mg_monsoon_deploy_<stamp>.json (every file: create / modify, sha256 before and after, its backup).
 How far this is checked: the copy logic is run on real files (dry run on the PC, an apply into a temp folder). What it deploys is
 generated and has never been compiled or loaded in CS2: the report says level "untested", manual_check_required true.
 
 Exit codes: 0 ok, 2 a problem that stops the deploy (missing source, bad merge, description too long, not enough room),
-3 held because CS2 tools mode is open on the addon (or the process list could not be read), 4 held by out/build.lock.
+3 held because CS2 tools mode is open on the addon (or the process list could not be read), 4 held by out/build.lock,
+5 held by --require-cubemaps because the live map .vpk has no baked cubemap array.
 AI-generated (Claude) for skink52.
 """
 from __future__ import annotations
@@ -75,6 +84,9 @@ SKIP_DIRS = ('__pycache__',)
 STEAM_LIMIT = 8000
 KV3_EMPTY = ('<!-- kv3 encoding:text:version{e21c7f3c-8a33-41c5-9977-a76d3a32aa0d} '
              'format:generic:version{7412167c-06e9-4698-aff2-e63eb59037e7} -->\n{\n}\n').encode('ascii')
+# round 6 V1: the baked cubemap array a compiled map carries after buildcubemaps (tools/compiledcheck.py, cubemap_section)
+CUBEMAP_ARRAY = 'maps/%s/cubemaps/env_cubemap_array.vtex_c'
+CUBEMAP_CLASSES = ('env_combined_light_probe_volume', 'env_cubemap', 'env_cubemap_box')
 SHIP_DOCS = ('docs/README_MONSOON.md', 'docs/TESTING_MONSOON.md', 'docs/CREDITS.md', 'LICENSE', 'LICENSE-CC-BY-NC-4.0.txt')
 
 
@@ -164,15 +176,85 @@ def only_in_destination(root, rels):
     return n, size
 
 
+_VMAP_BYTES = {}
+
+
+def vmap_bytes(vmap):
+    """the .vmap's bytes, read once per run (about 110 MB; two checks read it)"""
+    if vmap not in _VMAP_BYTES:
+        try:
+            with open(vmap, 'rb') as f:
+                _VMAP_BYTES[vmap] = f.read()
+        except OSError:
+            _VMAP_BYTES[vmap] = None
+    return _VMAP_BYTES[vmap]
+
+
 def vmap_ext_refs(vmap):
     """names of the GMod-converted models a .vmap references (read as bytes; the model paths are plain text in it)"""
     import re
-    try:
-        with open(vmap, 'rb') as f:
-            data = f.read()
-    except OSError:
+    data = vmap_bytes(vmap)
+    if data is None:
         return None
     return sorted({m.decode('ascii') for m in re.findall(rb'models/mv/ext/[a-z0-9_/]+\.vmdl', data)})
+
+
+def env_on(name, default='1'):
+    return os.environ.get(name, default).strip().lower() not in ('0', 'off', 'no', 'false', '')
+
+
+def vmap_cubemap_classes(vmap):
+    """cubemap-capturing entity classes the .vmap holds (binary DMX: each class name is once in the string table, so this says
+    which classes are present, not how many). None when the vmap cannot be read."""
+    data = vmap_bytes(vmap)
+    if data is None:
+        return None
+    if data.startswith(b'<!-- dmx encoding binary'):
+        return [c for c in CUBEMAP_CLASSES if (b'\x00' + c.encode('ascii') + b'\x00') in data]
+    return [c for c in CUBEMAP_CLASSES if ('"%s"' % c).encode('ascii') in data]
+
+
+def _repo_vpk():
+    """the repo's tools/vpk.py, next to safepath.py, loaded by path: a pip package named vpk would shadow a plain import"""
+    import importlib.util
+    mod = sys.modules.get('_cs2mapping_vpk')
+    if mod is None:
+        spec = importlib.util.spec_from_file_location('_cs2mapping_vpk', os.path.join(os.path.dirname(safepath.__file__), 'vpk.py'))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        sys.modules['_cs2mapping_vpk'] = mod
+    return mod
+
+
+def vpk_has_cubemaps(path, mapname):
+    """-> (True / False, text) whether a compiled map .vpk carries the baked cubemap array; (None, why) when it cannot be read"""
+    if not os.path.isfile(path):
+        return None, 'not compiled yet (%s missing)' % path
+    try:
+        files, _ = _repo_vpk().read_dir(path)
+    except Exception as e:                                      # not a vpk, locked, no reader
+        return None, 'could not read %s (%s: %s)' % (path, type(e).__name__, e)
+    names = {n.replace('\\', '/').lower() for n in files}
+    array = CUBEMAP_ARRAY % mapname.lower()
+    stamp = datetime.datetime.fromtimestamp(os.path.getmtime(path)).strftime('%Y-%m-%d %H:%M')
+    n_cube = sum(1 for n in names if n.startswith('maps/%s/cubemaps/' % mapname.lower()))
+    if array in names:
+        return True, '%s (built %s): baked, %s present (%d cubemap files)' % (os.path.basename(path), stamp, array, n_cube)
+    return False, '%s (built %s): NOT baked, no %s' % (os.path.basename(path), stamp, array)
+
+
+def cubemap_check(game_dst, main_vmap, addon):
+    """round 6 V1: read-only state of the cubemap bake in the live addon. -> dict (None when MV_DEPLOY_CUBEMAP_CHECK=0)"""
+    if not env_on('MV_DEPLOY_CUBEMAP_CHECK'):
+        return None
+    classes = vmap_cubemap_classes(main_vmap)
+    maps = []
+    for name in (addon, addon + '_3dskybox'):
+        baked, text = vpk_has_cubemaps(os.path.join(game_dst, 'maps', name + '.vpk'), name)
+        maps.append({'map': name, 'baked': baked, 'text': text})
+    main = maps[0]
+    return {'vmap_classes': classes, 'maps': maps, 'main_baked': main['baked'],
+            'missing': bool(classes) and main['baked'] is False}
 
 
 def build(a):
@@ -260,6 +342,20 @@ def build(a):
                 held.append({'rel': p['rel'], 'dst': p['dst'], 'why': 'changed in the addon since the last deploy (edited in Hammer?): '
                              'regenerate from it, or pass --overwrite-map (it would be backed up as .vmap.bak_<stamp>)'})
 
+    # round 6 V1: never silently replace a baked map .vpk with one that has no cubemap array
+    if env_on('MV_DEPLOY_CUBEMAP_CHECK'):
+        for p in list(plan):
+            rl = p['rel'].lower()
+            if not (rl.startswith('game/maps/') and rl.endswith('.vpk') and p['op'] == 'modify'):
+                continue
+            name = os.path.splitext(os.path.basename(p['dst']))[0]
+            now, _ = vpk_has_cubemaps(p['dst'], name)
+            new, _ = vpk_has_cubemaps(p['src'], name) if p.get('src') else (None, '')
+            if now and new is False and not a.overwrite_baked:
+                plan.remove(p)
+                held.append({'rel': p['rel'], 'dst': p['dst'], 'why': 'the addon copy has baked cubemaps and this one has none: '
+                             'kept (bake again after the compile, or pass --overwrite-baked)'})
+
     generated = []
 
     def gen(side, root, rel, data, note):
@@ -343,7 +439,7 @@ def build(a):
     main_vmap = os.path.join(src_addon, 'maps', '%s.vmap' % addon)
     return dict(problems=problems, notes=notes, plan=plan, generated=generated, held=held, content_dst=content_dst,
                 game_dst=game_dst, mandir=mandir, out=out, new_addon=new_addon, extras=extras,
-                ext_refs=vmap_ext_refs(main_vmap), source=source)
+                ext_refs=vmap_ext_refs(main_vmap), source=source, cubemaps=cubemap_check(game_dst, main_vmap, addon))
 
 
 def report(b, a, state, state_text, lock):
@@ -396,6 +492,23 @@ def report(b, a, state, state_text, lock):
                  (': ' + ', '.join(os.path.basename(r)[:-5] for r in refs)) if refs else ''))
         if a.skip_ext and refs:
             print('  WARNING: --skip-ext leaves out models the map uses; they would show as errors in game')
+    cm = b.get('cubemaps')
+    if cm is None:
+        print('  cubemaps: check off (MV_DEPLOY_CUBEMAP_CHECK=0)')
+    else:
+        cls = cm['vmap_classes']
+        print('  cubemaps: the map source has %s' % ('no cubemap-capturing entity' if cls == [] else
+                                                     'cannot be read' if cls is None else ', '.join(cls)))
+        for m in cm['maps']:
+            print('    %s' % m['text'])
+        if cm['missing']:
+            print('  ' + '!' * 100)
+            print('  CUBEMAPS NOT BAKED in the live %s.vpk: the river, paddies, falls, wet stone, helis, glass and metal show the'
+                  % ADDON)
+            print('  fallback reflection. After the compile: tools game, map %s, r_always_render_all_windows true, buildcubemaps,'
+                  % ADDON)
+            print('  then run this dry run again (docs/TESTING_MONSOON.md, "Cubemap bake"). Every new compile drops the bake.')
+            print('  ' + '!' * 100)
     for h in b['held']:
         print('  KEPT   %s: %s' % (h['rel'], h['why']))
     for n in b['notes']:
@@ -418,6 +531,10 @@ def main(argv=None):
     ap.add_argument('--skip-ext', action='store_true', help='leave out the GMod Workshop conversions (models/mv/ext)')
     ap.add_argument('--no-docs', action='store_true', help='do not ship README / TESTING / CREDITS / licence files')
     ap.add_argument('--overwrite-map', action='store_true', help='replace a .vmap that changed in the addon since the last deploy')
+    ap.add_argument('--require-cubemaps', action='store_true',
+                    help='hold the deploy (exit 5) while the live map .vpk has no baked cubemap array (default: warn only)')
+    ap.add_argument('--overwrite-baked', action='store_true',
+                    help='replace a map .vpk that has baked cubemaps with one that has none (default: that file is kept)')
     ap.add_argument('--allow-open', action='store_true', help='deploy although CS2 tools mode is open on the addon (the person at the game said go)')
     ap.add_argument('--ignore-lock', action='store_true', help='deploy although out/build.lock exists')
     ap.add_argument('--json', help='also write the report as JSON to this file (dry run: the only file written)')
@@ -452,7 +569,7 @@ def main(argv=None):
               'generated': [{k: g[k] for k in ('rel', 'op', 'size', 'note')} for g in b['generated']],
               'held': b['held'], 'problems': b['problems'], 'notes': b['notes'], 'tools_mode': state, 'build_lock': lock,
               'source': {k: {'files': v['files'], 'bytes': v['bytes']} for k, v in b['source'].items()},
-              'only_in_destination': b['extras'], 'gmod_models_in_map': b['ext_refs']}
+              'only_in_destination': b['extras'], 'gmod_models_in_map': b['ext_refs'], 'cubemaps': b.get('cubemaps')}
 
     def finish(code):
         if a.json:
@@ -463,9 +580,12 @@ def main(argv=None):
     if b['problems']:
         print('STOPPED: %d problem(s) above. Nothing was changed.' % len(b['problems']))
         return finish(2)
+    cube_hold = bool(a.require_cubemaps and b.get('cubemaps') and b['cubemaps']['missing'])
     if not a.apply:
         if state == 'open':
             print('An --apply now would be HELD: %s.' % state_text)
+        if cube_hold:
+            print('An --apply now would be HELD (exit 5): --require-cubemaps and the live map has no baked cubemaps.')
         print('Dry run only. Nothing was written.')
         return finish(0)
     if state != 'closed' and not a.allow_open:
@@ -474,6 +594,10 @@ def main(argv=None):
     if lock and not a.ignore_lock:
         print('HELD: out/build.lock exists (a generator is writing out/addon). Nothing was changed.')
         return finish(4)
+    if cube_hold:
+        print('HELD: --require-cubemaps and the live %s.vpk has no baked cubemap array. Bake them (docs/TESTING_MONSOON.md, '
+              '"Cubemap bake") or deploy without --require-cubemaps. Nothing was changed.' % ADDON)
+        return finish(5)
 
     if not (summ['create'] or summ['modify'] or any(g['op'] != 'same' for g in b['generated'])):
         print('Nothing to deploy: every file in the addon already has these bytes. Nothing was written, no record made.')
@@ -499,7 +623,7 @@ def main(argv=None):
             man['generated'].append({'rel': g['rel'], 'op': res['op'], 'dst': g['dst'], 'size': g['size'], 'before': g['before'],
                                      'after': sha_bytes(g['data']), 'backup': res['backup'], 'note': g['note']})
     man.update({'addon': ADDON, 'level': 'untested', 'manual_check_required': True, 'held': b['held'], 'notes': b['notes'],
-                'tools_mode': state, 'gmod_models_in_map': b['ext_refs'], 'complete': True})
+                'tools_mode': state, 'gmod_models_in_map': b['ext_refs'], 'cubemaps': b.get('cubemaps'), 'complete': True})
     tmp = manifest + '.part'
     with open(tmp, 'w', encoding='utf-8') as f:
         json.dump(man, f, indent=1)
@@ -507,7 +631,8 @@ def main(argv=None):
     result['manifest'] = manifest
     print('deployed: %d created, %d replaced, %d unchanged; %d written files. Record: %s'
           % (summ['create'], summ['modify'], summ['same'], len(man['generated']), manifest))
-    print('Next: compile (docs/BUILD.md step 9). Nothing here has been compiled or loaded in CS2.')
+    print('Next: compile (docs/BUILD.md step 9), then bake the cubemaps in game (docs/TESTING_MONSOON.md, "Cubemap bake"). '
+          'Nothing here has been compiled or loaded in CS2.')
     return finish(0)
 
 

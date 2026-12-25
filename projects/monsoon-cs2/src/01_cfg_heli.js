@@ -7,6 +7,10 @@
 // vortex ring / autorotation (30_heli.js flightSim). "arcade": the pre-overhaul velocity-target model (kept as the fallback; the AI flies
 // either through velHold).
 CONFIG.HELI.MODEL = "sim";
+// (PT9 issue 4, 22 Dec: "slightly too simulator-like, faster take-off and altitude change") the rotor spins up in SPOOL s (00_config.js
+// has 3.0; overridden here so 00_config is not touched): simGround lets go at 0.9 of it, lift-off from cold 2.7 -> 1.8 s, still inside
+// SPAWN_GUARD 3 s. 04_cfg_heli2.js SOUND.START_LOOP follows it (2.0). docs/HELI_SIM.md "PT9 tune".
+CONFIG.HELI.SPOOL = 2.0;
 // a human door / chin gunner holds a real weapon with an empty clip so a gun is in his hands and CS2 draws it ("off" = knife only).
 // The script's hitscan stays the only damage. Bots never get it.
 CONFIG.HELI.GUNNER_HELD = "dummy";
@@ -15,7 +19,7 @@ CONFIG.HELI.GUNNER_WEAPON = { 2: "weapon_negev", 3: "weapon_m249" };
 CONFIG.HELI.SIM = {
   GRAV: 392,                               // 9.81 m/s2
   ASSIST: "sas",                           // "sas": cyclic released = attitude eases back to level below ETL, holds it above (SAS.TRIM; or the hover hold); "off": no SAS
-  COLL_RATE: 0.7, COLL_FINE: 0.35,         // collective travel per second (SPACE up, CTRL down), x COLL_FINE with SHIFT held as well; it stays where it is left
+  COLL_RATE: 0.85, COLL_FINE: 0.35,        // collective travel per second (SPACE up, CTRL down), x COLL_FINE with SHIFT held as well; it stays where it is left (PT9: was 0.7)
   PITCH_MAX: 35, ROLL_MAX: 50,             // attitude limits
   RATE_P: 40, RATE_R: 70, TAU: 0.25, FINE: 0.35,   // cyclic rate per key (deg/s), first-order lag, FINE while SHIFT + a collective key are held
   // back to level at RETURN/s (rate capped at RATE_MAX of the key rate); auto bank into mouse turns above ETL. TRIM (fix pass 16 Dec):
@@ -42,7 +46,7 @@ CONFIG.HELI.SIM = {
   // touchdown: sink rate, ground speed, tilt for a soft landing; LIFT: thrust / weight to leave the ground; AR_*: a survivable autorotation landing
   LAND: { VS: 200, GS: 150, TILT: 12, LIFT: 1.03, AR_VS: 360, AR_GS: 300, AR_TILT: 15 },
   // velHold (AI, hover hold, letDown, bounds): accel = KV x speed error, vertical KZ x climb error, attitude toward the target at ATT_K/s
-  HOLD: { KV: 0.9, KZ: 1.5, AZ_MAX: 220, TILT_MAX: 25, ATT_K: 3, VZ: 200, ALT_K: 1.0, COLL_MAX: 0.85 },
+  HOLD: { KV: 0.9, KZ: 1.5, AZ_MAX: 220, TILT_MAX: 25, ATT_K: 3, VZ: 280, ALT_K: 1.0, COLL_MAX: 0.85 },   // (PT9: VZ was 200)
   // the autopilot's engine-out descent (letDown / AFK / soft wall with the engine gone): collective 0 above CUSHION u, then up to COLL
   // as the ground comes up (fix pass 16 Dec: it used to fly a powered let-down, stalled the rotor and killed everyone aboard)
   AUTOROT: { CUSHION: 220, COLL: 0.9 },
@@ -62,9 +66,11 @@ Object.assign(CONFIG.HELI.ROCKET, { BORE: 1.5, GIMBAL: 2 });
 //  - Mi-8: pilot seat (176, 22, 56), cockpit floor z 40, roof z 163, nose x 224 -> eye (178, 22, 118). Door gun mesh x 115..124, y 30..72,
 //    z 56..67 -> gunner eye behind the receiver (119, 24, 76): the PK sits in the lower centre of the view.
 //  - Apache: rear (pilot) seat (58.6, 0, 68.5), canopy top z 130.5 -> eye (58.6, 0, 110.5); front seat (109.3, 0, 50.9) -> sight eye (114, 0, 92).
-Object.assign(CONFIG.HELI_MODELS.hip, { TW_MAX: 1.35, ROTOR_DIR: -1, EYE_REL: [2, 0, 62] });
-Object.assign(CONFIG.HELI_MODELS.hip_gun, { TW_MAX: 1.3, ROTOR_DIR: -1, EYE_REL: [2, 0, 62] });
-Object.assign(CONFIG.HELI_MODELS.apache, { TW_MAX: 1.7, ROTOR_DIR: 1, EYE_REL: [0, 0, 42] });
+// (PT9 issue 4) TW_MAX 1.35 / 1.3 / 1.7 -> 1.5 / 1.45 / 1.75: Mi-8 peak climb 136 -> 190 u/s, Mi-8TV 117 -> 173, AH-64 251 -> 265 (simulated;
+// AH-64 above 1.75 put the VRS-onset check at its edge). Hover collective Mi-8 70 -> 63 %, AH-64 57 -> 55 %.
+Object.assign(CONFIG.HELI_MODELS.hip, { TW_MAX: 1.5, ROTOR_DIR: -1, EYE_REL: [2, 0, 62] });
+Object.assign(CONFIG.HELI_MODELS.hip_gun, { TW_MAX: 1.45, ROTOR_DIR: -1, EYE_REL: [2, 0, 62] });
+Object.assign(CONFIG.HELI_MODELS.apache, { TW_MAX: 1.75, ROTOR_DIR: 1, EYE_REL: [0, 0, 42] });
 CONFIG.HELI_MODELS.hip.GUN.EYE = [119, 24, 76];
 CONFIG.HELI_MODELS.hip_gun.GUN.EYE = [119, 24, 76];
 CONFIG.HELI_MODELS.apache.GUN.EYE = [114, 0, 92];

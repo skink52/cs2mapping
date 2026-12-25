@@ -76,6 +76,8 @@ def two_sided(mat):
 # ---------------------------------------------------------------- meshes
 def _stock_of(model):
     """our LOD'd copy of a stock model -> the stock model (its LOD0), else None"""
+    if model.endswith('_2s.vmdl'): return None                              # fix round 23 Dec: a wrapper drawn from both sides (mv_lookfix.py roots): no open shell
+    if model.startswith('models/mv/foliage_lod/'): return __import__('mv_foliage_lod').canon().get(model)      # round 8
     if model.startswith('models/mv/foliage_banyan/'):
         import lod_banyan
         for sm in lod_banyan.stock_models():
@@ -189,7 +191,7 @@ void main(){ gl_FragDepth = clamp((vd + (gl_FrontFacing ? 0.0 : bias)) / far, 0.
 def ctx():
     if _CTX[0] is None:
         import moderngl
-        _CTX[0] = moderngl.create_standalone_context()
+        _CTX[0] = __import__("gl_ctx").context()
     return _CTX[0]
 
 

@@ -34,7 +34,7 @@ MIN_GAIN = 0.8          # a LOD must have at most this share of the previous LOD
 # screen-size thresholds (OVERHAUL_5_LODS.md): d = t x K x instance scale, K = H x cot(vfov/2) / 100 (CS2 fov 90 across 4:3: cot = 4/3)
 K_1080, K_1440 = 14.4, 19.2
 FOG = 9000.0            # mg_monsoon's fog end: a LOD switching beyond it at 1080p is never seen
-FOLIAGE = re.compile(r'(^|/)(rs_(?!bamboo_wall)|foliage|banyan|bamboo_clump|elephant_grass|reeds|rice_clump|dead_tree|root_|rubber_tree)')
+FOLIAGE = re.compile(r'(^|/)(rs_(?!bamboo_wall)|foliage|banyan|bamboo_clump|elephant_grass|reeds|rice_clump|rice_row|dead_tree|root_|rubber_tree)')
 FLOOR = {'foliage': (120.0, 240.0, 480.0, 960.0), 'hard': (0.0, 0.0, 0.0, 0.0)}
 BUDGET_PX = {'foliage': 1.0, 'hard': 1.5}     # p95 surface error allowed at the switch, in pixels (1 px = t / 50 u)
 
@@ -209,6 +209,10 @@ def write_smd(path, head, mats, P, N, UV, fmat, uv_lim=None):
         fm_ = np.asarray(fmat)
         lo, hi = (np.zeros((len(mats), 2)), np.ones((len(mats), 2))) if uv_lim is None else uv_lim
         UV[atlas] = np.clip(UV[atlas], lo[fm_[atlas]][:, None, :], hi[fm_[atlas]][:, None, :])
+    N = np.array(N, float)
+    if len(N):                                                  # normals that cancelled out in a cluster (under 0.5 long): the face's own (23 Dec 2026, supply_crate)
+        l_ = np.linalg.norm(N, axis=2); q_ = np.asarray(P, float); g_ = np.cross(q_[:, 1] - q_[:, 0], q_[:, 2] - q_[:, 0]); g_ /= np.maximum(np.linalg.norm(g_, axis=1), 1e-9)[:, None]
+        N[l_ < 0.5] = np.repeat(g_[:, None], 3, 1)[l_ < 0.5]
     for f in range(len(P)):
         out.append(mats[fmat[f]])
         for k in range(3):

@@ -1,0 +1,6 @@
+numpy
+pillow
+opencv-python-headless
+scipy
+shapely
+skia-pathops

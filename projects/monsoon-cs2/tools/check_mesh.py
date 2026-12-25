@@ -13,7 +13,7 @@ import sys, os, json, argparse
 import numpy as np
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path: sys.path.insert(0, _HERE)                 # dmx from this folder, also under python -I
-import dmx
+import dmx; dmx.COMPACT = True       # big maps as packed arrays: a tenth of the memory
 
 # a toolslightmapres shell with tens of thousands of faces makes the lightmap charting crawl: 47,912 faces ran 26+ min on one core
 # without finishing, 3,170 faces took 14 s (12 Nov 2026)

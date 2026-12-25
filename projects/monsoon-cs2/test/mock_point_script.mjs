@@ -19,7 +19,7 @@ let ENTFILE = null;
 for (const a of args.slice(1)) { const i = a.indexOf('='); if (i < 0 && a.endsWith('.json')) ENTFILE = a; else kv.set(i < 0 ? a : a.slice(0, i), i < 0 ? '1' : a.slice(i + 1)); }
 const opt = (k, d) => (kv.has(k) ? kv.get(k) : d);
 const on = (k) => kv.has(k) && kv.get(k) !== '0';
-const KNOWN = 'hudcopies packbytes hudclasses namesby players seconds seed round warm trace calls held churn silent norespawn warmup unassigned resetfirst hudwipe maskall autoents models hud css inputs noinputs fire chat scenario';
+const KNOWN = 'hooks save savemax cmdnow panelids hudcopies packbytes hudclasses namesby players seconds seed round warm trace calls held churn silent norespawn warmup unassigned resetfirst hudwipe maskall autoents models hud css inputs noinputs fire chat scenario';
 for (const k of kv.keys()) if (!KNOWN.split(' ').includes(k)) console.log('warning: unknown option ' + k);
 
 const SCRIPT = path.resolve(args[0]);
@@ -30,11 +30,19 @@ const ROUND = +opt('round', Math.max(20, Math.round(SECONDS / 3)));
 const WARM = +opt('warm', Math.min(240, Math.floor(SECONDS / 4)));
 const TRACE = kv.has('trace') ? opt('trace') : null;
 const CALLS = on('calls'), HELD = on('held'), SILENT = on('silent'), HUDWIPE = on('hudwipe'), CHURN = on('churn') || SILENT || HUDWIPE;
-const NORESPAWN = on('norespawn'), WARMUP = on('warmup'), UNASSIGNED = on('unassigned'), RESETFIRST = on('resetfirst'), MASKALL = on('maskall'), AUTOENTS = on('autoents');
+const NORESPAWN = on('norespawn'), WARMUP0 = on('warmup'), UNASSIGNED = on('unassigned'), RESETFIRST = on('resetfirst'), MASKALL = on('maskall'), AUTOENTS = on('autoents');
 const PANELIDS = +opt('panelids', 0);   // panelids=N: a PROBLEM when the script references more than N distinct HUD panel ids (CS2's cap, see README)
+// hooks=all|first|last: what a second Instance.On<Event>(cb) for the same event does (CS2's rule is not known; all = every one runs)
+const HOOKS = opt('hooks', 'all');
+if (!['all', 'first', 'last'].includes(HOOKS)) { console.log('hooks= must be all, first or last'); process.exit(2); }
+// save=<file>: GetSaveData starts from the file and the last SetSaveData is written back at the end; savemax: SetSaveData throws past it
+const SAVEFILE = kv.has('save') ? path.resolve(opt('save')) : null, SAVEMAX = +opt('savemax', 1048576);
+// cmdnow: ServerCommand cvar writes apply at once (the mock's old behaviour) instead of at the end of the tick
+const CMDNOW = on('cmdnow');
 const MODEL_ROOTS = kv.has('models') ? opt('models').split(',').map((d) => path.resolve(d)) : null;
 
 let time = 0, tick = 0;
+let WARMUP = WARMUP0;        // warmup now: the warmup option, or GameRules.StartWarmup / EndWarmup
 let rs = +opt('seed', 1) >>> 0;
 Math.random = () => { rs = (rs + 0x6D2B79F5) >>> 0; let t = rs; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 // the script sees game-time clocks (repeatable runs); the mock keeps the real one for its own timing
@@ -469,17 +477,21 @@ function die(p, attacker, inflictor, weapon) {
   const c = p.ctl;
   if (!NORESPAWN && (WARMUP || cvar(c._team === 2 ? 'mp_respawn_on_death_t' : 'mp_respawn_on_death_ct') === '1')) later(2, () => respawn(c));
 }
-let roundOver = false, roundEndAt = ROUND, freezeUntil = +cvar('mp_freezetime'), rounds = 0, winReq = null;
+let roundOver = false, roundEndAt = ROUND, freezeUntil = +cvar('mp_freezetime'), rounds = 0, winReq = null, roundGen = 0;
+const teamScore = [0, 0, 0, 0];   // GameRules.GetTeamScore / AddTeamScore; a round won the usual way adds 1, TerminateRound adds nothing
 const roundLen = () => (cvar('mp_roundtime') ? +cvar('mp_roundtime') * 60 : ROUND);
 const winnerOf = (r) => ([RR.TARGET_BOMBED, RR.HOSTAGES_NOT_RESCUED, RR.TERRORISTS_WIN, RR.CTS_SURRENDER].includes(r) ? 2
   : [RR.TARGET_SAVED, RR.BOMB_DEFUSED, RR.HOSTAGES_RESCUED, RR.CTS_WIN, RR.TERRORISTS_SURRENDER].includes(r) ? 3 : 0);
-function endRound(team, reason) {
-  roundOver = true; rounds++; count(stats.roundEnds, reason); event('round end ' + team + ' ' + reason);
+// o.score false: no point for the winner (TerminateRound); o.played false: not counted in GetRoundsPlayed; o.delay: seconds to the restart
+function endRound(team, reason, o = {}) {
+  roundOver = true; if (o.played !== false) rounds++; if (o.score !== false && (team === 2 || team === 3)) teamScore[team]++;
+  count(stats.roundEnds, reason); event('round end ' + team + ' ' + reason);
   fire('OnRoundEnd', { winningTeam: team, reason });
-  later(+cvar('mp_round_restart_delay') || 3, restartRound);
+  const gen = roundGen;   // a restart in between (mp_restartgame, StartWarmup) cancels this one
+  later(o.delay !== undefined ? o.delay : +cvar('mp_round_restart_delay') || 3, () => { if (gen === roundGen) restartRound(); });
 }
 function restartRound() {
-  stats.restarts++; event('round restart');
+  roundGen++; stats.restarts++; event('round restart');
   fire('OnBeginRoundRestart');
   // map entities respawn (new objects; the old ones go invalid), spawned things and dropped weapons go away
   for (const e of world) if (e._ok && (e._map || e._spawned || e instanceof Grenade || (e instanceof Weapon && !(e._owner && e._owner._ok))) && !PRESERVE.has(e._c)) removeEnt(e);
@@ -503,6 +515,25 @@ function roundTick() {
 
 // ---------------------------------------------------------------- Instance
 const hooks = {}, inputs = {}, conns = new Map(), afterQ = [], timers = [];
+const hookDupes = {};   // Instance.On<Event> registered more than once: event -> extra registrations
+// ServerCommand: commands waiting for the end of the tick, and the cvars they set (a read of one now still gives the old value)
+const cmdQ = [], cmdPending = new Set();
+function runCmd(k, v) {
+  if (k === 'mp_restartgame') later(+v || 1, () => { roundOver = true; rounds = 0; teamScore.fill(0); restartRound(); });
+  else cvars[k] = v;
+}
+function flushCmds() { cmdPending.clear(); for (const [k, v] of cmdQ.splice(0)) runCmd(k, v); }
+const readCvar = (n) => { if (cmdPending.has(n)) flagIt(`read of ${n} in the same tick ServerCommand set it (the read gives the old value: CS2 runs ServerCommand later; inferred, Untested)`); };
+// save data: what SetSaveData last stored (save=<file> carries it between runs); CS2 writes the file on every call
+let saveData = '', saveCalls = 0, saveTick = -1, saveInTick = 0, saveTwice = null;
+if (SAVEFILE && fs.existsSync(SAVEFILE)) saveData = fs.readFileSync(SAVEFILE, 'utf8');
+function setSave(d) {
+  const s = String(d), n = Buffer.byteLength(s, 'utf8');
+  if (n > SAVEMAX) throw new Error(`SetSaveData: ${n} bytes, over savemax=${SAVEMAX} (sv_workshop_map_save_data_max_filesize_mb; 1 MB reported by patch-note mirrors)`);
+  saveCalls++;
+  if (saveTick === tick) { if (++saveInTick === 2 && saveTwice === null) saveTwice = time; } else { saveTick = tick; saveInTick = 1; }
+  saveData = s; event('save ' + n + ' bytes');
+}
 let think = null, nextThink = Infinity, connId = 0, timerSeq = 0, asyncPending = false;
 const later = (dt, fn) => { timers.push({ at: time + Math.max(0, +dt || 0), seq: timerSeq++, fn }); };
 const fmt = (v) => (v === undefined ? '' : ' ' + (typeof v === 'object' ? JSON.stringify(v) : String(v)));
@@ -526,14 +557,14 @@ function entFire(targets, label, cfg) {
 function chkTrace(t) { if (!t || typeof t !== 'object') throw new Error('trace needs a config object'); chkV(t.start, 'trace start'); if (t.end) chkV(t.end, 'trace end'); }
 function traceRes(t) { const f = Math.random(), s = t.start, e = t.end || s;
   return { didHit: Math.random() < 0.5, fraction: f, end: V(s.x + (e.x - s.x) * f, s.y + (e.y - s.y) * f, s.z + (e.z - s.z) * f), normal: V(0, 0, 1), startedInSolid: false, hitEntity: undefined }; }
-let saveData = '';
 const Instance = new Proxy({
   Msg(t) { const s = String(t); event('log ' + s.slice(0, 200)); if (process.env.MOCK_VERBOSE) console.log('[Msg]', s); }, DebugScreenText() {}, DebugLine() {}, DebugSphere() {}, DebugBox() {},
-  SetSaveData(d) { saveData = String(d); }, GetSaveData() { return saveData; },
+  SetSaveData(d) { setSave(d); }, GetSaveData() { return saveData; },
   SetThink(cb) { think = cb; }, SetNextThink(t) { if (!Number.isFinite(t)) throw new Error('SetNextThink(' + t + ')'); nextThink = t; },
   QueueAfterThinks(cb) { afterQ.push(cb); },
   Delay(d) { if (!Number.isFinite(d)) throw new Error('Delay(' + d + ')'); return new Promise((r) => later(d, () => { asyncPending = true; r(); })); },
-  OnScriptInput(name, cb) { inputs[name] = cb; },
+  // CS2 keeps the first handler and logs 'Callback "x" already registered' (reported by cs2-map-mcp, in-game console; text in server.dll)
+  OnScriptInput(name, cb) { if (Object.hasOwn(inputs, name)) { flagIt(`Callback "${name}" already registered (CS2 ignores this one)`); return; } inputs[name] = cb; },
   EntFireAtName(c, input, data, delay) {
     const cfg = c && typeof c === 'object' ? c : { name: c, input, value: data && typeof data === 'object' && 'value' in data ? data.value : data, delay };
     entFire(() => byNameMatch(cfg.name), cfg.name, cfg);
@@ -561,8 +592,10 @@ const Instance = new Proxy({
       count(stats.calls, 'ServerCommand ' + k); event('cmd ' + one.trim());
       if (k === 'echo' && rest[0] === 'mgstat' && rest[2]) count(stats.mgstat, rest[2]);   // echo mgstat <slot> <stat> [n]: the stat names sent (printed at the end)
       const v = rest.join(' ').replace(/^"|"$/g, '');
-      if (k === 'mp_restartgame') later(+v || 1, () => { roundOver = true; rounds = 0; restartRound(); });
-      else if (k !== 'say' && rest.length) cvars[k] = v;
+      if (k === 'say' || (k !== 'mp_restartgame' && !rest.length)) continue;
+      if (CMDNOW) { runCmd(k, v); continue; }
+      // queued to the end of the tick (after the think and QueueAfterThinks); Console.SetConvar stays immediate. Inferred, Untested in CS2
+      cmdQ.push([k, v]); if (k !== 'mp_restartgame') cmdPending.add(k);
     }
   },
   ClientCommand(slot, cmd) { chkSlot(slot); event('ccmd ' + slot + ' ' + cmd); }, RegisterCheatCommand() {}, AddTeamMoney() {},
@@ -571,7 +604,11 @@ const Instance = new Proxy({
 }, {
   get(t, k) {
     if (typeof k === 'symbol') return t[k];
-    if (k.startsWith('On') && !(k in t)) { if (!API.has(k)) count(stats.notInApi, k); return (cb) => { (hooks[k] = hooks[k] || []).push(cb); }; }
+    if (k.startsWith('On') && !(k in t)) { if (!API.has(k)) count(stats.notInApi, k); return (cb) => {
+      const a = hooks[k] || (hooks[k] = []);
+      if (a.length) count(hookDupes, k);
+      if (!a.length || HOOKS === 'all') a.push(cb); else if (HOOKS === 'last') a.splice(0, a.length, cb);
+    }; }
     if (!(k in t)) { if (!API.has(k)) { count(stats.notInApi, k); return () => undefined; } return () => { count(stats.calls, 'unmodelled Instance.' + k); return dflt(k); }; }
     count(stats.calls, k); if (CALLS) cnt('Instance.' + k); return t[k];
   },
@@ -598,13 +635,26 @@ const Entities = glob('Entities', 'IEntities', {
 const cvarNum = (n) => (n in cvars && Number.isFinite(+cvars[n]) ? +cvars[n] : undefined);
 const Console = glob('Console', 'IConsole', {
   Log(t) { Instance.Msg(t); }, ServerCommand(c) { Instance.ServerCommand(c); }, ClientCommand(s, c) { Instance.ClientCommand(s, c); }, RegisterCheatCommand() {},
-  GetConvarNumber: cvarNum, GetConvarBoolean(n) { const v = cvarNum(n); return v === undefined ? undefined : v !== 0; }, GetConvarString(n) { return n in cvars ? String(cvars[n]) : undefined; },
+  GetConvarNumber(n) { readCvar(n); return cvarNum(n); }, GetConvarBoolean(n) { readCvar(n); const v = cvarNum(n); return v === undefined ? undefined : v !== 0; },
+  GetConvarString(n) { readCvar(n); return n in cvars ? String(cvars[n]) : undefined; },
   SetConvar(n, v) { cvars[n] = typeof v === 'boolean' ? (v ? '1' : '0') : String(v); },
 });
 const GameRules = glob('GameRules', 'IGameRules', {
   IsWarmupPeriod() { return Instance.IsWarmupPeriod(); }, IsFreezePeriod() { return Instance.IsFreezePeriod(); }, IsTeamIntroPeriod() { return false; },
   GetRoundsPlayed() { return Instance.GetRoundsPlayed(); }, GetRoundRemainingTime() { return Instance.GetRoundRemainingTime(); },
   SetRoundRemainingTime(t) { Instance.SetRoundRemainingTime(t); }, AddTeamMoney() {},
+  // from Valve's typings (Oct 2026); Untested in game (mg_monsoon test H open)
+  TerminateRound(reason, delay) {
+    if (!Object.values(RR).includes(reason)) throw new Error('TerminateRound(' + reason + '): not a CSRoundEndReason');
+    if (delay !== undefined && !Number.isFinite(delay)) throw new Error('TerminateRound delay ' + delay);
+    if (WARMUP || roundOver) return;   // the typings: does nothing once the round has ended; the mock: nothing in warmup either
+    const team = winnerOf(reason);
+    endRound(team, reason, { score: false, played: reason !== RR.DRAW, delay: delay !== undefined ? Math.max(0, delay) : undefined });
+  },
+  GetTeamScore(team) { return Number.isInteger(team) && team >= 0 && team < 4 ? teamScore[team] : 0; },
+  AddTeamScore(team, score) { if (!Number.isInteger(team) || team < 0 || team > 3) throw new Error('AddTeamScore team ' + team); if (!Number.isFinite(score)) throw new Error('AddTeamScore(' + team + ', ' + score + ')'); teamScore[team] += score; event('score ' + team + ' ' + score); },
+  StartWarmup() { WARMUP = true; event('warmup start'); roundOver = true; restartRound(); },
+  EndWarmup() { later(1 / 64, () => { if (!WARMUP) return; WARMUP = false; event('warmup end'); roundOver = true; rounds = 0; teamScore.fill(0); restartRound(); }); },
 });
 
 // ---------------------------------------------------------------- load the script
@@ -647,7 +697,9 @@ const api = {
   hudIds: () => hudRef.size,     // distinct panel ids referenced so far (CS2's cap is 1024 per layout)
   fire: (name, ev) => fire(name, ev), input: (name, ev) => inputs[name] && safe('input ' + name, () => inputs[name](ev || {})),
   endRound: (team, reason) => endRound(team, reason), get roundOver() { return roundOver; }, get rounds() { return rounds; },
-  connect: (slot, bot, team) => connect(slot, bot, team, false), disconnect: (c) => disconnect(c), teamChange: (c, t) => teamChange(c, t),
+  teamScore: (team) => teamScore[team], get warmup() { return WARMUP; }, get saveData() { return saveData; }, get saveCalls() { return saveCalls; },
+  cvarPending: (k) => cmdPending.has(k), hookDupes,
+  connect: (slot, bot, team, silent) => connect(slot, bot, team, !!silent), disconnect: (c) => disconnect(c), teamChange: (c, t) => teamChange(c, t),
   hurt: (victim, d) => hurt(victim, d),
 };
 if (kv.has('scenario')) {
@@ -730,6 +782,8 @@ function churn() {
   }
 }
 
+flushCmds();   // commands from OnActivate, the first connects and the scenario setup
+saveTick = -1;   // map load is not tick 0 for the one-write-a-tick check
 const DT = 1 / 64, TICKS = Math.round(SECONDS * 64), churnFrom = Math.min(15, SECONDS / 4);
 const times = new Float64Array(TICKS), slow = [];
 let ran = 0;
@@ -752,6 +806,7 @@ for (tick = 0; tick < TICKS; tick++) {
   if (CHURN) { if (time > churnFrom && tick % 320 === 0) churn(); }
   else if (tick === Math.floor(TICKS / 2) && players[1]) { const old = players[1]; disconnect(old); connect(1, old.bot, old._team || 3, false); }
   if (asyncPending) { asyncPending = false; const t0 = clock(); await new Promise(setImmediate); tickMs += clock() - t0; }
+  flushCmds();   // ServerCommand runs at the end of the tick, after the think and QueueAfterThinks (cmdnow: at once)
   times[tick] = tickMs; ran = tick + 1;
   if (tickMs > 16) slow.push(time.toFixed(1) + 's:' + tickMs.toFixed(0) + 'ms');
   if (OBS) traceTick();
@@ -767,7 +822,7 @@ console.log(`ran ${(ran / 64).toFixed(0)}s with ${PLAYERS} players${scen.length 
 console.log('Instance calls:', top(stats.calls) || 'none');
 console.log('EntFire:', top(stats.fired) || 'none');
 const sb = players.filter(Boolean);
-console.log(`rounds ended ${rounds} (reasons ${JSON.stringify(stats.roundEnds)}), restarts ${stats.restarts}; kills ${stats.kills} (scoreboard ${sb.reduce((n, c) => n + c.kills, 0)}, teamkill penalties ${stats.teamkills}), script TakeDamage ${stats.scriptDamage}, respawns ${stats.respawns}, team changes ${stats.teamChanges}${CHURN ? ', churn ' + JSON.stringify(stats.churn) : ''}`);
+console.log(`rounds ended ${rounds} (reasons ${JSON.stringify(stats.roundEnds)}), restarts ${stats.restarts}, team scores T ${teamScore[2]} CT ${teamScore[3]}; kills ${stats.kills} (scoreboard ${sb.reduce((n, c) => n + c.kills, 0)}, teamkill penalties ${stats.teamkills}), script TakeDamage ${stats.scriptDamage}, respawns ${stats.respawns}, team changes ${stats.teamChanges}${CHURN ? ', churn ' + JSON.stringify(stats.churn) : ''}`);
 if (Object.keys(stats.unknownEntityCalls).length) console.log('entity methods not modelled (returned a default):', top(stats.unknownEntityCalls));
 if (stats.models.size) console.log(`models set (${stats.models.size}):`, [...stats.models].slice(0, 8).join(', ') + (stats.models.size > 8 ? ', ...' : ''));
 if (HUD) {
@@ -798,6 +853,13 @@ if (stats.tpRuns) flagIt(`props Teleported 3+ ticks in a row (CS2 doesn't draw t
 if (stats.tpAuto) console.log(`autoents names Teleported 3+ ticks in a row (a problem only if they are props; give entities.json to check): ${stats.tpAuto} (${[...stats.tpAutoNames].slice(0, 6).join(', ')})`);
 if (Object.keys(stats.mgstat).length) console.log('mgstat stats sent (' + Object.keys(stats.mgstat).length + ' names): ' + Object.entries(stats.mgstat).sort((x, y) => y[1] - x[1]).map(([k, n]) => k + ' x' + n).join(', '));
 if (stats.invalidCalls) console.log('calls on entities that had gone away:', stats.invalidCalls);
+if (Object.keys(hookDupes).length) console.log(`Instance.On<Event> registered more than once (hooks=${HOOKS}: ${HOOKS === 'all' ? 'every one runs' : 'only the ' + HOOKS + ' runs'}; CS2's rule is not known): ` + top(hookDupes));
+if (saveCalls) {
+  console.log(`save data: ${saveCalls} SetSaveData call(s), ${Buffer.byteLength(saveData, 'utf8')} bytes at the end${SAVEFILE ? ' -> ' + SAVEFILE : ''}`);
+  if (saveTwice !== null) flagIt(`SetSaveData called more than once in one tick (first at ${saveTwice.toFixed(2)} s; CS2 writes the file to disk on every call)`);
+  if (saveCalls > Math.max(1, ran / 64)) flagIt(`SetSaveData called ${saveCalls} times in ${(ran / 64).toFixed(0)} s, more than about once a second (CS2 writes the file to disk on every call)`);
+}
+if (SAVEFILE && (saveCalls || fs.existsSync(SAVEFILE))) fs.writeFileSync(SAVEFILE, saveData, 'utf8');
 if (Object.keys(stats.notInApi).length) stats.errors.push('Instance methods not in point_script.d.ts: ' + Object.keys(stats.notInApi).join(', '));
 console.log(`HUD classes on at once (all players): peak ${hudActiveMax} at ${hudActiveAt.toFixed(0)} s`); console.log(`HUD tables: ${hudNamesEver.size} class names (${[...hudNamesEver].reduce((n, x) => n + x.length + 1, 0)} bytes), ${hudRef.size} panel ids (${[...hudRef].reduce((n, x) => n + x.length + 1, 0)} bytes) used this run`); if (hudActiveBy) console.log('  busiest ' + hudActiveBy);
 if (hudByEnt.size > 1) { const now = {}; for (const h of world.filter((e) => e instanceof Hud && e._on)) for (const sl of h._on.values()) (now[sl] ||= new Set()).add(h._n); const both = Object.entries(now).filter(([, st]) => st.size > 1); console.log('HUD copies at the end: ' + Object.entries(now).map(([sl, st]) => sl + '->' + [...st].join('+')).join(' ') + (both.length ? '  PROBLEM: slots with classes on two copies: ' + both.map(([sl]) => sl).join(',') : '')); if (both.length) flagIt('HUD: a player has classes on two layout copies'); }

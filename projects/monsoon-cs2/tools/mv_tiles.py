@@ -169,12 +169,143 @@ def psp(res=2048, S=228.0, seed=41):
     return _save('mv_psp', col, rough, h, ao, d=res / S, strength=1.4, comment='(pierced steel planking, %d px over %g u)' % (res, S))
 
 
+def camonet(res=2048, S=192.0, seed=57):
+    """(gen 11 G2) garnished camouflage net, alpha tested, 2048 px over 192 u (10.7 px/u; the old net was one 512 px atlas over 560 u: 0.6 px/u,
+    40-u ellipses): a knotted cord mesh (3.2-u diamonds) with burlap strips woven through it in short bow ties and zigzags, three faded
+    colours, dense and thin patches so daylight comes through in dapples. Tiles both ways (every stroke is drawn wrapped)."""
+    from PIL import ImageDraw
+    rng = np.random.RandomState(seed); px = res / S; n = int(round(S / 3.2)); cell = res / n
+    dens = tnoise(res, 7, 7, 3, seed + 1); tone = tnoise(res, 40, 40, 4, seed + 2); weave = tnoise(res, 256, 256, 1, seed + 3)
+    A = Image.new('L', (res, res), 0); C = Image.new('RGB', (res, res), (44, 42, 30)); H = Image.new('L', (res, res), 0)
+    dA, dC, dH = ImageDraw.Draw(A), ImageDraw.Draw(C), ImageDraw.Draw(H)
+
+    def stroke(pts, w, col, h):
+        p = np.asarray(pts, float); lo, hi = p.min(0) - w, p.max(0) + w
+        for ox in (-res, 0, res):
+            for oy in (-res, 0, res):
+                if hi[0] + ox < 0 or lo[0] + ox > res or hi[1] + oy < 0 or lo[1] + oy > res: continue
+                q = [(float(x + ox), float(y + oy)) for x, y in p]
+                yield q, w, col, h
+
+    def ribbon(pts, w, col, h):
+        """a flat strip along pts, its width breathing, ends cut on a slant"""
+        p = np.asarray(pts, float); d = np.gradient(p, axis=0); d /= np.maximum(np.linalg.norm(d, axis=1), 1e-9)[:, None]
+        nrm = np.stack([-d[:, 1], d[:, 0]], 1); ww = w * 0.5 * (0.72 + 0.45 * rng.rand(len(p))); sl = rng.uniform(-0.8, 0.8, 2) * w
+        a = p + nrm * ww[:, None]; b = p - nrm * ww[:, None]; a[0] += d[0] * sl[0]; b[-1] += d[-1] * sl[1]
+        poly = np.concatenate([a, b[::-1]])
+        for q, _, _, _ in stroke(poly, w, col, h):
+            dA.polygon(q, fill=255); dH.polygon(q, fill=h)
+            dC.line(q + [q[0]], fill=tuple(int(c * 0.55) for c in col), width=3); dC.polygon(q, fill=col)      # a darker rim: the strip under it
+    # the cord mesh: two families of diagonals, a knot at each crossing
+    for k in range(-n, 2 * n):
+        for q, _, _, _ in stroke([(k * cell, 0), ((k + n) * cell, res)], 5, None, 0):
+            dA.line(q, fill=255, width=3); dH.line(q, fill=60, width=3)
+        for q, _, _, _ in stroke([(k * cell, res), ((k + n) * cell, 0)], 5, None, 0):
+            dA.line(q, fill=255, width=3); dH.line(q, fill=60, width=3)
+    pal = [(84, 88, 56), (98, 94, 62), (70, 76, 48), (112, 98, 68), (92, 76, 52), (124, 112, 82), (64, 66, 44)]
+    big = tnoise(res, 5, 5, 2, seed + 4)
+    order = [(i, j) for i in range(n) for j in range(n)]; rng.shuffle(order)
+    for (i, j) in order:
+        x, y = (i + 0.5 * (j % 2)) * cell, j * cell; ix, iy = int(x) % res, int(y) % res
+        if rng.rand() > 0.44 + 0.22 * dens[iy, ix]: continue
+        ki = int(np.clip((big[iy, ix] + 2.0) / 4.0 * len(pal) + rng.uniform(-1.6, 1.6), 0, len(pal) - 1)); col = np.array(pal[ki], float) * rng.uniform(0.82, 1.15)
+        a = rng.choice([45.0, -45.0, 135.0, 0.0, 90.0]) + rng.uniform(-18, 18); m = rng.randint(3, 7); p = [(x, y)]
+        for q in range(m):                                                    # woven over and under: the strip zigzags from knot to knot
+            aa = np.radians(a + (32.0 if q % 2 else -32.0) + rng.uniform(-14, 14)); L_ = cell * rng.uniform(0.7, 1.15)
+            p.append((p[-1][0] + np.cos(aa) * L_, p[-1][1] + np.sin(aa) * L_))
+        p = np.asarray(p); t = np.linspace(0, len(p) - 1, 4 * len(p)); pp = np.stack([np.interp(t, range(len(p)), p[:, k]) for k in (0, 1)], 1)
+        ribbon(pp, rng.uniform(1.5, 2.9) * px, tuple(int(np.clip(c, 0, 255)) for c in col), int(rng.uniform(120, 250)))
+    from PIL import ImageFilter
+    al = np.asarray(A.filter(ImageFilter.GaussianBlur(1.0)), np.float64) / 255.0; h = np.asarray(H.filter(ImageFilter.GaussianBlur(3.0)), np.float64) / 255.0
+    col = np.asarray(C.filter(ImageFilter.GaussianBlur(0.8)), np.float64) / 255.0
+    col = np.clip(col * (0.92 + 0.10 * tone + 0.06 * weave)[..., None], 0, 1)
+    solid = np.asarray(A, np.float64) / 255.0 > 0.5
+    col = np.where(solid[..., None], col, col[solid].mean(0))                    # under the holes: the mean colour (no dark fringe in the mips)
+    rough = np.clip(0.93 + 0.03 * tone, 0, 1); ao = np.clip(0.72 + 0.28 * h, 0, 1); base = _save('mv_camonet', col, rough, h + 0.03 * weave, ao, d=px, strength=1.0)
+
+    def outdir_fn(outdir):
+        base(outdir); tr = '%s/mv_camonet_trans.png' % REL; Image.fromarray(modelio.to8(al)).save(os.path.join(outdir, tr), optimize=True)
+        tex = {k: '%s/mv_camonet_%s.png' % (REL, k) for k in ('color', 'normal', 'rough', 'ao')}
+        modelio.write_vmat(outdir, '%s/mv_camonet.vmat' % REL, tex, comment='mg_monsoon mv_camonet (procedural tiling material, AI-generated) (garnished camouflage net, %d px over %g u)' % (res, S), alpha=tr, backfaces=True)
+    return outdir_fn
+
+
+CUT_V, CUT_R, BORE = 0.965, 0.0325, 0.70          # the cut end in the culms' tile: its middle and radius along v (in repeats; a quarter of the tile is 0.25 wide), the bore's share of the radius
+
+
+def bamboo_aged(res=2048, S=152.0, seed=83):
+    """(gen 11 G2) the T palisade's culms: FOUR giant bamboo culms side by side (u: a quarter each, 38 u round = r 6), 152 u along v, 13.5 px/u.
+    Cut poles that have stood in the wet: green-olive to straw to grey, each culm its own; nodes every 15-22 u (raised ring, dark sheath
+    scar, pale bloom under it), algae and moss down one side, mud splash and rot at the foot (v 0 = the foot), split and bleached heads.
+    Each quarter is periodic round its culm, so a culm's u may start anywhere inside its own quarter."""
+    rng = np.random.RandomState(seed); q = res // 4; v = (np.arange(res) + 0.5) / res * S; cols = []; hs = []; rs = []; aos = []
+    pal = [((0.35, 0.36, 0.24), (0.46, 0.45, 0.31)), ((0.47, 0.43, 0.31), (0.58, 0.53, 0.39)), ((0.41, 0.40, 0.33), (0.52, 0.50, 0.42)), ((0.42, 0.36, 0.25), (0.53, 0.46, 0.33))]
+
+    def per(fu, fv, o, sd):                                                   # noise periodic in one quarter (q wide) and in v
+        from scipy import ndimage
+        r = np.random.RandomState(sd); out = np.zeros((res, q)); amp = 1.0
+        for k in range(o):
+            gu, gv = max(1, int(fu * 2 ** k)), max(1, int(fv * 2 ** k))
+            if gu > q or gv > res: break
+            out += amp * ndimage.zoom(r.rand(gv, gu), (res / gv, q / gu), order=3, mode='grid-wrap', grid_mode=True)[:res, :q]; amp *= 0.5
+        out -= out.mean(); return out / (out.std() + 1e-9)
+    for k in range(4):
+        a, b = (np.array(c) for c in pal[k]); sd = seed + 20 * k
+        fib = per(48, 2, 3, sd + 1); blot = per(3, 5, 4, sd + 2); fleck = per(16, 64, 3, sd + 3); ang = (np.arange(q) + 0.5) / q
+        side = 0.5 + 0.5 * np.cos(2 * np.pi * (ang - rng.rand()))                       # the shaded, mossy side
+        nodes = []; z = rng.uniform(4, 12)
+        while z < S - 4: nodes.append(z); z += rng.uniform(15.0, 22.0)
+        dn = np.min(np.abs(v[:, None] - np.array(nodes)[None]), 1); above = np.array([min((x - t for t in nodes if x - t >= -2.0), default=99.0) for x in v]); below = np.array([min((t - x for t in nodes if t - x >= 0), default=99.0) for x in v])
+        ring = np.exp(-(dn / 0.55) ** 2)[:, None]; scar = np.exp(-((above - 1.1) / 0.35) ** 2)[:, None]; bloom = np.exp(-below / 2.6)[:, None]
+        t = ss(-1.3, 1.3, blot)[..., None]; col = a * (1 - t) + b * t
+        col = col * (0.95 + 0.055 * fib + 0.02 * fleck)[..., None]
+        col = col * (1 + 0.16 * bloom - 0.45 * scar + 0.05 * ring)[..., None]
+        head = ss(S - 26.0, S, v)[:, None]; foot = ss(34.0, 2.0, v + 5.0 * blot[:, 0])[:, None]
+        col = col * (1 - 0.30 * head[..., None]) + np.array([0.55, 0.53, 0.47]) * 0.30 * head[..., None]
+        moss = np.clip(ss(0.35, 1.5, 1.5 * side[None] + 0.55 * blot + 0.25 * fleck - 0.45) * (0.55 + 0.45 * foot), 0, 1) * (0.75 if k != 1 else 0.4)
+        col = col * (1 - moss[..., None]) + np.array([0.24, 0.29, 0.13]) * (1 + 0.16 * fleck)[..., None] * moss[..., None]
+        mud = np.clip(foot * ss(-0.9, 0.9, blot + 1.6 * (foot - 0.5)), 0, 1) * 0.8
+        col = col * (1 - mud[..., None]) + np.array([0.24, 0.17, 0.11]) * (1 + 0.1 * fleck)[..., None] * mud[..., None]
+        crack = np.zeros((res, q))
+        for _ in range(3):                                                    # drying splits down from the head and between nodes
+            u0 = rng.rand() * q; z0, z1 = sorted(rng.uniform(20, S, 2)); w = np.abs((np.arange(q)[None] - u0 - 6 * np.sin(v[:, None] * 0.12) + q / 2) % q - q / 2) * S / res
+            crack = np.maximum(crack, np.exp(-(w / 0.16) ** 2) * ((v > z0) & (v < z1))[:, None])
+        col = col * (1 - 0.6 * crack)[..., None]
+        g_ = col.mean(-1, keepdims=True); col = (g_ + 0.78 * (col - g_)) * 0.94                                    # weathered: less colour
+        cols.append(np.clip(col, 0, 1)); hs.append(0.05 * fib + 0.6 * ring - 0.35 * scar + 0.25 * moss * (1 + 0.3 * fleck) + 0.1 * mud - 0.5 * crack)
+        rs.append(np.clip(0.62 + 0.25 * moss + 0.2 * mud + 0.1 * head, 0, 1)); aos.append(np.clip(1 - 0.35 * scar - 0.4 * crack - 0.15 * moss, 0, 1))
+        # playtest 10 ("the texture on the top of bamboo poles is a bit boring too"): the tile's top band (v CUT_V +- CUT_R) is the pole's cut end, drawn round and
+        # to scale: rind, pale wall with its fibre bundles, the hollow and the papery diaphragm in it. mv_perimeter.Poles.culm lays its rim, bore and floor there
+        yy, xx = np.mgrid[0:res, 0:q]; X_, Y_ = (xx + 0.5) / q - 0.5, ((yy + 0.5) / res - CUT_V) * 4.0; rr = np.hypot(X_, Y_) / (4.0 * CUT_R); an = np.arctan2(Y_, X_); band = (yy + 0.5) / res > CUT_V - CUT_R * 1.06; r_ = np.random.RandomState(sd + 7)
+        fine = per(96, 384, 2, sd + 11); slow = per(5, 20, 3, sd + 12); g1 = np.clip((rr - BORE) / (1 - BORE), 0, 1)                   # 0 at the bore, 1 at the rind
+        wall_ = np.array([0.60, 0.53, 0.37]) * (0.86 + 0.10 * slow + 0.05 * fine)[..., None]; dots = np.zeros((res, q))
+        for _ in range(230):                                                  # fibre bundles: small and dense at the rind, larger and sparse inside
+            t_ = r_.rand() ** 0.55; a_ = r_.uniform(-np.pi, np.pi); rad = (BORE + (1 - BORE) * t_) * 4.0 * CUT_R; w_ = (0.010 - 0.0065 * t_)
+            dots = np.maximum(dots, np.exp(-((X_ - rad * np.cos(a_)) ** 2 + (Y_ - rad * np.sin(a_)) ** 2) / (w_ * w_)))
+        wall_ = wall_ * (1 - 0.55 * dots)[..., None]; rind = ss(0.90, 0.985, rr)[..., None]; wall_ = wall_ * (1 - rind) + a * 0.62 * rind; mould = ss(0.2, 1.4, slow + 0.35 * fine)[..., None] * 0.6; wall_ = wall_ * (1 - mould) + np.array([0.20, 0.20, 0.17]) * mould
+        for _ in range(3):                                                    # drying cracks through the wall
+            a_ = r_.uniform(-np.pi, np.pi); wall_ = wall_ * (1 - 0.75 * np.exp(-((((an - a_ + np.pi) % (2 * np.pi)) - np.pi) * rr / 0.018) ** 2) * (rr > BORE))[..., None]
+        pith = np.array([0.42, 0.37, 0.27]) * (0.62 + 0.14 * slow + 0.08 * fine)[..., None] * (1 - 0.55 * ss(0.55 * BORE, BORE, rr))[..., None]; wet = ss(-0.2, 1.0, slow + 0.8 - 2.2 * rr / BORE)[..., None]; pith = pith * (1 - 0.65 * wet)         # rain and rot in the cup
+        cut = np.where((rr > BORE)[..., None], wall_, pith); cols[-1] = np.where(band[..., None], np.clip(cut, 0, 1), cols[-1]); hs[-1] = np.where(band, np.where(rr > BORE, 0.9 + 0.12 * fine - 0.5 * dots, 0.1 * slow), hs[-1])
+        rs[-1] = np.where(band, np.where(rr > BORE, 0.82, 0.9 - 0.45 * wet[..., 0]), rs[-1]); aos[-1] = np.where(band, np.where(rr > BORE, 1.0, 0.45 + 0.25 * (1 - rr / BORE)), aos[-1])
+    return _save('mv_bamboo_aged', np.concatenate(cols, 1), np.concatenate(rs, 1), np.concatenate(hs, 1), np.concatenate(aos, 1), d=res / S, strength=1.0,
+                 comment='(four aged culms, %d px over %g u)' % (res, S))
+
+
 def register():
     """add the generated tiles to stock.STOCK / stock.GENERATORS (idempotent)"""
     if 'mv_psp' not in stock.STOCK:
         vm = '%s/mv_psp.vmat' % REL
         stock.STOCK['mv_psp'] = dict(vmat=vm, mode='uv')          # p_base.psp_pad writes the planks' uv itself (seams on the texture's)
         stock.GENERATORS[vm] = lambda outdir: psp()(outdir)
+    if 'mv_camonet' not in stock.STOCK:
+        vm = '%s/mv_camonet.vmat' % REL
+        stock.STOCK['mv_camonet'] = dict(vmat=vm, mode='uv', alpha=True)      # p_village.camo_net lays its own uv (NET_S)
+        stock.GENERATORS[vm] = lambda outdir: camonet()(outdir)
+    if 'mv_bamboo_aged' not in stock.STOCK:
+        vm = '%s/mv_bamboo_aged.vmat' % REL
+        stock.STOCK['mv_bamboo_aged'] = dict(vmat=vm, mode='uv')          # mv_perimeter's palisade culms (world geometry; written by `mv_tiles.py perim`)
+        stock.GENERATORS[vm] = lambda outdir: bamboo_aged()(outdir)
     if 'mv_bamboo' not in stock.STOCK:
         vm = '%s/mv_bamboo.vmat' % REL
         stock.STOCK['mv_bamboo'] = dict(vmat=vm, mode='cyl', S=32.0)
@@ -232,5 +363,7 @@ if __name__ == '__main__':
     out = sys.argv[sys.argv.index('--out') + 1] if '--out' in sys.argv else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'out', 'addon')
     if 'waterfall' in sys.argv:
         for f in waterfall_fix(out): print('  ' + f)
+    elif 'perim' in sys.argv:
+        bamboo_aged()(out); camonet()(out); print('  mv_bamboo_aged, mv_camonet')      # gen 11 G2: mv_perimeter's culms (no prop writes that one), the nets
     else:
-        print('usage: python tools/mv_tiles.py waterfall [--out out/addon]   (the tiling materials are written by build_prop on first use)')
+        print('usage: python tools/mv_tiles.py waterfall | perim [--out out/addon]   (the tiling materials are written by build_prop on first use)')

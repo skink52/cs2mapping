@@ -46,6 +46,12 @@ def atlas_size(charts, g, spec):
     return s
 
 
+def _hull_volume(P):
+    from scipy.spatial import ConvexHull, QhullError
+    try: return ConvexHull(np.asarray(P, float)).volume
+    except QhullError: return 0.0
+
+
 def build(name, spec, preview=True, cam=None):
     t0 = time.time()
     lods = spec['lods']
@@ -92,7 +98,7 @@ def build(name, spec, preview=True, cam=None):
             alpha = None
         vm = '%s/%s.vmat' % (mat_rel, tname)
         modelio.write_vmat(OUT, vm, tex, comment=(TAG + ' ' if TAG else '') + '%s (procedural, AI-generated)' % tname, alpha=alpha,
-                           backfaces=g.get('backfaces', False))
+                           backfaces=g.get('backfaces', False), **({'translucent': True} if g.get('translucent') else {}))
         vmats[key] = vm
         if g.get('alpha') is not None:
             baked = dict(baked, alpha=g['alpha'](baked), metal=np.zeros_like(baked['metal']))
@@ -122,6 +128,9 @@ def build(name, spec, preview=True, cam=None):
     hull_names = []
     hs = spec.get('hulls', [])
     hfit = hs if isinstance(hs, dict) else ({} if hs == 'fit' else None)   # hulls='fit' / {'tol':, 'max':}: fitted to LOD0 (hull_fit.py)
+    if hfit is None and len(hs) > 1:                                          # flat or tiny pieces of a ready-made fit (under 1 u3, as hull_fit.write_hulls): qhull stops at a flat one
+        keep = [P for P in hs if _hull_volume(P) >= 1.0]
+        if len(keep) < len(hs): print('  %s: %d collision crumb(s) under 1 u3 left out' % (name, len(hs) - len(keep))); hs = keep or hs
     for k, pts in enumerate(hs if hfit is None else []):
         hn = '%s_hull%d' % (name, k)
         modelio.write_hull_smd(os.path.join(OUT, rel_dir, hn + '.smd'), [pts])

@@ -181,6 +181,7 @@ def bake(mesh, shaders, size=1024, res=None, ground=None, fill=0.8, normal_stren
                       parts=mesh.parts, lo=lo, hi=hi, n=len(sel), d=d, chart_info=charts, A=A[sel] if A is not None else None)
             out = shaders[name](ctx)
             col[sel] = out['color']; rough[sel] = out.get('rough', 0.8); metal[sel] = out.get('metal', 0.0); hgt[sel] = out.get('height', 0.0)
+            if 'ao' in out: ao[sel] = out['ao']          # (round 7 K1) a shader may give its own AO: the voxel AO counts a card's cut-out parts as solid
     def img(vals, ch_):
         im = np.zeros((size, size, ch_) if ch_ > 1 else (size, size), np.float32)
         im[mask] = vals

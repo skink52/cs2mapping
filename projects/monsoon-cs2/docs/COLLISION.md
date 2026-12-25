@@ -2,8 +2,27 @@
 
 skink52, playtest 3: "collision around the buildings near A flag is dodgy", and the sandbag props. Overhaul 2 left row 8 PARTIAL:
 32 models with hulls more than 10 u off the drawn mesh, 3 sham doors, solid bunker interiors. This page says what was wrong, what
-changed, how it is checked, and what is left. Nothing here has been compiled or seen in game: the words are generated / simulated /
-unit tested (docs/reference/compatibility.md).
+changed, how it is checked, and what is left. The numbers are measured on the written models; the fitted hulls of overhaul 2 are compiled since mv-0.9.
+
+**Playtest 10 (24 Dec 2026; simulated, not seen in CS2): no player clip inside the play area.** skink52: "the blocking clips ruin immersion", "invisible barriers are boring".
+- `World.inner_clip()` writes nothing; the volume still counts for what is placed after it, so nothing else on the map moved. `MV_INNER_CLIPS=1` writes them again.
+- Gone: over every sandbag wall, along the US bag ring, in the wire, inside the PAVN palisade, across its gun ports, over its gate posts, over hut roofs, pig pens, the quad .50 and the parked M113,
+  the filled gaps in the firebase and the camp.
+- Rock towers and boulders: the clip lies on the rock's own outline (`mv_rockclip.py`), not up to 130 u in front of it.
+- Left: the map's edge behind the foot line, the lip of the waterfall, the tops of ruined walls and breaches from 96 u up (flush with the stone), slim trees' trunks (as wide as drawn).
+- The barbed wire slows and cuts (script, `47_wire.js`).
+
+**25 Dec 2026 (not seen in CS2): the rice sacks are solid.** skink52: the sacks near the well "lack collision". Every pile in the village, the farms, the camp and the temple is `solid 6` now, under the
+eaves too (`SACK_PILES` in `mv_dress_mil.py` / `mv_dress_temple.py`; `MV_SACKS_SOLID=0`: as before). Valve's models carry 1-12 convex hulls that follow the sacks; no hull of ours is needed. A single sack on
+the ground (9 u) stays without. `check_play.py` knows the hulls (`SACK_HULLS`), so its walks and spawn checks see them.
+
+**Overhaul 7 (22-23 Dec 2026; simulated, not seen in CS2).**
+- The rebuilt village, base and bridge models keep their old hulls. `MV_TV_COLLISION=1`, on in the PC's build and read when the models are built, changes two: `bridge_pier` 1 -> 4 hulls (it was solid in its top 5.5 u only) and
+  `school` 18 -> 14 (four hulls hung in the air). A full map with it was checked: nothing new fails.
+- Fitted now: `m3_tripod`, `m63_mount`, `dshk_mount`, `howitzer_m102` (7, 8, 8 and 50 hulls). The wreck engine is refitted by hand after every build: `python hull_fit.py fit c123_engine`. The crash hulks of our own need the same once `MV_OURS` names them.
+- `build_prop.py` leaves out hull pieces under 1 u3, at which the hull builder stopped.
+- Story scenes, near-field weeds, karst plants, creepers and the new briefing room props have no collision.
+
 
 ## What was wrong
 
@@ -71,7 +90,7 @@ placements the new rule lifts, turns or skips); snags 274 (286 before). hull_fit
 - **Residuals kept on purpose** (hull_fit.KNOWN_RESIDUAL): m35 cab back panel round its window; khmer_tower above 160 u; truss_span top
   bracing at 150 u; c123_fuselage top; pbr gunwales and canopy frame.
 - **The dynamic helicopters** got the split (5 / 5 / 4 / 5 pieces) but no fit: a moving prop with 60 pieces is a cost nobody measured.
-- **Needs the vmap regenerated** for the hut placement rule, the doorstep keep-outs, the bunker floors and the farm move; check_play 12
+- (Done since: the map was regenerated and compiled many times.) **Needs the vmap regenerated** for the hut placement rule, the doorstep keep-outs, the bunker floors and the farm move; check_play 12
   reads the placed props, so the door results on the current vmap still show the old placement.
-- **Needs compile and a walk in game**: whether 60-100 hulls per building cost anything measurable, whether a player still snags on a
+- **Needs a walk in game**: whether 60-100 hulls per building cost anything measurable, whether a player still snags on a
   4-u lip, the door feel at a 45-degree yaw.

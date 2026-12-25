@@ -116,8 +116,8 @@ def build(d, group, out, T, clone):
     def E(cls, pos, ang=(0, 0, 0), **kw):
         n[cls] = n.get(cls, 0) + 1
         return ent(cls, pos, ang, group=group, **kw)
-    def dyn(name, model, pos, yaw=0.0, solid='0', pitch=0.0, **kw):
-        return E('prop_dynamic', pos, (pitch, yaw, 0), targetname=name, model=model, solid=solid, disableshadows='0', rendercolor='255 255 255',
+    def dyn(name, model, pos, yaw=0.0, solid='0', pitch=0.0, disableshadows='0', **kw):
+        return E('prop_dynamic', pos, (pitch, yaw, 0), targetname=name, model=model, solid=solid, disableshadows=disableshadows, rendercolor='255 255 255',
                  skin='default', **kw)
     def snd(name, pos, event, start='0'):
         return E('point_soundevent', pos, targetname=name, soundName=event, startOnSpawn=start, toLocalPlayer='0', stopOnNew='0', saveAndRestore='0')
@@ -151,6 +151,10 @@ def build(d, group, out, T, clone):
             kx, ky, kz = S_['kit'][l]
             E('info_target', (kx, ky, kz + 24.0), targetname='mv_kit_' + l)
     # ---------------------------------------------------------------- helicopters on their pads
+    # the guns of the airframes as parts the script turns (tools/heli_guns.py; the numbers are src/09_cfg_guns.js PART.PIVOT). No model: no part
+    def gun_part(tg, i, model, pad, yaw, piv, rest):
+        if not M.have(model): return print('no %s: the gun stays in the hull (heli_guns.py split)' % model)
+        gx, gy = PL.local(pad[0], pad[1], yaw, piv[0], piv[1]); dyn('mv_dgun_%s_%d' % (tg, i), model, (gx, gy, pad[2] + piv[2]), yaw + rest)
     for tg, plan in (('ct', fb), ('t', cp)):
         yaw = plan['pad_yaw']
         for k, (px, py, pz) in enumerate(S_['pads'][tg]):
@@ -159,6 +163,7 @@ def build(d, group, out, T, clone):
             wreck = M.static('wreck_' + tg); wyaw = 90.0 if M.is_ext(wreck) else 0.0
             if tg == 'ct':
                 dyn('mv_heli_ct_%d' % i, S.APACHE['model'], (px, py, pz), yaw + nose, solid='6', IdleAnim=apache.get('default_anim', 'idle'), IdleAnimationLoopMode='ANIM_LOOP_MODE_LOOPING')
+                gun_part(tg, i, 'models/vehicles/apache/apache_chingun.vmdl', (px, py, pz), yaw, (100.0, 1.5, 40.0), 0.0)
                 dyn('mv_wreck_ct_%d' % i, wreck, (-600.0 + 700.0 * k, 600.0, L.PARK_Z), wyaw, solid='6')
             else:
                 h = M.pick(M.HELI_ON_PAD['t'][k])                 # body + the two rotor props on their hubs (model table)
@@ -167,14 +172,17 @@ def build(d, group, out, T, clone):
                 dyn('mv_rotor_t_%d' % i, h['rotor'], (mx, my, pz + h['hub'][2]), yaw + 25.0 * k)
                 tx, ty = PL.local(px, py, yaw, h['tail_hub'][0], h['tail_hub'][1])
                 dyn('mv_tail_t_%d' % i, h['tail'], (tx, ty, pz + h['tail_hub'][2]), yaw)
+                if '/ext/' in h['body']: gun_part(tg, i, 'models/mv/ext/hip/hip_doorgun.vmdl', (px, py, pz), yaw, (118.7, 46.5, 61.5), 90.0)
                 dyn('mv_wreck_t_%d' % i, wreck, (-600.0 + 700.0 * k, 1400.0, L.PARK_Z), wyaw, solid='6')
             for nm, ev in (('eng', 'mv.heli_rotor'), ('gun', 'mv.heli_gun'), ('gun2', 'mv.heli_gun'), ('rkt', 'mv.rocket_launch')):
                 snd('mv_heli_%s_%s_%d' % (nm, tg, i), (px, py, pz + 120.0), ev)
             # overhaul 2: the helicopter sound states (docs/HELI_SIM.md "Sound"): ONE emitter set per side, mv_heli_<t|ct>_snd_<role>, at
-            # the side's first pad; a side has one live helicopter and the script binds the set to it with SetSourceEntity at load
-            if k == 0:
+            # the side's first pad; a side has one live helicopter and the script binds the set to it with SetSourceEntity at load.
+            # PT9 issue 7: pad 2 holds the second helicopter (CONFIG.HELI.SECOND, own tickets below 200), live beside the first: it gets
+            # its own set mv_heli_<t|ct>_2_snd_<role> (heliSoundLoad's per-pad name), so it never takes the first one's emitters
+            if k == 0 or (k == 1 and getattr(L, 'PT9_PADS', False)):
                 for role, (ev_ct, ev_t) in HELI_SND.items():
-                    E('point_soundevent', (px, py, pz + 120.0), targetname='mv_heli_%s_snd_%s' % (tg, role), soundName=ev_ct if tg == 'ct' else ev_t,
+                    E('point_soundevent', (px, py, pz + 120.0), targetname=('mv_heli_%s_snd_%s' % (tg, role)) if k == 0 else ('mv_heli_%s_%d_snd_%s' % (tg, i, role)), soundName=ev_ct if tg == 'ct' else ev_t,
                       startOnSpawn='0', toLocalPlayer='0', stopOnNew='0', saveAndRestore='0')
             fx('mv_heli_smoke_%s_%d' % (tg, i), (px, py, pz + 150.0), PL.SMOKE_DARK)
             fx('mv_heli_dust_%s_%d' % (tg, i), (px, py, pz + 4.0), DUST)
@@ -182,7 +190,8 @@ def build(d, group, out, T, clone):
     # (overhaul 4 integration: T (-50, 65) stood in the launcher's collision; now behind it. A hull at (-88, 4) touches the berm, so
     # stand() moves the seat in to about (-70, 19): inside the launcher's bounds box, clear of its collision (check_play 10 tests the
     # gun seats with a player hull; check_world 4 lists them))
-    GUNSEAT_OFF = {'ct': (-40.0, 95.0), 't': (-88.0, 4.0)}
+    GUNSEAT_OFF = {'ct': (-30.0, 112.0),      # 23 Dec: was (-40, 95), up to 5 u inside the M102 when it turned; clear of it at every aim of ARTY.ARC
+                    't': (-88.0, 4.0)}
     for tg, kind, ev in (('ct', 'howitzer', 'mv.howitzer_fire'), ('t', 'rocket', 'mv.rocket_fire')):
         g = M.pick(kind); tr = g['trunnion']; rest = g['rest_pitch']
         for k, (gx, gy, gz_, yaw) in enumerate(S_['guns'][tg]):
@@ -198,7 +207,7 @@ def build(d, group, out, T, clone):
             E('info_target', (rx, ry, rz + 30.0), targetname='mv_rack_%s_%d' % (tg, i))
             # overhaul 4: the gun's sight seat beside the breech (src/00_config.js ARTY.SEAT_OFF is the script's fallback: keep in step)
             so = GUNSEAT_OFF[tg]; sx_, sy_ = PL.local(gx, gy, yaw, so[0], so[1])
-            tele('mv_gunseat_%s_%d' % (tg, i), sx_, sy_, yaw, tries=[t for t in STAND_TRIES if math.hypot(*t) <= 24.0])
+            tele('mv_gunseat_%s_%d' % (tg, i), sx_, sy_, yaw, tries=[t for t in STAND_TRIES if math.hypot(*t) <= 40.0])      # (playtest 9b: 24: launcher 2's stood in the spawn net's pole)
         b = S_['board'][tg]
         E('info_target', (b['pos'][0], b['pos'][1], b['pos'][2] + 40.0), (0, b['yaw'], 0), targetname='mv_board_' + tg)
         for k in range(len(S_['guns'][tg])):
@@ -228,21 +237,52 @@ def build(d, group, out, T, clone):
     for k in range(6): fx('mv_smoke_fx_%d' % (k + 1), (-700.0 + 90.0 * k, -700.0, pz), PL.SMOKESTACK)
     for k in range(12): dyn('mv_pip_%d' % (k + 1), FX('gunpip'), (-700.0 + 150.0 * k, -900.0, pz))
     for k in range(12): dyn('mv_shell_%d' % (k + 1), S.mv('shell_105_dyn'), (-700.0 + 60.0 * k, -1100.0, pz))
+    # (23 Dec) the helicopter passengers' parachutes (tools/p_chute.py; src/33_chute.js CONFIG.CHUTE.POOL): the canopy and the crack it opens with
+    for k in range(10):
+        dyn('mv_chute_%d' % (k + 1), S.mv('chute_canopy'), (-700.0 + 260.0 * (k % 5), -3300.0 - 260.0 * (k // 5), pz))
+        snd('mv_chute_snd_%d' % (k + 1), (-700.0 + 60.0 * k, -1130.0, pz), 'mv.chute_open')
+    # (24 Dec) the SNIPER's recon run (src/36_recon.js CONFIG.RECON): the radar's own entity as the marks (red, the hostage's man; team_filter 3 = everybody but observers, until
+    # the script shows one to a side), an aircraft a side (tools/p_recon.py) with its engine; and one health box, never seen, that puts the model in the map
+    for k in range(40): E('radar_element', (-700.0 + 40.0 * k, -3900.0, pz), targetname='mv_radar_%d' % (k + 1), element_type='2', element_color='5', team_filter='3')      # (review: 3 = no observers; 4 left them on the spectators' radar for good, the script can only hide them from the sides)
+    for k in range(2):
+        dyn('mv_recon_%d' % (k + 1), S.mv('recon_plane'), (-700.0 + 600.0 * k, -4300.0, pz))
+        snd('mv_recon_snd_%d' % (k + 1), (-700.0 + 60.0 * k, -1160.0, pz), 'mv.recon_plane')
+    dyn('mv_medbox_model', S.mv('med_box'), (-640.0, -1190.0, pz), disableshadows='1')
+    import mv_combatfx                                    # combat effects (src/45_combatfx.js): pools of their own, each optional for the script
+    mv_combatfx.pools(E, dyn, snd, fx, pz, os.path.abspath(out))
     cj = os.path.join(os.path.dirname(os.path.abspath(out)), 'cache_models.json')
     cache = [M.static('wreck_t'), M.static('wreck_ct')] + list(CACHE_DEFAULT) + (json.load(open(cj)) if os.path.exists(cj) else [])
+    # perf A9 (PERF_REPORT 21 Dec 2026): the precache holders are never meant to be seen (parked at PARK_Z; the script only reads their
+    # model name, src/20_players.js loadUniforms). They cast no sun shadow (17 GMod bodies, ~176 k LOD0 triangles, were redrawn whenever a
+    # cascade covered them) and are not drawn (kRenderNone: CS2's RenderMode_t name for Don't Render, cs2-gotchas "rendermode numbers";
+    # renderamt 0 as well). The model is still precached from its model key. The pool props (rockets, shells, tracers...) are untouched:
+    # the script shows them. MV_CACHE_HIDE=0: drawn and casting as before
+    hide = dict(disableshadows='1', rendermode='kRenderNone', renderamt='0') if os.environ.get('MV_CACHE_HIDE', '1') != '0' else {}
     for k, m in enumerate(dict.fromkeys(cache)):
-        dyn('mv_cache_%d' % (k + 1), m, (-700.0 + 120.0 * (k % 12), -1500.0 - 120.0 * (k // 12), pz))
+        dyn('mv_cache_%d' % (k + 1), m, (-700.0 + 120.0 * (k % 12), -1500.0 - 120.0 * (k // 12), pz), **hide)
     # ---------------------------------------------------------------- aid stations (overhaul 2): the marker on the crate lid and the USE spot
     aid = {}
     for l, a_ in sorted(S_.get('aid', {}).items()):
         x, y, z = a_['pos']
         # the two medi-shots lie 22 u apart on the crate's raised top (x -26..22, y -22..10; check_world 3: 6 u apart they interpenetrated)
-        dyn('mv_aid_' + l, PL.AID_MARK, (*PL.local(x, y, a_['yaw'], -10.0, -12.0), z + 1.5), a_['yaw'] + 90.0)
-        dyn('', PL.AID_MARK, (*PL.local(x, y, a_['yaw'], 8.0, 2.0), z + 1.5), a_['yaw'] + 120.0)
+        dyn('mv_aid_' + l, PL.AID_MARK, (*PL.local(x, y, a_['yaw'], 8.6, -11.0), z + 1.5), a_['yaw'] + 90.0)
+        dyn('', PL.AID_MARK, (*PL.local(x, y, a_['yaw'], 9.0, 2.0), z + 1.5), a_['yaw'] + 120.0)
         px_, py_, pz_ = a_['prompt']
         E('info_target', (px_, py_, pz_ + 8.0), (0, (a_['yaw'] + 180.0) % 360.0, 0), targetname='mv_aid_%s_use' % l)
         aid[l] = dict(pos=[round(x, 1), round(y, 1), round(z, 1)], yaw=round(a_['yaw'] % 360.0, 1), prompt=[round(px_, 1), round(py_, 1), round(pz_, 1)], r=80.0)
     json.dump(aid, open(os.path.join(os.path.dirname(os.path.abspath(out)), 'aid.json'), 'w'), indent=1)
+    # ---------------------------------------------------------------- playtest 10: what moves. The base flags (each side's own colours, always up, the same
+    # flying loop as the capture flags) and the pull rope at the checkpoint's barrier (mv_rope_anim.py: it sways, and swings when somebody brushes past)
+    for tg, (x, y, z, yaw) in sorted(S_.get('baseflag', {}).items()):
+        E('prop_dynamic', (x, y, z), (0, yaw, 0), targetname='mv_baseflag_' + tg, model=S.mv('flag_pole'), solid='6', disableshadows='0', rendercolor='255 255 255', skin=tg, IdleAnim='flag_20', IdleAnimationLoopMode='ANIM_LOOP_MODE_LOOPING')
+    ropes = []
+    for (x, y, z, yaw) in S_.get('ropes', []):
+        if not os.path.exists(os.path.join(os.path.abspath(out), *S.mv('checkpoint_rope').split('/'))): print('WARNING no checkpoint_rope model: run mv_rope_anim.py (the barrier has no pull rope)'); break
+        nm = 'mv_rope_%d' % (len(ropes) + 1); a = math.radians(yaw)
+        dyn(nm, S.mv('checkpoint_rope'), (x, y, z), yaw, IdleAnim='idle', IdleAnimationLoopMode='ANIM_LOOP_MODE_LOOPING', fademindist='1400', fademaxdist='1700', disableshadows='1')
+        ropes.append(dict(n=nm, x=round(x + math.sin(a) * 6.2, 1), y=round(y - math.cos(a) * 6.2, 1), z0=round(z + 74.0, 1), z1=round(z + 165.0, 1), yaw=round(yaw % 360.0, 1)))
+    # the barbed wire (mv_perimeter.ct_wire): the script slows and cuts whoever is in it (src/47_wire.js); [x, y, ground z] along each run
+    json.dump(dict(runs=S_.get('wire', []), half=26.0, h=78.0, ropes=ropes), open(os.path.join(os.path.dirname(os.path.abspath(out)), 'wire.json'), 'w'))
     snd('mv_ambience', (0.0, 0.0, L.LOBBY_Z + 200.0), 'mv.amb.valley', start='1')
     # overhaul 1: the team calls (tools/sounds.py). Flat stingers (no fall-off), so the emitters sit in the lobby with the ambience;
     # 60_conquest fires StartSound on them (targetname mv_snd_<event without 'mv.'>)
@@ -260,6 +300,7 @@ def build(d, group, out, T, clone):
         nav_markup((x - 40, y - 40, z + 2, x + 40, y + 40, z + 34), 'WALKABLESEED', 'mv_nav_seed_%d' % (seeds + 1), group); seeds += 1
     for (x, y, z) in S_['tunnels'][:1]:
         nav_markup((x - 24, y - 24, z + 2, x + 24, y + 24, z + 34), 'WALKABLESEED', 'mv_nav_seed_%d' % (seeds + 1), group); seeds += 1
+    for b in can_rows(W): W.sites.setdefault('nav_shut', []).append(b)
     nonav = nonav_boxes(W)
     for k, b in enumerate(nonav): nav_markup(b, 'NONAV', 'mv_nav_no_%d' % (k + 1), group)
     n['func_nav_markup'] = seeds + len(nonav)
@@ -268,7 +309,7 @@ def build(d, group, out, T, clone):
                                chamber=list(L.TUNNEL_CHAMBER) + [L.TUNNEL_CHAMBER_R, PL.tunnel_plan(0)['f_ch']]),
                    aid=S_.get('aid', {}),
                    mounts=len(S_['mounts']), karst=[dict(x=k['x'], y=k['y'], r=k['r'], top=k['top']) for k in W.karst], waypoints=S_.get('waypoints', []),
-                   landing=S_.get('landing', []), interiors=S_.get('interiors', []), weirs=__import__('mv_terrain').MOAT_STATS.get('weir_quads', []),
+                   landing=S_.get('landing', []), interiors=S_.get('interiors', []), nav_shut=[list(b) for b in S_.get('nav_shut', [])], weirs=__import__('mv_terrain').MOAT_STATS.get('weir_quads', []),
                    vis_blockers=S_.get('vis_blockers', []), cover=S_.get('cover', []), foot=[list(p) for p in getattr(L, 'FOOT', [])]),
               open(os.path.join(os.path.dirname(os.path.abspath(out)), 'world_sites.json'), 'w'))
     print('entities:', ', '.join('%s %d' % kv for kv in sorted(n.items())), '| mounts %d, nav seeds %d, NONAV boxes %d' % (len(S_['mounts']), seeds, len(nonav)))
@@ -336,6 +377,10 @@ def nav_play_mask(CX, CY, sites=None):
     # (overhaul 3 fix pass) every walk-in hut / bunker keeps the nav over its room: a disc of its half diagonal + 3/4 of a nav cell, so
     # every 128-u cell that overlaps the room has its centre inside (mv_places records them as it places them)
     for (x, y, r) in (sites or {}).get('interiors', []): m |= d((x, y)) < r + 0.75 * NAV_CELL
+    # (playtest 9 integration) every emplaced gun's seat and the cells round it: two guns moved out of the zones above and no bot could reach them
+    ms = (sites or {}).get('mounts', [])
+    for q in (ms if isinstance(ms, list) else []):
+        if q.get('seat') is not None: m |= d(q['seat'][:2]) < 220.0
     return m
 
 
@@ -349,6 +394,52 @@ def tunnel_roof(cell=NAV_CELL):
             cz = float(CZ[i:i + 2, j:j + 2].max()) + (400.0 if t['open'][i, j] else 0.0)
             k = (int((gx[i] + 8.0 - X0) // cell), int((gy[j] + 8.0 - Y0) // cell))
             out[k] = max(out.get(k, -1e9), cz)
+    return out
+
+
+def _xy(o):
+    """every (x, y) in nested sites data: the first two numbers of each innermost list or tuple"""
+    if isinstance(o, dict): o = list(o.values())
+    if not isinstance(o, (list, tuple, np.ndarray)): return
+    n = [float(v) for v in o if isinstance(v, (int, float, np.integer, np.floating)) and not isinstance(v, bool)]; deep = [v for v in o if isinstance(v, (dict, list, tuple, np.ndarray))]
+    if len(n) >= 2 and not deep: yield n[0], n[1]
+    for v in deep: yield from _xy(v)
+
+
+def nav_clutter(CX, CY, cell, sites=None):
+    """True for the nav grid cells listed in tools/data/nav_clutter.json (made for one cell size: another size or no file = none), without the
+    cells that hold a station, a base spawn, a room or a walk-on surface of THIS map (the list was made for the map of 23 Dec 14:29; guns and
+    stations have moved since). D:/work/monsoon_nav/REPORT.md, docs/NAV_TEST.md"""
+    m = np.zeros(CX.shape, bool)
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'nav_clutter.json')
+    if os.environ.get('MV_NAV_CLUTTER', '1') == '0' or not os.path.exists(p): return m
+    d = json.load(open(p))
+    if d['cell'] != cell: return m
+    for (x, y) in d['cells']: m |= (np.abs(CX - x) < 1.0) & (np.abs(CY - y) < 1.0)
+    st = sites or {}
+    near = [q for k, v in st.items() if k in ('mounts', 'aid', 'board', 'kit', 'racks', 'landing', 'guns', 'pads', 'fires', 'flagpole', 'seeds', 'waypoints') for q in _xy(v)]
+    near += [q for b in (L.firebase(), L.camp()) for k in ('spawns', 'guns', 'rockets', 'aa', 'quad50', 'm2', 'pads') for q in _xy([b.get(k) or ()])]
+    for (x, y) in near: m &= ~(np.maximum(np.abs(CX - x), np.abs(CY - y)) < cell * 0.5 + 48.0)
+    for (x, y, r) in st.get('interiors', []): m &= ~(np.hypot(CX - x, CY - y) < r + 0.75 * cell)
+    for (x0, y0, x1, y1, z) in st.get('surfaces', []): m &= ~((CX + cell / 2 > x0) & (CX - cell / 2 < x1) & (CY + cell / 2 > y0) & (CY - cell / 2 < y1))
+    return m
+
+
+def can_rows(W):
+    """(25 Dec 2026) bots stuck at the row of jerry cans by the mouth of a US bunker (3640 -2055): the cans are solid, under step height for the nav's cells and lean on the
+    bunker's wing. One NONAV box over every group of three or more in the US base, 8 u wider than the cans: -> [box]"""
+    if os.environ.get('MV_CAN_ROWS', '1') == '0': return []
+    C = [f for f in W.PL.items if any(k in f.get('model', '') for k in ('/vg_can.', '/jerry_can.')) and math.hypot(f['c'][0] - L.CT_BASE[0], f['c'][1] - L.CT_BASE[1]) < 1700.0]
+    out = []; left = list(range(len(C)))
+    while left:
+        g = [left.pop(0)]
+        for i in g:
+            for j in [j for j in left if math.hypot(C[i]['c'][0] - C[j]['c'][0], C[i]['c'][1] - C[j]['c'][1]) < 26.0]: g.append(j); left.remove(j)
+        if len(g) < 3: continue
+        r = [max(C[i]['h']) + 8.0 for i in g]
+        out.append((min(C[i]['c'][0] - q for i, q in zip(g, r)), min(C[i]['c'][1] - q for i, q in zip(g, r)), min(C[i]['z'][0] for i in g) - 24.0,
+                    max(C[i]['c'][0] + q for i, q in zip(g, r)), max(C[i]['c'][1] + q for i, q in zip(g, r)), max(C[i]['z'][1] for i in g) + 70.0))
+    print('  no nav over %d rows of jerry cans in the US base: %s' % (len(out), [tuple(round(v) for v in b) for b in out]))
     return out
 
 
@@ -411,6 +502,9 @@ def nonav_boxes(W, cell=NAV_CELL, sites=None):
         else:
             dd, _ = L.seg_dist(CX.ravel(), CY.ravel(), [tuple(b_['a']), tuple(b_['b'])]); m_ = (dd <= b_['hw'] + cell * 0.25).reshape(CX.shape)
         WT = np.where(m_, np.maximum(WT, b_['top'] + 140.0), WT)
+    # nav size (23 Dec 2026: 28,555 areas): cells the props and walls cut into many small areas and that no road, route, station, flag core,
+    # room, bridge or temple court needs (tools/data/nav_clutter.json, cell centres) are NONAV from the ground up. MV_NAV_CLUTTER=0: off
+    no |= nav_clutter(CX, CY, cell, sites)
     wall = WT > -1e8
     zt = np.where(wall, np.maximum(zt, WT + 64.0), zt)
     wallonly = wall & ~no
@@ -443,4 +537,6 @@ def nonav_boxes(W, cell=NAV_CELL, sites=None):
             ztop = float(zt[i:i1 + 1, j:j1 + 1].max())
             if kind[0]: ztop = L.WATER_Z + 30.0          # river cells: nothing above the water is closed
             out.append((X0 + i * cell, Y0 + j * cell, float(z0c[i:i1 + 1, j:j1 + 1].min()), X0 + (i1 + 1) * cell, Y0 + (j1 + 1) * cell, ztop))
+    # openings only a player clip shuts (the temple gallery's windows, mv_temple.c2): the nav generator does not see player clips
+    out += [tuple(float(v) for v in b) for b in (sites or {}).get('nav_shut', [])]
     return out

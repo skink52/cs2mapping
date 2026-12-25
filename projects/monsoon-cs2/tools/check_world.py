@@ -41,7 +41,7 @@ import os, sys, json, math, re
 from collections import Counter
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import dmx, vmapgen as G, placer
+import cloud_data, dmx, vmapgen as G, placer; dmx.COMPACT = True       # big maps as packed arrays: a tenth of the memory
 import layout as L
 import mv_stock as S
 import mv_models as M
@@ -49,36 +49,47 @@ import mv_models as M
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'out')
 # model pairs that touch by design (stacked rows, things standing on / inside another prop)
 OK_PAIR = [('sandbag', 'sandbag'), ('truss_span', ''), ('psp_pad', ''), ('camo_net', ''), ('fdc_bunker', 'plot_table'), ('camp_hut', 'plot_table_t'),
-           ('m3_tripod', 'sandbag'), ('dshk_mount', 'sandbag'), ('quad50_mount', 'sandbag'), ('rocket_crate', 'rocket_crate'), ('ammo_crate', 'ammo_crate'),
-           ('roots', ''), ('bridge_pier', ''), ('m2_gun', ''), ('dshk_gun', ''), ('quad50_gun', ''), ('howitzer_m102', 'howitzer_m102_gun'),
-           ('rocket_tripod', 'rocket_rail'), ('rocket_122', ''), ('rotor_hip', 'rotor_hip'), ('hip_rotor', ''), ('hip_tail', ''), ('m101', 'm101_gun'),
-           ('m2_tripod', 'sandbag'), ('dshk_tripod', 'sandbag'), ('nva_ammo_case', 'nva_ammo_case'), ('camo_net', ''), ('heli_hip', 'rotor_hip'), ('heli_hip', 'tailrotor_hip'), ('heli_hip_gun', 'rotor_hip'),
+           ('m3_tripod', 'sandbag'), ('dshk_mount', 'sandbag'), ('quad50_mount', 'sandbag'), ('zpu4_mount', 'sandbag'), ('rocket_crate', 'rocket_crate'), ('ammo_crate', 'ammo_crate'),
+           ('roots', ''), ('bridge_pier', ''), ('m2_gun', ''), ('dshk_gun', ''), ('quad50_gun', ''), ('zpu4_gun', ''), ('howitzer_m102', 'howitzer_m102_gun'),
+           ('rocket_tripod', 'rocket_rail'), ('rocket_122', ''), ('rotor_hip', 'rotor_hip'), ('hip_rotor', ''), ('hip_tail', ''), ('hip_doorgun', ''), ('apache_chingun', ''), ('m101', 'm101_gun'),
+           ('m2_tripod', 'sandbag'), ('m63_mount', 'sandbag'), ('dshk_tripod', 'sandbag'), ('nva_ammo_case', 'nva_ammo_case'), ('camo_net', ''), ('heli_hip', 'rotor_hip'), ('heli_hip', 'tailrotor_hip'), ('heli_hip_gun', 'rotor_hip'),
            ('heli_hip_gun', 'tailrotor_hip'), ('flag_pole', 'sandbag'), ('khmer_tower', 'stone_stairs'),
+           ('ammo_crate', 'quad50_mount'),      # playtest 10: two crates of belts beside the trailer; 0 of its drawn or hull points lie in either crate (measured)
+           ('dust_flour_sack', ''), ('dust_detruis_sack', ''),      # 25 Dec: the rice sacks are solid now, against each other, the baskets and the hut wall behind them, under its eaves (this audit's box is the whole roof)
+           ('checkpoint', 'checkpoint_rope'),                   # playtest 10: the barrier's own pull rope, a model of its own since it swings
+           ('c123_wing', 'aztec_wall_03_rubble_corner_01'),     # playtest 9: the wing leans (pitch 33, roll 30), this audit's box is flat; real meshes measured: their bounds do not meet
            ('guard_tower', 'sandbag_a'),     # playtest 1: gun pit 3's ring and the tower's bounds box (its platform bag rows): hulls measured 24 u apart
            ('camp_hut', 'water_jar'),        # playtest 1: a jar under the T FDC hut's eaves, 36 u from its hull
-           ('aztec_wall_02_pilaster_05', 'aztec_wall_02_pilaster_05')]   # overhaul 6 W1: temple rail posts back to back, 2 u into each other
+           ('facade_a_crown_02', 'facade_a_crown_02'),      # playtest 10: temple D's crown bands are solid now; two meet round each roof corner by design
+           ('aztec_wall_02_pilaster_05', 'aztec_wall_02_pilaster_05'),   # overhaul 6 W1: temple rail posts back to back, 2 u into each other
+           ('helipad_t', '')]                # PT9 issue 5: the T pad marking (flat stones + the H, placed non-solid) lies under the parked Mi-8 and its pad clutter
 
 
 def expected(n_mounts):
     T = 'info_teleport_destination'; D = 'prop_dynamic'; I = 'info_target'; Sn = 'point_soundevent'; Fx = 'info_particle_system'
     e = {'mv_script': 'point_script', 'mv_hud': 'custom_hud_layout', 'mv_params': 'info_map_parameters', 'mv_ambience': Sn}
+    for k in range(2, 9): e['mv_hud_%d' % k] = 'custom_hud_layout'      # (PT9 / perf B2) HUD layout copies
     # (overhaul 4: the battery counts come from the layout: 2 CT howitzers, 3 T launchers since the pit rework)
     for tg, K in (('ct', len(L.firebase()['guns'])), ('t', len(L.camp()['rockets']))):
         for i in range(1, 17): e['mv_spawn_%s_%d' % (tg, i)] = T
         e['mv_kit_' + tg] = I; e['mv_board_' + tg] = I
-        for i in range(1, 4):
+        npad = len((L.firebase() if tg == 'ct' else L.camp())['pads'])    # PT9: 2 a side with MV_PT9_PADS=1 (layout.PT9_PADS), else 3
+        for i in range(1, npad + 1):
             e['mv_heli_%s_%d' % (tg, i)] = D; e['mv_pad_%s_%d' % (tg, i)] = I; e['mv_wreck_%s_%d' % (tg, i)] = D
+            e['mv_dgun_%s_%d' % (tg, i)] = D                        # playtest 9: the door / chin gun as a part of its own (heli_guns.py)
             for nm in ('eng', 'gun', 'gun2', 'rkt'): e['mv_heli_%s_%s_%d' % (nm, tg, i)] = Sn
             e['mv_heli_smoke_%s_%d' % (tg, i)] = Fx; e['mv_heli_dust_%s_%d' % (tg, i)] = Fx
         for i in range(1, K + 1):
             e['mv_gun_%s_%d' % (tg, i)] = D; e['mv_tube_%s_%d' % (tg, i)] = D; e['mv_rack_%s_%d' % (tg, i)] = I
             e['mv_boardseat_%s_%d' % (tg, i)] = T; e['mv_gun_snd_%s_%d' % (tg, i)] = Sn; e['mv_gun_fx_%s_%d' % (tg, i)] = Fx
             e['mv_gunseat_%s_%d' % (tg, i)] = T                     # overhaul 4: the sight seat at each gun
-    for i in range(1, 4): e['mv_rotor_t_%d' % i] = D; e['mv_tail_t_%d' % i] = D
+    for i in range(1, len(L.camp()['pads']) + 1): e['mv_rotor_t_%d' % i] = D; e['mv_tail_t_%d' % i] = D
     for i in range(1, len(L.TUNNEL_PORTALS) + 1): e['mv_tunnel_%d' % i] = T            # overhaul 2: 6 (the village gallery, the CT sap)
     import mv_entities as _EN
     for tg in ('ct', 't'):                                         # overhaul 2: the helicopter sound emitters, one set a side (mv_entities.HELI_SND)
         for role in _EN.HELI_SND: e['mv_heli_%s_snd_%s' % (tg, role)] = Sn
+        if getattr(L, 'PT9_PADS', False):                          # PT9 issue 7: the second helicopter's own set on the side's pad 2 (CONFIG.HELI.SECOND)
+            for role in _EN.HELI_SND: e['mv_heli_%s_2_snd_%s' % (tg, role)] = Sn
     for l in 'abcde': e['mv_aid_' + l] = D; e['mv_aid_%s_use' % l] = I     # overhaul 2: aid stations
     for i in range(1, len(L.camp()['rockets']) + 1): e['mv_round_t_%d' % i] = D
     for l in 'abcde':
@@ -93,6 +104,10 @@ def expected(n_mounts):
     for i in range(1, 11): e['mv_marker_%d' % i] = D
     for i in range(1, 7): e['mv_smoke_fx_%d' % i] = Fx
     for i in range(1, 13): e['mv_pip_%d' % i] = D; e['mv_shell_%d' % i] = D
+    for i in range(1, 11): e['mv_chute_%d' % i] = D; e['mv_chute_snd_%d' % i] = Sn      # (23 Dec) the helicopter passengers' parachutes
+    for i in range(1, 41): e['mv_radar_%d' % i] = 'radar_element'      # (24 Dec) the recon run's marks, aircraft; the health box's holder
+    for i in (1, 2): e['mv_recon_%d' % i] = D; e['mv_recon_snd_%d' % i] = Sn
+    e['mv_medbox_model'] = D
     for ev_ in ('cap_us', 'cap_pavn', 'round_prep', 'round_go_us', 'round_go_pavn', 'last_tickets', 'win_us', 'win_pavn', 'flag_lost'):
         e['mv_snd_' + ev_] = Sn                                   # overhaul 1: team calls (mv_entities.SND_CALLS)
     return e
@@ -116,6 +131,7 @@ def main(path, plot=None, box=None, budget_only=False):
     # looks for the copy's own vmdl (r['real'])
     import lod_banyan
     canon = {lod_banyan.our_model(m): m for m in lod_banyan.stock_models()}
+    canon.update(__import__('mv_foliage_lod').canon())      # round 8: the wrappers of the ground foliage, palms and vines, judged as the stock plant
     for r in rows: r['real'] = r['model']; r['model'] = canon.get(r['model'], r['model'])
     # ---- 1 contract names
     names = Counter(r['name'] for r in rows if r['name'])
@@ -126,7 +142,7 @@ def main(path, plot=None, box=None, budget_only=False):
     for b in bad[:20]: print('CONTRACT  %s: want 1 x %s, have %d x %s' % b)
     if nm < 2 or nm != sites.get('mounts', nm): bad.append(('mv_mount count', nm))
     for r in rows:
-        if r['name'].startswith('mv_mountinfo_') and not re.fullmatch(r'(m2|dshk|quad50):(t|ct|any)', r['msg']): bad.append((r['name'], r['msg']))
+        if r['name'].startswith('mv_mountinfo_') and not re.fullmatch(r'(m2|dshk|quad50|zpu4):(t|ct|any)', r['msg']): bad.append((r['name'], r['msg']))
     ncache = len([n for n in names if n.startswith('mv_cache_')]); nnav = len([n for n in names if n.startswith('mv_nav_')])
     if ncache < 1: bad.append(('mv_cache_*', 0))
     if nnav < 8: bad.append(('mv_nav_*', nnav))
@@ -137,6 +153,25 @@ def main(path, plot=None, box=None, budget_only=False):
     print('1 contract: %d names expected, %d wrong; mounts %d, mv_cache_ %d, mv_nav_ %d, bomb sites %d' % (len(exp), len(bad), nm, ncache, nnav, len(bomb)))
     if bad: fails.append('contract')
     # ---- 2 props on a surface
+    # round 6B (F3; MV_CW_GROUND_BOUNDS=0: origin only, as gen 8): a prop whose origin misses the band is still on the surface when its
+    # drawn bottom (the bounds box's lowest corner after its angles and scales) is in it: an origin-centred model (metal_ammo_box_1 lo z
+    # -7.1, it_lantern1 / _off -10.9) stands with its origin half its height up. The origin still passes on its own, so this can only
+    # clear props whose geometry really meets the surface; a real floater's bottom is over the band too and stays listed
+    table, built = S.bounds_table(os.path.join(OUT, 'props.json'))
+    PLc = placer.Placer(bounds=placer.Bounds(props_json=os.path.join(OUT, 'props.json'), out=os.path.join(OUT, 'addon'), prefix='mv', table=table))
+    gb_on = os.environ.get('MV_CW_GROUND_BOUNDS', '1') != '0'
+    # (review) only where the bounds bottom is a foot: the drawn bottom at most GB_DEPTH under the origin (the origin-centred kit: 7-11 u)
+    # and the prop near upright (a tilted box's corner dips under its real mesh). Roots, ivy, vines, hanging foliage and pilasters reach
+    # 40-320 u under their origins: one root tip or vine end on the ground would have cleared a body floating up to that high
+    GB_DEPTH, GB_TILT = 16.0, 10.0
+    def z_bottom(r):
+        lo_, hi_ = PLc.bounds(r['model'])
+        if any(abs((r['a'][j] + 180.0) % 360.0 - 180.0) > GB_TILT for j in (0, 2)) or -lo_[2] * r['s'][2] > GB_DEPTH: return None
+        p_, r_ = math.radians(r['a'][0]), math.radians(r['a'][2]); sx_, sy_, sz_ = r['s']
+        # Source angles (pitch, yaw, roll): world z of a model-space point = -sin p x + cos p sin r y + cos p cos r z (yaw turns about z)
+        return r['o'][2] + min(-math.sin(p_) * x_ * sx_ + math.cos(p_) * math.sin(r_) * y_ * sy_ + math.cos(p_) * math.cos(r_) * z_ * sz_
+                               for x_ in (lo_[0], hi_[0]) for y_ in (lo_[1], hi_[1]) for z_ in (lo_[2], hi_[2]))
+    by_bottom = []
     exc = set()
     for e in sites.get('exceptions', []):          # float32 in the vmap: match on a 2-u grid, both neighbours
         for dx in (0, 1):
@@ -159,16 +194,20 @@ def main(path, plot=None, box=None, budget_only=False):
             dd = np.hypot(tp[:, 0] - r['o'][0], tp[:, 1] - r['o'][1]); i = int(dd.argmin())
             if dd[i] < 70: cands.append(tf[i])
         if any(-8.0 <= Zp[k] - zc <= 6.0 for zc in cands): continue
+        if gb_on:
+            zb_ = z_bottom(r)
+            if zb_ is not None and any(-8.0 <= zb_ - zc <= 6.0 for zc in [float(Zg[k])] + cands):
+                by_bottom.append((round(float(dz), 1), round(zb_ - float(Zg[k]), 1), r['model'].split('/')[-1], [round(v) for v in r['o']])); continue
         off.append((round(float(dz), 1), r['model'].split('/')[-1], [round(v) for v in r['o']], r['name']))
     off.sort(key=lambda t: -abs(t[0]))
-    print('2 ground: %d props checked, %d off the ground without being listed' % (len(P), len(off)))
+    print('2 ground: %d props checked, %d off the ground without being listed' % (len(P), len(off)) +
+          (' (%d more on it by their drawn bottom, not their origin)' % len(by_bottom) if by_bottom else ''))
     for o in off[:15]: print('   ', o)
+    for o in by_bottom[:8]: print('    (bottom on the surface: origin %+.1f, bottom %+.1f) %s at %s' % o)
     if off: fails.append('ground')
     # ---- 2k world-mesh feet (overhaul 5 Q1): the karst towers' open bottoms under the terrain, the terrain holes inside the walls
     if karst_feet(d)[1]: fails.append('karst feet')
-    # ---- 3 overlap audit
-    table, built = S.bounds_table(os.path.join(OUT, 'props.json'))
-    PLc = placer.Placer(bounds=placer.Bounds(props_json=os.path.join(OUT, 'props.json'), out=os.path.join(OUT, 'addon'), prefix='mv', table=table))
+    # ---- 3 overlap audit (table and PLc from check 2)
     for r in rows:
         if not r['model'].endswith('.vmdl') or r['cls'] not in ('prop_static', 'prop_dynamic') or r['o'][2] < L.LOBBY_Z + 1000: continue
         if r['solid'] == '0' and r['cls'] == 'prop_static': continue
@@ -222,6 +261,15 @@ def main(path, plot=None, box=None, budget_only=False):
         if len(tp) and r['name'].startswith('mv_tunnel'):       # on the entrance shaft (39 deg): any floor within 24 u is under the hull
             zs += [float(v) for v in tf[np.hypot(tp[:, 0] - x, tp[:, 1] - y) < 24.0]] or [float(tf[int(np.hypot(tp[:, 0] - x, tp[:, 1] - y).argmin())])]
         on = any(-3.0 <= feet - zc <= 14.0 for zc in zs)
+        if hit is not None and short(hit['model']) == 'camo_net':
+            # (gen 9 check) the T net stands over the spawn ring by design (mv_perimeter.t_net); its collision is its 4 corner posts
+            # (p_village camo_net hulls), not the bounds box: a point clear of the posts is tested against everything else
+            ca_, sa_ = math.cos(hit['a']), math.sin(hit['a'])
+            dx_, dy_ = x - hit['c'][0], y - hit['c'][1]; u_ = dx_ * ca_ + dy_ * sa_; v_ = -dx_ * sa_ + dy_ * ca_
+            if abs(u_) < hit['h'][0] - 24.0 or abs(v_) < hit['h'][1] - 24.0:
+                net = hit; hit = None
+                for it in PLc.items:
+                    if it is not net and PLc.overlap(probe, it, PLc.skip_degenerate): hit = it; break
         # (overhaul 4 integration) the T sight seat stands inside the launcher's bounds box (x +-60.4, y -37..69), which is larger than
         # its collision, and the pit leaves no room outside the box (a hull at gun-local (-88, 4) touches the berm, so mv_entities.stand
         # moves the seat in to about (-70, 19)). Its real collision is tested with a player hull by check_play 10 (gun seats included
@@ -233,7 +281,7 @@ def main(path, plot=None, box=None, budget_only=False):
         if hit is not None: bad_sp.append((r['name'], 'inside ' + short(hit['model'])))
         elif not on: bad_sp.append((r['name'], 'feet %.0f, surfaces %s' % (feet, [round(v) for v in zs])))
     print('4 spawns: %d points, %d bad' % (len(sp), len(bad_sp)))
-    for b in bad_sp[:15]: print('   ', b)
+    for b in bad_sp: print('   ', b)          # (gen 9 check) every bad point, not the first 15
     if bad_sp: fails.append('spawns')
     # ---- 4b briefing rooms (overhaul 6 W7): one sealed room a side, every info_player_* in its own, no T spawn sees a CT spawn
     import mv_lobby
@@ -332,7 +380,7 @@ def main(path, plot=None, box=None, budget_only=False):
     # the sky on toolsskybox faces. make_map runs tools/probefix.py; this fails if a volume still needs it.
     import subprocess
     ms = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'tools', 'mapsanity.py'))
-    r_ = subprocess.run([sys.executable, '-I', ms, path, '--light'], capture_output=True, text=True)
+    r_ = subprocess.run([sys.executable, '-I', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'with_dmx.py'), ms, path, '--light'], capture_output=True, text=True)
     print('9 lighting: ' + (r_.stdout.strip().splitlines() or ['no output'])[-1])
     for l_ in r_.stdout.splitlines()[:-1]: print('    ' + l_)
     if r_.returncode: fails.append('lighting (python tools/probefix.py)')
@@ -433,7 +481,8 @@ def karst_feet(d, verbose=True):
     the wall. -> (rows, fails)"""
     import mv_terrain as TER
     terr_m = {TER.BLEND_VALLEY.lower(), 'materials/de_ancient/hr_ancient_blend_groundmud03-groundgrass_01_wet.vmat'}
-    rock_m = {TER.BLEND_ROCK.lower(), 'materials/de_ancient/hr_ancient_blend_groundrock01-groundmoss02-wet-b.vmat'}
+    rock_m = {TER.BLEND_ROCK.lower(), 'materials/de_ancient/hr_ancient_blend_groundrock01-groundmoss02-wet-b.vmat',
+              'materials/de_ancient/hr_ancient_blend_groundrock04-groundmoss02-wet-b.vmat'}      # round 7 A: the towers' natural rock (mv_karst.MAT)
     terr = []; rock = []
     for e in d.elements:
         if e.type != 'CMapMesh' or e.get('meshData') is None: continue
@@ -510,7 +559,8 @@ def _smd_tris(path):
 def model_info(model):
     """-> (LOD0 triangles, number of LODs) of a model, or (None, 0) when it cannot be read"""
     if model in _TRIS: return _TRIS[model]
-    r = (None, 0)
+    r = (None, 0); cl = cloud_data.lods(model)          # MV_CLOUD_DATA: the counts from the PC's table (the files here are boxes); else None
+    if cl: _TRIS[model] = (cl[0][1], len(cl)); return _TRIS[model]
     if model.startswith('models/') and os.path.exists(os.path.join(OUT, 'addon', model.replace('/', os.sep))):
         txt = open(os.path.join(OUT, 'addon', model.replace('/', os.sep)), encoding='utf-8', errors='replace').read()
         meshes = dict(re.findall(r'_class = "RenderMeshFile"\s*name = "([^"]+)"\s*filename = "([^"]+)"', txt))
@@ -571,6 +621,8 @@ def lod_centres(model, O, A, Sc):
 def model_lods(model):
     """-> [(switch_threshold, triangles), ...] from LOD0 on; [(0, LOD0)] when the model has one LOD or cannot be read"""
     if model in _LODS: return _LODS[model]
+    cl = cloud_data.lods(model)
+    if cl: _LODS[model] = sorted(cl); return _LODS[model]
     t0 = model_info(model)[0] or 0
     r = [(0.0, t0)]
     fn = os.path.join(OUT, 'addon', model.replace('/', os.sep))
@@ -716,6 +768,7 @@ def render_budget(d, ents):
     print('    always-on particles: %d (%s); func_water %d, render pieces %d (each func_water is its own water pass: not in any triangle figure; '
           'judge it in game, Playtest 7)' % (res['particles_on_total'], ', '.join('%s %d' % kv for kv in parts.most_common()), nwater, water_pieces))
     print('    heaviest: ' + ', '.join('%s %d x = %s' % (k, n, M_(v)) for k, n, v in res['top'][:8]))
+    print('    drawn as their own scene object, never merged (round 7 K3; Valve maps 21-244 in all): %d faded props + %d water pieces' % (res['faded'], water_pieces))
     if unknown: print('    not counted (unreadable): ' + ', '.join(short(m) for m in unknown[:10]))
     return res
 

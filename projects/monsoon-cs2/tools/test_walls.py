@@ -102,7 +102,8 @@ def main():
         print('walls world-mesh triangles: pre-W3 %d -> W3 %d (%+.0f %%); kit props %d -> %d' % (t_old, t_new, 100.0 * (t_new - t_old) / t_old, len(W0.props), len(W.props)))
     else:
         print('walls world-mesh triangles: %d; kit props %d' % (t_new, len(W.props)))
-    if not K.GR_STATS['missing']: fails.append('no missing cap anywhere (W3-R4)')
+    if not K.GR_STATS['missing'] and not K.WN.ON: fails.append(      # (playtest 10: the ring keeps its sloped top everywhere)
+        'no missing cap anywhere (W3-R4)')
     for (nm, k), g in G.items():
         for sd, mods in g['mods'].items():
             for m in mods:

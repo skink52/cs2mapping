@@ -24,7 +24,7 @@ class Ent {
   Teleport(o) { if (o.position) { if (!fin(o.position)) throw new Error('bad Teleport ' + this.name); this.pos = { ...o.position }; } if (o.angles) this.ang = { ...o.angles }; }
   Move(o) { this.Teleport(o); this.moves = (this.moves || 0) + 1; }
   SetParent(p) { this.parent = p; } GetParent() { return this.parent; }
-  FireInput(o) { this.inputs.push(o.input); } SetModelScale(s) { this.scale = s; } GetTeamNumber() { return 0; }
+  FireInput(o) { this.inputs.push(o.input); (this.fired || (this.fired = [])).push([o.input, o.value]); } SetModelScale(s) { this.scale = s; } GetTeamNumber() { return 0; }
 }
 class Weapon { constructor(n) { this.n = n; this.clip = 30; this.reserve = 90; this.removed = false; } GetClassName() { return this.n; } SetClipAmmo(v) { this.clip = v; } SetReserveAmmo(v) { this.reserve = v; } IsValid() { return !this.removed; } Remove() { this.removed = true; } }
 class Cam extends Ent { constructor(pawn) { super('', 'camera', pawn.pos); this.mode = 0; this.parent = pawn; } SetMode(m) { this.mode = m; } GetMode() { return this.mode; } SetFollowConfig(c) { this.follow = c; } }
@@ -45,10 +45,11 @@ class Pawn extends Ent {
 class Ctl { constructor(slot, team, bot) { this.slot = slot; this.team = team; this.bot = bot; this.pawn = new Pawn(this); }
   GetPlayerSlot() { return this.slot; } GetPlayerPawn() { return this.pawn; } IsBot() { return this.bot; } GetPlayerName() { return 'p' + this.slot; } GetTeamNumber() { return this.team; } IsConnected() { return true; } IsValid() { return true; } }
 const world = new Map(), ctls = [];
-let traces = 0;
+let traces = 0, lastRound = null;
 function traceLine(o) {
   traces++;
   if (!fin(o.start) || !fin(o.end)) throw new Error('bad trace');
+  if (o.traceHitboxes) lastRound = { start: { ...o.start }, end: { ...o.end } };      // (a gun's round: 10_util hitscan)
   const d = { x: o.end.x - o.start.x, y: o.end.y - o.start.y, z: o.end.z - o.start.z };
   let f = 1;
   if (o.start.z < groundZ(o.start.x, o.start.y)) f = 0;
@@ -70,6 +71,9 @@ const padPos = (name) => {           // mv_pad_<t|ct>_<n> and the helicopters on
   const m = /_(t|ct)_(\d)$/.exec(name); if (!m) return { x: 0, y: 0, z: 0 };
   return { x: (m[1] === 't' ? -1 : 1) * 3000, y: (+m[2] - 2) * 2500, z: 0 };
 };
+// (PT9) the pads the layout has (2 a side from the PT9 layout, 3 on older ones): pad props past that count are missing, as in the map
+const padsIn = { t: (L.t.pads || []).length || 3, ct: (L.ct.pads || []).length || 3 };
+const padMissing = (name) => { const m = /^mv_(pad|heli|rotor|tail|wreck)_(t|ct)_(\d)$/.exec(name); return !!m && +m[3] > padsIn[m[2]]; };
 function entFor(name) {
   if (!world.has(name)) {
     let pos = { x: 0, y: 0, z: -4000 };
@@ -87,7 +91,7 @@ const Instance = {
   OnPlayerKill: noop, OnPlayerChat: noop, OnBulletImpact: noop, OnModifyPlayerDamage: noop, OnPlayerDamage: noop, OnGunFire: noop, OnScriptReload: noop,
   OnPlayerActivate: noop, OnBotControl: noop, OnScriptInput: noop, GetPlayerController: (s) => ctls[s], TraceLine: traceLine,
 };
-const Entities = { FindByName: (n) => [entFor(n)], FindByClass: () => [], FireInput: noop };
+const Entities = { FindByName: (n) => (padMissing(n) ? [] : [entFor(n)]), FindByClass: () => [], FireInput: noop };
 const logs = [];
 const Console = { Log: (m) => { logs.push(String(m)); if (VERBOSE) console.log('LOG', m); }, ServerCommand: noop };
 const GameRules = { TerminateRound: noop, AddTeamScore: noop, SetRoundRemainingTime: noop, GetRoundRemainingTime: () => 600, IsWarmupPeriod: () => false };
@@ -106,13 +110,16 @@ src = src.replace(/function drawSight\(/g, 'function drawSight_hudTrack(');
 src += `\nglobalThis.__heli = { CONFIG, helis, allHelis, players, P, loadHelis, tickHeli, tickSeat, enterHeli, leaveHeli, velHold, simOn, pilotEye, gunEye,
   rocketDir, rocketCCIP, clampAimBody, damageHeli, boardable, fireRockets, letDown, stats, setTime: (t) => { TNOW = t; },
   rockets, tickRockets, fireMissile, mslCfg, tickMissileAI, mslTrack, respawnHeli,
-  pilotCam, pilotAimPoint, camCfg,
-  heliStreak, boardable, launchRocket, aiStrafeTarget, stealTarget, stealable, tickSteal, stealHeli, unsteal, tickStolen, explodeHeli, ownHeli, seatKnife, airframeOpen, setRoster: (r) => { roster = r; }, streak: (a, v, src) => { dmgSrc = src; heliStreak(a, v); dmgSrc = ""; } };\n`;
+  dgPivot, dgMuzzle, dgBasis, dgDir, dgHeld, heliReport, dgTest: typeof dgTest === 'function' ? dgTest : () => {},
+  pilotCam, pilotAimPoint, camCfg, pilotRounds, nextTick: () => { tickNo++; },
+  heliStreak, boardable, launchRocket, padCount, activePads, awayPad, tickSecondHeli, relockSecond, heliReserve, secondUp: () => secondUp, allH: () => allHelis, game, feedLines,
+   aiStrafeTarget, stealTarget, stealable, tickSteal, stealHeli, unsteal, tickStolen, explodeHeli, ownHeli, seatKnife, airframeOpen, setRoster: (r) => { roster = r; }, streak: (a, v, src) => { dmgSrc = src; heliStreak(a, v); dmgSrc = ""; } };\n`;
 // overhaul 4: the R1 seat rule reads isPilot (track A, 20_players.js); until it lands, the rule as designed is stubbed in here
 if (!/function isPilot\(/.test(src)) src += 'function isPilot(p) { return !!p && (p.bot ? p.aiRole === "pilot" : p.cls === "pilot"); }\n';
 fs.writeFileSync(dest, src);
 await import(pathToFileURL(dest).href);
-const X = globalThis.__heli, CONFIG = X.CONFIG;
+const X = globalThis.__heli, CONFIG = X.CONFIG;  const HELD = () => CONFIG.HELI.GUNNER_WEAPON[2];      // (25 Dec) the PAVN door gunner's empty gun: the M60, or the RPD once its model is there
+CONFIG.HUDCFG.SIGHT_EVERY = 1;      // (the game draws the sights every 2nd tick; this harness compares them with the rounds of the same tick)
 X.setTime(0);
 // the flight scenarios below drive every pad's airframe (helis[team][n - 1]); overhaul 2's one-a-side load has its own scenario at the end
 const PER_SIDE0 = CONFIG.HELI.PER_SIDE; CONFIG.HELI.PER_SIDE = CONFIG.HELI.COUNT;
@@ -123,7 +130,8 @@ const D2R = Math.PI / 180, R2D = 180 / Math.PI, DT = 1 / 64;
 const fails = [], notes = [];
 const check = (ok, what) => { if (!ok) fails.push(what); else if (VERBOSE) console.log('  ok', what); return ok; };
 const wrap = (x) => ((x + 180) % 360 + 360) % 360 - 180;
-const heliOf = (team, n) => X.helis[team][n - 1];
+// (PT9) clamped to the pads the layout has: a 2-pad layout drives pad 2 where a scenario names pad 3
+const heliOf = (team, n) => X.helis[team][Math.min(n, X.helis[team].length) - 1];
 const angTo = (from, to) => { const d = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z }, l = Math.hypot(d.x, d.y, d.z); return { pitch: -Math.asin(d.z / l) * R2D, yaw: Math.atan2(d.y, d.x) * R2D, roll: 0 }; };
 const angBetween = (a, b) => Math.acos(Math.max(-1, Math.min(1, a.x * b.x + a.y * b.y + a.z * b.z))) * R2D;
 function resetHeli(h, pos, yaw) {
@@ -417,7 +425,9 @@ scenario('chase camera above the hull', () => {
     const h = heliOf(team, n); resetHeli(h, { x: team === 3 ? 3000 : -3000, y: -2500, z: 0 }, 30);
     const pl = seat(h, 0), cam = pl.pawn.cam, K = X.camCfg(h), w = want[h.kind] || want.apache;
     let sends = 0; const sf = cam.SetFollowConfig.bind(cam); cam.SetFollowConfig = (c) => { sends++; sf(c); };
-    takeOffAndHold(h, pl, 600);
+    // (PT9 issue 4) 480, was 600: the faster climb overshoots the hover-hold target, and from 537 u the 10-degree look-down ray of the
+    // gun-pip check below lands past the Mi-8 nose gun's range (pip at SIGHT.FAR); at 480 the check runs at about the old height
+    takeOffAndHold(h, pl, 480);
     toChase(h, pl);
     const fo = cam.follow && cam.follow.followOffset, co = cam.follow && cam.follow.cameraOffset;
     check(cam.mode === 3 && fo && fo.z === 150 && co && Math.abs(co.x - w[0]) < 7 && co.y === 0 && Math.abs(co.z - w[2]) < 7,
@@ -490,7 +500,9 @@ scenario('chase camera above the hull', () => {
   }
 });
 scenario('pilot gun: Mi-8 nose gun reaches 30 down / 15 left', () => {
-  const h = heliOf(2, 1); resetHeli(h, { x: -3000, y: -2500, z: 0 }, 0);
+  // (PT9) the slick Mi-8's MOUSE1 nose gun: skipped when the layout has no slick (the Mi-8TV has the same gun on MOUSE2)
+  const h = X.helis[2].find((x) => x.kind === 'hip'); if (!h) { notes.push('Mi-8 nose gun: no slick Mi-8 on this layout, skipped'); return; }
+  resetHeli(h, { x: -3000, y: -2500, z: 0 }, 0);
   const pl = seat(h, 0);
   takeOffAndHold(h, pl, 600);
   const B = h.B, o = { x: h.pos.x, y: h.pos.y, z: h.pos.z + h.groundOff };
@@ -541,19 +553,20 @@ scenario('door gunner: convergence, reticle, held gun', () => {
   const h = heliOf(2, 2); resetHeli(h, { x: -3000, y: 2500, z: 0 }, 0);
   const pilot = seat(h, 0, true);
   const g = seat(h, 1);
-  check(g.pawn.weapons.some((w) => w.n === 'weapon_negev' && w.clip === 0 && w.reserve === 0) && g.pawn.active && g.pawn.active.n === 'weapon_negev', 'a human gunner holds an empty RPD (dummy)');
+  check(g.pawn.weapons.some((w) => w.n === HELD() && w.clip === 0 && w.reserve === 0) && g.pawn.active && g.pawn.active.n === HELD(), 'a human gunner holds an empty RPD (dummy)');
   check(g.pawn.cam.mode === 2 && g.p.camKind === 'gun', 'gunner on the sight eye camera');
   h.inp = { fwd: 0, side: 0, coll: 1, yaw: h.yaw };
   for (let i = 0; i < 64 * 4; i++) { time += DT; X.setTime(time); h.inp = { fwd: 0, side: 0, coll: h.alt < 400 ? 1 : 0, yaw: 0 }; X.tickSeat(g.p, g.pawn, DT, 0, 0); X.tickHeli(h, DT); }
   const eyeP = X.gunEye(h);
   const tgt = { x: h.pos.x + 300, y: h.pos.y + 1500, z: 0 };   // off the left door, ahead a little
   g.pawn.eye = angTo(eyeP, tgt);
+  const sp0 = h.M.GUN.spread; h.M.GUN.spread = 0; lastRound = null;
   X.tickSeat(g.p, g.pawn, DT, 0, IN.ATTACK);
+  h.M.GUN.spread = sp0;
   const s = sights.get(g.p.slot);
-  const m = h.M.GUN.muzzle, B = h.B, org = { x: h.pos.x, y: h.pos.y, z: h.pos.z + h.groundOff };
-  const muz = { x: org.x + B.f.x * m[0] + B.l.x * m[1] + B.u.x * m[2], y: org.y + B.f.y * m[0] + B.l.y * m[1] + B.u.y * m[2], z: org.z + B.f.z * m[0] + B.l.z * m[1] + B.u.z * m[2] };
-  // the round's line from the muzzle passes the camera-ray hit point
-  const hit = s.pips.gun, d = h.gun.dir, w = { x: hit.x - muz.x, y: hit.y - muz.y, z: hit.z - muz.z }, t = w.x * d.x + w.y * d.y + w.z * d.z;
+  // the round really fired (23 Dec: read from its trace), from the muzzle, passes the camera-ray hit point
+  const muz = lastRound.start, dq = { x: lastRound.end.x - muz.x, y: lastRound.end.y - muz.y, z: lastRound.end.z - muz.z }, dl = Math.hypot(dq.x, dq.y, dq.z);
+  const hit = s.pips.gun, d = { x: dq.x / dl, y: dq.y / dl, z: dq.z / dl }, w = { x: hit.x - muz.x, y: hit.y - muz.y, z: hit.z - muz.z }, t = w.x * d.x + w.y * d.y + w.z * d.z;
   const miss = Math.hypot(w.x - d.x * t, w.y - d.y * t, w.z - d.z * t);
   notes.push('door gun convergence: the round line passes ' + fmt(miss, 1) + ' u from the reticle point ' + fmt(Math.hypot(w.x, w.y, w.z)) + ' u out');
   check(miss < 8 && s.xhair === 'show', 'door gun rounds converge on the reticle (' + fmt(miss, 1) + ' u)');
@@ -565,18 +578,99 @@ scenario('door gunner: convergence, reticle, held gun', () => {
   // fix pass: CS2 switches away from an empty gun; the drop key throws it out of the door
   if (!g.pawn.FindWeapon('weapon_knife')) g.pawn.GiveNamedItem('weapon_knife'); g.pawn.active = g.pawn.FindWeapon('weapon_knife');
   for (let i = 0; i < 16; i++) { X.tickSeat(g.p, g.pawn, DT, 0, 0); X.tickHeli(h, DT); }
-  check(g.pawn.active && g.pawn.active.n === 'weapon_negev', 'the held gun is selected again after CS2 switched to the knife');
-  const dropped = g.pawn.FindWeapon('weapon_negev'); g.pawn.DropWeapon(dropped);
+  check(g.pawn.active && g.pawn.active.n === HELD(), 'the held gun is selected again after CS2 switched to the knife');
+  const dropped = g.pawn.FindWeapon(HELD()); g.pawn.DropWeapon(dropped);
   check(dropped.removed, 'a dropped held gun is removed from the world (OnWeaponDrop)');
   for (let i = 0; i < 16; i++) { X.tickSeat(g.p, g.pawn, DT, 0, 0); X.tickHeli(h, DT); }
-  const again = g.pawn.FindWeapon('weapon_negev');
+  const again = g.pawn.FindWeapon(HELD());
   check(again && again !== dropped && again.clip === 0 && g.pawn.active === again, 'and a new empty one is put in his hands');
   X.leaveHeli(g.p, g.pawn, '');
-  check(!g.pawn.weapons.some((w) => w.n === 'weapon_negev' && w.clip === 0), 'the empty RPD is taken away on leaving');
+  check(!g.pawn.weapons.some((w) => w.n === HELD() && w.clip === 0), 'the empty RPD is taken away on leaving');
   check(sights.get(g.p.slot).xhair === 'off', 'the sight is cleared on leaving');
   const b = seat(h, 1, true);
-  check(!b.pawn.weapons.some((w) => w.n === 'weapon_negev'), 'a bot gunner never gets the held gun');
+  check(!b.pawn.weapons.some((w) => w.n === HELD()), 'a bot gunner never gets the held gun');
   unseatAll();
+});
+// 23 Dec (09_cfg_guns.js): the gunners' and pilots' eyes in the hull's frame, the gun as a part that turns, the two emitters of a gun's report
+const inHull = (h, p) => { const B = h.B, o = { x: p.x - h.pos.x, y: p.y - h.pos.y, z: p.z - h.pos.z - h.groundOff }; return [B.f, B.l, B.u].map((a) => o.x * a.x + o.y * a.y + o.z * a.z); };
+const lineMiss = (r, q) => { const d = { x: r.end.x - r.start.x, y: r.end.y - r.start.y, z: r.end.z - r.start.z }, l = Math.hypot(d.x, d.y, d.z), w = { x: q.x - r.start.x, y: q.y - r.start.y, z: q.z - r.start.z }, t = (w.x * d.x + w.y * d.y + w.z * d.z) / l;
+  return Math.hypot(w.x - d.x / l * t, w.y - d.y / l * t, w.z - d.z / l * t); };
+const fwdOf = (a) => { const p = a.pitch * D2R, y = a.yaw * D2R; return { x: Math.cos(p) * Math.cos(y), y: Math.cos(p) * Math.sin(y), z: -Math.sin(p) }; };
+scenario('gun parts: the door gun and the chin gun turn, are heard, and the gunners see', () => {
+  for (const [team, eyeWant] of [[2, null], [3, [100, 0, 6]]]) {
+    const h = heliOf(team, 1), part = h.M.GUN.PART, gun = world.get('mv_dgun_' + h.tag), near = (a, b, e) => a.every((x, i) => Math.abs(x - b[i]) < e);
+    resetHeli(h, { x: team === 2 ? -3000 : 3000, y: 2500, z: 0 }, 30);
+    const g = seat(h, 1); seat(h, 0, true);
+    if (team === 3) check(X.gunEye(h).z - h.pos.z >= h.M.GUN.EYE_CLEAR - 0.1, 'on the pad the AH-64 gunner\'s eye stays over the ground (' + fmt(X.gunEye(h).z - h.pos.z, 1) + ')');
+    for (let i = 0; i < 64 * 4; i++) { time += DT; X.setTime(time); h.inp = { fwd: i > 128 ? 1 : 0, side: 0, coll: h.alt < 500 ? 1 : 0, yaw: 30 }; g.pawn.eye = { pitch: 10, yaw: h.yaw + h.M.GUN.yaw, roll: 0 }; X.tickSeat(g.p, g.pawn, DT, 0, 0); X.tickHeli(h, DT); }
+    check(h.alt > 250, 'in the air for the gunner test (' + fmt(h.alt) + ')');
+    const e0 = inHull(h, X.gunEye(h));
+    if (eyeWant) { check(near(e0, eyeWant, 0.5), 'the AH-64 gunner looks from under the hull (' + e0.map((x) => fmt(x)) + ')'); check(e0[2] < 16, 'below the chin gun\'s turret (z 16.6 on the mesh)'); }
+    else check(near(e0, [part.PIVOT[0], part.PIVOT[1] - 22, part.PIVOT[2] + 14.5], 4), 'the door gunner\'s eye behind the receiver (' + e0.map((x) => fmt(x)) + ')');
+    let worst = 0, turned = new Set();
+    for (const [dy, pit] of [[0, 12], [35, 20], [-35, 20], [team === 3 ? 95 : 55, 30], [team === 3 ? -95 : -55, 30]]) {
+      const n0 = {}; for (const k of ['a', 'b', 'c']) { const e = world.get('mv_heli_' + h.tag.slice(0, h.tag.length - 2) + '_snd_' + (h.M.GUN.snd || 'door') + '_' + k); n0[k] = e ? e.inputs.filter((x) => x === 'StartSound').length : 0; }
+      const S2 = CONFIG.GUN_STOCK.HELI[h.home], st = S2 ? world.get(h.stockSnd) : null, s0 = st ? st.inputs.filter((x) => x === 'StartSound').length : 0, sp = h.M.GUN.spread; h.M.GUN.spread = 0;
+      for (let i = 0; i < 64; i++) { time += DT; X.setTime(time); g.pawn.eye = { pitch: pit, yaw: h.yaw + h.M.GUN.yaw + dy, roll: 0 }; lastRound = null; X.tickSeat(g.p, g.pawn, DT, 0, IN.ATTACK);
+        if (lastRound && !h.gun.clamped) worst = Math.max(worst, lineMiss(lastRound, sights.get(g.p.slot).pips.gun)); if (i < 63) X.tickHeli(h, DT); }
+      h.M.GUN.spread = sp;
+      X.tickHeli(h, DT);                                          // (the part follows the aim with the hull's next step)
+      const f = fwdOf(gun.ang), d = X.dgDir(h), off = Math.acos(Math.min(1, f.x * d.x + f.y * d.y + f.z * d.z)) * R2D;
+      check(off < (pit > part.DRAW[1] - 3 ? 25 : 1.5) || team === 3, 'the gun part points where the gun shoots (' + fmt(off, 1) + ' deg off at ' + dy + ' / ' + pit + ')');
+      turned.add(Math.round(wrap(gun.ang.yaw - h.yaw - h.M.GUN.yaw) / 5) * 5);
+      const pv = inHull(h, gun.pos); check(near(pv, part.PIVOT, 0.6), 'the part stays on its pivot (' + pv.map((x) => fmt(x, 1)) + ')');
+      let ours = 0; for (const k in n0) { const e = world.get('mv_heli_' + h.tag.slice(0, h.tag.length - 2) + '_snd_' + (h.M.GUN.snd || 'door') + '_' + k); ours += e.inputs.filter((x) => x === 'StartSound').length - n0[k]; }
+      const stock = st ? st.inputs.filter((x) => x === 'StartSound').length - s0 : 0;
+      check(ours >= 3 && stock === (S2 ? ours : 0), 'one second of fire: ' + ours + ' reports of ours, ' + stock + ' of CS2\'s own');
+      h.gun.heat = 0; h.gun.locked = false; h.gun.ammo = h.M.GUN.belt;
+    }
+    check(turned.size >= 5, 'the gun was seen in ' + turned.size + ' directions (' + [...turned] + ')');
+    check(worst < 6, 'rounds meet the crosshair\'s point (' + fmt(worst, 1) + ' u)');
+    // (24 Dec) no second emitter for the helicopters; the reports come from the gun itself (here every pad has its airframe, and the side's one set of emitters rides with the last of them)
+    if (!CONFIG.GUN_STOCK.HELI[h.home]) check(!h.stockSnd, 'no second emitter');
+    for (const k of ['a', 'b', 'c']) { const e = world.get(h.snd[(h.M.GUN.snd || 'door') + '_' + k]), src = e && (e.fired || []).filter((x) => x[0] === 'SetSourceEntity').pop(); check(src && new RegExp('^mv_dgun_' + h.tag.slice(0, -1) + '\\d$').test(src[1]), 'report ' + k + ' comes from the gun part (' + (src && src[1]) + ')'); }
+    const eng = world.get(h.snd.rotor), es = eng && (eng.fired || []).filter((x) => x[0] === 'SetSourceEntity').pop(); check(es && new RegExp('^mv_heli_' + h.tag.slice(0, -1) + '\\d$').test(es[1]), 'the rotor is still heard from the hull');
+    notes.push((team === 2 ? 'Mi-8TV door gun' : 'AH-64 chin gun') + ': eye ' + e0.map((x) => fmt(x)).join(', ') + '; rounds ' + fmt(worst, 1) + ' u off the crosshair point; part seen at yaw ' + [...turned].join(' / '));
+    X.leaveHeli(g.p, g.pawn, ''); for (let i = 0; i < 100; i++) { time += DT; X.setTime(time); X.tickHeli(h, DT); }
+    check(Math.abs(wrap(gun.ang.yaw - h.yaw - h.M.GUN.yaw)) < 6, 'nobody at it: the gun back at rest');
+    // a map without the part: everything as before, nothing thrown
+    const keep = h.dgun; h.dgun = undefined; const g2 = seat(h, 1); g2.pawn.eye = { pitch: 15, yaw: h.yaw + h.M.GUN.yaw, roll: 0 }; lastRound = null; X.tickSeat(g2.p, g2.pawn, DT, 0, IN.ATTACK);
+    check(lastRound && near(inHull(h, lastRound.start), h.M.GUN.muzzle, 1.5), 'no part on the map: the round leaves the old muzzle'); h.dgun = keep;
+    unseatAll();
+  }
+  const h = heliOf(2, 1), pe = inHull(h, X.pilotEye(h)); check(Math.abs(pe[0] - 162) < 0.5 && Math.abs(pe[1] - 22) < 0.5 && Math.abs(pe[2] - 87) < 0.5, 'the Mi-8 pilot\'s eye in his seat, under the cockpit roof (' + pe.map((x) => fmt(x)) + ')');
+});
+// (24 Dec) the state the guns were tested in and stood still: one man alone, in the gunner's seat of an airframe on its pad, engine off, nobody at the
+// stick. The scenario above always had a pilot aboard and flew, so it never came through the landed branch of tickHeliCore, which places nothing
+scenario('gun parts on the ground: a man alone at the gun, engine off', () => {
+  const yawOf = (h, g) => wrap(g.ang.yaw - h.yaw - h.M.GUN.yaw);
+  for (const team of [2, 3]) {
+    const h = heliOf(team, 1), gun = world.get('mv_dgun_' + h.tag), what = team === 2 ? 'Mi-8 door gun' : 'AH-64 chin gun'; X.respawnHeli(h); h.rotorSpeed = 0;
+    const aim = (r, dy, pit, n, keys) => { for (let i = 0; i < n; i++) step(h, [r], () => { r.pawn.eye = { pitch: pit, yaw: h.yaw + h.M.GUN.yaw + dy, roll: 0 }; r.pawn.keys = keys || 0; }); };
+    const g = seat(h, 1); aim(g, 0, 5, 20);
+    check(h.landed && h.rotorSpeed === 0 && h.seats[0].slot < 0, what + ': on the pad, engine off, nobody at the stick');
+    const cam0 = { ...g.p.cam.pos }, seen = [];
+    for (const [dy, pit] of [[-35, 20], [35, 5], [0, 25]]) {
+      aim(g, dy, pit, 40, IN.ATTACK); const y = yawOf(h, gun), d = X.dgDir(h), f = fwdOf(gun.ang), off = Math.acos(Math.min(1, f.x * d.x + f.y * d.y + f.z * d.z)) * R2D; seen.push(y);
+      check(Math.abs(y - dy) < 8, what + ' on the pad: aimed ' + dy + ' deg along, the part stands at ' + fmt(y, 1)); check(off < 1.5 || pit > h.M.GUN.PART.DRAW[1] - 3, what + ' on the pad: ' + fmt(off, 1) + ' deg off the line it shoots along');
+      if (h.M.GUN.PART.EYE) { const e = X.gunEye(h), c = g.p.cam.pos; check(Math.hypot(e.x - c.x, e.y - c.y, e.z - c.z) < 0.5, 'the gunner\'s camera goes round with the gun (' + fmt(Math.hypot(e.x - c.x, e.y - c.y, e.z - c.z), 1) + ' u from its eye)'); }
+    }
+    if (h.M.GUN.PART.EYE) check(Math.hypot(g.p.cam.pos.x - cam0.x, g.p.cam.pos.y - cam0.y) > 1, 'the camera moved at all');
+    const m0 = gun.moves || 0; aim(g, 0, 25, 64); check((gun.moves || 0) - m0 <= 2, 'a gun held still is not sent again (' + ((gun.moves || 0) - m0) + ' moves in a second)');
+    X.leaveHeli(g.p, g.pawn, ''); for (let i = 0; i < 20; i++) step(h, []); check(Math.abs(yawOf(h, gun)) < 1, what + ' on the pad: back at rest when he is out (' + fmt(yawOf(h, gun), 1) + ')');
+    check(logs.some((l) => l.includes('gun part ' + h.tag) && / turned \d+ deg/.test(l)), 'the console says by how much the part turned');
+    // the AH-64's pilot, alone, engine not up yet: the chin gun looks where he looks
+    if (h.M.PILOT_GUN === 'chin') { const p1 = seat(h, 0); aim2(p1, 40); check(Math.abs(yawOf(h, gun) - 40) < 8, 'the chin gun follows the lone pilot\'s look on the pad (' + fmt(yawOf(h, gun), 1) + ')'); X.leaveHeli(p1.p, p1.pawn, ''); }
+    function aim2(r, dy) { for (let i = 0; i < 64; i++) step(h, [r], () => { r.pawn.eye = { pitch: 10, yaw: h.yaw + dy, roll: 0 }; r.pawn.keys = 0; }); }
+    for (let i = 0; i < 20; i++) step(h, []);
+    // the console command: every airframe's part swings with nobody aboard, and the line says what the entity itself reports
+    logs.length = 0; X.dgTest('sweep'); let lo = 999, hi = -999; for (let i = 0; i < 64 * 7; i++) { step(h, []); lo = Math.min(lo, yawOf(h, gun)); hi = Math.max(hi, yawOf(h, gun)); }
+    check(hi - lo > 60, 'mv_dgun sweep swings it ' + fmt(hi - lo) + ' deg'); check(Math.abs(yawOf(h, gun)) < 1, 'and puts it back');
+    check(logs.some((l) => l.includes('mv_dgun ' + h.tag) && l.includes('MOVES')), 'mv_dgun says that it moves: ' + (logs.find((l) => l.includes('mv_dgun ' + h.tag)) || 'nothing'));
+    const keep = gun.Move; gun.Move = () => {}; logs.length = 0; X.dgTest('sweep'); for (let i = 0; i < 64 * 7; i++) step(h, []); gun.Move = keep;
+    check(logs.some((l) => l.includes('mv_dgun ' + h.tag) && l.includes('STANDS STILL')), 'and says so when the entity does not turn');
+    for (let i = 0; i < 20; i++) step(h, []); X.respawnHeli(h); unseatAll(); notes.push(what + ' on the pad, one man, engine off: part seen at ' + seen.map((x) => fmt(x)).join(' / ') + ' deg');
+  }
 });
 scenario('arcade fallback still flies', () => {
   CONFIG.HELI.MODEL = 'arcade';
@@ -595,8 +689,8 @@ scenario('overhaul 2: one a side, pilot kit, Apache eye, sound states', () => {
   CONFIG.HELI.PER_SIDE = PER_SIDE0; X.loadHelis();
   check(X.helis[2].length === 1 && X.helis[3].length === 1, 'one live helicopter a side (' + X.helis[2].length + '/' + X.helis[3].length + ')');
   check(X.helis[2][0].kind === 'hip_gun' && X.helis[3][0].kind === 'apache', 'the armed Mi-8 and the Apache are the live ones (' + X.helis[2][0].kind + ', ' + X.helis[3][0].kind + ')');
-  const spare = world.get('mv_heli_t_1');
-  check(spare && spare.pos.z < -1000 && X.helis[2][0].pads.length === 3, 'the spare props are parked, their pads kept as landing spots');
+  const spare = world.get('mv_heli_t_' + X.activePads(2).all.find((n) => !X.activePads(2).live.includes(n)));      // (PT9: the live T pad is pad 1 on the PT9 layout)
+  check(spare && spare.pos.z < -1000 && X.helis[2][0].pads.length === X.padCount(2), 'the spare props are parked, their pads kept as landing spots (' + X.helis[2][0].pads.length + ' of ' + X.padCount(2) + ' pads)');
   const h = X.helis[3][0]; resetHeli(h, padPos('mv_pad_ct_' + h.n), 0);
   const e = X.pilotEye(h), o = { x: h.pos.x, y: h.pos.y, z: h.pos.z + h.groundOff }, B = h.B, d = { x: e.x - o.x, y: e.y - o.y, z: e.z - o.z };
   const ef = [d.x * B.f.x + d.y * B.f.y + d.z * B.f.z, d.x * B.l.x + d.y * B.l.y + d.z * B.l.z, d.x * B.u.x + d.y * B.u.y + d.z * B.u.z];
@@ -1114,6 +1208,124 @@ scenario('S4 no knife aboard', () => {
   notes.push('S4 seats: ' + out.join(', '));
 });
 
+// (balance, 22 Dec) the bot-flown AH-64's gun in a small game
+scenario('a small game: weaker gun for a bot-flown AH-64 only', () => {
+  unseatAll(); CONFIG.HELI.PER_SIDE = PER_SIDE0; X.loadHelis(); groundZ = () => 0;
+  const ros = (t, c) => { X.setRoster([...Array(t).fill(2), ...Array(c).fill(3)].map((team, i) => ({ slot: 40 + i, p: X.P(40 + i), alive: false, team }))); X.nextTick(); };
+  const ah = X.helis[3][0], mi = X.helis[2][0], dmg = (h) => X.pilotRounds(h, h.M.GUN).damage, full = ah.M.GUN.damage, k = ah.M.AI.LOW_GUN;
+  check(k === 0.6 && CONFIG.AI.LOW_MEN === 11, 'small game: LOW_GUN 0.6, LOW_MEN 11');
+  const bot = seat(ah, 0, true); seat(mi, 0, true);
+  ros(11, 11); check(Math.abs(dmg(ah) - full * k) < 1e-9 && X.pilotRounds(ah, ah.M.GUN).heli === ah.M.GUN.heli, 'small game: 11 a side, a bot: ' + dmg(ah) + ' instead of ' + full + ', the same against helicopters');
+  check(dmg(mi) === mi.M.GUN.damage, 'small game: the Mi-8 is unchanged');
+  ros(11, 12); check(dmg(ah) === full, 'small game: 12 on one side is no small game');
+  ros(6, 6); bot.p.bot = false; check(dmg(ah) === full, 'small game: a human pilot has the full gun'); bot.p.bot = true;
+  X.setRoster([]); unseatAll();
+});
+// (skink52, 22 Dec) the second helicopter early for a side more than SECOND.BEHIND tickets behind
+scenario('second helicopter for the side that is behind', () => {
+  unseatAll(); CONFIG.HELI.PER_SIDE = PER_SIDE0; groundZ = () => 0; X.loadHelis();
+  const S = CONFIG.HELI.SECOND, G = X.game, r = X.heliReserve[2], c = X.heliReserve[3], set = (a, b) => { G.tickets[2] = a; G.tickets[3] = b; X.tickSecondHeli(); };
+  const lose = (secs) => { X.damageHeli(r, 10000, -1); const end = time + secs; while (time < end) { time += 0.25; X.setTime(time); if (!r.locked) X.tickHeli(r, 0.25); X.tickSecondHeli(); } };
+  check(S.BEHIND === 100 && S.BEHIND_HYST === 20, 'gap: CONFIG.HELI.SECOND.BEHIND 100, BEHIND_HYST 20');
+  G.over = false; G.phase = 'battle'; G.round = 21; set(350, 450);
+  check(r.locked && c.locked, 'gap: exactly 100 behind is not more than 100');
+  set(349, 450); check(!r.locked && X.helis[2].length === 2, 'gap: 101 behind gets the second at 349 own tickets');
+  check(c.locked && X.helis[3].length === 1, 'gap: the leader does not');
+  set(349, 435); lose(CONFIG.HELI.RESPAWN + 2);
+  check(!r.locked && r.state === 'parked', 'gap: lost at 86 behind (inside the hysteresis): replaced');
+  set(349, 400); check(!r.locked && r.state === 'parked', 'gap: closed to 51: the airframe in the game stays');
+  const e0 = X.stats.secondEnded || 0; lose(CONFIG.HELI.RESPAWN + 2);
+  check(r.locked && !X.secondUp()[2] && X.helis[2].length === 1 && !X.allH().includes(r) && (X.stats.secondEnded || 0) === e0 + 1, 'gap: lost after it closed: not replaced, locked again');
+  set(349, 445); check(r.locked, 'gap: 96 behind again: no new one yet (no flicker)');
+  set(330, 445); check(!r.locked && r.state === 'parked' && r.hp === r.maxHp, 'gap: past 100 again: a fresh one');
+  set(199, 210); lose(CONFIG.HELI.RESPAWN + 2);
+  check(!r.locked && r.state === 'parked', 'gap: closed, but under 200 own tickets: replaced for the rest of the round');
+  G.round = 22; set(500, 500); check(r.locked && c.locked, 'gap: a new round locks it');
+  // (review) the wait for a lost one does not outlive its round
+  G.round = 23; set(349, 455); set(349, 400); lose(CONFIG.HELI.WRECK_TIME + 2); G.round = 24; set(500, 500); set(349, 455); check(!r.locked, 'gap: a new round, 106 behind: the second comes at once');
+  G.round = 25; set(500, 500);
+  const b0 = S.BEHIND; S.BEHIND = 0; set(250, 500); check(r.locked, 'gap: BEHIND 0 switches the rule off'); S.BEHIND = b0;
+  G.phase = 'prep'; unseatAll(); X.loadHelis();
+});
+// (PT9 issue 7, skink52 22 Dec) the second helicopter: a side whose OWN tickets fall below CONFIG.HELI.SECOND.BELOW (200) in the battle
+// phase gets its reserve airframe, each side on its own count, latched for the round; a new round relocks it. Tickets are set directly.
+scenario('PT9: second helicopter at own tickets < 200', () => {
+  unseatAll();
+  CONFIG.HELI.PER_SIDE = PER_SIDE0; groundZ = () => 0;
+  const S = CONFIG.HELI.SECOND, G = X.game;
+  for (const nm of ['mv_heli_t_snd_rotor', 'mv_heli_ct_snd_rotor', 'mv_heli_t_1_snd_rotor', 'mv_heli_ct_2_snd_rotor']) { const e = world.get(nm); if (e) e.fired = []; }
+  X.loadHelis();
+  const rT = X.heliReserve[2], rC = X.heliReserve[3], lT = X.helis[2][0], lC = X.helis[3][0];
+  const AT = X.activePads(2), AC = X.activePads(3);
+  notes.push('PT9 second: pads T ' + X.padCount(2) + ' (live ' + AT.live + ', reserve ' + AT.reserve + '), CT ' + X.padCount(3) + ' (live ' + AC.live + ', reserve ' + AC.reserve + '); reserve kinds ' + (rT && rT.kind) + ' / ' + (rC && rC.kind));
+  check(!!S && S.ON && S.BELOW === 200, 'PT9 second: CONFIG.HELI.SECOND on, BELOW 200');
+  const behind0 = S.BEHIND; S.BEHIND = 0;      // the own-tickets rule alone; the gap has its own scenario below
+  check(!!rT && !!rC && rT.locked && rC.locked && rT.n === S.PAD[2] && rC.n === S.PAD[3] && !AT.live.includes(rT.n) && !AC.live.includes(rC.n), 'PT9 second: one locked reserve a side on SECOND.PAD (T ' + (rT && rT.n) + ', CT ' + (rC && rC.n) + '), never a live pad');
+  check(X.helis[2].length === 1 && X.helis[3].length === 1 && !X.allH().includes(rT) && !X.allH().includes(rC), 'PT9 second: the reserves are not in helis[] / allHelis while locked');
+  const propT = world.get(rT.name), propC = world.get(rC.name);
+  check(propT.pos.z < -1000 && propC.pos.z < -1000 && rT.pad.pos.z > -1000, 'PT9 second: the reserve props are parked, their pads measured where the map put them');
+  const hp0 = rT.hp; X.damageHeli(rT, 500, -1);
+  check(rT.hp === hp0 && rT.state === 'parked', 'PT9 second: a locked reserve takes no damage');
+  // sound: the side set binds only the first airframe; the reserve binds its per-pad set
+  const srcOf = (nm) => ((world.get(nm) || {}).fired || []).filter((f) => f[0] === 'SetSourceEntity').map((f) => f[1]);
+  const sT = srcOf('mv_heli_t_snd_rotor'), sC = srcOf('mv_heli_ct_snd_rotor'), pT = srcOf('mv_heli_' + rT.tag + '_snd_rotor');
+  check(sT.length > 0 && sT.every((x) => x === lT.name) && sC.every((x) => x === lC.name) && rT.snd.rotor === 'mv_heli_' + rT.tag + '_snd_rotor' && pT.every((x) => x === rT.name),
+    'PT9 second: mv_heli_<side>_snd_* bound only to the first airframe (' + [...new Set(sT)] + '), the reserve on its per-pad set (' + rT.snd.rotor + ')');
+  // the rule
+  G.over = false; G.phase = 'battle'; G.round = 7; G.tickets[2] = 199; G.tickets[3] = 150;
+  G.phase = 'prep'; X.tickSecondHeli();
+  check(rT.locked && rC.locked, 'PT9 second: nothing in the prep phase');
+  G.phase = 'battle'; G.tickets[2] = 200; G.tickets[3] = 500; X.tickSecondHeli();
+  check(rT.locked && rC.locked && X.helis[2].length === 1, 'PT9 second: 200 tickets is not below 200: locked');
+  const f0 = X.stats.feed || 0, s0 = X.stats.secondHelis || 0;
+  G.tickets[2] = 199; X.tickSecondHeli();
+  check(!rT.locked && X.secondUp()[2] && X.helis[2].length === 2 && X.helis[2].includes(rT) && X.allH().includes(rT), 'PT9 second: T at 199 gets its second (T ' + X.helis[2].length + ')');
+  check(rC.locked && !X.secondUp()[3] && X.helis[3].length === 1, 'PT9 second: CT at 500 does not (each side on its own count)');
+  const d = Math.hypot(propT.pos.x - rT.pad.pos.x, propT.pos.y - rT.pad.pos.y);
+  check(rT.state === 'parked' && d < 1 && propT.pos.z > -1000 && rT.hp === rT.maxHp && rT.guardUntil > time, 'PT9 second: the T reserve stands on its pad, full health, spawn guard on (' + fmt(d, 1) + ' u off)');
+  check((X.stats.secondHelis || 0) === s0 + 1 && (X.stats.feed || 0) - f0 === 2 && X.feedLines[1] && X.feedLines[1].team === 2 && /second/i.test(X.feedLines[1].text) && X.feedLines[0].team === 3 && /second/i.test(X.feedLines[0].text), 'PT9 second: one unlock, a feed line to each side');
+  G.tickets[2] = 50; X.tickSecondHeli();
+  check((X.stats.secondHelis || 0) === s0 + 1 && X.helis[2].length === 2, 'PT9 second: latched (no second unlock at 50 tickets)');
+  // a CT airframe standing on the CT reserve pad holds the unlock back until it leaves
+  const keep = { ...lC.pos }; lC.pos = { ...rC.pad.pos };
+  G.tickets[3] = 199; const w0 = X.stats.secondWait || 0; X.tickSecondHeli();
+  check(rC.locked && (X.stats.secondWait || 0) === w0 + 1, 'PT9 second: CT at 199 waits while its reserve pad is taken');
+  lC.pos = keep; X.tickSecondHeli();
+  check(!rC.locked && X.helis[3].length === 2, 'PT9 second: CT gets its second once the pad is clear');
+  // a stolen enemy airframe is never parked on a reserve pad
+  for (const team of [2, 3]) {
+    const other = X.helis[5 - team].find((x) => !x.reserve), ap = X.awayPad(team, other), rp = X.heliReserve[team].pad.pos;
+    check(Math.hypot(ap.pos.x - rp.x, ap.pos.y - rp.y) > CONFIG.HELI.PAD_RADIUS, 'PT9 second: awayPad(' + team + ') is not the reserve pad (' + fmt(Math.hypot(ap.pos.x - rp.x, ap.pos.y - rp.y)) + ' u from it)');
+  }
+  // lost: it respawns on its own pad after RESPAWN like any airframe
+  X.damageHeli(rT, 10000, -1);
+  check(rT.state === 'dead', 'PT9 second: the unlocked reserve can be destroyed');
+  const tEnd = time + CONFIG.HELI.RESPAWN + 2;
+  while (time < tEnd && rT.state === 'dead') { time += 0.25; X.setTime(time); X.tickHeli(rT, 0.25); }
+  check(rT.state === 'parked' && Math.hypot(rT.pos.x - rT.pad.pos.x, rT.pos.y - rT.pad.pos.y) < 1 && !rT.locked, 'PT9 second: back on its pad after RESPAWN ' + CONFIG.HELI.RESPAWN + ' s');
+  // a crew aboard at a new round: out, relocked, parked, lists back to one a side (the fallback path: game.round changed)
+  const pl = seat(rT, 0);
+  G.tickets[2] = 500; G.tickets[3] = 500; G.round = 8; const k0 = X.stats.secondRelocks || 0;
+  X.tickSecondHeli();
+  check(rT.locked && rC.locked && !X.secondUp()[2] && !X.secondUp()[3] && X.helis[2].length === 1 && X.helis[3].length === 1 && !X.allH().includes(rT) && !X.allH().includes(rC),
+    'PT9 second: a new round relocks both (helis ' + X.helis[2].length + ' / ' + X.helis[3].length + ')');
+  check(!pl.p.heli && rT.seats.every((s) => s.slot < 0) && propT.pos.z < -1000 && propC.pos.z < -1000 && (X.stats.secondRelocks || 0) === k0 + 2, 'PT9 second: its pilot got out and the props are parked again');
+  X.relockSecond();
+  check((X.stats.secondRelocks || 0) === k0 + 2, 'PT9 second: relockSecond twice is a no-op');
+  // a stolen second airframe at the round end goes home and is relocked
+  G.tickets[2] = 150; X.tickSecondHeli();
+  rT.team = 3; X.helis[2].splice(X.helis[2].indexOf(rT), 1); X.helis[3].push(rT); rT.stolen = true; rT.homePad = rT.pad; rT.homePads = rT.pads;
+  X.relockSecond();
+  check(rT.locked && rT.team === 2 && !rT.stolen && !X.helis[3].includes(rT) && !X.helis[2].includes(rT), 'PT9 second: a stolen second airframe goes home and is relocked at the round end');
+  // SECOND off: no reserve built
+  S.ON = false; X.loadHelis();
+  check(!X.heliReserve[2] && !X.heliReserve[3] && X.activePads(2).reserve.length === 0, 'PT9 second: SECOND.ON false builds no reserve');
+  X.tickSecondHeli();
+  S.ON = true; S.BEHIND = behind0; X.loadHelis(); G.phase = 'prep';
+  unseatAll();
+  notes.push('PT9 second: unlock at < ' + S.BELOW + ' own tickets, ' + (X.stats.secondHelis || 0) + ' unlocks, ' + (X.stats.secondRelocks || 0) + ' relocks, ' + (X.stats.secondWait || 0) + ' pad waits');
+});
+
 // ov5 fix pass (review 5): where the soft wall takes the stick at full cruise. HARD 300 + AHEAD 2.5 took it over the T base (y 3300-3470)
 // and the CT pads (x 4565); HARD 600 + AHEAD 1.5 starts the turn about 1,150 u before the AIR box edge at cruise (over the ring wall band:
 // y ~4100 against the wall at 4600, x ~5280 against 5600 / -5800) and the airframe stays inside the hard wall and the sky shell
@@ -1143,6 +1355,74 @@ scenario('soft wall onset', () => {
   }
 });
 
+// ------------------------------------------------------------------ F4 corners (round 6 J1): exit refused outside the foot area
+scenario('R6 J1 exit guard', () => {
+  const foot = L.map.foot; notes.push('FOOT vertices in layout.json: ' + foot.length);
+  const h = heliOf(3, 1), OUT = { x: -4200, y: -3100, z: 0 }, IN_ = { x: -3000, y: -1500, z: 0 };
+  const ridx = h.seats.findIndex((s) => s.kind !== 'pilot');
+  // 1 landed in the band: the pilot's E (tickSeat) is refused, he stays seated, the note is shown
+  resetHeli(h, OUT, 135); let pl = seat(h, 0); const p0 = { ...pl.pawn.pos };
+  time += 1; X.setTime(time); X.tickSeat(pl.p, pl.pawn, DT, IN.USE, IN.USE);
+  check(pl.p.heli === h && h.seats[0].slot === pl.p.slot, 'R6 1: landed in the band, the pilot E is refused (still seated)');
+  check(h.exitNoteAt === time, 'R6 1: the NO EXIT note was sent');
+  time += 0.5; X.setTime(time); X.tickSeat(pl.p, pl.pawn, DT, IN.USE, IN.USE);
+  check(pl.p.heli === h && h.exitNoteAt === time - 0.5, 'R6 1b: a second press within 1.5 s: refused, no second note');
+  // 2 the switch: EXIT_GUARD 0 lets him out
+  CONFIG.RING.EXIT_GUARD = 0; time += 2; X.setTime(time); X.tickSeat(pl.p, pl.pawn, DT, IN.USE, IN.USE);
+  check(!pl.p.heli && h.seats[0].slot < 0, 'R6 2: EXIT_GUARD 0: he gets out in the band as before'); CONFIG.RING.EXIT_GUARD = 1;
+  // 3 landed inside: out as before
+  resetHeli(h, IN_, 135); pl = seat(h, 0); time += 2; X.setTime(time); X.tickSeat(pl.p, pl.pawn, DT, IN.USE, IN.USE);
+  check(!pl.p.heli, 'R6 3: landed inside the foot area, the pilot gets out');
+  // 4 a rope over the band (rider seat), then a jump with speed carrying him outside / inside
+  if (ridx >= 0) {
+    resetHeli(h, { x: OUT.x, y: OUT.y, z: 200 }, 135); h.landed = false; h.state = 'flying'; h.alt = 200; h.speed = 0;
+    let r = seat(h, ridx); time += 2; X.setTime(time); X.leaveHeli(r.p, r.pawn, 'use');
+    check(r.p.heli === h, 'R6 4: a fast-rope over the band is refused');
+    h.state = 'crashing'; X.leaveHeli(r.p, r.pawn, 'use');
+    check(!r.p.heli, 'R6 5: from a crashing airframe he may jump anywhere');
+    resetHeli(h, { x: IN_.x, y: IN_.y, z: 200 }, 135); h.landed = false; h.state = 'flying'; h.alt = 200; h.speed = 0;
+    r = seat(h, ridx); X.leaveHeli(r.p, r.pawn, 'use'); check(!r.p.heli, 'R6 6: a fast-rope over the foot area is allowed');
+    // 7/8 a jump at 2000 u flying 300 u/s south-west: the fall (2.24 s) carries him ~670 u. The start is found on the layout's own
+    // FOOT line (any FOOT): a spot 250 u inside whose landing point is past FOOT_M; flying back north-east lands inside
+    const fd = (x, y) => { const F = L.map.foot; let b = 1e18, ins = false; for (let i = 0; i < F.length; i++) { const a = F[i], c = F[(i + 1) % F.length], ex = c[0] - a[0], ey = c[1] - a[1];
+      const t = Math.max(0, Math.min(1, ((x - a[0]) * ex + (y - a[1]) * ey) / (ex * ex + ey * ey))); b = Math.min(b, Math.hypot(x - a[0] - t * ex, y - a[1] - t * ey));
+      if ((a[1] > y) !== (c[1] > y) && x < ex * (y - a[1]) / (ey || 1e-12) + a[0]) ins = !ins; } return ins ? -b : b; };
+    let st = null;
+    for (let k = 0; k < 400 && !st; k++) { const x = -1500 - 10 * k, y = x; if (fd(x, y) < -250 && fd(x - 520, y - 520) > CONFIG.RING.FOOT_M + 120) st = { x, y }; }
+    check(!!st, 'R6 7: found a jump start 250 u inside the SW line');
+    if (st) {
+      resetHeli(h, { x: st.x, y: st.y, z: 2000 }, 225); h.landed = false; h.state = 'flying'; h.alt = 2000; h.speed = 300; h.vel = { x: -212, y: -212, z: 0 };
+      r = seat(h, ridx); X.leaveHeli(r.p, r.pawn, 'use'); check(r.p.heli === h, 'R6 7: a jump whose fall carries him into the band is refused');
+      h.vel = { x: 212, y: 212, z: 0 }; X.leaveHeli(r.p, r.pawn, 'use'); check(!r.p.heli, 'R6 8: the same jump flying back over the foot area is allowed');
+      notes.push('R6 jump start (' + st.x + ', ' + st.y + '), FOOT ' + L.map.foot.length + ' vertices');
+    }
+    // 9 a forced exit ('' : a vanished airframe, a steal, dropSeats) is never refused
+    resetHeli(h, OUT, 135); r = seat(h, ridx); X.leaveHeli(r.p, r.pawn, ''); check(!r.p.heli, 'R6 9: a forced exit in the band is not refused');
+  } else notes.push('no rider seat on ' + h.M.label);
+  unseatAll();
+});
+
+scenario('R6 review: EXIT_M margin and downed airframe', () => {
+  const F = L.map.foot;
+  const fd = (x, y) => { let b = 1e18, ins = false; for (let i = 0; i < F.length; i++) { const a = F[i], c = F[(i + 1) % F.length], ex = c[0] - a[0], ey = c[1] - a[1];
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * ex + (y - a[1]) * ey) / (ex * ex + ey * ey))); b = Math.min(b, Math.hypot(x - a[0] - t * ex, y - a[1] - t * ey));
+    if ((a[1] > y) !== (c[1] > y) && x < ex * (y - a[1]) / (ey || 1e-12) + a[0]) ins = !ins; } return ins ? -b : b; };
+  const h = heliOf(3, 1), IN_ = { x: -3000, y: -1500, z: 0 };
+  // the pilot's door offset for yaw 135, measured from an allowed exit well inside
+  resetHeli(h, IN_, 135); let pl = seat(h, 0); time += 2; X.setTime(time); X.tickSeat(pl.p, pl.pawn, DT, IN.USE, IN.USE);
+  const off = { x: pl.pawn.pos.x - IN_.x, y: pl.pawn.pos.y - IN_.y }; notes.push('door offset ' + Math.round(off.x) + ', ' + Math.round(off.y));
+  // walk the heli along the south side's outward normal (-y) so the door lands at a chosen distance past the line (x 1000: south side y -4250)
+  const at = (want) => { let y = -4000; for (let k = 0; k < 4000; k++) { if (fd(1000 + off.x, y + off.y) >= want) break; y -= 1; } return { x: 1000, y, z: 0 }; };
+  for (const [want, refused] of [[20, false], [70, true], [160, true], [190, true]]) {      // (24 Dec 2026: RING.EXIT_M 40, it was 140)
+    const pos = at(want); resetHeli(h, pos, 135); pl = seat(h, 0); time += 2; X.setTime(time); X.tickSeat(pl.p, pl.pawn, DT, IN.USE, IN.USE);
+    check((pl.p.heli === h) === refused, 'R6rv: door ' + want + ' u past the line: ' + (refused ? 'refused' : 'allowed') + ' (door at ' + Math.round(fd(pos.x + off.x, pos.y + off.y)) + ')');
+    if (pl.p.heli) unseatAll();
+  }
+  // a downed engine-out airframe in the band: E is not refused
+  resetHeli(h, { x: -4200, y: -3100, z: 0 }, 135); pl = seat(h, 0); h.engineOut = true; time += 2; X.setTime(time);
+  X.leaveHeli(pl.p, pl.pawn, 'use'); check(!pl.p.heli, 'R6rv: a downed engine-out airframe in the band: E OUT is allowed'); h.engineOut = false;
+  unseatAll();
+});
 // ------------------------------------------------------------------ run
 for (const s of scen) {
   const f0 = fails.length;

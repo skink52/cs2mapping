@@ -22,7 +22,7 @@ CONFIG.KITS.pilot = { label: "PILOT", weapon: CONFIG.PILOT_PISTOL, name: CONFIG.
 
 // ---- skins (CONFIG.SKINS: 06_cfg_skins.js). Which list a class wears (AT and the artillery crews have no list of their own in the
 // contract: they wear RIFLEMAN unless the skins file adds AT / ARTILLERY). PILOT: role "air", or sitting in a pilot seat.
-CONFIG.SKIN_KEY = { rifleman: "RIFLEMAN", support: "SUPPORT", sniper: "SNIPER", pilot: "PILOT" };
+CONFIG.SKIN_KEY = { rifleman: "RIFLEMAN", support: "SUPPORT", medic: "MEDIC", sniper: "SNIPER", pilot: "PILOT" };
 // (overhaul 6, S3) ASSAULT, RTO and AT merged into INFANTRY: their uniforms stay in the infantry's pool (skinList draws RIFLEMAN and
 // these lists, each model once), so the merged class keeps the old variety (the VC look, the radioman, the marines)
 CONFIG.SKIN_MERGE = { RIFLEMAN: ["ASSAULT", "RTO", "AT"] };

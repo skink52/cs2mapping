@@ -473,6 +473,19 @@ def _specs():
 FIT_HULLS = {'c123_engine': 'fit', 'c123_fuselage': {'max': 96}, 'cargo_pallet': 'fit'}
 
 
+def _new_specs():
+    """22 Dec 2026: the rebuilt wrecks (p_veh_*.py) on the old ones' names, origins, boxes and hulls. The fitted hulls of the C-123 parts
+    are the old mesh's own fit, kept in data/veh_hulls.json; the hand-made ones come from the old functions above"""
+    import os, json
+    import importlib
+    H = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'veh_hulls.json')))
+    fit = lambda n: [np.array(p, float) for p in H[n]]
+    mk = lambda mod, *a: importlib.import_module(mod).spec(*a)
+    return {'c123_engine': lambda: mk('p_veh_engine', fit('c123_engine')), 'c123_fuselage': lambda: mk('p_veh_c123', 'c123_fuselage', fit('c123_fuselage')), 'c123_wing': lambda: mk('p_veh_c123', 'c123_wing', c123_wing()[1]),
+            'm113_hulk': lambda: mk('p_veh_land', 'm113_hulk', m113_hulk()[1]), 'truck_wreck': lambda: mk('p_veh_land', 'truck_wreck', truck_wreck()[1]), 'pbr_wreck': lambda: mk('p_veh_boat', pbr_wreck()[1])}
+
+
 def specs():
-    import hull_fit
-    return hull_fit.fitted(_specs(), FIT_HULLS)
+    import hull_fit, p_veh_lib
+    old = hull_fit.fitted(_specs(), FIT_HULLS)
+    return old if p_veh_lib.OLD else {**old, **_new_specs()}          # MV_OLD_VEHICLES=1: the models of before 22 Dec 2026

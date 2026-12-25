@@ -2,6 +2,11 @@
 import math
 import numpy as np
 from dmx import Element, T_ELEMENT, T_INT, T_FLOAT, T_BOOL, T_STRING, T_COLOR, T_VEC2, T_VEC3, T_VEC4, T_UINT64, ARRAY
+try: from dmx import Packed
+except ImportError:                          # an older dmx (the repo's tools/ or create/ copy) was imported first: take the class from this folder's
+    import importlib.util as _iu, os as _o
+    _s = _iu.spec_from_file_location('dmx_mv', _o.path.join(_o.path.dirname(_o.path.abspath(__file__)), 'dmx.py')); _m = _iu.module_from_spec(_s)
+    _s.loader.exec_module(_m); Packed = _m.Packed
 import vmaplib
 from vmaplib import stream, data_array, node_head, node_tail
 
@@ -12,12 +17,65 @@ FIT_FALLBACKS = [0]   # faces fit_face_params could not solve (colinear corners 
 def tex_size(mat):
     """(w, h) pixels for a material: TEX_SIZE first, then texsize.size (the addon's source image, the compiled vtex_c header, the
     tool-material table), else 1024 x 1024 as before. texsize is optional, so project copies of this file without it still work."""
+    if ANCIENT_TILE and ancient_tile(mat): return ANCIENT_WH
     if mat in TEX_SIZE: return TEX_SIZE[mat]
     try:
         import texsize
     except ImportError:
         return (1024, 1024)
     return texsize.size(mat, vmaplib.OUT or None, fallback=(1024, 1024))
+
+
+# overhaul 7 round 2 (de_ancient study): Valve tiles de_ancient's wall stone, roof stone and pavers every 128 u (16 texels/u: Hammer
+# scale 0.0625 on the real 2048 textures); our 1024-forced entries at scale 0.25 repeated every 256 u, so every block read twice
+# Valve's size (toy-like). These materials now count as 512 x 512 whatever TEX_SIZE says (an import order of the modules that set
+# TEX_SIZE can't undo it): 128 u a repeat at scale 0.25, and TRUE_TEXSCALE writes Hammer's 0.0625. Ground dirt / mud / rock blends
+# (mv_terrain, mv_ground: 256 u with a macro overlay) are not matched. MV_ANCIENT_TILE=0 = as before (TEX_SIZE's value).
+import os as _os
+# (review: mv_khmer's own switch for the same change is MV_VALVE_TEXSCALE; either one at 0 turns it off here, so that one flag reverts
+# every module: with MV_VALVE_TEXSCALE=0 mv_khmer / mv_temple write 1024 and this no longer overrides them)
+ANCIENT_TILE = _os.environ.get('MV_ANCIENT_TILE', '1') != '0' and _os.environ.get('MV_VALVE_TEXSCALE', '1') != '0'
+ANCIENT_WH = (512, 512)
+_ANC_KEYS = ('wall_stone_0', 'roof_stone_', 'roofstone', 'ground_paver_')
+
+
+def ancient_tile(mat):
+    """a de_ancient wall / roof stone or paver material (any variant or blend of them, our dry paver copy included)"""
+    m = mat.lower()
+    return ('hr_ancient_' in m or '/mv_ground_paver' in m) and any(k in m for k in _ANC_KEYS)
+
+
+# overhaul 7 world pass (audit item 9): TEX_SIZE entries that force a size the texture does not have (the de_ancient vmats are
+# 2048 x 2048 forced to 1024 so a repeat is 256 u at scale 0.25) keep the stored texcoords as they are (the game draws those) but
+# make the written face parameters lie: Hammer derives the texcoords from textureScale and the REAL size, so touching such a face in
+# Hammer doubled its texture. With TRUE_TEXSCALE the written textureScale / shift are converted to the real size (scale 0.125 for
+# a 1024-forced 2048 texture), so Hammer's face parameters describe the same texcoords. MV_TRUE_TEXSCALE=0 = as before.
+import os as _os
+TRUE_TEXSCALE = _os.environ.get('MV_TRUE_TEXSCALE', '1') != '0'
+_TRUE = {}
+
+
+def true_size(mat):
+    """(w, h) the material's colour texture really has (texsize's lookup, ignoring TEX_SIZE); tex_size() when it can't be found"""
+    if mat not in _TRUE:
+        r = None
+        try:
+            import texsize
+            q = texsize.lookup(mat, vmaplib.OUT or None)
+            if q: r = (int(q[0]), int(q[1]))
+        except Exception:
+            r = None
+        _TRUE[mat] = r or tex_size(mat)
+    return _TRUE[mat]
+
+
+def _written(mat, scale, shift, forced):
+    """face scale / shift as written for Hammer: converted from the forced size the texcoords use to the real size"""
+    if not TRUE_TEXSCALE or (mat not in TEX_SIZE and not (ANCIENT_TILE and ancient_tile(mat))): return scale, shift
+    tw, th = true_size(mat)
+    if (tw, th) == tuple(forced): return scale, shift
+    rx, ry = forced[0] / tw, forced[1] / th
+    return (scale[0] * rx, scale[1] * ry), ((shift[0] or 0.0) / rx, (shift[1] or 0.0) / ry)
 
 
 def planar_axes(nrm):
@@ -32,6 +90,19 @@ def _newell(p):
     p = np.asarray(p, float); q = np.roll(p, -1, axis=0)
     return np.array([np.sum((p[:, 1] - q[:, 1]) * (p[:, 2] + q[:, 2])), np.sum((p[:, 2] - q[:, 2]) * (p[:, 0] + q[:, 0])),
                      np.sum((p[:, 0] - q[:, 0]) * (p[:, 1] + q[:, 1]))])
+
+
+def face_normals(V, faces):
+    """(nf, 3) Newell normals (not unit) and their lengths, (nf, 3) corner means: the bits of _newell(V[f]), np.linalg.norm and
+    V[f].mean(0) face by face"""
+    V = np.asarray(V, float); nf = len(faces); N = np.zeros((nf, 3)); C = np.zeros((nf, 3))
+    ln = np.array([len(f) for f in faces], np.int64); by = {}
+    for n in np.unique(ln).tolist(): by[n] = np.nonzero(ln == n)[0]
+    for n, k in by.items():
+        p = V[np.array([faces[i] for i in k.tolist()], np.int64)]; q = np.roll(p, -1, axis=1)
+        N[k] = np.stack([((p[:, :, (j + 1) % 3] - q[:, :, (j + 1) % 3]) * (p[:, :, (j + 2) % 3] + q[:, :, (j + 2) % 3])).sum(1) for j in range(3)], 1)
+        C[k] = p.mean(1)
+    return N, np.sqrt(np.vecdot(N, N)), C
 
 
 def _dot3(a, b): return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
@@ -123,6 +194,30 @@ def fit_face_params(points, uvs, tex_wh, axes=None, normal=None, default_scale=0
     return U, V, (su, sv), (ou, ov)
 
 
+_TRI4 = np.array([(0, 1, 2), (0, 1, 3), (0, 2, 3), (1, 2, 3)])       # _best_three's order
+
+
+def _fit_many(P, uvs, tex_wh, ids):
+    """fit_face_params(P[k], uvs[k], tex_wh[k], wrap=True) for faces of one corner count (3 or 4), all at once, the same bits
+    -> {ids[k]: (U, V, scale, shift)}; faces it cannot solve are left out"""
+    m = np.arange(len(P)); WH = np.array(tex_wh, float); T = np.array([[tuple(q) for q in u] for u in uvs], float) * WH[:, None]
+    dot = np.vecdot
+    if P.shape[1] == 3: i, j, k = m * 0, m * 0 + 1, m * 0 + 2
+    else:
+        A = P[:, _TRI4]; c = np.cross(A[:, :, 1] - A[:, :, 0], A[:, :, 2] - A[:, :, 0])
+        i, j, k = _TRI4[np.argmax(np.sqrt(dot(c, c)), 1)].T
+    E1, E2 = P[m, j] - P[m, i], P[m, k] - P[m, i]
+    g11, g12, g22 = dot(E1, E1), dot(E1, E2), dot(E2, E2); det = g11 * g22 - g12 * g12
+    ok = det > 1e-12 * np.maximum(g11 * g22, 1e-30); q = np.where(ok, det, 1.0); ext = np.sqrt(np.maximum(g11, g22)); out = []
+    for c in (0, 1):
+        d1, d2 = T[m, j, c] - T[m, i, c], T[m, k, c] - T[m, i, c]
+        g = ((g22 * d1 - g12 * d2) / q)[:, None] * E1 + ((g11 * d2 - g12 * d1) / q)[:, None] * E2
+        l = np.sqrt(dot(g, g)); ok &= ~(l * ext < 1e-6); l = np.where(l > 0, l, 1.0)
+        out.append(((g / l[:, None]).tolist(), (1.0 / l).tolist(), ((T[m, i, c] - dot(g, P[m, i])) % WH[:, c]).tolist()))
+    (U, su, ou), (V, sv, ov) = out
+    return {ids[n]: (tuple(U[n]), tuple(V[n]), (su[n], sv[n]), (ou[n], ov[n])) for n in np.nonzero(ok)[0].tolist()}
+
+
 def _per_face(val, nf, name):
     """a value for every face: a list with one per face, or one value (a number, or a tuple pair) for all faces"""
     if isinstance(val, list):
@@ -140,6 +235,16 @@ def split_pinches(verts, faces, paint=None, tint=None):
     resourcecompiler's map load then spins forever on the mesh (mg_monsoon tunnel, 12 Nov 2026). The copies sit at the same
     position, so nothing changes visually. Returns (verts, faces, paint, tint, number of vertices added)."""
     verts = np.asarray(verts, float)
+    n_ = np.array([len(l) for l in faces], np.int64); tot = int(n_.sum())
+    if tot > 160:                                            # a big mesh: count the fans per vertex in C first; most have one each
+        from scipy.sparse import coo_matrix
+        from scipy.sparse.csgraph import connected_components
+        v_ = np.fromiter((v for l in faces for v in l), np.int64, tot); st = np.cumsum(n_) - n_; i = np.arange(tot)
+        nx = i + 1; nx[st + n_ - 1] = st; pv = i - 1; pv[st] = st + n_ - 1
+        key = np.concatenate([v_ * len(verts) + v_[nx], v_ * len(verts) + v_[pv]]); c_ = np.concatenate([i, i])
+        by = np.argsort(key, kind='stable'); same = key[by][1:] == key[by][:-1]; a_, b_ = c_[by][:-1][same], c_[by][1:][same]
+        lab = connected_components(coo_matrix((np.ones(len(a_), np.int8), (a_, b_)), shape=(tot, tot)), directed=False)[1]
+        if len(np.unique(v_ * tot + lab)) == len(np.unique(v_)): return verts, faces, paint, tint, 0
     parent = {}
     def find(c):
         while parent[c] != c:
@@ -199,60 +304,48 @@ def polymesh_open(verts, faces, face_mats, scale=0.25, tex_axes=None, paint=None
     mats = sorted(set(face_mats))
     for m in mats:
         if m not in vmaplib.materials_used: vmaplib.materials_used.append(m)
-    he_from, he_to, he_face = [], [], []
-    key = {}
-    face_first = []
-    for f, loop in enumerate(faces):
-        face_first.append(len(he_to))
-        n = len(loop)
-        for k in range(n):
-            a, b = loop[k], loop[(k + 1) % n]
-            if (a, b) in key: raise ValueError('non-manifold edge %s' % ((a, b),))
-            key[(a, b)] = len(he_to)
-            he_from.append(a); he_to.append(b); he_face.append(f)
-    nfh = len(he_to)
-    # next within faces
-    nxt = [0] * nfh
-    for f, loop in enumerate(faces):
-        s = face_first[f]; n = len(loop)
-        for k in range(n): nxt[s + k] = s + (k + 1) % n
+    # (22 Dec 2026) whole arrays at a time instead of one python step per half-edge: the same bits. np.vecdot is np.dot's own kernel row
+    # by row (a plain sum of products rounds differently), np.bincount adds in list order
+    loop_n = np.array([len(l) for l in faces], np.int64); nfh = int(loop_n.sum()); nv = len(verts)
+    face_first = np.concatenate([[0], np.cumsum(loop_n)[:-1]]).astype(np.int64) if nf else np.zeros(0, np.int64)
+    he_from = np.fromiter((v for l in faces for v in l), np.int64, nfh); he_face = np.repeat(np.arange(nf), loop_n)
+    nxt = np.arange(1, nfh + 1); nxt[face_first + loop_n - 1] = face_first            # next within faces
+    he_to = he_from[nxt]
+    code = he_from * nv + he_to; by = np.argsort(code, kind='stable'); srt = code[by]
+    if (srt[1:] == srt[:-1]).any() or (he_from == he_to).any():
+        seen = set()
+        for a, b in zip(he_from.tolist(), he_to.tolist()):
+            if (a, b) in seen or a == b: raise ValueError('non-manifold edge %s' % ((a, b),))
+            seen.add((a, b))
+    rev = he_to * nv + he_from; at = np.minimum(np.searchsorted(srt, rev), max(nfh - 1, 0)); has = srt[at] == rev
+    opp = np.where(has, by[at], -1)
     # boundary half-edges
-    for (a, b), i in list(key.items()):
-        if (b, a) not in key:
-            key[(b, a)] = len(he_to)
-            he_from.append(b); he_to.append(a); he_face.append(-1); nxt.append(-1)
-    nhe = len(he_to)
+    bnd = np.nonzero(~has)[0]; nhe = nfh + len(bnd); bi = np.arange(nfh, nhe)
+    opp[bnd] = bi; opp = np.concatenate([opp, bnd])
+    he_from, he_to = np.concatenate([he_from, he_to[bnd]]), np.concatenate([he_to, he_from[bnd]])
+    he_face = np.concatenate([he_face, np.full(len(bnd), -1)])
     # boundary next: the boundary half-edge leaving the vertex this one points to
-    out_b = {}
-    for i in range(nfh, nhe): out_b[he_from[i]] = i
-    for i in range(nfh, nhe):
-        nxt[i] = out_b.get(he_to[i], i)
+    out_b = np.full(nv, -1, np.int64); out_b[he_from[bi]] = bi; q = out_b[he_to[bi]]
+    nxt = np.concatenate([nxt, np.where(q >= 0, q, bi)])
     # pair up: order so opposite = i ^ 1
-    order = []; done = set()
-    for i in range(nhe):
-        if i in done: continue
-        j = key[(he_to[i], he_from[i])]
-        order += [i, j]; done |= {i, j}
-    remap = np.empty(nhe, np.int64); remap[np.array(order)] = np.arange(nhe)
-    E_dest = np.empty(nhe, np.int64); E_face = np.empty(nhe, np.int64); E_next = np.empty(nhe, np.int64)
-    old = np.array(order)
-    E_dest[:] = np.array(he_to)[old]; E_face[:] = np.array(he_face)[old]; E_next[:] = remap[np.array(nxt)[old]]
+    lead = np.nonzero(np.arange(nhe) < opp)[0]; old = np.stack([lead, opp[lead]], 1).ravel(); order = old
+    remap = np.empty(nhe, np.int64); remap[old] = np.arange(nhe)
+    E_dest = he_to[old]; E_face = he_face[old]; E_next = remap[nxt[old]]
     E_opp = np.arange(nhe) ^ 1
-    v_edge = np.zeros(len(verts), np.int64)
+    v_edge = np.zeros(nv, np.int64)
     # prefer the outgoing boundary half-edge for boundary vertices
-    src = E_dest[E_opp]
-    for i in range(nhe):
-        v_edge[src[i]] = i
-    for i in range(nhe):
-        if E_face[i] < 0: v_edge[src[i]] = i
-    f_edge = [int(remap[face_first[f]]) for f in range(len(faces))]
+    src = E_dest[E_opp]; v_edge[src] = np.arange(nhe); k = np.nonzero(E_face < 0)[0]; v_edge[src[k]] = k
+    f_edge = remap[face_first]
     # per-face normals (Newell) and world-aligned axes
-    fn, fu, fv, fa = [], [], [], []
-    for loop in faces:
-        nrm = _newell(verts[loop])
-        l = np.linalg.norm(nrm); nrm = nrm / l if l > 0 else np.array([0, 0, 1.0])
-        u, v = planar_axes(nrm)
-        fn.append(tuple(nrm)); fu.append(u); fv.append(v); fa.append(l)
+    FN = np.zeros((nf, 3)); FA = np.zeros(nf)
+    for n in np.unique(loop_n).tolist():
+        k = np.nonzero(loop_n == n)[0]; p = verts[he_from[face_first[k][:, None] + np.arange(n)]]; q = np.roll(p, -1, axis=1)
+        c = np.stack([((p[:, :, (j + 1) % 3] - q[:, :, (j + 1) % 3]) * (p[:, :, (j + 2) % 3] + q[:, :, (j + 2) % 3])).sum(1) for j in range(3)], 1)
+        l = np.sqrt(np.vecdot(c, c)); ok = l > 0; FA[k] = l
+        c[ok] = c[ok] / l[ok][:, None]; c[~ok] = (0.0, 0.0, 1.0); FN[k] = c
+    ax_ = np.argmax(np.abs(FN), axis=1) if nf else np.zeros(0, np.int64)
+    fn = list(map(tuple, FN.tolist())); fu = [((0.0, 1.0, 0.0) if a == 0 else (1.0, 0.0, 0.0)) for a in ax_.tolist()]
+    fv = [((0.0, -1.0, 0.0) if a == 2 else (0.0, 0.0, -1.0)) for a in ax_.tolist()]
     custom = [False] * nf                                   # faces whose axes come from uvs or tex_axes (tangent follows U)
     if tex_axes is not None:
         for f, ta in enumerate(tex_axes):
@@ -262,84 +355,81 @@ def polymesh_open(verts, faces, face_mats, scale=0.25, tex_axes=None, paint=None
             if len(ta) > 3 and ta[3] is not None: f_scale[f] = _pair(ta[3])
     if uvs is not None:
         bad0 = FIT_FALLBACKS[0]
+        done = {}
+        for n in (3, 4):
+            k = np.nonzero(loop_n == n)[0]
+            if len(k) > 3: done.update(_fit_many(verts[he_from[face_first[k][:, None] + np.arange(n)]], [uvs[f] for f in k.tolist()], [sizes[face_mats[f]] for f in k.tolist()], k.tolist()))
         for f, loop in enumerate(faces):
+            if f in done: fu[f], fv[f], f_scale[f], f_shift[f] = done[f]; custom[f] = True; continue
             U, V, sc, sh = fit_face_params(verts[loop], uvs[f], sizes[face_mats[f]], normal=fn[f], default_scale=f_scale[f][0], wrap=True)
             fu[f], fv[f], f_scale[f], f_shift[f] = U, V, sc, sh; custom[f] = True
         if FIT_FALLBACKS[0] > bad0:
             import sys
             print('vmesh: %d face(s) with colinear corners or collapsed uvs kept planar axes' % (FIT_FALLBACKS[0] - bad0), file=sys.stderr)
-    ftan = [None] * nf                                      # the U axis in the face plane, per custom face
-    for f in range(nf):
-        if not custom[f]: continue
-        tv = np.array(fu[f]) - np.dot(fu[f], fn[f]) * np.array(fn[f]); l = np.linalg.norm(tv)
-        ftan[f] = tuple(tv / l) if l > 1e-9 else fu[f]
+    FU, FV = np.array(fu, float).reshape(-1, 3), np.array(fv, float).reshape(-1, 3)
+    FT = FU - np.vecdot(FU, FN)[:, None] * FN; l = np.sqrt(np.vecdot(FT, FT)); ok = l > 1e-9     # the U axis in the face plane (custom faces)
+    FT[ok] = FT[ok] / l[ok][:, None]; FT[~ok] = FU[~ok]
+    cus = np.array(custom, bool); SC = np.array(f_scale, float).reshape(-1, 2); SH = np.array([(a or 0.0, b or 0.0) for a, b in f_shift], float).reshape(-1, 2)
+    WH = np.array([sizes[m] for m in face_mats], float).reshape(-1, 2)
     tex = np.zeros((nhe, 2)); nrm_ = np.zeros((nhe, 3)); tan = np.zeros((nhe, 4))
-    vsm = None
-    if vnormal is not None:                                 # the surface's own normal at every vertex
-        VN = np.asarray(vnormal(verts), float)
-        def vsm(v, f): return VN[v]
+    I = np.nonzero(E_face >= 0)[0]; F_ = E_face[I]; V_ = E_dest[I]; P_ = verts[V_]
+    smoothed = vnormal is not None or smooth is not None
+    if vnormal is not None: N_ = np.asarray(vnormal(verts), float)[V_]         # the surface's own normal at every vertex
     elif smooth is not None:                                  # per vertex: the faces round it (smooth normals, see the docstring)
-        cs_ = math.cos(math.radians(smooth)); FN = np.array(fn); FA = np.array(fa)
-        round_ = [[] for _ in range(len(verts))]
-        for f, loop in enumerate(faces):
-            for v in loop: round_[v].append(f)
-        def vsm(v, f):
-            g = [h for h in round_[v] if np.dot(FN[h], FN[f]) >= cs_]
-            n_ = (FN[g] * FA[g][:, None]).sum(0); l_ = np.linalg.norm(n_)
-            return n_ / l_ if l_ > 1e-12 else FN[f]
-    if uvs is not None:
-        he_uv = np.zeros((nfh, 2))
-        for f, loop in enumerate(faces):
-            n = len(loop)
-            for k in range(n): he_uv[face_first[f] + k] = uvs[f][(k + 1) % n]       # half-edge k ends at corner k + 1
-    for i in range(nhe):
-        f = E_face[i]
-        if f < 0: continue
-        p = verts[E_dest[i]]
-        tw, th = sizes[face_mats[f]]
-        nrm_[i] = fn[f] if vsm is None else vsm(E_dest[i], f)
-        if custom[f]:
-            if uvs is not None: tex[i] = he_uv[order[i]]
-            else: tex[i] = face_texcoords([p], fu[f], fv[f], f_scale[f], f_shift[f], (tw, th))[0]
-            w = -1.0 if np.dot(np.cross(fn[f], ftan[f]), fv[f]) < 0 else 1.0
-            tan[i] = tuple(ftan[f]) + (w,)
-            continue
-        (su, sv), (ou, ov) = f_scale[f], f_shift[f]
-        tex[i] = (np.dot(p, fu[f]) / (tw * su), np.dot(p, fv[f]) / (th * sv))
-        if ou or ov: tex[i] += (ou / tw, ov / th)
-        w = -1.0 if np.dot(np.cross(fn[f], fu[f]), fv[f]) < 0 else 1.0
-        if vsm is None: tan[i] = fu[f] + (w,)
-        else:                                               # the tangent square to the smoothed normal
-            tu = np.array(fu[f]) - nrm_[i] * np.dot(fu[f], nrm_[i]); l_ = np.linalg.norm(tu)
-            tan[i] = tuple(tu / l_ if l_ > 1e-9 else fu[f]) + (w,)
+        by = np.argsort(he_from[:nfh], kind='stable'); rf = he_face[:nfh][by]; cnt = np.bincount(he_from[:nfh], minlength=nv); st = np.cumsum(cnt) - cnt
+        cs_ = math.cos(math.radians(smooth)); N_ = np.zeros((len(I), 3)); W_ = FN * FA[:, None]
+        for i0 in range(0, len(I), 1 << 17):
+            v = V_[i0:i0 + (1 << 17)]; f = F_[i0:i0 + (1 << 17)]; c = cnt[v]; who = np.repeat(np.arange(len(v)), c)
+            h = rf[np.repeat(st[v] - (np.cumsum(c) - c), c) + np.arange(len(who))]
+            k = np.vecdot(FN[h], FN[f[who]]) >= cs_; who, h = who[k], h[k]
+            n_ = np.stack([np.bincount(who, W_[h, j], len(v)) for j in range(3)], 1); l = np.sqrt(np.vecdot(n_, n_)); ok = l > 1e-12
+            n_[ok] = n_[ok] / l[ok][:, None]; n_[~ok] = FN[f[~ok]]; N_[i0:i0 + (1 << 17)] = n_
+    else: N_ = FN[F_]
+    nrm_[I] = N_
+    c = cus[F_]
+    if uvs is not None and nfh:                               # half-edge k ends at corner k + 1
+        he_uv = np.array([tuple(q) for u in uvs for q in u], float).reshape(-1, 2)[nxt[:nfh]]
+        tex[I[c]] = he_uv[order[I[c]]]
+    elif c.any():
+        k, f = I[c], F_[c]; p = P_[c]
+        for j, A in ((0, FU), (1, FV)): tex[k, j] = ((p[:, 0] * A[f, 0] + p[:, 1] * A[f, 1] + p[:, 2] * A[f, 2]) / SC[f, j] + SH[f, j]) / WH[f, j]
+    k, f = I[~c], F_[~c]; p = P_[~c]
+    for j, A in ((0, FU), (1, FV)):
+        t = np.vecdot(p, A[f]) / (WH[f, j] * SC[f, j]); o = (SH[f] != 0).any(1); t[o] = t[o] + SH[f[o], j] / WH[f[o], j]; tex[k, j] = t
+    T_ = np.where(cus[:, None], FT, FU)
+    tan[I, :3] = T_[F_]; tan[I, 3] = np.where(np.vecdot(np.cross(FN, T_), FV) < 0, -1.0, 1.0)[F_]
+    if smoothed and (~c).any():                               # the tangent square to the smoothed normal
+        n_ = N_[~c]; u = FU[f]; t = u - n_ * np.vecdot(u, n_)[:, None]; l = np.sqrt(np.vecdot(t, t)); ok = l > 1e-9
+        t[ok] = t[ok] / l[ok][:, None]; t[~ok] = u[~ok]; tan[k, :3] = t
+    w_ = [_written(face_mats[f], tuple(f_scale[f]), (f_shift[f][0] or 0.0, f_shift[f][1] or 0.0), sizes[face_mats[f]]) for f in range(nf)]
     m = Element('CDmePolygonMesh', 'meshData')
     m.attrs = [
-        ['vertexEdgeIndices', T_INT + ARRAY, v_edge.tolist()],
-        ['vertexDataIndices', T_INT + ARRAY, list(range(len(verts)))],
-        ['edgeVertexIndices', T_INT + ARRAY, E_dest.tolist()],
-        ['edgeOppositeIndices', T_INT + ARRAY, E_opp.tolist()],
-        ['edgeNextIndices', T_INT + ARRAY, E_next.tolist()],
-        ['edgeFaceIndices', T_INT + ARRAY, E_face.tolist()],
-        ['edgeDataIndices', T_INT + ARRAY, (np.arange(nhe) >> 1).tolist()],
-        ['edgeVertexDataIndices', T_INT + ARRAY, list(range(nhe))],
-        ['faceEdgeIndices', T_INT + ARRAY, f_edge],
+        ['vertexEdgeIndices', T_INT + ARRAY, Packed(v_edge.astype(np.int32))],
+        ['vertexDataIndices', T_INT + ARRAY, Packed(np.arange(nv, dtype=np.int32))],
+        ['edgeVertexIndices', T_INT + ARRAY, Packed(E_dest.astype(np.int32))],
+        ['edgeOppositeIndices', T_INT + ARRAY, Packed(E_opp.astype(np.int32))],
+        ['edgeNextIndices', T_INT + ARRAY, Packed(E_next.astype(np.int32))],
+        ['edgeFaceIndices', T_INT + ARRAY, Packed(E_face.astype(np.int32))],
+        ['edgeDataIndices', T_INT + ARRAY, Packed(np.arange(nhe, dtype=np.int32) >> 1)],
+        ['edgeVertexDataIndices', T_INT + ARRAY, Packed(np.arange(nhe, dtype=np.int32))],
+        ['faceEdgeIndices', T_INT + ARRAY, Packed(f_edge.astype(np.int32))],
         ['faceDataIndices', T_INT + ARRAY, list(range(nf))],
         ['materials', T_STRING + ARRAY, mats],
-        ['vertexData', T_ELEMENT, data_array(len(verts), [stream('position', T_VEC3, [tuple(map(float, v)) for v in verts], 3)])],
-        ['faceVertexData', T_ELEMENT, data_array(nhe, [stream('texcoord', T_VEC2, [tuple(t) for t in tex], 1),
-                                                      stream('normal', T_VEC3, [tuple(t) for t in nrm_], 1),
-                                                      stream('tangent', T_VEC4, [tuple(t) for t in tan], 1)] + paint_streams(E_dest, E_face, nhe, paint, tint))],
-        ['edgeData', T_ELEMENT, data_array(nhe // 2, [stream('flags', T_INT, [0] * (nhe // 2), 3)])],
+        ['vertexData', T_ELEMENT, data_array(len(verts), [stream('position', T_VEC3, Packed(verts.copy()), 3)])],
+        ['faceVertexData', T_ELEMENT, data_array(nhe, [stream('texcoord', T_VEC2, Packed(tex.astype(np.float32)), 1),
+                                                      stream('normal', T_VEC3, Packed(nrm_), 1),
+                                                      stream('tangent', T_VEC4, Packed(tan.astype(np.float32)), 1)] + paint_streams(E_dest, E_face, nhe, paint, tint))],
+        ['edgeData', T_ELEMENT, data_array(nhe // 2, [stream('flags', T_INT, Packed(np.zeros(nhe // 2, np.int8)), 3)])],
         ['faceData', T_ELEMENT, data_array(nf, [
-            stream('textureScale', T_VEC2, f_scale, 0),
-            stream('textureAxisU', T_VEC4, [tuple(fu[f]) + (f_shift[f][0] or 0.0,) for f in range(nf)], 0),
-            stream('textureAxisV', T_VEC4, [tuple(fv[f]) + (f_shift[f][1] or 0.0,) for f in range(nf)], 0),
+            stream('textureScale', T_VEC2, [tuple(w_[f][0]) for f in range(nf)], 0),
+            stream('textureAxisU', T_VEC4, [tuple(fu[f]) + (w_[f][1][0],) for f in range(nf)], 0),
+            stream('textureAxisV', T_VEC4, [tuple(fv[f]) + (w_[f][1][1],) for f in range(nf)], 0),
             stream('materialindex', T_INT, [mats.index(face_mats[f]) for f in range(nf)], 8),
             stream('flags', T_INT, [0] * nf, 3),
             stream('lightmapScaleBias', T_INT, [0] * nf, 1)])],
     ]
     sd = Element('CDmePolygonMeshSubdivisionData', '')
-    sd.attrs = [['subdivisionLevels', T_INT + ARRAY, [0] * nhe], ['streams', T_ELEMENT + ARRAY, []]]
+    sd.attrs = [['subdivisionLevels', T_INT + ARRAY, Packed(np.zeros(nhe, np.int8))], ['streams', T_ELEMENT + ARRAY, []]]
     m.attrs.append(['subdivisionData', T_ELEMENT, sd])
     return m
 
@@ -357,7 +447,7 @@ def uv_mismatch(mesh, tol=1e-3, tex=None, origin=(0.0, 0.0, 0.0)):
     Hammer-saved addon_template vmap, dev_measuregeneric01 at 128 matches on 104 of 104 faces with the origin added and on none
     without (measured offline, 19 Dec 2026). Node angles and scales are not applied (Untested for rotated or scaled nodes); our
     generators write origin 0, angles 0, scales 1. A zero or NaN scale is read as 0.25."""
-    tex = tex or tex_size
+    tex = tex or (true_size if TRUE_TEXSCALE else tex_size)      # the face parameters are written against the real size
     ox, oy, oz = (float(x) for x in origin)
     pos = _streams(mesh, 'vertexData')['position']
     fv_, fd = _streams(mesh, 'faceVertexData'), _streams(mesh, 'faceData')
@@ -399,10 +489,10 @@ def paint_streams(E_dest, E_face, nhe, paint, tint):
     dest = np.asarray(E_dest)
     if tint is None: tint = np.ones((int(dest.max()) + 1, 4))
     t = np.zeros((nhe, 4)); t[face] = np.asarray(tint)[dest[face]]
-    out.append(paint_stream('VertexPaintTintColor', [tuple(map(float, v)) for v in t]))
+    out.append(paint_stream('VertexPaintTintColor', Packed(t.astype(np.float32))))
     if paint is not None:
         p = np.zeros((nhe, 4)); p[face] = np.asarray(paint)[dest[face]]
-        out.append(paint_stream('VertexPaintBlendParams', [tuple(map(float, v)) for v in p]))
+        out.append(paint_stream('VertexPaintBlendParams', Packed(p.astype(np.float32))))
     return out
 
 

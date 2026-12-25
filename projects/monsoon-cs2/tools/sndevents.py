@@ -17,7 +17,7 @@ merge(template_text, events_text, tag) puts the events into the template between
     // ---- <tag> sound events (generated) ----
     ...
     // ---- end <tag> ----
-and on a re-run replaces that block only, so it can be run again and again on the live addon file. events_text may
+and on a re-run replaces that block only (and takes out the template's ambient_example events, see drop_examples), so it can be run again and again on the live addon file. events_text may
 be bare events, a complete .vsndevts, or an earlier merge result (only its <tag> block is taken).
 
 usage (import it):
@@ -113,10 +113,19 @@ def event_names(text):
     return re.findall(r'^[ \t]*"([^"]+)"\s*=', text, re.M)
 
 
+def drop_examples(text):
+    """the stock template's own examples (ambient_example.*) taken out. They name sounds/vent_01, bird_01..06 and interior_01: resourcecompiler finds
+    those wavs in content/csgo, the tools' asset system does not, so the compiled file is out of date for ever. CS2 with the tools then compiles it again
+    at the first map load, refuses at the second one in the same session ("already tried with this fingerprint"), and every sound of the addon is gone
+    until the game is started again (console logs of mg_monsoon, 23 Dec 2026)"""
+    return re.sub(r'^[ \t]*"?ambient_example[^"\s=]*"?[ \t]*=[ \t]*\r?\n([ \t]*)\{.*?^\1\}[ \t]*\r?\n?', '', text, flags=re.S | re.M)
+
+
 def merge(template_text, events_text, tag):
     """template with our events in the <tag> block (replacing an older block of ours). Returns the new text.
     Raises ValueError if the template has, outside our block, an event with the same name as one of ours."""
     ours = body_of(events_text, tag).strip('\n')
+    template_text = drop_examples(template_text)
     start, end = markers(tag)
     block = '\t%s\n%s\n\t%s\n' % (start, ours, end)
     if not template_text.strip():

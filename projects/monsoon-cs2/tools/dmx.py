@@ -7,12 +7,61 @@ load(path) / loads(data) -> Doc, dumps(doc), get / geta / set_ / delete: dict el
 read(path) -> (header, [ModelElement]), write(path, root, fmt='model 22'), dump(e): ModelDoc mesh API, attrs as
   {name: (type, value)}, arrays as Attr (numeric arrays are numpy); AOFF, T_UINT8 names. numpy is only imported here.
 """
-import struct, uuid
+import array, itertools, os, struct, uuid
 
 T_ELEMENT, T_INT, T_FLOAT, T_BOOL, T_STRING, T_BINARY, T_TIME, T_COLOR, T_VEC2, T_VEC3, T_VEC4, T_QANGLE, T_QUAT, T_MATRIX, T_UINT64, T_BYTE = range(1, 17)
 ARRAY = 32
 FIXED = {T_INT: '<i', T_FLOAT: '<f', T_BOOL: '<B', T_TIME: '<i', T_COLOR: '<4B', T_VEC2: '<2f', T_VEC3: '<3f',
          T_VEC4: '<4f', T_QANGLE: '<3f', T_QUAT: '<4f', T_MATRIX: '<16f', T_UINT64: '<Q', T_BYTE: '<B'}
+
+
+_ARR = {t: (f[-1], int(f[1:-1] or 1), struct.calcsize(f)) for t, f in FIXED.items()}      # type id -> (struct code, numbers per value, bytes)
+
+
+class Packed:
+    """an array attribute's values in a numpy array instead of a list of tuples (a vec3: 24 bytes, not 160). Reads like the list: len,
+    iteration, [i] and [a:b] give python numbers / tuples of them, [i] = value writes; np.array(it) is a copy. a: (n,) or (n, k)"""
+    __slots__ = ('a', 'row')
+    def __init__(self, a, row=tuple): self.a = a; self.row = row
+    def __len__(self): return len(self.a)
+    def __iter__(self):
+        for i in range(0, len(self.a), 4096):
+            q = self.a[i:i + 4096].tolist()
+            yield from q if self.a.ndim == 1 else map(self.row, q)
+    def __getitem__(self, i):
+        q = self.a[i].tolist()
+        if isinstance(i, slice): return q if self.a.ndim == 1 else list(map(self.row, q))
+        return q if self.a.ndim == 1 else self.row(q)
+    def __setitem__(self, i, v): self.a[i] = v
+    def __array__(self, dtype=None, copy=None):
+        return self.a.astype(self.a.dtype if dtype is None else dtype, copy=copy is not False)
+    def __eq__(self, o): return len(self) == len(o) and list(self) == list(o)
+
+
+# COMPACT = True (a tool that only reads big maps, or edits entities: tools/with_dmx.py, the checks): number arrays come as array.array and
+# Packed instead of lists, about a tenth of the memory and a fraction of the time. Off, everything is lists as always
+COMPACT = False
+
+
+def _read_array(d, p, t, n, row=tuple):
+    """n fixed-size values of type t at d[p]: the same objects as one unpack per value (numbers, or tuples of numbers), read in one go"""
+    c, k, w = _ARR[t]
+    if COMPACT and c in 'if':
+        if k == 1: v = array.array(c); v.frombytes(d[p:p + n * w]); return v
+        import numpy as np
+        return Packed(np.frombuffer(d, '<i4' if c == 'i' else '<f4', n * k, p).reshape(n, k).copy(), row)
+    v = struct.unpack_from('<%d%s' % (n * k, c), d, p)
+    if k == 1: return list(v)
+    it = iter(v); return list(zip(*[it] * k))
+
+
+def _pack_array(t, v):
+    """the bytes of a list of fixed-size values: the same as one pack per value, in one go"""
+    c, k, _ = _ARR[t]
+    if type(v) is array.array and v.typecode == c: return v.tobytes()
+    if type(v) is not list and hasattr(v, 'a'): return v.a.astype({'i': '<i4', 'f': '<f4', 'B': '<u1', 'Q': '<u8'}[c]).tobytes()          # vmesh.Packed: a numpy array inside
+    if k > 1: return struct.pack('<%d%s' % (len(v) * k, c), *itertools.chain.from_iterable(v))
+    return struct.pack('<%d%s' % (len(v), c), *v)
 
 
 class Element:
@@ -99,6 +148,8 @@ class DMX:
         if t & ARRAY:
             bt = t - ARRAY
             n = r.i32()
+            if bt in _ARR and n:
+                v = _read_array(r.d, r.i, bt, n); r.i += n * _ARR[bt][2]; return v
             return [self._scalar(r, bt, inline=True) for _ in range(n)]
         return self._scalar(r, t, inline)
 
@@ -141,6 +192,11 @@ class DMX:
             for a in e.attrs:
                 S(a[0])
                 if a[1] == T_STRING: S(a[2])
+        part = path + '.part'                    # written in pieces (a 400 MB map used to stand in memory twice), then renamed
+        with open(part, 'wb') as fh: self._write(fh, order, sidx)
+        os.replace(part, path)
+
+    def _write(self, fh, order, sidx):
         out = bytearray()
         out += self.header.encode() + b'\0'
         out += struct.pack('<i', len(self.prefix))
@@ -159,11 +215,15 @@ class DMX:
             for name, t, v in e.attrs:
                 out += struct.pack('<i', sidx[name]) + bytes([t])
                 out += self._enc(t, v, sidx)
-        open(path, 'wb').write(bytes(out))
+            if len(out) > 1 << 22: fh.write(out); out = bytearray()
+        fh.write(out)
 
     def _enc(self, t, v, sidx, inline=False):
         if t & ARRAY:
             bt = t - ARRAY
+            if bt in _ARR and len(v):
+                try: return struct.pack('<i', len(v)) + _pack_array(bt, v)
+                except (TypeError, struct.error): pass                      # an odd value in the list: one by one, as before
             return struct.pack('<i', len(v)) + b''.join(self._enc_scalar(bt, x, sidx, True) for x in v)
         return self._enc_scalar(t, v, sidx, inline)
 
@@ -212,6 +272,9 @@ def _read_attr(r, strtab, inline_str):
         n = r.i(); bt = t - ARR
         if bt == T_STR:  # string arrays are always inline
             return t, [r.cstr() for _ in range(n)]
+        if bt in _ARR and bt != T_BOOL and n:
+            v = _read_array(r.d, r.p, bt, n, list); r.p += n * _ARR[bt][2]
+            return t, v if _ARR[bt][1] == 1 or type(v) is Packed else [list(q) for q in v]
         return t, [_read_val(r, bt, strtab, inline_str) for _ in range(n)]
     return t, _read_val(r, t, strtab, inline_str)
 
@@ -248,6 +311,9 @@ def _w_attr(out, t, v, sidx, inline):
     out.append(t)
     if t > ARR:
         out += struct.pack('<i', len(v)); bt = t - ARR
+        if bt in _ARR and bt != T_BOOL and len(v):
+            try: out += _pack_array(bt, v); return
+            except (TypeError, struct.error): pass
         for x in v:
             if bt == T_STR: out += x + b'\0'
             else: _w_val(out, bt, x, sidx, inline)
