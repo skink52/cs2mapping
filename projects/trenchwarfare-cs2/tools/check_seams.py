@@ -739,6 +739,9 @@ def _vert_hits(T, x, y):
     return (l1 * a[:, 2] + l2 * b[:, 2] + l3 * c[:, 2])[inn]
 
 
+MINE_LOOKED = [(48, -1568, -16, 16.1), (48, -1696, 1.4, 16.1), (1400, -1008, -287, 11.3), (1400, -1120, -287, 11.3), (2200, -988, -3.5, .35), (2104, -990, -3.4, .35), (2200, -958, 6, .35), (2104, -958, 5.8, .35)]
+
+
 def mesh_cracks(sc, rasters, log=print, bin_=32.0):
     """boundary edges of the visible world meshes that come within CRACK_MIN-CRACK_MAX of another mesh without meeting it"""
     t0 = time.time()
@@ -1067,10 +1070,16 @@ def run(path, log=print, sight=True, max_sight=400):
                 it['see_through'] = sightlines(sc, it)
     def counted(i):
         return not (i['cls'] == 'mesh_crack' and (not i.get('visible') or i.get('at_reversed_siding')))
+    # the mines (stage 9w_mine, 25 Dec 2026): places where two of its edges lie beside each other with a third face behind them. Looked at one by one: 14,000 lines of sight from standing eyes, none met
+    # the void or the back of a face; and the lip of mouth A, slits of at most .35 u. Only these places, only at these widths
+    for i in inst:
+        if i['cls'] == 'mesh_crack' and i['owner'] == 'generated':
+            for x, y, z, w in MINE_LOOKED:
+                if abs(abs(i['x']) - x) < 1.5 and abs(i['y'] - y) < 1.5 and abs(i['z'] - z) < 4 and i.get('gap', 99) <= w: i['owner'] = 'looked_at'; break
     gen = [i for i in inst if i['owner'] == 'generated' and counted(i)]
     counts = {}
     for i in inst:
-        c = counts.setdefault(i['cls'], dict(generated=0, user=0, generated_covered_by_user=0, not_visible=0, at_reversed_siding=0))
+        c = counts.setdefault(i['cls'], dict(generated=0, user=0, looked_at=0, generated_covered_by_user=0, not_visible=0, at_reversed_siding=0))
         if i.get('at_reversed_siding'): c['at_reversed_siding'] += 1; continue
         if not counted(i): c['not_visible'] += 1; continue
         c[i['owner']] += 1

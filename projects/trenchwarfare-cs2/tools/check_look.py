@@ -52,6 +52,20 @@ def parked(old, new):
     return sum(v * v for v in d) < 1600 if f.endswith('_prop.vmdl') else abs(d[0]) < .01 and abs(d[1]) < .01 and -32 < d[2] < 1
 
 
+def mined(old, new):
+    """stage 9w_mine, 25 Dec 2026 (skink52: "thats OK yeah, new mines woo"): what the new mines do with skink52's own things and nothing else. 'bench': bridged the old crouched mouth, gone; 'timber set': of the old
+    galleries, gone; 'moved': the stacks of the old landings (one fixed step into the haulage way) and the two lanterns (under the new portals), everything else about them as before; else None"""
+    o, b = old['o'], old['k'].get('model', '').split('/')[-1]; mouth = 2080 < abs(o[0]) < 2210 and -960 < o[1] < -880 and o[2] < 12; under = o[2] < -100 and o[1] < -890
+    if new is None: return 'bench' if b == 'tl_bench.vmdl' and mouth else 'timber set' if b == 'tunnel_set.vmdl' and (under or mouth) else None
+    if any(new[k] != old[k] for k in ('vg', 's', 'a')) or {k: v for k, v in new['k'].items() if k != 'origin'} != {k: v for k, v in old['k'].items() if k != 'origin'}: return None
+    s = 1 if o[0] > 0 else -1; d = [new['o'][k] - v for k, v in enumerate((o[0] - s * 820, o[1] - 314, o[2] - 132))]
+    if b in ('wheelbarrow01a.vmdl', 'barrel_02_a.vmdl', 'barrel_03_a.vmdl', 'crate_wooden_01_c.vmdl') and under and max(map(abs, d)) < .1: return 'moved'
+    return 'moved' if b == 'tl_lantern.vmdl' and mouth and max(abs(new['o'][k] - o[k]) for k in (0, 1, 2)) < 200 else None
+
+
+MINED = {'bench': 23, 'timber set': 31, 'moved': 12}      # exactly these, no more
+
+
 def main():
     if len(sys.argv) < 3: sys.exit(__doc__)
     A = V.Map(sys.argv[1]); a, am = ents(A), meshes(A); del A; P = V.Map(sys.argv[2]); p, pm = ents(P), meshes(P); del P; F, note, n, own = [], [], collections.Counter(), L.Owner()
@@ -62,7 +76,7 @@ def main():
                              (q['pt'] == b'CMapEntity', 'tied to an entity')):
                 if bad: F.append('mud mesh %s: %s' % (i, why))
         if q['vg'] == 'tw_room' and q['phys'] != 'none': F.append('room mesh %s: physicsType %s' % (i, q['phys']))
-    trees = []
+    trees, gone = [], collections.Counter()
     S = [e['o'] for e in a.values() if e['k'].get('classname', '').startswith('info_player')]; n['spawns'] = len(S)
     for i, e in a.items():
         if e['vg'] != 'tw_room': continue
@@ -78,8 +92,11 @@ def main():
             t = october(e, a.get(i))
             if t: trees.append(t)
             elif parked(e, a.get(i)): n['aircraft of skink52 parked on their skids'] += 1
+            elif a.get(i) != e and mined(e, a.get(i)): gone[mined(e, a.get(i))] += 1
             elif a.get(i) != e: F.append('SKINK52: %s %s at %s changed or gone' % (i, e['k'].get('model') or e['k'].get('classname'), e['o']))
     if sorted(trees) != ['beech', 'maple']: F.append('SKINK52: one maple and one beech go brown, found %s' % trees)
+    if gone and dict(gone) != MINED: F.append('SKINK52: the mines took or moved %s, agreed is %s' % (dict(gone), MINED))
+    n.update({'mines, skink52\'s ' + k: v for k, v in gone.items()})
     for i, q in pm.items():
         if q['vg'] in ('', 'tw_user'):
             n['meshes of skink52'] += 1

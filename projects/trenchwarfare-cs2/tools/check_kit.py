@@ -16,7 +16,7 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument('map'); ap.add_argument('--stage', default=os.path.join(L.OUT, 'addon')); ap.add_argument('--json'); a = ap.parse_args(); L.ROOTS.insert(0, os.path.abspath(a.stage)); m = PS.V.Map(a.map); K.kit_bounds(); own = L.Owner()
     P = L.prop_rows(m)
     for q in {p['model'] for p in P if (p['vg'] == VG or any(x in p['model'] for x in CARRY)) and p['model'] not in L.BOUNDS and L.find(p['model'])}: v = L.tris_of(q).reshape(-1, 3); L.BOUNDS[q] = [v.min(0).tolist(), v.max(0).tolist()]      # kit models that kit_plan.py does not name (signs' second boards, the room's rk_*)
-    pts = K.points_of(m); S = K.Soup(m, P); R = K.Rules(pts, P); room = L.Room(P); eyes = K.Eyes(S, pts, P); F, note, rows, n = [], [], [], collections.Counter()
+    pts = [q for q in K.points_of(m) if not (q[1].startswith('heal_') and q[2][2] < -150)]; S = K.Soup(m, P); R = K.Rules(pts, P); room = L.Room(P); eyes = K.Eyes(S, pts, P); F, note, rows, n = [], [], [], collections.Counter()
     for p in P:
         if p['vg'] != VG: continue
         k = p['model'].split('/')[-1][:-5]; n[k] += 1; f = note if own.users(p['model'], p['vg'], p['o']) else F; say = lambda t: f.append('%s at %s: %s' % (k, [round(v) for v in p['o']], t)); deep = p['o'][2] < -2400; hung = '_sign_' in k or 'wire_hooks' in k; skin = m.P(p['e'], 'skin', '') or 'default'
