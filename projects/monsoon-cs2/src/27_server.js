@@ -188,6 +188,30 @@ function srvInput(data, on) {
   }
   srvMail(pl);
 }
+// g1.<1|0>: this server runs the map with its own guns, or with CS2's (WarfareMode docs/CONTRACT.md section 21). None ever: our own. The first one decides for the
+// whole map load (carried over a script reload); it comes with the answer to the first hello, before anybody deploys. A little later, still in the first round, whoever
+// holds one of our classes gets CS2's gun for it; after that round it is too late (a plugin loaded in the middle of the map): the next map load
+const mapGuns = { said: /** @type {boolean | null} */ (null) };
+function srvGuns(v) {
+  if (v !== "0" && v !== "1") return;
+  const own = v === "1";
+  if (mapGuns.said !== null) { if (mapGuns.said !== own) log("server bridge: g1." + v + " now, but this map load runs with " + (CONFIG.OWN_GUNS.ON ? "its own" : "CS2's") + " guns: from the next one on"); return; }
+  if (!own && CONFIG.OWN_GUNS.ON && (game.rounds > 0 || game.over)) { mapGuns.said = true; log("server bridge: g1.0 after the first round: CS2's guns from the next map load on"); return; }
+  mapGuns.said = own;
+  log("server bridge: " + (own ? "the map's own guns" : "CS2's own guns"));
+  if (!own) gunsOff();
+}
+function gunsOff() {
+  if (!CONFIG.OWN_GUNS.ON) return;
+  const all = () => new Set(Object.values(CONFIG.KITS).flatMap((K) => Object.values(K.weapon || {}))), ours = [...all()];
+  ownGunsOff();
+  const cs2 = all(), gone = ours.filter((c) => !cs2.has(c));
+  for (const p of players.values()) {
+    p.rqDrawAt = 0; if (!p.bot && p.clsUntil > TNOW) classCard(p, p.cls, "", p.clsUntil - TNOW);
+    const pawn = pawnOf(p.slot); if (!pawn || p.stowed) continue;      // (in a seat: he gets his kit on the way out)
+    try { if (pawn.IsAlive() && gone.some((c) => pawn.FindWeapon(c))) { equip(p, pawn, false); stats.gunsSwapped = (stats.gunsSwapped || 0) + 1; } } catch (e) { logErr("guns", e); }
+  }
+}
 // one payload: kind.fields (plugin Core/Protocol.cs)
 function srvMail(pl) {
   const f = String(pl).split("."), kind = f[0];
@@ -222,6 +246,7 @@ function srvMail(pl) {
     shopFeature(srv.on && feat.includes("shop"));
     return;
   }
+  if (kind === "g1") { if (CONFIG.SERVER.ON) srvGuns(f[1]); return; }      // (whatever the features are)
   if (!srv.on) return;
   srv.heardIn = stats.rounds;
   if (kind === "p1") { srv.pend.delete("-1:ping"); return; }

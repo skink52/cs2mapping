@@ -28,6 +28,7 @@ export class MockPlugin {
     this.rules = { cap: 0, carry: 0, keep: 0, rates: {}, costs: {}, life: [], grantOn: {}, crateCooldown: 45, cratesAlive: 1, buysPer10s: 10, ...(opts.rules || {}) };
     this.map = { cap: opts.version ? 30 : 45, carry: 6, keep: 900 };            // the built-in numbers (an older map's hello sets its own)
     this.limits = opts.limits || {};
+    this.guns = opts.guns;                          // (CONTRACT section 21) undefined: no g1 line (no WarWeapons); '0' CS2's own guns, '1' the map's
     this.skins = opts.skins !== false;
     this.grace = 0.2;
     // 'spawn' | 'rename' | 'none' (rename, no entity after the first: the script uses the last one / looks it up)
@@ -337,7 +338,7 @@ export class MockPlugin {
     this.mail0(); this.mapOn = false; if (late > 0) this.onAt = this.eco() ? this.env.now() + late : -1; else this.sendOn('mapstart');
   }
   // ---------------------------------------------------------------- plugin -> map
-  sendOn(why = 'hello') { this.mapOn = true; this.onAt = -1; this.onSent = this.env.now(); this.send('on.1.' + this.version + '.' + (this.skins ? 1 : 0) + (this.legacy ? '' : '.' + (this.features || '0')), 'mv_srv_on'); this.sendAll(why); }
+  sendOn(why = 'hello') { this.mapOn = true; this.onAt = -1; this.onSent = this.env.now(); this.send('on.1.' + this.version + '.' + (this.skins ? 1 : 0) + (this.legacy ? '' : '.' + (this.features || '0')), 'mv_srv_on'); if (this.guns !== undefined) this.send('g1.' + this.guns); this.sendAll(why); }
   sendAll(why) {
     if (!this.eco()) return;      // (CONTRACT section 5: l1, c1 and s1 are the economy's)
     this.send('l1.' + (Object.entries(this.limits).filter(([, v]) => v > 0).sort().map(([k, v]) => k + '-' + v).join('.') || '0'));

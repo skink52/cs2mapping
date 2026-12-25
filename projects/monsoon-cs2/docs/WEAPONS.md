@@ -41,7 +41,18 @@ Six Vietnam guns of our own, seen in CS2 in the gun lab (addon `mv_gunlab`), **n
   Not cured: the left hand pulls beside the handle in both reloads; CS2 turns the Swedish K's handle bone 34 degrees, so the handle lies inside the tube for 2 s.
   `CONFIG.OWN_GUNS.SMG` false = MAC-10 and MP5-SD again, names, kits and the vdata byte for byte (`mv_weapons.py` reads the switch). Built beside the lab: `MV_GUNLAB=D:/work/gunlab/lab_smg python mv_guns_in.py --only thompson,swedish_k`. Put into the installed map without a map build: `D:/work/monsoon_pt12/install_smg.sh`.
 - **A dedicated server ignores this file** (`weapons.vdata`): there the plugin WarWeapons sets models and numbers.
+- **Skins:** see "Skins" below.
 - **Racks:** no rack or stand on the map shows a CS2 gun. The arms rack's four rifles are plain shapes of our own.
+
+### Skins (mv-2.5, 25 Dec 2026)
+
+Each of the eleven guns has two skins as material groups in its model: **1 = `camo`** (jungle tiger stripe), **2 = `gold`**; 0 = as issued. The server plugin counts on this order and these names. The way was seen in CS2 on the M16A1 in the gun lab; these 22 skins were not.
+
+- **Switch:** the input `Skin` with the number on the weapon entity. Test on a listen server: `mv_skin <0|1|2>` (`sv_cheats 1`). Who owns a skin is the server plugin's business.
+- **Files:** `<gun>_camo.vmat`, `<gun>_gold.vmat` and three pictures each beside the gun's own; normal and occlusion are shared. `tools/mv_gun_skins.py` makes them from the cloud branch `weapon-skins` and writes the groups; `mv_guns_in.py` keeps them when a gun comes in again.
+- **Magazine:** `<gun>_mag.vmdl` has the same groups. Whether CS2 passes the gun's skin on to the dropped magazine is unknown.
+- **Unchanged:** the scopes' lenses (`_glass`). Belts and cartridges share the gun's material; the paint tool leaves them bare.
+- **Size (estimated from the guns' compiled textures):** colour 2048 with the metal map in its alpha (CS2 packs them together, so a smaller metal map saves nothing), roughness 1024; Type 54 1024 and 512. About 4.3 + 0.9 MB for a camo, 3.8 + 0.8 MB for a gold one, **about 101 MB for all 22** (everything at 2048: about 140).
 
 **mv-2.2 (25 Dec 2026): the period guns.** `CONFIG.OWN_GUNS` (`src/09_cfg_own_guns.js`, docs/SCRIPT.md "The period guns' names"): the US rifle is the M14 (`weapon_sg556`, the FAMAS's numbers), then M16A1 (`weapon_m4a1`) or
 XM177E2 (`weapon_m4a1_silencer`), M60 (`weapon_m249`), TYPE 56 (`weapon_galilar`), TYPE 54 (`weapon_glock`); RPD (`weapon_negev`, the M249's numbers; `OWN_GUNS.RPD`), MOSIN PU (`weapon_ssg08`) and M40 (`weapon_awp`; `OWN_GUNS.BOLT`), THOMPSON (`weapon_ump45`, the MAC-10's numbers) and SWEDISH K (`weapon_mp5sd`; both `OWN_GUNS.SMG`). Names below this line are the old ones.

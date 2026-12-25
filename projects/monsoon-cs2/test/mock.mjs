@@ -99,7 +99,7 @@ const LOWPOP = N < 16 && opt.humans === undefined;
 let HUD_WORDS_ON = false;      // hud.json lists the titles that are pictures
 let HUDNEW = opt.hudnew === '1' || SCEN === 'edge';     // also turned on below when out/hud.json already lists every addition
 const FEATURES = !BAL && !SCEN && N >= 16;
-const PIECED = FEATURES || ['nobots', 'fuzzbugs', 'fulltickets', 'edge', 'review2', 'review3', 'pt1', 'weapons', 'server', 'shop', 'events', 'armory', 'nades', 'overhaul1', 'overhaul2', 'arty4', 'classes', 'abilities', 'pt9', 'spawnsafe', 'chaos', 'review4'].includes(SCEN);      // runs set pieces
+const PIECED = FEATURES || ['nobots', 'fuzzbugs', 'fulltickets', 'edge', 'review2', 'review3', 'pt1', 'weapons', 'server', 'shop', 'events', 'armory', 'nades', 'overhaul1', 'overhaul2', 'arty4', 'classes', 'abilities', 'pt9', 'spawnsafe', 'chaos', 'review4', 'ownguns'].includes(SCEN);      // runs set pieces
 let seed = +(opt.seed || 7); Math.random = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
 // (overhaul 6, S5 balance pass) world=<dir>: read layout.json / entities.json / hud.json from that folder instead of out/ (a snapshot, so a
 // map generation running at the same time cannot change the world between the runs of one balance comparison)
@@ -494,7 +494,8 @@ const RESMAX = process.env.MOCK_CLIPS ? 4 : 90;
 class Weapon { constructor(n, owner) { this.n = n; this.owner = owner; this.clip = 30; this.reserve = RESMAX; this.removed = false; } GetClassName() { return this.n; } GetOwner() { return this.owner; }
   GetData() { return { GetDamage: () => 30, GetMaxClipAmmo: () => 30, GetMaxReserveAmmo: () => RESMAX }; } IsValid() { return !this.removed; } Remove() { this.removed = true; }
   GetClipAmmo() { return this.clip; } GetReserveAmmo() { return this.reserve; }
-  SetClipAmmo(v) { if (!Number.isInteger(v) || v < 0) throw new Error('bad clip ' + v); this.clip = v; } SetReserveAmmo(v) { if (!Number.isInteger(v) || v < 0) throw new Error('bad reserve ' + v); this.reserve = v; } }
+  SetClipAmmo(v) { if (!Number.isInteger(v) || v < 0) throw new Error('bad clip ' + v); this.clip = v; } SetReserveAmmo(v) { if (!Number.isInteger(v) || v < 0) throw new Error('bad reserve ' + v); this.reserve = v; }
+  FireInput(o) { if (o.input !== 'Skin' || ![0, 1, 2].includes(o.value)) throw new Error('weapon input ' + JSON.stringify(o)); this.skin = o.value; } }      // (mv-2.5) mv_skin
 class Cam extends Ent {
   constructor(p) { super('', 'camera', { x: 0, y: 0, z: 0 }); this.p = p; this.mode = 0; this.parent = p; }
   SetMode(m) { if (![0, 1, 2, 3].includes(m)) throw new Error('bad camera mode'); this.mode = m; stats.cam++; } GetMode() { return this.mode; }
@@ -732,7 +733,7 @@ const Console = strict('Console', {
 });
 let restartAt = -1, reloadNow = false, reloadedAt = -99, endReload = null;
 // (overhaul 6, S1) the stand-in server plugin (test/mock_plugin.mjs): plugin=1 on any run, always in the scenarios about it
-const PLUGIN = ['1', 'old', '1.1', '1.2', 'real'].includes(opt.plugin) || ['server', 'shop', 'events', 'armory', 'weapons', 'nades', 'spawnsafe', 'chaos', 'review4'].includes(SCEN);
+const PLUGIN = ['1', 'old', '1.1', '1.2', 'real'].includes(opt.plugin) || ['server', 'shop', 'events', 'armory', 'weapons', 'nades', 'spawnsafe', 'chaos', 'review4', 'ownguns'].includes(SCEN);
 // the prices this map shows: the plugin's own (the frag pouch of 1.2 is for older builds of the map)
 const COSTS = { ...COSTS1, ...NADES.costs };
 let pluginSetting = false;
@@ -746,7 +747,7 @@ const plugin = PLUGIN ? new Plugin({
   // plugin=real: the world, for its referee and its actors (asked for once everything below is there)
   hooks, opt, fail, world: () => ({ get D() { return D; }, get CONFIG() { return CONFIG; }, ctls, stats, everyone, humans, P, say, putAt, closeIn, baseSpot, textOf, shows, addPlayer, spawn, die, Weapon, RIFLEW, DT, IN, ground, map: world,
     reloadScript: () => { reloadNow = true; }, get warmup() { return warmup; }, set warmup(v) { warmup = v; } }),
-}, { mailMode: opt.mailmode || 'spawn', version: opt.plugin === '1' ? '' : opt.plugin || '', ownAll: opt.shopown === '1' }) : null;
+}, { mailMode: opt.mailmode || 'spawn', version: opt.plugin === '1' ? '' : opt.plugin || '', ownAll: opt.shopown === '1', guns: opt.guns }) : null;      // guns=0 / guns=1: the plugin's g1 line
 // (mv-1.6) the form of every line of the script, with or without a plugin (MAP CONTRACT, WarfareMode docs/CONTRACT.md section 4): this map sends
 // what happened and no number of its own. An older build (script=...) is not checked
 const ID_ = '[a-z][a-z0-9]{2,15}', IDS_ = ID_ + '(-' + ID_ + '){0,8}', EV_ = '[a-z][a-z0-9]{0,15}', EVS_ = EV_ + '(-' + EV_ + '){0,8}';
@@ -5166,7 +5167,54 @@ if (SCEN === 'nades') {
   });
 }
 // The plugin is silent until piece 'the server comes'. Points and unlocks are its ledger's: pts() and own() set them there, its s1 shows them.
+// node test/mock.mjs 20 200 scenario=ownguns humans=10 case=none|own|cs2|late|next     (mv-2.5) the server's switch "own guns or CS2's own": g1.1 / g1.0, WarfareMode docs/CONTRACT.md section 21
+if (SCEN === 'ownguns') piece('own guns: ' + opt.case, 0, function* () {
+  const C = opt.case, OURS = ['weapon_sg556', 'weapon_ump45'], CS2 = ['weapon_famas', 'weapon_mac10'], said = (t) => stats.msgs.filter((m) => m.includes(t)).length;
+  const foot = () => everyone().filter((c) => !c.gone && c.pawn.hp > 0 && P(c) && P(c).deployed && !P(c).stowed), has = (c, l) => c.pawn.weapons.some((w) => l.includes(w.n)), n = (l) => foot().filter((c) => has(c, l)).length;
+  let on = true;
+  const look = (what) => { const K = CONFIG.KITS, names = [K.rifle.name[3], K.rifle.name[2], K.ak.name[3], K.m4s.name[3], K.mg.name[2], K.awp.name[2], K.scout.name[3], K.smg.name[2], K.smg.name[3], CONFIG.PISTOL_NAME[2], CONFIG.UNLOCKS.awp.label, K.awp.label].join('/');
+    if (CONFIG.OWN_GUNS.ON !== on || names !== (on ? 'M14/TYPE 56/M16A1/XM177E2/RPD/M40/MOSIN PU/THOMPSON/SWEDISH K/TYPE 54/M40/M40' : 'FAMAS/GALIL AR/M4A4/M4A1-S/M249/AWP/SSG 08/MAC-10/MP5-SD/TT-33/AWP/AWP')) throw new Error(what + ': ' + names);
+    if ([K.rifle.weapon[3], K.mg.weapon[2], K.smg.weapon[2]].join() !== (on ? 'weapon_sg556,weapon_negev,weapon_ump45' : 'weapon_famas,weapon_m249,weapon_mac10')) throw new Error(what + ': the classes');
+    const B = CONFIG.BULLET_VS_HELI; if (on !== ('weapon_sg556' in B) || on !== ('weapon_ump45' in B) || B.weapon_negev !== 3) throw new Error(what + ': BULLET_VS_HELI');
+    for (const c of foot()) if (has(c, on ? CS2 : [...OURS, 'weapon_negev'])) throw new Error(what + ': slot ' + c.slot + ' holds ' + c.pawn.weapons.map((w) => w.n));
+    for (const c of everyone()) if (!c.bot && P(c)) { const l = D.fn.classLine(P(c), 'rifleman'), w = (on ? ['TYPE 56', 'M14'] : ['GALIL AR', 'FAMAS'])[P(c).team - 2]; if (w && P(c).cls !== 'rifleman' && !l.includes(w)) throw new Error(what + ': the card says ' + l); } };
+  const words = (what) => { const a = foot().find((c) => !c.bot && P(c).role === 'infantry' && P(c).cls === 'rifleman' && P(c).team === 3); if (!a) return; const p = P(a), t0 = textOf(a.slot, 'mv_toast_text') || '';
+    p.kitNext = 'x'; p.toastUntil = 0; say(a, '!thompson'); const known = p.kitNext !== 'x' || p.toastUntil > time; p.kitNext = ''; if (known !== on) throw new Error(what + ': !thompson ' + known); };
+  const watch = function* (what, secs) { for (let k = 0; k < secs * 4; k++) { look(what); yield 0.25; } };
+  const reload = function* (what) { reloadNow = true; yield 0.3; look(what + ', a script reload'); yield until(() => foot().length > 4, 'men in the field again', 60); look(what + ', deployed after the reload'); };
+  if (C === 'cs2') {
+    yield until(() => D.srv.on && said("server bridge: CS2's own guns"), 'the answer', 3); on = false; if (foot().length) throw new Error('men were in the field before the answer'); if (D.stats.gunsSwapped) throw new Error('somebody had to swap');
+    look('g1.0'); yield until(() => n(CS2) > 1 && foot().some((c) => !c.bot && P(c).cls === 'rifleman' && P(c).team === 3), 'FAMAS men', 90); yield* watch('g1.0', 20); words('g1.0');
+    plugin.sendOn(); yield 0.3; look('g1.0 twice'); if (said("server bridge: CS2's own guns") !== 1) throw new Error('decided twice'); plugin.guns = '1'; plugin.sendOn(); yield 0.3; look('g1.1 after g1.0'); if (!said('g1.1 now')) throw new Error('the change was not logged');
+    yield* reload('g1.0'); plugin.sendOn(); yield 0.3; look('g1.1 after the reload'); plugin.mute = true; D.srv.pend.set('x', { kind: 'ping', slot: -1, at: -99 }); yield until(() => !D.srv.on, 'the plugin lost', 10); look('the plugin lost');
+    hooks.cheats.mv_skin('2'); if (everyone().some((c) => c.pawn.weapons.some((w) => w.skin !== undefined))) throw new Error('a skin on a CS2 gun');
+    D.game.tickets[2] = 0; yield until(() => D.game.rounds > 0 && D.game.phase === 'battle' && !D.game.over, 'the next round', 90); yield until(() => n(CS2) > 1, 'FAMAS men in round 2', 60); look('round 2'); hit('own guns: g1.0');
+  } else if (C === 'late') {      // the answer comes in the field: everybody on foot gets CS2's gun for it, nades, launcher and seats stay
+    yield until(() => n(OURS) > 3 && foot().some((c) => !c.bot), 'men with our guns', 90); look('before'); words('before'); const L = foot().map((c) => [c, has(c, [...OURS, 'weapon_negev']), c.pawn.weapons.map((w) => w.n)]);
+    for (const x of ['2', '', 'x', '01', '-0']) plugin.send('g1.' + x); plugin.send('g1'); yield 0.3; look('junk'); const m0 = L.filter(([c, o]) => o).length;
+    plugin.send('g1.0'); yield 0.1; on = false; look('late'); if (!(D.stats.gunsSwapped > 2)) throw new Error('swapped ' + D.stats.gunsSwapped + ' of ' + m0);
+    for (const [c, o, w] of L) if (!o && c.pawn.hp > 0 && P(c).deployed && !P(c).stowed && c.pawn.weapons.map((x) => x.n).join() !== w.join()) stats.owgMoved = (stats.owgMoved || 0) + 1;
+    words('late'); yield* watch('late', 60); plugin.send('g1.0'); plugin.send('g1.1'); yield 0.3; look('late, again'); yield* reload('late'); hit('own guns: g1.0 in the field (' + D.stats.gunsSwapped + ' swapped)');
+  } else if (C === 'next') {
+    yield until(() => n(OURS) > 1, 'men with our guns', 90); D.game.tickets[2] = 0; yield until(() => D.game.rounds > 0 && D.game.phase === 'battle' && !D.game.over, 'the next round', 90); look('round 2');
+    plugin.send('g1.0'); yield 0.3; look('g1.0 in round 2'); if (!said('after the first round')) throw new Error('not logged'); plugin.send('g1.0'); yield 0.3; look('again'); yield* reload('round 2'); plugin.send('g1.0'); yield 0.3; look('after the reload'); hit('own guns: g1.0 too late');
+  } else {      // own = g1.1; none = a plugin without the line, or (plugin=...) none at all
+    yield until(() => n(OURS) > 1, 'men with our guns', 90); yield* watch(C, 20); words(C); if (said('server bridge: the map') !== (C === 'own' ? 1 : 0)) throw new Error('the log');
+    if (C === 'own') { plugin.send('g1.0'); yield 0.3; look('g1.0 after g1.1'); if (!said('g1.0 now')) throw new Error('not logged'); } yield* reload(C); if (C === 'own') { plugin.send('g1.0'); yield 0.3; look('g1.0 after the reload'); } hit('own guns: ' + C);
+  }
+});
 if (SCEN === 'weapons') {
+  // (mv-2.5) the test command for the skins: the held gun of the first living human, only our own guns, never beside the server plugin
+  piece('mv_skin', 20, function* () {
+    const cmd = hooks.cheats && hooks.cheats.mv_skin; if (!cmd) throw new Error('no console command mv_skin');
+    const men = () => everyone().filter((c) => !c.bot && !c.gone && c.pawn.hp > 0); yield until(() => men().length, 'a living human', 60); yield 0.1;
+    const L = men().map((c) => [c.pawn, c.pawn.active]), was = D.srv.on, pw = L[0][0], g = new Weapon('weapon_m4a1', pw), k = new Weapon('weapon_ak47', pw), hold = (w) => { for (const [p] of L) p.active = w; };
+    try {
+      hold(g); D.srv.on = true; cmd('2'); if (g.skin !== undefined) throw new Error('mv_skin works beside the plugin');
+      D.srv.on = false; for (const [a, n] of [['2', 2], ['mv_skin 1', 1], ['"0"', 0], ['3', 0], ['', 0], ['12', 0]]) { cmd(a); if (g.skin !== (CONFIG.OWN_GUNS.ON ? n : undefined)) throw new Error('mv_skin ' + a + ' gives ' + g.skin); }
+      hold(k); cmd('1'); if (k.skin !== undefined) throw new Error('a stock gun got a skin'); hold(null); cmd('1');
+    } finally { D.srv.on = was; for (const [p, w] of L) p.active = w; }
+  });
   plugin.mute = true;
   const pts = (c, n) => plugin.setPoints(c.slot, n), own = (c, ids) => { plugin.acc(c.slot).unlocks = new Set(ids); plugin.state(c.slot, 0, 'test'); };
   const without = (c, id) => own(c, [...plugin.acc(c.slot).unlocks].filter((x) => x !== id));

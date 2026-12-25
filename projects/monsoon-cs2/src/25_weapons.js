@@ -304,3 +304,17 @@ function reqNewRound(p) {
   dropLockedClass(p);
   if (p.clsNext && classLocked(p, p.clsNext)) p.clsNext = "";
 }
+
+// ------------------------------------------------------------------ (mv-2.5) the guns' skins: a look for the listen server
+// console, sv_cheats 1: `mv_skin <0|1|2>` = as issued, camo, gold on the gun the first living human holds (the material groups of our own guns' models, tools/mv_gun_skins.py).
+// A test only: with the server plugin present it does nothing. Who owns and wears a skin is the plugin's business (WarWeapons)
+const SKIN_GUNS = ["m4a1", "m4a1_silencer", "sg556", "m249", "galilar", "negev", "ssg08", "awp", "ump45", "mp5sd", "mp7", "glock"];      // CS2 calls a weapon_mp5sd in the hand "weapon_mp7" (seen 26 Dec); nobody carries a real MP7 here
+function skinTest(args) {
+  const say1 = (t) => log("mv_skin: " + t), n = /(?:^|[\s"])([012])"?\s*$/.exec(String(args || ""));
+  if (srv.on || !CONFIG.OWN_GUNS.ON) { say1(srv.on ? "the server plugin gives the skins here" : "this map load runs with CS2's own guns"); return; }
+  if (!n) { say1("mv_skin 0 = as issued, 1 = camo, 2 = gold"); return; }
+  const r = roster.find((q) => !q.bot && q.alive), w = r && r.pawn.GetActiveWeapon(), c = w ? w.GetClassName().replace(/^weapon_/, "") : "";
+  if (!SKIN_GUNS.includes(c)) { say1(!r ? "no living human" : (c || "nothing") + " in the hand: only our own guns have skins"); return; }
+  w.FireInput({ input: "Skin", value: +n[1] }); say1(c + " skin " + n[1]);
+}
+try { Console.RegisterCheatCommand("mv_skin", (args) => { try { skinTest(args); } catch (e) { logErr("mv_skin", e); } }); } catch (e) {}

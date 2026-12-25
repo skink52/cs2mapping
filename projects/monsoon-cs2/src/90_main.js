@@ -925,7 +925,8 @@ if (typeof Instance.OnGunFire === "function") {
 // (overhaul 6, S2) kit chat words -> CONFIG.KITS id (the old !marksman / !m14 / !sks pick the sniper's SSG 08 now; the shotgun is gone)
 const KIT_WORDS = { rifle: "rifle", galil: "rifle", famas: "rifle", mg: "mg", lmg: "mg", ak: "ak", ak47: "ak", m4: "ak", m4a4: "ak", m4a1: "ak",
                     m4s: "m4s", m4a1s: "m4s", silencer: "m4s", sniper: "scout", scout: "scout", ssg: "scout", ssg08: "scout", marksman: "scout",
-                    m14: "scout", sks: "scout", awp: "awp", smg: "smg", mac10: "smg", mp5: "smg", mp5sd: "smg", ...(CONFIG.KIT_WORDS || {}) };     // (S3: !at and !carbine went with their classes)
+                    m14: "scout", sks: "scout", awp: "awp", smg: "smg", mac10: "smg", mp5: "smg", mp5sd: "smg" };     // (S3: !at and !carbine went with their classes)
+function kitWord(w) { return (CONFIG.KIT_WORDS || {})[w] || KIT_WORDS[w]; }      // (asked each time: the server can take our own guns and their words away)
 // (S3) class words: the four classes, and the old ones that merged into INFANTRY (assault, rto, at) so an old habit still lands
 const CLASS_WORDS = { rifleman: "rifleman", infantry: "rifleman", inf: "rifleman", assault: "rifleman", rto: "rifleman", radioman: "rifleman", radio: "rifleman",
                       at: "rifleman", antitank: "rifleman", support: "support", mg: "support", medic: "medic", corpsman: "medic", sniper: "sniper", pilot: "pilot" };
@@ -946,11 +947,11 @@ Instance.OnPlayerChat(({ player, text }) => {
     p.pref = "";
     if (onTeam && points) requestRole(p, role);
   }
-  else if (KIT_WORDS[cmd]) {
+  else if (kitWord(cmd)) {
     if (!onTeam) return;
     // (overhaul 6, S2) the words name the weapons: !galil / !famas = the rifle, !ak / !m4 = the upgrade, !m4s = the US M4A1-S, !sniper =
     // the SSG 08 (the AWP once bought), !awp
-    cmd = KIT_WORDS[cmd];
+    cmd = kitWord(cmd);
     if (cmd === "m4s" && p.team !== CT) cmd = "ak";
     if (cmd === "scout" && p.unlocks.has("awp") && kitAllowed(p, "awp", false)) cmd = "awp";
     if (p.role !== "infantry" || isPilot(p)) { toast(p, "PILOT: PISTOL ONLY", 3); return; }      // (overhaul 4: a PILOT changes class first)
@@ -1132,7 +1133,7 @@ function flagPrompt(p) {
 // the script was edited and reloaded in the tools: carry the match over (tickets, clock, flag owners) and start thinking again.
 // Seats are not carried: every pawn is put back on its feet (sanitise) and deploys again.
 function reloadMemory() {
-  return { tickets: { 2: game.tickets[T], 3: game.tickets[CT] }, full: game.full, elapsed: now() - game.start, over: game.over, owners: flags.map((f) => f.owner), reloads: stats.reloads,
+  return { tickets: { 2: game.tickets[T], 3: game.tickets[CT] }, full: game.full, elapsed: now() - game.start, over: game.over, owners: flags.map((f) => f.owner), reloads: stats.reloads, guns: mapGuns.said,
                      // what each player asked for (role, kit, deploy point) and the running counters (the perf / stats lines keep counting)
                      prefs: [...players.values()].map((p) => ({ slot: p.slot, pref: p.pref, kit: p.kitNext || p.kit, spawnSel: p.spawnSel, merit: p.merit, flown: p.flown,
                                                                  rifleAlt: !!p.rifleAlt, name: p.name, team: p.team, seatLives: p.seatLives, cls: p.cls, clsPick: p.clsPick })),
@@ -1158,6 +1159,7 @@ if (typeof Instance.OnScriptReload === "function") {
     after: (m) => {
       TNOW = now(); lastTick = TNOW; entCache.clear(); points = null;
       try {
+        if (m && typeof m.guns === "boolean") { mapGuns.said = m.guns; if (!m.guns) ownGunsOff(); }      // (before the kits below: the first word holds for the whole map load)
         loadPoints(); startGame();
         if (m && m.full > 0) game.full = m.full;
         if (m && m.score) { game.score[T] = m.score[2] | 0; game.score[CT] = m.score[3] | 0; }

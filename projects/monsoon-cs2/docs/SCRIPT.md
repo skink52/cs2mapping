@@ -501,6 +501,7 @@ start and again when the battle begins, then fixed for the round (`startTickets`
 - **Limits**: pools `mv_cfx_*` (docs/CONTRACT.md) cap what is live, and a missing pool only drops its layer; added layers wait in a queue, nearest to a human first, `CALLS_TICK` engine calls a tick, dropped when `STALE` s late.
 - **Smoke added here starts 130 u or more over the ground** and is dark, never the grey `ambient_smokestack` of the WP screen, which stops rounds.
 - `mv_fx <what>` in the console (sv_cheats 1) shows each effect alone; `mv_fx off <NAME>` / `on <NAME>` switches one while playing; `mv_fx stats` prints what is live.
+- `mv_skin <0|1|2>` in the console (sv_cheats 1, mv-2.5, `src/25_weapons.js`): as issued, camo, gold on the own gun the first living human holds (input `Skin` on the weapon). Nothing with the server plugin present, nothing per tick. docs/WEAPONS.md "Skins".
 - `mv_dgun` in the console (sv_cheats 1): the gun parts of the free helicopters swing 45 deg to either side for 6 s, then one line each, read back from the entity: `MOVES: turned 90 deg, aimed over 90 deg` or `STANDS STILL`. Without the command: one line `gun part <tag> ...` whenever a man leaves the gunner's seat (`src/30_heli.js` `dgSay`).
 
 ## Chat commands (23 Dec 2026)
@@ -567,6 +568,12 @@ read it). In a seat F keeps its meaning. `CONFIG.ABILITY` in `src/09_cfg_ability
 FAMAS's (and no scope), `weapon_negev` the M249's, before the switches go on. ON false: everything as in mv-2.1. Mock: `own=0`, `own=rpd`, `own=bolt`, `own=smg`.
 BOLT: names only, no kit and no number changes: `weapon_ssg08` is "MOSIN PU", `weapon_awp` "M40", for both sides. Chat words !mosin, !m40 (`!armory m40`); !ssg08, !awp, !sniper stay. `tools/mv_weapons.py` reads the same switch for the models: after a change run it too and compile `weapons.vdata`.
 SMG (mv-2.4): the MEDICs' guns. PAVN: `weapon_ump45` "THOMPSON" instead of `weapon_mac10`, with the MAC-10's numbers in weapons.vdata and its factor against helicopters; US: `weapon_mp5sd` "SWEDISH K", numbers unchanged. Chat words !thompson, !swedishk; !smg, !mac10, !mp5 stay. `tools/mv_weapons.py` reads this switch as well.
+
+**The server's switch (mv-2.5; WarfareMode docs/CONTRACT.md section 21):** the plugin's line `g1.0` = CS2's own guns, `g1.1` = the map's. No line: our own. The first one decides for the whole map load, over rounds, a lost
+plugin and a script reload; a different one later is only logged. `g1.0` does what ON false does: classes, names, chat words, helicopter damage (`ownGunsOff()` takes back every entry made through `ownSet`, so make new ones the same way and
+copy none of these tables while the script loads). It comes with the answer to the first hello, before anybody deploys; nothing waits for it. Later in the first round, men on foot with one of our classes get CS2's gun at once,
+men in a seat on the way out. After the first round it is too late: the next map load. **Only a dedicated server switches fully:** on a listen server the guns' look and numbers sit in the map's `weapons.vdata`, so FAMAS and MAC-10 would come back, but the other classes would keep our models.
+Mock: `guns=0`, `guns=1`, `scenario=ownguns case=none|own|cs2|late|next`.
 
 ### Recon run (`src/36_recon.js`)
 
