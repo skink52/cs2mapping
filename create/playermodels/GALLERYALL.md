@@ -1,5 +1,7 @@
 # All player models
 
+**[Open the searchable gallery with full cards](https://1vork.github.io/cs2mapping/)** (hosted by 1VORK). Click a picture there to visit its Workshop page or original source.
+
 Browse 5,101 models on one page. Fun skins appear first and are listed once. Click a group to open its [full cards](GALLERY.md) with running previews, poses, arms and Workshop links.
 
 [Fun skins](#fun-skins) · [A](#a) · [B](#b) · [C](#c) · [D](#d) · [E](#e) · [F](#f) · [G](#g) · [H](#h) · [I](#i) · [J](#j) · [K](#k) · [L](#l) · [M](#m) · [N](#n) · [O](#o) · [P](#p) · [Q](#q) · [R](#r) · [S](#s) · [T](#t) · [U](#u) · [V](#v) · [W](#w) · [X](#x) · [Y](#y) · [Z](#z) · [Other](#other)
