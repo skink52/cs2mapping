@@ -34,7 +34,8 @@ def main():
         if lost: print('stopped before the %s: %d of our files are not compiled, first %s' % (n, len(lost), lost[0])); return 1      # a map baked without its sky picture was black (23 Dec)
         helper = None      # the card gets the lightmap in small blocks, or the driver resets on a heavy map (Monsoon, 24 Dec)
         if light and n in ('sky', 'map'): helper = subprocess.Popen([sys.executable, REPO + '/create/bake_blocks.py', A.replace('/content/', '/game/', 1) + '/_vrad3', '--hours', '4'], stdout=open('%s/blocks_%s_%s.log' % (a.log, n, st), 'w'), stderr=subprocess.STDOUT, creationflags=0x08000000)
-        t0 = time.time(); r = subprocess.run([sys.executable, WD, '--label', 'coldfront ' + n, '--expect', str(t), '--heartbeat', '60', '--stall', '600', '--max', str(max(900, 3 * t)), '--log', '%s/wd_%s_%s.log' % (a.log, n, st), '--', sys.executable, 'C:/source1/cs2port/autoport/memgate.py', '--need', '4', '--label', 'coldfront ' + n, '--'] + c, cwd='D:/work/warfare3').returncode
+        # map 2700: the bake's helpers end, the tree's CPU sum drops, and the watchdog calls the last nav step (one core, 6 to 25 min, no log line) idle until the old sum is passed: v15 was ended that way on 25 Dec
+        t0 = time.time(); r = subprocess.run([sys.executable, WD, '--label', 'coldfront ' + n, '--expect', str(t), '--heartbeat', '60', '--stall', '2700' if n == 'map' else '600', '--max', str(max(900, 3 * t)), '--log', '%s/wd_%s_%s.log' % (a.log, n, st), '--', sys.executable, 'C:/source1/cs2port/autoport/memgate.py', '--need', '4', '--label', 'coldfront ' + n, '--'] + c, cwd='D:/work/warfare3').returncode
         if helper: helper.terminate(); print('== blocks: ' + open('%s/blocks_%s_%s.log' % (a.log, n, st)).read().strip().replace('\n', ' | '))
         print('== %s: exit %d after %.0f s' % (n, r, time.time() - t0), flush=True)
         if r: return r
