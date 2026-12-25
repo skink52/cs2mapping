@@ -10,7 +10,7 @@ AI-generated (Claude) for skink52. Third warfare map: 64 players, five flags, 1-
 - Bare on purpose, because men deploy there: middle of the inn, farmhouse and garage.
 - The coals in the bakery's oven are repainted (`ember.py`): grey ash with a few red places.
 - Work on the rooms: `D:/work/warfare3/rooms/lab.sh` (30 s: houses alone, plan drawings `plan*.png`), `view.sh [room ids]` (35 s: 3D drawings on the processor, flat colours, `v*.jpg`, all on `rooms_sheet.jpg`). Look before a full run.
-- **Next build** (about 95 min, needs the PC): `sh D:/work/warfare3/ready/go_v15.sh check`, then `ready/start_v15.sh` (starts by itself when no game or compiler runs; `LAST=HHMM` = latest start). Then `ready/look_final.sh` for the cubemaps. v14 with its cubemaps is kept as `ready/v14_mg_coldfront.vpk`.
+- **Next build = one start** (about 2 hours: build 95 min, reflections and pictures 15), only after the management session's "Coldfront: go", never after 02:00 on 26 Dec: `python -X cfkeep D:/work/warfare3/ready/night_v15.py go` in the background. It copies v14 whole to `F:/CS2Offload/coldfront_v14_20261225`, builds, bakes the reflections, looks (two views of every lit room, frame rates: `look/v15_*.jpg`, `look/v15_result.json`), closes CS2. **A step fails = v14 is put back by itself.** By hand: `night_v15.py restore`. `check` only looks. It gives way when somebody opens CS2 and does not start again by itself. Backup, putting back and every failure path were tried with made-up files, not yet with the real build.
 - Look at first in CS2: props that throw odd shadows, papers readable, brightness of the lined walls, coals, frame rate in the customs hall and the salt cellar.
 
 ## Before that (25 Dec 2026, 13:15)
