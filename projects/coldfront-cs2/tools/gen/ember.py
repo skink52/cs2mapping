@@ -17,15 +17,16 @@ Layer0
 ''' % NAME
 
 
-def picture(n=256, lumps=70, seed=547):
-    """lumps of coal seen from above: grey ash on their tops, orange in the gaps between them, repeats without a seam"""
-    r = np.random.default_rng(seed); p = r.random((lumps, 2)); hot = r.random(lumps); y, x = np.mgrid[0:n, 0:n] / n; d = np.empty((lumps, n, n))
-    for i, (a, b) in enumerate(p): u, v = np.abs(x - a), np.abs(y - b); d[i] = np.hypot(np.minimum(u, 1 - u), np.minimum(v, 1 - v))
-    o = np.argsort(d, 0)[:2]; near = np.take_along_axis(d, o, 0); gap = np.clip((near[1] - near[0]) * 26, 0, 1); own = hot[o[0]]
-    f = np.fft.fft2(r.standard_normal((n, n))); k = np.hypot(*np.meshgrid(np.fft.fftfreq(n) * n, np.fft.fftfreq(n) * n)); w = np.real(np.fft.ifft2(f / (1 + (k / 14) ** 2))); w = (w - w.min()) / np.ptp(w)
-    heat = np.clip((1 - gap) ** 1.8 * .95 + own * .4 + (w - .5) * 1.0, 0, 1)[..., None]
-    c = np.where(heat < .5, np.array([22, 16, 14]) + (np.array([196, 52, 10]) - [22, 16, 14]) * heat * 2, np.array([196, 52, 10]) + (np.array([255, 178, 70]) - [196, 52, 10]) * (heat * 2 - 1))
-    return np.clip(c, 0, 255).astype('uint8')
+def picture(n=256, lumps=170, seed=547):
+    """a bed of burnt-down coal from above: small dark lumps under grey ash, and a dull red glow only here and there, deep between them. Repeats without a seam.
+    The first picture (v13, v14) had bright orange in every gap and read as lava"""
+    r = np.random.default_rng(seed); p = r.random((lumps, 2)); ash = r.random(lumps); y, x = np.mgrid[0:n, 0:n] / n; d = np.empty((lumps, n, n))
+    for i, (a, b) in enumerate(p): u, v = np.abs(x - a), np.abs(y - b); d[i] = np.hypot(np.minimum(u, 1 - u), np.minimum(v, 1 - v)) * r.uniform(.85, 1.2)
+    o = np.argsort(d, 0)[:2]; near = np.take_along_axis(d, o, 0); gap = np.clip((near[1] - near[0]) * 34, 0, 1); own = ash[o[0]]; F = np.hypot(*np.meshgrid(np.fft.fftfreq(n) * n, np.fft.fftfreq(n) * n))
+    def noise(size): w = np.real(np.fft.ifft2(np.fft.fft2(r.standard_normal((n, n))) / (1 + (F / size) ** 2.4))); return (w - w.min()) / np.ptp(w)
+    fine, wide = noise(30), noise(3.2); c = (np.array([30, 28, 27]) + np.array([92, 88, 84]) * (np.clip(own * 1.3 - .35, 0, 1) * gap ** .7)[..., None]) * (.55 + .8 * fine[..., None]) * (.3 + .7 * gap[..., None])
+    hot = (np.clip((wide - .56) * 4.2, 0, 1) * (1 - gap) ** 1.3)[..., None]; warm = (np.clip((wide - .5) * 3.0, 0, 1) * .3 * gap)[..., None]
+    return np.clip(c + np.array([176, 44, 10]) * hot + np.array([70, 16, 6]) * warm, 0, 255).astype('uint8')
 
 
 if __name__ == '__main__':

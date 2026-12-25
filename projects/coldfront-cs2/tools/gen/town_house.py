@@ -442,7 +442,9 @@ def floors(C, K, b, p, q, z, by, key, lk):
     st = (b.get('inside') or {}).get('stair'); wells = [w['poly'] for w in C.cellar['wells'] if w['id'] == 'cellar_' + b['id']]; up = b.get('upper') and st
     f0 = 'slab' if lk['typ'] in ('barn', 'block', 'stone') else 'floor_w'
     T.mesh(C, S.prisms([r for t in S.convex_parts(S.grow(p, -.6) if O.use(C, b) else p) for r in S.minus_all(t, wells)], z - 14, z + 1, f0), 'world', key + '/floor'); C.floor(p, z + 1, b['id'])
-    if not up: furnish(C, K, b, q, z, by, None, wells); return
+    C.inner = getattr(C, 'inner', []); room = dict(id=b['id'], p=p, q=q, by=by, base=z, z=(z + 1,), high=(lid_of(b) - 1,), wells=wells, ends=[tuple(w['high'][k] + (w['high'][k] - w['low'][k]) / math.dist(w['high'], w['low']) * 26 for k in (0, 1)) for w in C.cellar['wells'] if w['id'] == 'cellar_' + b['id']])
+    if b['id'] != 'church': C.inner.append(room)                      # town_rooms.py furnishes them when the town stands; the church has its pews
+    if not up: return
     hole = S.ccw(S.rect(st['at'], st['size'], st['yaw']))
     K.add('world', *[S.prism(r, z + STOREY - SLAB, z + STOREY, 'floor_w', None, 'boards') for t in S.convex_parts(q) for r in S.minus_all(t, [hole])])
     C.floor(q, z + STOREY, b['id'] + ' upper')
@@ -458,7 +460,7 @@ def floors(C, K, b, p, q, z, by, key, lk):
             c = s.at(0, 0); a0, a1 = (s.L / 2, s.L) if (c[0] - at[0]) * -u[1] + (c[1] - at[1]) * u[0] < 0 else (0.0, s.L / 2)      # the last step of a turning stair ends here
         K.add('detail', s.box(a0, a1, 0, 3, STOREY - 4, STOREY + 44, 'planks', '')); K.add('trim', s.box(a0 - 1, a1 + 1, -1, 4, STOREY + 44, STOREY + 47, 'timber', ''))
         C.solid(s.solid(a0, a1, 0, 3), z + STOREY, z + STOREY + 44, b['id'] + ' rail', 'detail')
-    cross_wall(C, K, b, q, z, st, wells, by, p, u, L, W); furnish(C, K, b, q, z, by, hole, wells)
+    room.update(z=(z + 1, z + STOREY), high=(STOREY - SLAB - 1, lid_of(b) - STOREY), stair=st, hole=hole, cross=cross_wall(C, K, b, q, z, st, wells, by, p, u, L, W))
 
 
 def seg(x, y, a, b):
@@ -486,7 +488,7 @@ def cross_wall(C, K, b, q, z, st, wells, by, p, u, L, W):
             w = Side(sd.at(0, t / 2), sd.at(sd.L, t / 2), z); s, parts = T.slab(w, t, 0, STOREY - SLAB, [(way - s0, 80.0, -20.0, 108.0)], 'inside', 'inside'); K.add('detail', s)
             C._count('town/cross walls')
             for d, x, y in parts: C.solid(d, x, y, b['id'] + ' cross wall', 'detail')
-            K.add('trim', T.casing(w, way - s0, 80, 1, 108, 'frame', 6, 1.6)); return
+            K.add('trim', T.casing(w, way - s0, 80, 1, 108, 'frame', 6, 1.6)); return A, B, sd.at(way - s0, 0), t      # for town_rooms.py
 
 
 def clip_line(o, u, q):
@@ -498,22 +500,6 @@ def clip_line(o, u, q):
         t = ((o[0] - a[0]) * u[1] - (o[1] - a[1]) * u[0]) / den
         if -1e-6 <= t <= 1 + 1e-6: x = (a[0] + (d[0] - a[0]) * t, a[1] + (d[1] - a[1]) * t); k.append((x[0] - o[0]) * u[0] + (x[1] - o[1]) * u[1])
     return (min(k), max(k)) if len(k) > 1 and max(k) - min(k) > 1 else None
-
-
-def furnish(C, K, b, q, z, by, hole, wells):
-    """a few heavy things to hide behind, standing against walls, off every path the design keeps free"""
-    r = C.rng('town/room/' + b['id']); n = 0; farm = re.search('barn|stable|tannery|goods|garage|smithy|round', b.get('note', '') + b['id'])
-    kinds = (('straw', 72, 34, 46), ('planks', 60, 30, 52), ('planks_d', 84, 26, 48)) if farm else (('planks_d', 84, 24, 46), ('sh_brown', 48, 20, 92), ('planks', 60, 30, 48))
-    for _ in range(80):
-        if n >= (5 if S.area(q) > 60000 else 3): break
-        k = r.randrange(len(q)); sd = Side(q[k - 1], q[k], z); m = r.choice(kinds); s = r.uniform(m[1] / 2 + 6, max(m[1] / 2 + 7, sd.L - m[1] / 2 - 6))
-        poly = sd.solid(s - m[1] / 2, s + m[1] / 2, -2 - m[2], -2)
-        if not all(S.inside(*c, q) for c in poly) or C.may_dress(S.grow(poly, 1), 80,
-                z) or any(S.dist(d[0], d[1], poly) < d[2] / 2 + 46 for d in b['doors']) or any(S.touch(S.grow(w, 44), poly) for w in wells):
-            continue
-        if hole and S.touch(S.grow(hole, 48), poly) or m[3] > 60 and any(t[4] == 'open' and abs(t[0] - s) < 66 for t in by.get(k, [])): continue
-        n += 1; K.add('detail', S.prism(poly, z + 1, z + m[3], m[0])); C.solid(poly, z, z + m[3], b['id'] + ' furniture', 'detail'); C._count('town/furniture')
-        if m[0] != 'straw': K.add('trim', (*S.prism(S.grow(poly, 2), z + m[3], z + m[3] + 3, 'timber'), (sd.u[0], sd.u[1], 0.0)))
 
 
 # ---------------------------------------------------------------- ruins

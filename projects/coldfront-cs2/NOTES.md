@@ -2,7 +2,18 @@
 
 AI-generated (Claude) for skink52. Third warfare map: 64 players, five flags, 1-2 tanks a side, a gunship with a gunner that can be shot down.
 
-## Resume here (25 Dec 2026, 13:15)
+## Resume here (25 Dec 2026, evening)
+**v15 = v14 + furnished rooms. Generated and staged: 0 red, paths `cut off: none`, about 11,800 nav areas, town tests 36 of 36, `go_v15.sh check` says ready (vmap d10ec51e, `D:/work/warfare3/gen/v15/out`). Not compiled, not seen in CS2. v14 stays in the addon for skink52's test.**
+- Every place men can enter has a job, walls of its own and things that belong there: inn, bakery, pharmacy with surgery, bailiff's house, customs hall with barracks, garage, guard room with cell doors, farmhouse, barn, stable, mill with the border across its floor, tannery, roundhouse, goods shed, gate towers, tower porch, salt cellar. `tools/gen/town_rooms.py` (places things and checks them), `tools/gen/room_sets.py` (props, sets, what each room gets), `tools/gen/notices.py` (16 papers, painted by us).
+- 469 stock props, 476,000 triangles over the whole town, no fade (DESIGN 13). Our own: tile stove, wardrobe, cots, counters, filled shelves, vat, mill stones, mangers, hide frames.
+- Rules the code keeps for each piece: off the places where men deploy, walk, take a rack or a flag, off doors and windows (low things under a window are allowed), and a lane of 40 u stays between all doors and stairs. What finds no place is left out: `rooms.json` beside the map says what.
+- Bare on purpose, because men deploy there: middle of the inn, farmhouse and garage.
+- The coals in the bakery's oven are repainted (`ember.py`): grey ash with a few red places.
+- Work on the rooms: `D:/work/warfare3/rooms/lab.sh` (30 s: houses alone, plan drawings `plan*.png`), `view.sh [room ids]` (35 s: 3D drawings on the processor, flat colours, `v*.jpg`, all on `rooms_sheet.jpg`). Look before a full run.
+- **Next build** (about 95 min, needs the PC): `sh D:/work/warfare3/ready/go_v15.sh check`, then `ready/start_v15.sh` (starts by itself when no game or compiler runs; `LAST=HHMM` = latest start). Then `ready/look_final.sh` for the cubemaps. v14 with its cubemaps is kept as `ready/v14_mg_coldfront.vpk`.
+- Look at first in CS2: props that throw odd shadows, papers readable, brightness of the lined walls, coals, frame rate in the customs hall and the salt cellar.
+
+## Before that (25 Dec 2026, 13:15)
 **v14 is built with baked light and cubemaps and was looked at in a hidden CS2. It is ready for skink52's play test.** v14 = v13 + 52 lamps in 30 rooms, HUD fix, cubemaps.
 - Build 11:25 to 12:57 (map step 77 min), 0 failed. Then `buildcubemaps`: 40 cubemaps, 21 MB, 16 s, written into the map. **Every new compile drops them**: run `D:/work/warfare3/ready/look_final.sh` after each one (HUD on a fresh load, cubemaps, 78 pictures, 6 min; puts the old map back when the cubemaps fail). `look_final2.py --no-cubes` = Pez, bakery, frame times.
 - Seen: HUD on a fresh load; every lit room and drain bright enough to play in; Pez on his blanket. Sheets `D:/work/warfare3/look/v14_r1.jpg`, `v14_r2.jpg`, `v14_o.jpg`, `v14_p.jpg`.

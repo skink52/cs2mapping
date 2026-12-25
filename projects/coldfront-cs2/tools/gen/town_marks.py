@@ -68,6 +68,7 @@ def gate_room(C, r):
         K.add('detail', e.box(0, e.L, -3, 0, 38, 42, 'timber', ''), e.box(0, e.L, -3, 0, 18, 21, 'timber', ''), *[e.box(s - 2, s + 2, -3, 0, -12, 42, 'timber', '') for s in (3, e.L / 2, e.L - 3)])
         C.solid(e.solid(0, e.L, -3, 0), f, f + 44, r['id'] + ' rail', 'detail'); T.mesh(C, S.prism(e.solid(0, e.L, -3, 0), f, f + 44, 'clip'), 'clip', key + '/rail_clip')
     K.write({'world': 'room', 'detail': 'landing'})
+    C.inner = getattr(C, 'inner', []) + [dict(id=r['id'], p=p, q=q, by={k: [tuple(o) for o in l] for k, l in ops.items()}, base=f, z=(f,), high=(c - f - 1,), wells=[], ends=[])]      # for town_rooms.py
 
 
 # ---------------------------------------------------------------- church and tower

@@ -124,6 +124,16 @@ def cellar(C):
             far = [w['high'][k] + (w['low'][k] - w['high'][k]) * 0.6 for k in (0, 1)]; q = S.ccw(S.strip(w['high'], far, w['w'] + 40))
             C.block(q, w['top'] + 110, w['top'] + 116, 'corrugated', 'detail', 'cellar/%s/roof' % w['id'])
             for k, c in enumerate(S.grow(q, -8)): C.block(S.rect(c, (8, 8)), C.surf(*c) - 8, w['top'] + 110, 'boards', 'detail', 'cellar/%s/post%d' % (w['id'], k))
+    # the Vault for town_rooms.py: its ways are the gaps in its walls; loose salt lies in the corners (ground_vault.py), ribs stand 6 u out of the walls
+    v = C.d['vault']; hall = S.ccw(S.rect(v['at'], v['size'], v['yaw'])); by = {}; w = math.radians(v['yaw'])
+    for e in range(4):
+        a, b = hall[e - 1], hall[e]; L = math.dist(a, b); u = ((b[0] - a[0]) / L, (b[1] - a[1]) / L); n = int(L / 4); t0 = None
+        gap = [any(S.inside(a[0] + u[0] * t + u[1] * 1.5, a[1] + u[1] * t - u[0] * 1.5, q) for q in polys if S.centre(q) != S.centre(hall)) for t in ((k + .5) * L / n for k in range(n))] + [False]
+        for k, g in enumerate(gap):
+            if g and t0 is None: t0 = k
+            if not g and t0 is not None: by.setdefault(e, []).append(((t0 + k) / 2 * L / n, (k - t0) * L / n, 0.0, 128.0, 'way')); t0 = None
+    corners = [S.rect((v['at'][0] + x * math.cos(w) - y * math.sin(w), v['at'][1] + x * math.sin(w) + y * math.cos(w)), (58, 58), v['yaw']) for x in (34 - v['size'][0] / 2, v['size'][0] / 2 - 34) for y in (34 - v['size'][1] / 2, v['size'][1] / 2 - 34)]
+    C.inner = getattr(C, 'inner', []) + [dict(id='vault', p=hall, q=hall, by=by, base=DEEP, z=(DEEP,), high=(88,), wells=[], ends=[], deep=True, gap=8.0, taken=corners)]
     for k, c in enumerate(C.d['vault']['pillars']): C.block(S.rect(c, (36, 36), C.d['vault']['yaw']), DEEP, LID, 'cellar', 'world', 'cellar/pillar%d' % k)
 
 
@@ -145,5 +155,6 @@ def build(C):
         if 'sluice' in b.get('note', ''): M.wheel_at_mill(C, i)
     Y.oven(C, next(i for i, b in enumerate(C.d['buildings']) if b['id'] == Y.OVEN['house']))
     W.walls(C); O.cover(C); O.railcars(C); O.booths(C); M.landmarks(C); M.canopies(C); W.posts(C); M.trees(C); W.edge(C)
+    import town_rooms; town_rooms.furnish(C)
     import town_lamps; town_lamps.light(C)      # last of the houses: it goes round furniture, stairs and cross walls
     if C.own and not C.quick: town_own.finish(C)

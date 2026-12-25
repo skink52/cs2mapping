@@ -40,7 +40,7 @@ def build(change=None):
     def poly(v, f, m, **kw): last[:] = [(np.array(v, float), f, m)]; return None
     def node(_, *a, key=None, **kw):
         rec[key] = last[0]; h.update(repr((key, last[0][0].round(4).tolist(), last[0][1], last[0][2], sorted(kw.items(), key=str))).encode()); return None
-    vmesh.polymesh_open, vmesh.mesh_node = poly, node; C.prop = lambda model, at, yaw=0.0, scale=1.0, **kw: h.update(repr((model, at, yaw, scale)).encode())
+    vmesh.polymesh_open, vmesh.mesh_node = poly, node; C.prop = lambda *a, **k: h.update(repr((a, sorted(k.items(), key=str))).encode())
     try:
         for q in (town, play, light, ground): q.plan(C)
         town.build(C)
@@ -53,7 +53,7 @@ def look(C, rec, what):
     tri = {}; far = 0
     for k, (v, f, m) in rec.items():
         g = k.split(':')[-1]; b = re.search(r'town/([^/]+)/', k); n = sum(len(q) - 2 for q in f)
-        if b: tri[b[1]] = tri.get(b[1], 0) + n
+        if b: q = b[1] + (' rooms' if '/rooms/' in k else ''); tri[q] = tri.get(q, 0) + n      # what stands inside is counted by itself
         if not all(str(q).startswith(X.T) for q in m): far = max(far, max(float(np.ptp(v[q], 0).max()) for q in f))
     idle = [k for k, (v, f, m) in rec.items() if len({i for q in f for i in q}) != len(v)]
     say(not idle, what + ': no corner without a face (hangs the map load)', idle[:5])
@@ -69,6 +69,29 @@ def look(C, rec, what):
     say(not shut, what + ': every door is a hole men fit through', shut)
 
 
+def rooms(C, what):
+    """the furniture of town_rooms.py against rules read a second time: nothing in a way kept free, everybody still gets everywhere, nothing through the ceiling"""
+    import town_rooms as RM, room_sets as Q, copy
+    furn = [k for k, s in enumerate(C.solids) if s[3].endswith(' furniture')]; inner = {F.id for F in C.room_floors}; bad = []
+    for k in furn:
+        p, z0, _, tag, _ = C.solids[k]; own = tag.split(' ')[0]; up = any(F.id == own and (F.upper or F.deep) and abs(F.z - z0) < 2 for F in C.room_floors)
+        for j in C._near(C._khash, S.bounds(p)):
+            q, t = C.keep[j]
+            if not up and (t.startswith(('deploy', 'flag', 'rack', 'base spawn', 'free corner')) or t.startswith('door') and t != 'door ' + own) and S.touch(S.grow(p, -.6), q): bad.append((tag, t))
+            if t == 'walk' and not up and S.touch(p, S.grow(q, -13)): bad.append((tag, t))
+    say(len(furn) > 60 and not bad, what + ': %d pieces of furniture, none where men deploy, walk or take a rack' % len(furn), bad[:4])
+    E = copy.copy(C); E.solids = [s if k not in set(furn) else ([(9e6, 9e6), (9e6 + 1, 9e6), (9e6, 9e6 + 1)],) + tuple(s[1:]) for k, s in enumerate(C.solids)]; cut = []
+    for d in C.inner:
+        for up in (False, True)[:len(d['high'])]:
+            a, b = [RM.Floor(c, None, d, up).walk for c in (E, C)]; b.points = a.points; now = b.state(b.d)      # the same places, without and with the furniture
+            if not (a.now[0] <= now[0] and a.now[1] <= now[1]): cut.append((d['id'], up, len(a.now[0]), len(now[0]), len(a.now[1]), len(now[1])))
+    say(not cut, what + ': with the furniture in men still get from every door, stair and window to every other one', cut)
+    say({r['id'] for r in C.room_report} <= set(Q.JOBS) and inner >= {b['id'] for b in C.d['buildings'] if b.get('enter') and b.get('state') != 'ruin' and b['id'] != 'church'}, what + ': every place men can enter has its job', sorted({b['id'] for b in C.d['buildings'] if b.get('enter')} - inner))
+    import notices; rail = [(P.R.key, n) for P, n, z in C.papers if P.R.rail and abs(z - P.R.rail) < notices.CELL[n][3] / 2 + 1.4 or z - notices.CELL[n][3] / 2 < 6 or z + notices.CELL[n][3] / 2 > P.R.F.high - 4]
+    say(len(C.papers) > 40 and not rail, what + ': %d papers, none across a rail or into floor and ceiling' % len(C.papers), rail)
+    high = [(r.key, n) for F in C.room_floors for r in F.rooms for n, _, h in r.sets if h > F.high]; say(not high, what + ': nothing taller than its room', high)
+
+
 def war(C):
     """every third closed house damaged, every fifth a ruin, two enterable ones hit as well; one ruin with its own walls and rubble"""
     k = 0
@@ -81,8 +104,8 @@ def war(C):
     b['ruin'] = dict(walls=[dict(line=[p[0], p[1], p[2]], h=150.0), dict(line=[p[3], p[0]], h=60.0)], rubble=[dict(poly=S.rect(c, (80, 60), 20), h=22.0)])
 
 
-H_SPECIAL = ('church', 'church_tower', 'D_roundhouse'); t0 = time.time(); parts(); a = build(); look(*a[:2], 'as designed'); print('  %.0f s' % (time.time() - t0), flush=True)
+H_SPECIAL = ('church', 'church_tower', 'D_roundhouse'); t0 = time.time(); parts(); a = build(); look(*a[:2], 'as designed'); rooms(a[0], 'as designed'); print('  %.0f s' % (time.time() - t0), flush=True)
 b = build(); say(a[2] == b[2], 'two builds are the same', (a[2][:12], b[2][:12])); del b; print('  %.0f s' % (time.time() - t0), flush=True)
-c = build(war); print('  states:', {s: sum(q.get('state', 'whole') == s for q in c[0].d['buildings']) for s in ('whole', 'damaged', 'ruin')}); look(*c[:2], 'after the shelling')
+c = build(war); print('  states:', {s: sum(q.get('state', 'whole') == s for q in c[0].d['buildings']) for s in ('whole', 'damaged', 'ruin')}); look(*c[:2], 'after the shelling'); rooms(c[0], 'after the shelling')
 c = build(lambda C: [q.pop('state', None) for q in C.d['buildings']]); look(*c[:2], 'layout without states')
 print('%d ok, %d failed, %.0f s' % (n_ok, n_bad, time.time() - t0)); sys.exit(bool(n_bad))

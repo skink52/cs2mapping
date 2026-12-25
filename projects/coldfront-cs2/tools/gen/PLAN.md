@@ -51,6 +51,9 @@ python tools/own_addon.py --gen D:/work/warfare3/gen/v9/out                     
 | `ground_dress.py` | tracks, tyre marks, oil, leaves as overlays cut out of the finished terrain; weeds as props. Runs after town, play and light |
 | `ground_break.py` | shell holes (the road breaks off in slabs, the kerb and the line stop, earth inside) and the fords of the river |
 | `town_yard.py` | shapes of cover: sandbag walls, heaps, clamps, timber stacks, field stones, huts, road blocks, excavator, barge, kennels. `town_cover.KIND` picks one by the words of the layout's note, **first match wins, whole words only**: 'bee' once caught 'beet' and thirteen things became crates |
+| `town_rooms.py` | the inside of every place men can enter: lining of the walls, furniture, papers, the border on the mill's floor. After the houses, before the lamps. Checks each piece and that men still get everywhere; writes `rooms.json` |
+| `room_sets.py` | which stock props, how they stand together, and what each room gets. New room = one function in `JOBS`; new piece = one line in `SETS` |
+| `notices.py` | paints the papers on the walls on one picture -> `own/notices/out`. Run it once by hand; a new paper needs a cell in `CELL` |
 | `planes.py` | no two materials in one plane: `part(d)` moves the smaller piece half a unit out before a file is written (`ctx.finish`), `fights(d)` is the check `flicker` |
 | `light.py` blockers | closed boxes of `tools/visblocker` in the big closed houses, so the shells still hide what is behind them |
 | `tools/make_radar.py` | radar picture, overview text and map icon from the finished map -> `own/ui` |
