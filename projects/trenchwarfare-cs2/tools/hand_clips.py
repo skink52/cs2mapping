@@ -98,31 +98,10 @@ def raw(p):
     with open(RG.BASE + '/pak01_%03d.vpk' % a, 'rb') as f: f.seek(o); return pre + f.read(n)
 
 
-def kv3_v0(root, fmt):
-    """binary KV3, the plain first version (nothing compressed); flags of strings are kept"""
-    import kv3bin as K, struct, uuid
-    words, at = [], {}; out = bytearray(); up = struct.pack
-    def word(x):
-        if x == '': return -1
-        if x not in at: at[x] = len(words); words.append(str(x))
-        return at[x]
-    def put(v):
-        fl = {0: 0, 1: 1, 2: 2, 3: 8, 4: 16, 5: 32}[getattr(v, 'flag', 0) or 0]
-        def t(n): out.extend(bytes([n | 0x80, fl]) if fl else bytes([n]))
-        if v is None: t(1)
-        elif isinstance(v, (bool, np.bool_)): t(13 if v else 14)
-        elif isinstance(v, (int, np.integer)):
-            if v >= 2 ** 63: t(4); out.extend(up('<Q', v))
-            else: t(3); out.extend(up('<q', int(v)))
-        elif isinstance(v, (float, np.floating)): t(5); out.extend(up('<d', float(v)))
-        elif isinstance(v, str): t(6); out.extend(up('<i', word(v)))
-        elif isinstance(v, (bytes, bytearray)): t(7); out.extend(up('<i', len(v))); out.extend(v)
-        elif isinstance(v, (list, tuple)): t(8); out.extend(up('<i', len(v))); [put(q) for q in v]
-        elif isinstance(v, dict):
-            t(9); out.extend(up('<i', len(v)))
-            for k, q in v.items(): out.extend(up('<i', word(k))); put(q)
-        else: raise SystemExit('kv3_v0: %r' % type(v))
-    put(root); return b'VKV\x03' + uuid.UUID('1b860500-f7d8-40c1-ad82-75a48267e714').bytes_le + fmt.bytes_le + up('<I', len(words)) + b''.join(w.encode() + b'\0' for w in words) + bytes(out) + b'\xff\xff\xff\xff'
+def kv3_v5(root, fmt):
+    """binary KV3 as Valve's own clips have it: version 5, LZ4"""
+    import kv3write as KW
+    return KW.dumps_kv3(root, version=5, comp=1, fmt=fmt)
 
 
 def quat16(q):
@@ -166,7 +145,7 @@ def write(n, out):
     import kv3bin as K
     S, h, x = field(n, True), Hand(n), json.load(open('%s/%s.json' % (WORK, n)))['x']; own = set(h.hand) | {h.sh, h.e, h.b.index('attachHand_R'), h.b.index('armUpperStraighten_0_R'), h.b.index('arm_upper_R')}; fps = RG.fpview
     for k in clips(n):
-        p = 'animation/anims/viewmodel/%s%s.vnmclip_c' % (RG.GUNS[RG.KEY[n]][1], k); old = raw(p); c = RG.Clip(RG.KEY[n], k); R, T, W = retarget(h, x, c, S); fmt = K.decode_kv3(K.read_block(old, 'DATA'))[0]; kv = encode(K.decode_resource(old, keep_flags=True), h.par, R, T, own); b = pack(old, kv3_v0(kv, fmt))
+        p = 'animation/anims/viewmodel/%s%s.vnmclip_c' % (RG.GUNS[RG.KEY[n]][1], k); old = raw(p); c = RG.Clip(RG.KEY[n], k); R, T, W = retarget(h, x, c, S); fmt = K.decode_kv3(K.read_block(old, 'DATA'))[0]; kv = encode(K.decode_resource(old, keep_flags=True), h.par, R, T, own); b = pack(old, kv3_v5(kv, fmt))
         # read it back the way the game's file was read
         sk = RG.get(fps.SKEL); back = K.decode_resource(b); r2, t2 = RG.decode(sk, back); keep = [i for i in range(len(h.b)) if i not in own]; e1, e2, e3 = np.abs(t2 - T).max(), np.abs(r2 - R).max(), max(np.abs(t2[:, keep] - c.T[:, keep]).max(), np.abs(r2[:, keep] - c.R[:, keep]).max()); same = K.decode_resource(old); rest = [q for q in same if q not in ('m_compressedPoseData', 'm_trackCompressionSettings', 'm_compressedPoseOffsets') and same[q] != back[q]]
         if max(e1, e2) > .02 or e3 > 1e-6 or rest: raise SystemExit('%s: read back differs: place %.4f turn %.4f others %.6f %s' % (k, e1, e2, e3, rest))
