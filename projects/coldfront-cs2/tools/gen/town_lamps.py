@@ -32,11 +32,11 @@ def sees(C, a, b, z):
     n = max(2, int(math.dist(a, b) / 12)); return not any(C.hit(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n, z - 4, z + 4, 1.0) for k in range(1, n))
 
 
-def places(C, polys, z0, z1, reach, most):
+def places(C, polys, z0, z1, reach, most, room=13.0):
     """greedy: the place that lights most of what is still dark, until WANT of the floor is reached"""
     b = [S.bounds(p) for p in polys]; xs = np.arange(min(q[0] for q in b) + 6, max(q[2] for q in b), STEP); ys = np.arange(min(q[1] for q in b) + 6, max(q[3] for q in b), STEP)
     pts = [(float(x), float(y)) for x in xs for y in ys if any(S.inside(x, y, p) for p in polys)]; eye = z0 + 98
-    pts = [q for q in pts if not C.hit(*q, eye - 4, eye + 4, 2.0)]; hang = [q for q in pts if not C.hit(*q, z1 - 34, z1 - 2, 13.0) and not C.hit(*q, z0 + 84, z1 - 30, 10.0)]
+    pts = [q for q in pts if not C.hit(*q, eye - 4, eye + 4, 2.0)]; hang = [q for q in pts if not C.hit(*q, z1 - 34, z1 - 2, room) and not C.hit(*q, z0 + 84, z1 - 30, 10.0)]
     seen = {a: {b for b in pts if math.dist(a, b) < reach and sees(C, a, b, eye)} for a in hang}; dark, out = set(pts), []
     mid = {a: sum(math.dist(a, b) for b in s) / max(1, len(s)) for a, s in seen.items()}      # equal ones: the one in the middle of what it lights
     while dark and seen and len(out) < most and len(dark) > (1 - WANT) * len(pts):
@@ -56,11 +56,12 @@ def fixture(K, x, y, top, drop, kind):
 def light(C):
     n, bad = 0, []; C.room_lamps = []
     for key, polys, z0, z1, kind in rooms(C):
-        high = z1 - z0; drain = kind == 'drain'; at, share = places(C, polys, z0, z1, 260.0 if drain else REACH, 40 if drain else MOST); K = T.Kit(C, 'town/%s/lamps' % key); drop = 5.0 if drain else min(26.0 if high < 190 else 60.0, high - 100)
+        high = z1 - z0; drain = kind == 'drain'; at, share = places(C, polys, z0, z1, *((200.0, 40, 40.0) if drain else (REACH, MOST)))      # 40: clear of the haunches and ribs of ground_vault.py
+        K = T.Kit(C, 'town/%s/lamps' % key); drop = 5.0 if drain else min(26.0 if high < 190 else 60.0, high - 100)
         if share < WANT - .06: bad.append('%s %.0f %%' % (key, 100 * share))
         for j, (x, y) in enumerate(at):
             fixture(K, x, y, z1, drop, kind); z = z1 - drop - (6 if not drain else 5); r = z - z0 - 40      # r = to a table under it
-            lm = min(3200.0, max(1100.0, .0105 * 4 * math.pi * max(r, 78.0) ** 2)); kw = dict(brightness_units='1', brightness='2', color=COLD if drain else WARM, colormode='0', enabled='1', shape='0')
+            lm = min(3400.0, max(1400.0, .0115 * 4 * math.pi * max(r, 78.0) ** 2)); kw = dict(brightness_units='1', brightness='2', color=COLD if drain else WARM, colormode='0', enabled='1', shape='0')
             C.ent('light_omni2', (x, y, z), (90, 0, 0), key='lamp/%s/%d' % (key, j), brightness_lumens='%d' % lm, range='640', directlight='1', castshadows='1', bouncescale='1.6', **kw)
             C.ent('light_omni2', (x, y, z), (90, 0, 0), key='lamp/%s/%d live' % (key, j), brightness_lumens='%d' % (lm * .3), range='%d' % (REACH + 25), directlight='3', castshadows='0', bouncescale='0', **kw)
             C.room_lamps.append((key, x, y, z, lm)); n += 1
