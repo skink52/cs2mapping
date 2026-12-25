@@ -562,10 +562,11 @@ read it). In a seat F keeps its meaning. `CONFIG.ABILITY` in `src/09_cfg_ability
 
 ### The period guns' names (`src/09_cfg_own_guns.js`, 25 Dec 2026)
 
-`CONFIG.OWN_GUNS = { ON: true, RPD: true, BOLT: true }`, read while the script loads. ON: the US rifle is `weapon_sg556` "M14" in the FAMAS's place; `weapon_m4a1` "M16A1", `weapon_m4a1_silencer` "XM177E2", `weapon_m249` "M60",
+`CONFIG.OWN_GUNS = { ON: true, RPD: true, BOLT: true, SMG: true }`, read while the script loads. ON: the US rifle is `weapon_sg556` "M14" in the FAMAS's place; `weapon_m4a1` "M16A1", `weapon_m4a1_silencer` "XM177E2", `weapon_m249` "M60",
 `weapon_galilar` "TYPE 56", `weapon_glock` "TYPE 54". RPD: the PAVN machine gunner gets `weapon_negev` "RPD". Chat words !m14, !type56, !m16, !xm177, !m60, !rpd. The numbers are weapons.vdata's: `weapon_sg556` must have the
-FAMAS's (and no scope), `weapon_negev` the M249's, before the switches go on. ON false: everything as in mv-2.1. Mock: `own=0`, `own=rpd`, `own=bolt`.
+FAMAS's (and no scope), `weapon_negev` the M249's, before the switches go on. ON false: everything as in mv-2.1. Mock: `own=0`, `own=rpd`, `own=bolt`, `own=smg`.
 BOLT: names only, no kit and no number changes: `weapon_ssg08` is "MOSIN PU", `weapon_awp` "M40", for both sides. Chat words !mosin, !m40 (`!armory m40`); !ssg08, !awp, !sniper stay. `tools/mv_weapons.py` reads the same switch for the models: after a change run it too and compile `weapons.vdata`.
+SMG (mv-2.4): the MEDICs' guns. PAVN: `weapon_ump45` "THOMPSON" instead of `weapon_mac10`, with the MAC-10's numbers in weapons.vdata and its factor against helicopters; US: `weapon_mp5sd` "SWEDISH K", numbers unchanged. Chat words !thompson, !swedishk; !smg, !mac10, !mp5 stay. `tools/mv_weapons.py` reads this switch as well.
 
 ### Recon run (`src/36_recon.js`)
 

@@ -20,9 +20,9 @@ BASE = 'C:/source2/projects/trenchwarfare/weapons.vdata'
 # Mosin PU that one-shot a body like the AWP unlock), weapon_m4a1 (the M4A4 unlock, was the 20-round M16A1: a smaller magazine than the
 # FAMAS it upgrades) and weapon_m4a1_silencer (the M4A1-S pick, was the 31-damage XM177E2) keep their numbers (docs/WEAPONS.md "Stats"; LOOK below).
 # weapon_ak47 keeps only its era spare-magazine count (4, the M4A4's stock 4). STOCK lists them so --check proves no edit reaches them.
-STOCK = ('weapon_famas', 'weapon_mac10', 'weapon_mp5sd')      # (24 Dec: the MEDIC's two; SSG 08 and AWP: BOLT_CLASSES below, stock but for the look)
+STOCK = ('weapon_famas', 'weapon_mac10')      # (24 Dec: the MEDIC's MAC-10, whose numbers the Thompson copies; SSG 08 and AWP: BOLT_CLASSES, MP5-SD: SMG_CLASSES below, stock but for the look)
 # (playtest 11, 25 Dec 2026) our own guns on the classes whose hands and clips they were made for (tools/mv_guns_in.py brings the models):
-# class -> (name, folder and file under models/weapons/mv, first number of m_vecMuzzlePos0, {more keys that belong to the look}). Damage, rate, magazine
+# class -> (name, folder and file under models/weapons/mv, first number of m_vecMuzzlePos0, {more keys that belong to the look, the shot's sound too}). Damage, rate, magazine
 # and all other numbers of these classes stay what W gives, or stock; --check proves that. Scoped bolt-action classes (SSG 08, AWP) only ever
 # get bolt-action rifles, full-auto classes only full-auto guns (skink52). A model that is not in the addon leaves the stock gun, muzzle included.
 LOOK = {
@@ -39,16 +39,28 @@ LOOK = {
     # The muzzle: CS2's own number, moved by as much as our barrel ends elsewhere (34.90 for 32.87, 31.53 for 37.39)
     'weapon_ssg08': ('Mosin PU', 'mosin_pu', 50.934, {}),
     'weapon_awp': ('M40', 'm40', 48.266, {}),
+    # the medics' two, with the script's OWN_GUNS.SMG: false = CS2's own entries. The muzzle as above (17.89 for 12.88, 17.05 for 19.34). The Swedish K has no
+    # silencer: the shot is CS2's own MP9 (9 mm) instead of the MP5-SD's; its flash is in the model (gunlab's gun_build.py, FLASH). m_eSilencerType stays: the
+    # entry has two different values for speed and walking spread, and which of them counts may hang on it
+    'weapon_ump45': ('Thompson', 'thompson', 39.684, {}),
+    'weapon_mp5sd': ('Swedish K', 'swedish_k', 36.615, {'WEAPON_SOUND_SINGLE': 'soundevent:"Weapon_MP9.Single"', 'WEAPON_SOUND_SPECIAL1': 'soundevent:"Weapon_MP9.Single"'}),
 }
 BOLT_CLASSES, BOLT_GUNS = ('weapon_ssg08', 'weapon_awp'), ('mosin', 'm40', 'm700', 'm1903')      # bolt-action rifles only here, and only here
-if re.search(r'OWN_GUNS = \{ ON: true, RPD: \w+, BOLT: true \}', open(os.path.join(HERE, '..', 'src', '09_cfg_own_guns.js'), encoding='utf-8').read()) is None:
-    for c in BOLT_CLASSES: del LOOK[c]
-    STOCK += BOLT_CLASSES
+SMG_CLASSES = ('weapon_ump45', 'weapon_mp5sd')
+_sw = re.search(r'OWN_GUNS = \{ ON: (\w+), RPD: \w+, BOLT: (\w+), SMG: (\w+) \}', open(os.path.join(HERE, '..', 'src', '09_cfg_own_guns.js'), encoding='utf-8').read())
+if not _sw: raise SystemExit('mv_weapons: src/09_cfg_own_guns.js: no line OWN_GUNS = { ON, RPD, BOLT, SMG }')
+SMG = _sw[1] == _sw[3] == 'true'
+for _on, _cls in ((_sw[1] == _sw[2] == 'true', BOLT_CLASSES), (SMG, SMG_CLASSES)):
+    if not _on:
+        for c in _cls: del LOOK[c]
+        STOCK += _cls
 # the US start rifle is the M14 on the SG 553's hands and clips, and it fires exactly as the FAMAS did: every number that decides a shot, the recoil,
 # the speed, the magazine and the price are copied from the FAMAS entry of the same file. Not copied: names, model, skeleton, sounds, tracer,
 # loadout place, and the time a reload blocks the trigger, which belongs to the SG 553's reload clip. The same for the RPD on the Negev's hands: it
 # shoots as the M60 (weapon_m249 below), so both sides' machine gunners stay alike and the Negev's warm-up spread is gone
 AS = {'weapon_sg556': ('weapon_famas', 'M14', 'US start rifle, as the FAMAS'), 'weapon_negev': ('weapon_m249', 'RPD', 'PAVN machine gunner, as the M60')}
+# and the PAVN MEDIC's Thompson on the UMP-45's hands: the MAC-10's numbers; the trigger is free after the UMP's own reload, 3.47 s instead of 2.57
+if SMG: AS['weapon_ump45'] = ('weapon_mac10', 'Thompson', 'PAVN medic, as the MAC-10')
 AS_KEYS = ('m_nDamage', 'm_flHeadshotMultiplier', 'm_flPenetration', 'm_flRange', 'm_flAttackMovespeedFactor', 'm_flRecoilAngle', 'm_nRecoveryTransitionStartBullet',
             'm_nRecoveryTransitionEndBullet', 'm_flInaccuracyJumpApex', 'm_flInaccuracyReload', 'm_flInaccuracyPitchShift', 'm_flInaccuracyAltSoundThreshold', 'm_nKillAward', 'm_bIsFullAuto',
             'm_flArmorRatio', 'm_flCycleTime', 'm_flInaccuracyCrouch', 'm_flInaccuracyFire', 'm_flInaccuracyJump', 'm_flInaccuracyJumpInitial', 'm_flInaccuracyLadder',
@@ -127,7 +139,7 @@ def apply(text, addon):
         if muzzle is None: muzzle = float(open(os.path.join(os.path.dirname(at), folder + '_muzzle.txt')).read().split()[0])
         todo = [('m_szWorldModel', r'[^\n]*', 'resource_name:"%s"' % mdl), ('m_vecMuzzlePos0', r'\[ [-\d.]+', '[ %.3f' % muzzle)] + [(k, r'[^\n]*', v) for k, v in keys.items()]
         for k, old, new in todo:
-            m = re.search(r'\n\t\t%s = (%s)' % (k, old), body)
+            m = re.search(r'\n\t\t\t?%s = (%s)' % (k, old), body)      # (three tabs: a shot sound inside m_aShootSounds)
             if not m: bad.append('%s: key %s not in the entry' % (cls, k)); continue
             done[k] = '%s -> %s' % (m.group(1), new); body = body[:m.start(1)] + new + body[m.end(1):]
         text = text[:a] + body + text[b:]; rows.append(dict(cls=cls, name=name, side='look', edits=done))
@@ -139,7 +151,7 @@ def same_numbers(base, out):
     bad = []
     for cls, (name, _, _, keys) in LOOK.items():
         if cls in W or cls in AS: continue
-        drop = re.compile(r'\n\t\t(?:%s) = [^\n]*' % '|'.join(('m_szWorldModel', 'm_vecMuzzlePos0') + tuple(keys)))
+        drop = re.compile(r'\n\t\t\t?(?:%s) = [^\n]*' % '|'.join(('m_szWorldModel', 'm_vecMuzzlePos0') + tuple(keys)))
         (a, b), (a2, b2) = block(base, cls), block(out, cls)
         if drop.sub('', base[a:b]) != drop.sub('', out[a2:b2]): bad.append('%s: more than the look differs from the stock entry' % cls)
         else: print('%-22s %-24s stock numbers' % (cls, name))

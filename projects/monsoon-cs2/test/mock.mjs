@@ -485,7 +485,7 @@ const WEAPONS = new Set(['weapon_knife', 'weapon_glock', 'weapon_hkp2000', 'weap
   // batch G: the marksman SKS, the upgrades and the frag pouch (docs/WEAPONS.md)
   'weapon_galilar', 'weapon_mac10', 'weapon_m4a1_silencer', 'weapon_nova', 'weapon_ssg08', 'weapon_awp', 'weapon_hegrenade', 'weapon_smokegrenade', 'weapon_molotov', 'weapon_incgrenade',
   // overhaul 6 S2: the US starting rifle and the US carbine
-  'weapon_famas', 'weapon_sg556', 'weapon_mp7', 'weapon_mp5sd',
+  'weapon_famas', 'weapon_sg556', 'weapon_mp7', 'weapon_mp5sd', 'weapon_ump45',
   // overhaul 2: the pilots' pistols and the aid stations' medi-shot (MOCK_REFUSE=weapon_tec9,... makes the server refuse classes: fallbacks)
   'weapon_tec9', 'weapon_fiveseven', 'weapon_healthshot'].filter((w) => !(process.env.MOCK_REFUSE || '').split(',').includes(w)));
 // (S3) GetData's ammo maxima and the ammo getters: the SUPPORT's ammo crate refills the reserve to the weapon's own maximum.
@@ -778,8 +778,8 @@ const GameRules = strict('GameRules', {
 });
 const dest = path.join(root, 'test/_run' + (opt.tag || (BAL ? '_' + process.pid : '')) + '.mjs');
 const built = opt.script ? (() => { const t = fs.readFileSync(path.resolve(root, opt.script), 'utf8'); fs.writeFileSync(dest, t); return { dest, lines: t.split('\n').length }; })() : build(dest);
-// (25 Dec) own=0: the old guns and names; own=rpd: the PAVN machine gunner's RPD, own=bolt: the names of the two sniper rifles, each without the other (CONFIG.OWN_GUNS works while the script loads, so cfg. comes too late)
-if (opt.own) { const t = fs.readFileSync(dest, 'utf8'), a = /CONFIG\.OWN_GUNS = \{ ON: \w+, RPD: \w+, BOLT: \w+ \};/; if (!a.test(t)) throw new Error('own=: no such line in the script'); fs.writeFileSync(dest, t.replace(a, 'CONFIG.OWN_GUNS = { ON: ' + (opt.own !== '0') + ', RPD: ' + (opt.own === 'rpd') + ', BOLT: ' + (opt.own === 'bolt') + ' };')); }
+// (25 Dec) own=0: the old guns and names; own=rpd: the PAVN machine gunner's RPD, own=bolt: the names of the two sniper rifles, own=smg: the medics' two, each without the others (CONFIG.OWN_GUNS works while the script loads, so cfg. comes too late)
+if (opt.own) { const t = fs.readFileSync(dest, 'utf8'), a = /CONFIG\.OWN_GUNS = \{ ON: \w+, RPD: \w+, BOLT: \w+, SMG: \w+ \};/; if (!a.test(t)) throw new Error('own=: no such line in the script'); fs.writeFileSync(dest, t.replace(a, 'CONFIG.OWN_GUNS = { ON: ' + (opt.own !== '0') + ', RPD: ' + (opt.own === 'rpd') + ', BOLT: ' + (opt.own === 'bolt') + ', SMG: ' + (opt.own === 'smg') + ' };')); }
 {
   let src = fs.readFileSync(dest, 'utf8').replace(/import \{([^}]*)\} from "cs_script\/point_script";/, 'const {$1} = globalThis.__cs;');
   if (zpuMount) src = src.replace(/^const LAYOUT = (.*);$/m, (m, j) => { const l = JSON.parse(j); if (l.mountinfo) l.mountinfo[zpuMount] = 'zpu4:t'; return 'const LAYOUT = ' + JSON.stringify(l) + ';'; });
@@ -1349,7 +1349,7 @@ const FIGHTW = {
   weapon_galilar: () => 1.12, weapon_famas: () => 1.12, weapon_sg556: () => 1.12, weapon_ak47: () => 1, weapon_m4a1: () => 1,
   weapon_m4a1_silencer: (d) => (d < 600 ? 1.05 : 0.97),
   weapon_ssg08: (d) => (d > 900 ? 0.7 : d > 500 ? 1.0 : 1.75), weapon_awp: (d) => (d > 900 ? 0.5 : d > 500 ? 0.75 : 1.45),
-  weapon_mac10: (d) => (d < 600 ? 0.8 : 1.3), weapon_mp7: (d) => (d < 600 ? 0.8 : 1.3), weapon_mp5sd: (d) => (d < 600 ? 0.8 : 1.3),      // (the MEDIC's, both sides alike)
+  weapon_mac10: (d) => (d < 600 ? 0.8 : 1.3), weapon_mp7: (d) => (d < 600 ? 0.8 : 1.3), weapon_mp5sd: (d) => (d < 600 ? 0.8 : 1.3), weapon_ump45: (d) => (d < 600 ? 0.8 : 1.3),      // (the MEDIC's, both sides alike)
   weapon_g3sg1: (d) => (d > 900 ? 0.6 : d > 500 ? 0.85 : 1.35), weapon_nova: (d) => (d < 400 ? 0.45 : d < 700 ? 1.0 : 3.0),
   weapon_scar20: (d) => (d > 800 ? 0.85 : 1.1),
 };
@@ -4334,7 +4334,7 @@ if (SCEN === 'classes') {
     const a = yield* soldier(3);
     const lines = D.fn.classMenuLines(P(a));
     if (lines.length !== 5) throw new Error(lines.length + ' card lines');
-    const want = [new RegExp('INFANTRY  ' + CONFIG.KITS.rifle.name[3] + '  HOLD E  FIRE MISSION \\(5 KILLS\\)$'), new RegExp('SNIPER  ' + CONFIG.KITS.scout.name[3] + '  HOLD E  RECON RUN \\(' + CONFIG.RECON.STREAK.KILLS + ' KILLS\\)  \\d+/5$'), /SUPPORT  M(60|249)  HOLD E  AMMO CRATE  \d+\/4$/, /MEDIC  MP5-SD  HOLD E  HEALTH BOX  \d+\/4$/, ECO ? new RegExp('PILOT  FIVE-SEVEN  ' + D.fn.costOf('pilot') + ' PTS$') : /PILOT  FIVE-SEVEN  NEEDS A FLAG$/];
+    const want = [new RegExp('INFANTRY  ' + CONFIG.KITS.rifle.name[3] + '  HOLD E  FIRE MISSION \\(5 KILLS\\)$'), new RegExp('SNIPER  ' + CONFIG.KITS.scout.name[3] + '  HOLD E  RECON RUN \\(' + CONFIG.RECON.STREAK.KILLS + ' KILLS\\)  \\d+/5$'), /SUPPORT  M(60|249)  HOLD E  AMMO CRATE  \d+\/4$/, new RegExp('MEDIC  ' + CONFIG.KITS.smg.name[3] + '  HOLD E  HEALTH BOX  \\d+/4$'), ECO ? new RegExp('PILOT  FIVE-SEVEN  ' + D.fn.costOf('pilot') + ' PTS$') : /PILOT  FIVE-SEVEN  NEEDS A FLAG$/];
     if (ECO) { P(a).seatLives = 0; plugin.acc(a.slot).unlocks.delete('pilot'); plugin.state(a.slot, 0, 'test'); }
     lines.forEach((l, i) => { if (!want[i].test(l)) throw new Error('card line ' + (i + 1) + ': "' + l + '"'); if (l.length > CONFIG.HUDCFG.CLS.CHARS) throw new Error('card line over ' + CONFIG.HUDCFG.CLS.CHARS + ': ' + l); });
     if (!/^> INFANTRY/.test(lines[0])) throw new Error('his own class is not lit: ' + lines[0]);
@@ -4949,8 +4949,10 @@ if (SCEN === 'pt9') {
     if (CONFIG.KITS.mg.weapon[2] !== (CONFIG.OWN_GUNS.ON && CONFIG.OWN_GUNS.RPD ? 'weapon_negev' : 'weapon_m249') || CONFIG.KITS.mg.weapon[3] !== 'weapon_m249') throw new Error('KITS.mg ' + JSON.stringify(CONFIG.KITS.mg));
     // (25 Dec, 09_cfg_own_guns.js) what every text calls the guns
     { const O = CONFIG.OWN_GUNS, K = CONFIG.KITS, is = [2, 3].map((t) => ['rifle', 'ak', 'm4s', 'mg', 'scout', 'awp', 'smg'].map((k) => K[k].name[t]).concat(CONFIG.PISTOL_NAME[t]).join('/')).join(' '),
-        want = !O.ON ? 'GALIL AR/AK-47/AK-47/M249/SSG 08/AWP/MAC-10/TT-33 FAMAS/M4A4/M4A1-S/M249/SSG 08/AWP/MP5-SD/M1911A1' : 'TYPE 56/AK-47/AK-47/' + (O.RPD ? 'RPD' : 'M60') + '/' + (O.BOLT ? 'MOSIN PU/M40' : 'SSG 08/AWP') + '/MAC-10/TYPE 54 M14/M16A1/XM177E2/M60/' + (O.BOLT ? 'MOSIN PU/M40' : 'SSG 08/AWP') + '/MP5-SD/M1911A1', B = CONFIG.BULLET_VS_HELI;
-      if (is !== want) throw new Error('names: ' + is); if (K.rifle.weapon[3] !== (O.ON ? 'weapon_sg556' : 'weapon_famas') || B[K.rifle.weapon[3]] !== B.weapon_famas || B[K.mg.weapon[2]] !== B.weapon_m249) throw new Error('the M14\'s slot: ' + K.rifle.weapon[3]); }
+        want = !O.ON ? 'GALIL AR/AK-47/AK-47/M249/SSG 08/AWP/MAC-10/TT-33 FAMAS/M4A4/M4A1-S/M249/SSG 08/AWP/MP5-SD/M1911A1' : 'TYPE 56/AK-47/AK-47/' + (O.RPD ? 'RPD' : 'M60') + '/' + (O.BOLT ? 'MOSIN PU/M40' : 'SSG 08/AWP') + (O.SMG ? '/THOMPSON' : '/MAC-10') + '/TYPE 54 M14/M16A1/XM177E2/M60/' + (O.BOLT ? 'MOSIN PU/M40' : 'SSG 08/AWP') + (O.SMG ? '/SWEDISH K' : '/MP5-SD') + '/M1911A1', B = CONFIG.BULLET_VS_HELI;
+      if (is !== want) throw new Error('names: ' + is); if (K.rifle.weapon[3] !== (O.ON ? 'weapon_sg556' : 'weapon_famas') || B[K.rifle.weapon[3]] !== B.weapon_famas || B[K.mg.weapon[2]] !== B.weapon_m249) throw new Error('the M14\'s slot: ' + K.rifle.weapon[3]);
+      if (K.smg.weapon[2] !== (O.ON && O.SMG ? 'weapon_ump45' : 'weapon_mac10') || K.smg.weapon[3] !== 'weapon_mp5sd' || !(B[K.smg.weapon[2]] === B.weapon_mac10 && B[K.smg.weapon[3]] === B.weapon_mac10)) throw new Error('the medics\' guns: ' + JSON.stringify(K.smg) + ' ' + B[K.smg.weapon[2]]);
+      const w = CONFIG.KIT_WORDS || {}, on = O.ON && O.SMG ? 'smg' : undefined; if (w.thompson !== on || w.swedishk !== on) throw new Error('!thompson / !swedishk: ' + w.thompson + ' ' + w.swedishk); }
     for (const team of [2, 3]) {
       yield until(() => humans(team).some((c) => !c.stunt && c.pawn.hp > 0 && P(c) && P(c).deployed && !P(c).heli && P(c).mount < 0 && !P(c).board), 'a deployed human of ' + team, 60);
       const c = grab(humans(team).find((x) => !x.stunt && x.pawn.hp > 0 && P(x) && P(x).deployed && !P(x).heli && P(x).mount < 0 && !P(x).board));

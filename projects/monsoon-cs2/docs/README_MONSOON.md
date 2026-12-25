@@ -66,7 +66,7 @@ shows its weapon, its one ability and how many hold it. The artillery and the em
 | INFANTRY | M14 / Type 56 + pistol | HOLD E: a fire mission (after 5 kills in one life) | everyone else |
 | SNIPER | Mosin PU (`weapon_ssg08`) + pistol | HOLD E: a recon run over the point you look at (after 5 kills in one life); 20 s, a red mark goes round the enemies there on your side's radar, and your side reads how many are where | 5 |
 | SUPPORT | M60 (US), RPD (PAVN) | HOLD E (or `!crate`): an ammo crate. 300 health against the enemy; destroyed it explodes, about 50 damage close by | 4 |
-| MEDIC | MP5-SD / MAC-10 + pistol | HOLD E (or `!crate`): a health box. 100 health against the enemy | 4 |
+| MEDIC | Swedish K / Thompson + pistol | HOLD E (or `!crate`): a health box. 100 health against the enemy | 4 |
 | PILOT | pistol | flies a helicopter | 3 |
 
 **PILOT** is earned by taking a flag: the seat is yours for two lives of that round, on the side you took it for ("PILOT EARNED  !pilot").

@@ -22,6 +22,8 @@ Six Vietnam guns of our own, seen in CS2 in the gun lab (addon `mv_gunlab`), **n
 | RPD | `weapon_negev` | PAVN SUPPORT and door gunner; never seen in CS2 yet | `rpd` |
 | Mosin 91/30 PU | `weapon_ssg08` | SNIPER's start rifle, both sides; never seen in CS2 yet | `mosin_pu` |
 | M40 | `weapon_awp` | SNIPER's bought rifle, both sides; never seen in CS2 yet | `m40` |
+| Thompson M1928A1 | **`weapon_ump45`** (was `weapon_mac10`) | PAVN MEDIC; never seen in CS2 yet | `thompson` |
+| Carl Gustaf m/45B "Swedish K" | `weapon_mp5sd` | US MEDIC; never seen in CS2 yet | `swedish_k` |
 
 - **The M14 fires as the FAMAS did:** full auto, 25 rounds, 0.09 s, no scope. `tools/mv_weapons.py` copies those numbers from the FAMAS entry (`AS`). Only the reload is the SG 553's: the trigger is free after 2.77 s instead of 3.3 s.
 - **The RPD fires as the M60**, copied the same way, so the Negev's warm-up spread is gone.
@@ -32,13 +34,19 @@ Six Vietnam guns of our own, seen in CS2 in the gun lab (addon `mv_gunlab`), **n
 - **Mosin PU and M40** (cloud commit a850891): numbers, zoom and price stay CS2's. The bolt turns and slides on CS2's own bones (`bolt` + `slide`, `bolt_action` + `rail`), the magazine leaves on `clip`, all of CS2's attachment points are kept. The lenses are a second material, `<gun>_glass`.
   One class has one model, so both sides carry the same rifle: a PAVN Mosin against a US M40 at the start would need the AWP class with the SSG 08's numbers, and then another class for the bought rifle.
   `CONFIG.OWN_GUNS.BOLT` false = CS2's two rifles again, names and models (`mv_weapons.py` reads the switch); `day.sh boltoff` does all of it.
+- **Thompson and Swedish K** (mv-2.4, cloud branch weapons-smg): steel is delivered as dark non-metal already, like the RPD's and the rifles'. Magazine, bolt and trigger hang on CS2's own bones, all 10 attachment points are kept, muzzle and shell eject moved to ours.
+  Thompson: every number that decides a shot is copied from the MAC-10 (`AS`): 29 damage, armour 1.15, 0.075 s, 30 + 3 magazines, speed 240, price 1050, spread and recoil. Only the reload is the UMP-45's: the trigger is free after 3.47 s instead of 2.57 s.
+  Swedish K: the MP5-SD's numbers (28 damage, armour 1.25, 0.08 s, 30 + 3). No silencer: the shot is CS2's `Weapon_MP9.Single` (both shot slots, in weapons.vdata), the flash CS2's own SMG flash (`uweapon_muzzleflash_subm`, in the model). `m_eSilencerType` stays
+  INTEGRATED: speed and walking spread have two values in this entry, and which one counts may hang on it; so no tracers, and CS2's radar may still treat it as silenced.
+  Not cured: the left hand pulls beside the handle in both reloads; CS2 turns the Swedish K's handle bone 34 degrees, so the handle lies inside the tube for 2 s.
+  `CONFIG.OWN_GUNS.SMG` false = MAC-10 and MP5-SD again, names, kits and the vdata byte for byte (`mv_weapons.py` reads the switch). Built beside the lab: `MV_GUNLAB=D:/work/gunlab/lab_smg python mv_guns_in.py --only thompson,swedish_k`. Put into the installed map without a map build: `D:/work/monsoon_pt12/install_smg.sh`.
 - **A dedicated server ignores this file** (`weapons.vdata`): there the plugin WarWeapons sets models and numbers.
 - **Racks:** no rack or stand on the map shows a CS2 gun. The arms rack's four rifles are plain shapes of our own.
 
 **mv-2.2 (25 Dec 2026): the period guns.** `CONFIG.OWN_GUNS` (`src/09_cfg_own_guns.js`, docs/SCRIPT.md "The period guns' names"): the US rifle is the M14 (`weapon_sg556`, the FAMAS's numbers), then M16A1 (`weapon_m4a1`) or
-XM177E2 (`weapon_m4a1_silencer`), M60 (`weapon_m249`), TYPE 56 (`weapon_galilar`), TYPE 54 (`weapon_glock`); RPD (`weapon_negev`, the M249's numbers; `OWN_GUNS.RPD`), MOSIN PU (`weapon_ssg08`) and M40 (`weapon_awp`; `OWN_GUNS.BOLT`). Names below this line are the old ones.
+XM177E2 (`weapon_m4a1_silencer`), M60 (`weapon_m249`), TYPE 56 (`weapon_galilar`), TYPE 54 (`weapon_glock`); RPD (`weapon_negev`, the M249's numbers; `OWN_GUNS.RPD`), MOSIN PU (`weapon_ssg08`) and M40 (`weapon_awp`; `OWN_GUNS.BOLT`), THOMPSON (`weapon_ump45`, the MAC-10's numbers) and SWEDISH K (`weapon_mp5sd`; both `OWN_GUNS.SMG`). Names below this line are the old ones.
 
-**mv-2.0 (24 Dec 2026): the MEDIC's sub-machine guns.** Kit `smg`: MAC-10 (`weapon_mac10`, designed 1964, PAVN) and MP5-SD (`weapon_mp5sd`, the MP5 of 1964, US), under their CS2 names like the other kits, 4 a side.
+**mv-2.0 (24 Dec 2026; the guns until mv-2.4): the MEDIC's sub-machine guns.** Kit `smg`: MAC-10 (`weapon_mac10`, designed 1964, PAVN) and MP5-SD (`weapon_mp5sd`, the MP5 of 1964, US), under their CS2 names like the other kits, 4 a side.
 Both stock: 29 damage, 30 rounds, 800 rpm, 3,600 u against 28, 30, 750, 3,600, 87 % of the damage kept per 500 u against the MAC-10's 80 %; near the same in a fight, the US gun better far out. `tools/mv_weapons.py` still gave
 the MAC-10 the K-50M's numbers of the old ASSAULT carbine (35 rounds, 900 rpm: a third more damage a second than the MP5-SD); it is in `STOCK` now, so **`weapons.vdata` must be written again** (tools/apply_abilities.py).
 The armory at a rack is HOLD E now (E = next line, HOLD E = buy): where the sections below say F, that is history.

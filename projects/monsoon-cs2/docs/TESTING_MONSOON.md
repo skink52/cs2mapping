@@ -27,7 +27,7 @@ Which build: this is a **private-server build** (Mi-8s, DShK, vehicles and folia
 Useful: `!pos` in chat prints your position and grid square: quote it for anything about a place. Console filter: every script
 line starts `[mv]`. After copying new files: `disconnect`, then `map mg_monsoon` again.
 
-**mv-2.3 (25 Dec 2026): start with [PLAYTEST_12.md](PLAYTEST_12.md).** The recon run needs three kills as a SNIPER now (point 6 below), and the guns have other names (docs/WEAPONS.md, top).
+**mv-2.4 (25 Dec 2026): start with [PLAYTEST_12.md](PLAYTEST_12.md).** The recon run needs three kills as a SNIPER now (point 6 below), and the guns have other names (docs/WEAPONS.md, top).
 
 ## HOLD E, the MEDIC and the recon run (mv-2.0, 24 Dec 2026; simulated, not seen in CS2)
 

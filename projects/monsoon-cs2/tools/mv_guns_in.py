@@ -12,7 +12,8 @@ import os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LAB = os.environ.get('MV_GUNLAB', 'C:/Program Files (x86)/Steam/steamapps/common/Counter-Strike Global Offensive/content/csgo_addons/mv_gunlab')
-GUNS = {'type56': 'type56', 'm14': 'm14_auto', 'm16a1': 'm16a1', 'xm177e2': 'xm177e2', 'm60': 'm60', 'tt33': 'tt33', 'rpd': 'rpd', 'mosin_pu': 'mosin_pu', 'm40': 'm40'}
+GUNS = {'type56': 'type56', 'm14': 'm14_auto', 'm16a1': 'm16a1', 'xm177e2': 'xm177e2', 'm60': 'm60', 'tt33': 'tt33', 'rpd': 'rpd', 'mosin_pu': 'mosin_pu', 'm40': 'm40', 'thompson': 'thompson', 'swedish_k': 'swedish_k'}
+# the medics' two were built beside the lab, not in it (25 Dec 2026, a light bake was running): MV_GUNLAB=D:/work/gunlab/lab_smg
 
 
 def main(argv):

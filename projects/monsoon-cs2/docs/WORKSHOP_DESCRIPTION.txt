@@ -26,7 +26,7 @@ US firebase on the hill, PAVN camp under the jungle canopy. PAVN tunnels run fro
 [*][b]INFANTRY[/b] - Type 56 (PAVN) or M14 (US). Five kills in one life (not by artillery or from a helicopter) earn a [b]fire mission[/b]: your side's battery fires six rounds where you look
 [*][b]SNIPER[/b] - Mosin PU, up to 5 a side. Five kills in one life earn a [b]recon run[/b]: for 20 s an aircraft marks the enemies round the point you look at on your side's radar
 [*][b]SUPPORT[/b] - RPD (PAVN) or M60 (US), up to 4 a side. [b]Ammo crate[/b]: explodes when the enemy destroys it
-[*][b]MEDIC[/b] - MAC-10 or MP5-SD, up to 4 a side. [b]Health box[/b]: the enemy can destroy it
+[*][b]MEDIC[/b] - Thompson or Swedish K, up to 4 a side. [b]Health box[/b]: the enemy can destroy it
 [*][b]PILOT[/b] - pistol only, up to 3 a side; earned by taking a flag
 [/list]
 [b]Hold E[/b] on foot for your class's ability. Everyone has a pistol and a medi-shot.
