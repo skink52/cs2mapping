@@ -144,6 +144,65 @@ def first_person(src, out, stock=False):
     new.save(out, quality=82, optimize=True)
 
 
+def gallery_all(out_dir, pages):
+    """GitHub truncates even a 205 KB page with 5101 individual img tags.
+    Group the existing JPEGs in self-contained SVG sheets. Each sheet links
+    back to the exact section of the numbered gallery it came from."""
+    import base64
+    from pathlib import Path
+    root = Path(out_dir)
+    sheets = root / 'img' / 'gallery'
+    sheets.mkdir(parents=True, exist_ok=True)
+    seen, used, sections = set(), set(), {}
+    for file, headings in pages:
+        text = (root / 'pages' / file).read_text(encoding='utf-8')
+        for heading, anchor in headings:
+            section = text.split('<h2 id="%s">' % anchor, 1)[1].split('<h2 ', 1)[0]
+            models = []
+            for src, slug in re.findall(r'<img src="../(img/[^"]+)" height="130" alt="([^"]+)">', section):
+                if slug in seen: continue  # fun skins also appear in A-Z
+                seen.add(slug)
+                models.append((src, slug))
+            if not models: continue
+            name = heading.split(' (part ')[0]
+            sections.setdefault(name, []).append(('pages/%s#%s' % (file, anchor), models))
+
+    jump = lambda name: name.lower().replace(' ', '-')
+    lines = ['# All player models', '',
+             'Browse %s models on one page. Fun skins appear first and are listed once. '
+             'Click a group to open its [full cards](GALLERY.md) with running previews, poses, arms and Workshop links.' % format(len(seen), ','),
+             '', ' · '.join('[%s](#%s)' % (h, jump(h)) for h in sections), '']
+    cols, width, height = 5, 86, 164
+    for name, parts in sections.items():
+        lines += ['## ' + name, '', '%d models · [Back to top](#all-player-models)' % sum(len(cs) for _, cs in parts), '']
+        for link, models in parts:
+            for start in range(0, len(models), cols * 12):
+                batch = models[start:start + cols * 12]
+                w, h = cols * width, ((len(batch) + cols - 1) // cols) * height
+                svg = ['<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
+                       'width="%d" height="%d" viewBox="0 0 %d %d">' % (w, h, w, h),
+                       '<rect width="100%" height="100%" fill="#161b22"/>',
+                       '<g fill="#c9d1d9" font-family="sans-serif" font-size="10" text-anchor="middle">']
+                for i, (src, slug) in enumerate(batch):
+                    x, y = i % cols * width, i // cols * height
+                    data = base64.b64encode((root / src).read_bytes()).decode('ascii')
+                    svg.append('<image x="%d" y="%d" width="%d" height="130" preserveAspectRatio="xMidYMid meet" '
+                               'xlink:href="data:image/jpeg;base64,%s"/>' % (x + 2, y + 3, width - 4, data))
+                    labels = [slug] if len(slug) <= 16 else [slug[:len(slug)//2], slug[len(slug)//2:]]
+                    for j, label in enumerate(labels):
+                        svg.append('<text x="%d" y="%d" textLength="%d" lengthAdjust="spacingAndGlyphs">%s</text>' %
+                                   (x + width // 2, y + 146 + j * 11, min(len(label) * 5, width - 6), html.escape(label)))
+                svg += ['</g>', '</svg>', '']
+                sheet = sheets / ('%s-%02d.svg' % (link.split('#')[1], start // (cols * 12) + 1))
+                sheet.write_text('\n'.join(svg), encoding='utf-8', newline='\n')
+                used.add(sheet)
+                lines.append('[![%s](img/gallery/%s)](%s)' % (', '.join(s for _, s in batch), sheet.name, link))
+        lines.append('')
+    (root / 'GALLERYALL.md').write_text('\n'.join(lines), encoding='utf-8', newline='\n')
+    for old in sheets.glob('*.svg'):
+        if old not in used and re.fullmatch(r'(?:fun-skins|other|[a-z])(?:-\d+)?-\d+\.svg', old.name): old.unlink()
+
+
 def gallery(cards, out_dir, n_models):
     """GALLERY.md: a picture grid to browse by eye. cards: dicts with name, slug, id, pic, poses, fun, warn, dupes"""
     def letter(c):
@@ -237,31 +296,11 @@ def gallery(cards, out_dir, n_models):
              'Models with physics (hair, tails, capes, coats on jiggle bones) are shown in a stress test: they run up to full speed (250 u/s), '
              'stop dead and spin round on the spot. That is about the hardest jolt they will get in normal play, so the snap and swing you see '
              'there is the most to expect in game; ordinary movement is gentler.', '']
-    sections = [('Fun skins', 'fun-skins', [c for c in cards if c['fun']])] + \
-               [('Other' if x == '#' else x, 'other' if x == '#' else x.lower(), [c for c in cards if letter(c) == x]) for x in letters]
-    secs = [(h, anchor, [], card_units(cs)) for h, anchor, cs in sections]
+    secs = [('Fun skins', 'fun-skins', [], card_units([c for c in cards if c['fun']]))] + \
+           [('Other' if x == '#' else x, 'other' if x == '#' else x.lower(), [], card_units([c for c in cards if letter(c) == x])) for x in letters]
     pages = write_pages('GALLERY', 'Player model gallery', intro, secs, notes)
 
-    # Keep this small enough for GitHub to render. Inline images wrap at the spaces
-    # between them. Fun skins already appear at the top, so omit their A-Z repeats.
-    groups = [(h, anchor, [c for c in cs if c['pic'] and (anchor == 'fun-skins' or not c['fun'])])
-              for h, anchor, cs in sections]
-    lines = ['# All player models', '',
-             'Click a thumbnail to play the running preview. Fun skins appear only in the first section. '
-             'Open the [full cards](GALLERY.md) for names, authors, poses, arms and Workshop links.', '',
-             ' · '.join('[%s](#%s)' % (h, anchor) for h, anchor, cs in groups if cs), '']
-    for h, anchor, cs in groups:
-        if not cs: continue
-        links = ['[Page %d](pages/%s#%s)' % (i, file, a) for i, (file, headings) in enumerate(pages, 1)
-                 for _, a in headings if a == anchor or a.startswith(anchor + '-')]
-        lines += ['## ' + h, '', '%d models · %s · [Back to top](#all-player-models)' % (len(cs), ' · '.join(links)), '']
-        for c in cs:
-            pic = c['pic']
-            thumb = still(pic) if pic.endswith('.gif') else pic
-            lines.append('[![%s](%s)](%s)' % (c['slug'], thumb, pic))
-        lines.append('')
-    with open(os.path.join(out_dir, 'GALLERYALL.md'), 'w', encoding='utf-8', newline='\n') as out:
-        out.write('\n'.join(lines))
+    gallery_all(out_dir, pages)
 
     # PACKGALLERY: the same cards by franchise, then Workshop pack (skink52 19 Dec 2026: GitHub markdown cannot sort, so a second gallery;
     # "lump the League of Legends packs under one header"). The franchise of each pack is in packgroups.json (pack id -> franchise;
