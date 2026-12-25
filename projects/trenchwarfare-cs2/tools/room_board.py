@@ -12,7 +12,7 @@ CREAM, GOLD, SAND, LIGHT, GREEN, RED = (240, 229, 199), (232, 184, 88), (190, 17
 TITLE = 'TRENCH WARFARE'; WIN = 'VICTORY POINTS WIN THE ROUND'; WIN2 = 'First side to the target wins, or the side ahead when time runs out.'
 COLS = [(-478, 'EARN VICTORY POINTS', [('RAID THE ENEMY TRENCH', '1 every 4 seconds a man holds it'), ('KILL', '1 each, 3 for an aircraft'), ('SABOTAGE A MORTAR', '5. Hold E at the tube')]),
         (-128, 'EARN UPGRADES', [('RIFLEMAN, 3 KILLS IN ONE LIFE', 'Self-loading rifle. SHIFT+E swaps'), ('MORTAR, 2 KILLS IN ONE LIFE', 'Gas shell at the ammo box'), ('SHOP', 'Kills and raids earn credits*')]),
-        (222, 'OPEN NEW GROUND', [('THE WOOD, NORTH', '15 kills or 2 minutes'), ('THE MINES, SOUTH', '30 kills or 4 minutes')])]
+        (222, 'OPEN NEW GROUND', [('THE WOOD, NORTH', '15 kills or 2 minutes'), ('THE MINES, SOUTH', '20 kills or 2.5 minutes')])]
 
 
 def font(kind, cap):

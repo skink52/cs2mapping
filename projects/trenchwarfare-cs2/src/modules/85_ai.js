@@ -173,7 +173,7 @@ function aiCrewTarget(team) {
     const pw = pawnOf(q.slot); if (!pw) continue;
     try {
       if (!pw.IsAlive()) continue; const o = pw.GetAbsOrigin();
-      if (o.z > CONFIG.BOTS.LOBBY_Z && Math.abs(o.x) < CONFIG.TARGET_EXT && Math.abs(o.y) < CONFIG.TARGET_EXT) { en.push(o); if (spotted(q, team, t)) seen.push(o); }
+      if (o.z > CONFIG.BOTS.LOBBY_Z && !inMine(o) && Math.abs(o.x) < CONFIG.TARGET_EXT && Math.abs(o.y) < CONFIG.TARGET_EXT) { en.push(o); if (spotted(q, team, t)) seen.push(o); }
     } catch (e) {}
   }
   // 76_spot: men an aircraft spotted come first, and the crew aims closer at them (tickAICrew: CONFIG.SPOT.AI_SIGMA)
@@ -193,7 +193,7 @@ function aiStrafeTarget(a, enemy) {
   for (const q of players.values()) {
     if (q.team !== enemy || !q.deployed || q.air) continue;
     const pw = pawnOf(q.slot); if (!pw) continue;
-    try { if (!pw.IsAlive()) continue; const o = pw.GetAbsOrigin(); if (o.z < CONFIG.BOTS.LOBBY_Z) continue; const d = dist2(o, a.pos); if (d < bd) { bd = d; best = q.slot; } } catch (e) {}
+    try { if (!pw.IsAlive()) continue; const o = pw.GetAbsOrigin(); if (o.z < CONFIG.BOTS.LOBBY_Z || inMine(o)) continue; const d = dist2(o, a.pos); if (d < bd) { bd = d; best = q.slot; } } catch (e) {}
   }
   return best;
 }

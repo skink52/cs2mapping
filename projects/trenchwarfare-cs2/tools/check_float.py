@@ -87,7 +87,7 @@ def load(map_path, stage):
 def candidates(ctx):
     """(index, prop) of every prop this check samples"""
     for pi, p in enumerate(ctx['sc']['props']):
-        if p.get('vg') == 'tw_kit': continue      # small things on the drawn mud banks, which are no support in this scene (they are not solid), and on the room's furniture: tools/check_kit.py measures them on the drawn triangles
+        if p.get('vg') in ('tw_kit', 'tw_mine'): continue      # small things on the drawn mud banks, which are no support in this scene (they are not solid), and on the room's furniture: tools/check_kit.py measures them on the drawn triangles
         mdl = p['model']
         if not mdl.startswith('models/tw/') or any(k in mdl for k in SKIP): continue
         o = p['o']

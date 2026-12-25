@@ -99,6 +99,7 @@ class Trench(CP.Adapter):
         # wheel and wire in the mud of no man's land; and the pit breastworks' sandbag courses bedded into the mound where it dips
         # (renders out/review3/views/before_clip_*.png and their share of vertices under the ground: docs/REVIEW_WORLD_3.md "Clipping")
         if '/log_fallen' in m: return 'bury'
+        if (p.get('vg') or '') == 'tw_mine': return 'bury' if any(k in m for k in ('mine_set', 'mine_lag', 'mine_frame', 'mine_head', 'mine_hall', 'mine_deck', 'mine_crumbs', 'mine_spoil', 'mine_fall', 'mine_rail')) else 'float'      # check_mine.py measures these
         if any(k in m for k in ('/shell_pile', '/casings', '/wd_cable')): return 'bury'          # a low heap (or the telephone line, laid over the ground): its box's corners stand in the slope it lies on
         if abs(p['o'][0]) < NML_X + 50 and any(k in m for k in ('/wreck_wheel', '/crate_shells', '/wire_coil', '/wire_fence')): return 'bury'
         if '/sandbag_' in m and abs(abs(p['o'][0]) - MORTAR_X) < 260 and abs(p['o'][1]) < 1000: return 'bury'     # pits to |y| 560 (+ breastwork); 15 bays 1900
@@ -115,7 +116,7 @@ class Trench(CP.Adapter):
         for tg in ('t', 'ct'):
             # a dressing station inside a shelter whose walk-in the fine probe proves (T4) joins its world at the shelter's mouth:
             # the grid's 12-u widened blockers close the 30-u aisle between the two stretchers
-            w[tg] = ctx.points(r'trench_%s_\d+' % tg) + [heal_point(ctx, h) for h in ctx.points(r'heal_%s_\d+' % tg)]
+            w[tg] = ctx.points(r'trench_%s_\d+' % tg) + [heal_point(ctx, h) for h in ctx.points(r'heal_%s_\d+' % tg) if h[3] > -150]      # the aid post in the mine belongs to the mines
             for k in range(1, NPITS + 1): w['pit_%s_%d' % (tg, k)] = ctx.points(r'mortarcrew_%s_%d_[ab]' % (tg, k))
         w['lobby'] = [(e['cls'], e['o'][0], e['o'][1], e['o'][2]) for e in ctx.ents if e['cls'] in ('info_player_terrorist', 'info_player_counterterrorist')]
         # the two areas the unlocks open: the woods clearing (a point well inside each half) and the mine galleries (their nav seeds)

@@ -96,7 +96,7 @@ function tickGas(t) {
       try { if (!pawn.IsAlive()) continue; team = pawn.GetTeamNumber(); o = pawn.GetAbsOrigin(); } catch (e) { continue; }
       if (team !== T && team !== CT) continue;
       if (team === cl.team && !CONFIG.FRIENDLY_SPLASH) continue;
-      if (dist2(o, cl) > r || o.z < cl.z - G.BELOW || o.z > cl.z + G.ABOVE) continue;
+      if (dist2(o, cl) > r || o.z < cl.z - G.BELOW || o.z > cl.z + G.ABOVE || inMine(o)) continue;
       inside.add(s);
       if (dmgNow) {
         stats.gasHits++;

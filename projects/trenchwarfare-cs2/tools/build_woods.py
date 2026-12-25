@@ -24,7 +24,7 @@ def log_ends():
     Returns the staged names"""
     WET, END, STEP28 = 'materials/de_train/hr_train_s2/wood/hrts2_wood_floor_boards_02_wet.vmat', 'materials/tw/log_end.vmat', os.path.join(PROJ, 'out', 'step28', 'addon'); WARM = 'materials/models/tw/stock/boards_warm.vmat'
     t = open(os.path.join(STEP28, *WARM.split('/')), encoding='utf-8').read(); t, n = re.subn(r'g_vColorTint "[^"]+"', 'g_vColorTint "[0.360 0.280 0.190 0.000000]"', t); assert n == 1; new = {END: t.replace('boards_warm:', 'log_end:')}
-    for m, root, old in [(m, A, WET) for m in ('wd_breastwork_a', 'wd_breastwork_b', 'wd_abatis_a', 'wd_abatis_b')] + [('log_fallen', STEP28, WARM.replace('warm', 'trench'))]:
+    for m, root, old in [(m, A, WET) for m in ('wd_breastwork_a', 'wd_breastwork_b', 'wd_abatis_a', 'wd_abatis_b', 'wd_cable')] + [('log_fallen', STEP28, WARM.replace('warm', 'trench'))]:
         f = 'models/tw/%s/%s.vmdl' % (m, m); t = open(os.path.join(root, *f.split('/')), encoding='utf-8').read(); assert old in t or END in t, f; new[f] = t.replace(old, END)
     for f, t in new.items():
         for root in (A, os.path.join(PROJ, 'out', 'addon')): q = os.path.join(root, *f.split('/')); os.makedirs(os.path.dirname(q), exist_ok=True); open(q, 'w', encoding='utf-8', newline='\n').write(t)

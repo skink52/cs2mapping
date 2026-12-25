@@ -112,7 +112,7 @@ I1-I6: add bots first.
 
 - [ ] J1. At round start the planks stand at the woods ladder (north end of the fire trench, `!pos` near y 2790) and in both sap mouths (south end of the support trench, y -2808). You cannot pass. Record: R.
 - [ ] J2. After 15 kills or 2 minutes: a blast, the headline "THE WAY TO THE WOOD IS OPEN", the planks gone, and the ladder climbable on both sides. Record: R.
-- [ ] J3. After 30 kills or 4 minutes: "THE MINE GALLERIES ARE OPEN", the sap planks gone. Record: R.
+- [ ] J3. After 20 kills or 2.5 minutes: "THE MINES ARE OPEN", the sap planks gone. Record: R.
 - [ ] J4. `mp_restartgame 1` after both opened. Expect every blocker back and closed. Record: R.
 
 ## K. Sap tunnels

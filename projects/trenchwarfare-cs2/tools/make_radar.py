@@ -112,7 +112,7 @@ for c in d.root.get('world').get('children'):
         if any('water' in m for m in mats):
             o = np.array(c.get('origin') or (0, 0, 0), float)
             for st in md.get('vertexData').get('streams'):
-                if st.get('semanticName') == 'position': waters.append(np.array(st.get('data'), float)[:, :2] + o[:2])
+                if st.get('semanticName') == 'position' and np.array(st.get('data'), float)[:, 2].max() + o[2] > -190: waters.append(np.array(st.get('data'), float)[:, :2] + o[:2])      # not the puddles down in the mines
 
 d = c = ep = md = st = names = mats = None; import gc; gc.collect()      # the parsed map is several GB and nothing below reads it (24 Dec 2026: out of memory under the 5 GB limit)
 layer = Image.new('RGBA', (M, M), (0, 0, 0, 0)); dr = ImageDraw.Draw(layer)
@@ -301,7 +301,7 @@ south = [(EXIT_X - W_, EXIT_Y), (EXIT_X - W_, EXIT_Y + 70), (B_[0] - 40, B_[1] -
 mir = lambda P_: [(-p[0], p[1]) for p in P_]
 outline = ct + mir(ct)[::-1][1:] + mir(south) + south[::-1][1:]
 dpl.polygon([px(*p) for p in outline], fill=255)
-for (x0, y0, x1, y1, k) in LY.tunnels(): dpl.rectangle([px(x0 - 20, y1 + 20), px(x1 + 20, y0 - 20)], fill=255)
+for (x0, y0, x1, y1, k) in LY.mines(): dpl.rectangle([px(x0 - 20, y1 + 20), px(x1 + 20, y0 - 20)], fill=255)
 play = play.filter(ImageFilter.GaussianBlur(plen(40)))
 pm = np.asarray(play, np.float32)[..., None] / 255.0
 o = np.asarray(out, np.float32)[..., :3]
@@ -325,7 +325,7 @@ for s in (-1, 1):       # exit ladders
 
 # mine galleries: translucent dark band with a dashed timber edge, lamps as warm dots
 tl = Image.new('RGBA', (M, M), (0, 0, 0, 0)); dtl = ImageDraw.Draw(tl)
-for (x0, y0, x1, y1, k) in LY.tunnels():
+for (x0, y0, x1, y1, k) in LY.mines():
     dtl.rectangle([px(x0, y1), px(x1, y0)], fill=(28, 20, 14, 150))
 out = Image.alpha_composite(out, tl); dr = ImageDraw.Draw(out)
 def dash(a_, b_, col, w, step=36):
@@ -334,20 +334,20 @@ def dash(a_, b_, col, w, step=36):
         t0, t1 = k / n, (k + 1) / n
         dr.line([px(a_[0] + (b_[0] - a_[0]) * t0, a_[1] + (b_[1] - a_[1]) * t0),
                  px(a_[0] + (b_[0] - a_[0]) * t1, a_[1] + (b_[1] - a_[1]) * t1)], fill=col, width=w)
-TR = LY.tunnels()
+TR = LY.mines()
 def inside(x, y): return any(x0 - 1 < x < x1 + 1 and y0 - 1 < y < y1 + 1 for (x0, y0, x1, y1, _) in TR)
 for (x0, y0, x1, y1, k) in TR:
     for a_, b_, nx, ny in (((x0, y0), (x1, y0), 0, -1), ((x1, y0), (x1, y1), 1, 0), ((x1, y1), (x0, y1), 0, 1), ((x0, y1), (x0, y0), -1, 0)):
         L = math.hypot(b_[0] - a_[0], b_[1] - a_[1]); n = max(1, int(L / 16)); seg = None
         for i in range(n):
             mx = a_[0] + (b_[0] - a_[0]) * (i + 0.5) / n; my = a_[1] + (b_[1] - a_[1]) * (i + 0.5) / n
-            open_ = inside(mx + nx * 8, my + ny * 8) or (k == 'sap' and ny == 1)
+            open_ = inside(mx + nx * 8, my + ny * 8) or (k == 'cut' and ny == 1)
             p = (a_[0] + (b_[0] - a_[0]) * i / n, a_[1] + (b_[1] - a_[1]) * i / n)
             if not open_ and seg is None: seg = p
             if open_ and seg is not None: dash(seg, p, (196, 158, 104, 235), 2); seg = None
         if seg is not None: dash(seg, b_, (196, 158, 104, 235), 2)
 for (x0, y0, x1, y1, k) in TR:
-    if k in ('gallery', 'cross'):
+    if k in ('gallery', 'chamber', 'sap'):
         L = max(x1 - x0, y1 - y0); n = int(L // 230) + 1
         for i in range(n):
             f = (i + 0.5) / n
@@ -386,26 +386,18 @@ def label(text, x, y, size, col=(232, 220, 186), alpha=200, rot=0, spacing=0.18,
         xx += w + sp
     if rot: t = t.rotate(rot, expand=True, resample=Image.BICUBIC)
     p = px(x, y); out.alpha_composite(t, (int(p[0] - t.size[0] / 2), int(p[1] - t.size[1] / 2)))
-label("NO MAN'S LAND", 0, 0, 30, alpha=150, rot=90, spacing=0.5)
-label('GERMAN LINES', -2760, fy(-3040), 24, col=(222, 196, 170), alpha=190)
-label('BRITISH LINES', 2760, fy(-3040), 24, col=(214, 214, 186), alpha=190)
-label('THE WOOD', 0, 3950 + WDY, 26, alpha=200, spacing=0.35)
-label('MINE GALLERIES', 0, -3640 + LY.TUN_DY, 20, alpha=180, font=SANS_C)
-label('MINENWERFER', -LY.MORTAR_X, max(LY.MORTAR_Y) + 380, 17, alpha=170)
-label('TRENCH MORTARS', LY.MORTAR_X, max(LY.MORTAR_Y) + 380, 17, alpha=170)
-label('PICCADILLY', LY.XS + 120, -60, 18, alpha=170, rot=90, font=SANS_C)
-label('UNTER DEN LINDEN', -LY.XS - 120, -60, 18, alpha=170, rot=90, font=SANS_C)
-
+# 25 Dec 2026: no names any more. CS2 draws the whole picture 248 px small (1080p) before it enlarges it for the minimap: words of 17 to 30 px were 4 to 7 px high there and could not be read, and the HUD's
+# plank says who stands on which side. The letters of the grid stay, bigger, and the picture is softened to what those 248 px can hold (monsoon's radar_map.py, measured on a screenshot).
 # grid: 16 x 16 squares lettered A-P across, 1-16 down (the same squares the script's !pos reports)
 dr = ImageDraw.Draw(out)
-fG = tfont(SANS_C, int(26 * SS))
+fG = tfont(SANS_C, int(66 * SS))
 for k in range(1, 16):
     t = M * k / 16
     dr.line([(t, 0), (t, M)], fill=(232, 220, 186, 46), width=SS); dr.line([(0, t), (M, t)], fill=(232, 220, 186, 46), width=SS)
 for k in range(16):
     c = M * (k + 0.5) / 16
-    dr.text((c, 6 * SS), chr(65 + k), font=fG, fill=(232, 220, 186, 190), anchor='mt', stroke_width=SS, stroke_fill=(20, 18, 14, 150))
-    dr.text((6 * SS, c), str(k + 1), font=fG, fill=(232, 220, 186, 190), anchor='lm', stroke_width=SS, stroke_fill=(20, 18, 14, 150))
+    dr.text((c, 6 * SS), chr(65 + k), font=fG, fill=(240, 230, 200, 235), anchor='mt', stroke_width=2 * SS, stroke_fill=(20, 18, 14, 210))
+    dr.text((6 * SS, c), str(k + 1), font=fG, fill=(240, 230, 200, 235), anchor='lm', stroke_width=2 * SS, stroke_fill=(20, 18, 14, 210))
 # compass (north = +y = up) and a 1000-unit scale bar, bottom left inside the frame
 cx_, cy_ = px(X0 + 380, Y0 - SPAN + 700); R = plen(200)
 dr.ellipse([cx_ - R, cy_ - R, cx_ + R, cy_ + R], outline=(214, 196, 150, 200), width=3)
@@ -431,7 +423,8 @@ grain = np.asarray(Image.fromarray((ndimage.gaussian_filter(np.random.RandomStat
 o = o * vig * (0.97 + 0.05 * grain)
 big = Image.fromarray(o.clip(0, 255).astype(np.uint8))
 big.save(os.path.join(HERE, '..', 'out', 'radar_labelled_4k.png'))
-final = big.resize((OUT_N, OUT_N), Image.LANCZOS)
+final = big.resize((OUT_N, OUT_N), Image.LANCZOS); SOFT = 1.2 * OUT_N / 1024      # sigma in px of the picture
+final = Image.fromarray(np.stack([ndimage.gaussian_filter(np.asarray(final, np.float32)[..., i], SOFT) for i in range(3)], -1).clip(0, 255).astype(np.uint8))
 dst = os.path.join(OUT, 'panorama/images/overheadmaps'); os.makedirs(dst, exist_ok=True)
 final.save(os.path.join(dst, 'mg_trenchwarfare_radar_psd.png'), optimize=True)
 open(os.path.join(dst, 'mg_trenchwarfare_radar_psd.vtex'), 'w', newline='\n').write('''<!-- dmx encoding keyvalues2_noids 1 format vtex 1 -->

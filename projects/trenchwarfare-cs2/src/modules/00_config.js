@@ -137,14 +137,28 @@ const CONFIG = {
   // times fit 8-minute rounds (skink52, 1 Dec 2026; before: 240 / 480 s in a 60-minute round).
   UNLOCKS: [
     { name: "woodsopen", kills: 15, time: 120, msg: "THE WOOD IS OPEN - North end of the fire trench" },
-    { name: "undergroundopen", kills: 30, time: 240, msg: "THE MINES ARE OPEN - South end of the support trench" },
+    { name: "undergroundopen", kills: 20, time: 150, msg: "THE MINES ARE OPEN - Two ways down at the south end" },
   ],
+  // the mines (81_mine.js; 25 Dec 2026). UNDER: below DEEP (behind |x| = SIDE already below Z), south of Y, |x| < X = earth over his head; open craters go down to -189. ROOM: the charge room of the British half
+  // (x0, y0, x1, y1, z0, z1; the German one mirrored). A side whose men are alone in the enemy half's room for NEED s (bots help to hold it, one of them must be a man) sets off the small charge:
+  // both enemy mortars and their gas are out for OUT s, POINTS, a new one after COOL s, nobody is hurt. Without them it runs back UNDO times as fast. WARN: s between two warnings to the other side
+  // FINISH, the big mine, is OFF until skink52 has seen the small one: once a round for a side at SHARE of the limit: HOLD s, FUSE s in which CUT s of enemies alone cut the leads, then POINTS_SHARE of the limit;
+  // BLAST: |x|, y of the bursts in the enemy's south bays; men deployed less than SPARE s ago are not hurt; DAMP s of afterdamp in the room (DAMP_DPS)
+  MINE: {
+    ON: true, EVERY: 0.25, UNDER: { X: 2300, Y: -890, Z: -100, DEEP: -195, SIDE: 1536 }, ROOM: [1024, -1424, 1376, -1168, -420, -250],
+    NEED: 10, UNDO: 2, OUT: 60, POINTS: 5, COOL: 150, WARN: 15,
+    FINISH: { ON: false, SHARE: 0.8, HOLD: 20, FUSE: 20, CUT: 5, CUT_POINTS: 2, POINTS_SHARE: 0.1, DAMP: 12, DAMP_DPS: 6,
+              BLAST: [[1600, -900], [1500, -780], [1610, -700], [1480, -930]], RADIUS: 330, DAMAGE: 170, SPARE: 8 },
+    HEAR_EVERY: 2, HEAR_SPEED: 150, POST: { x: 504, y: -1064, z: -392, R: 58 }, STORE: { x: 1072, y: -1806, z: -264, R: 100, TIME: 1.5, EVERY: 60 },
+    GALLERIES: [{ name: "Haulage way", box: [320, -1680, 1568, -1328, -420, -262] }, { name: "High drive", box: [320, -1936, 1856, -1696, -290, -140] },
+                { name: "Listening gallery", box: [0, -1264, 1536, -1008, -420, -262] }, { name: "Hall", box: [0, -1936, 320, -1328, -420, -140] }],
+  },
   // front score (10 Dec 2026, 80_score.js): every enemy kill KILL, an aircraft brought down PLANE more, a raider stopped STOP_RAID more;
   // each man inside the enemy's works (ZONE: |x| X0..X1 from his own side's sign, |y| < Y, z Z0..Z1) RAID every RAID_EVERY s after the
   // first check. First to the limit (LIMIT_BASE + LIMIT_PER x players on a side, rounded to 5, LIMIT_MIN..LIMIT_MAX; it only grows during
   // a round) or the side ahead END_AT s before the round clock ends wins; TerminateRound with END_DELAY s to the next round.
   FRONT: { KILL: 1, PLANE: 2, STOP_RAID: 1, RAID: 1, RAID_EVERY: 4, WARN: 12,
-           ZONE: { X0: 1560, X1: 2320, Y: 1010, Z0: -150, Z1: 140 },
+           ZONE: { X0: 1560, X1: 2320, Y: 1010, Z0: -100, Z1: 140 },
            LIMIT_BASE: 40, LIMIT_PER: 5, LIMIT_MIN: 60, LIMIT_MAX: 300, END_AT: 2, CLOCK_JUMP: 1.5, END_DELAY: 7, STUCK: 20, ROUND_SECONDS: 480,
            // a rifleman at an enemy mortar (within R u of its tube, |dz| < DZ) holding E for TIME s spikes it: it cannot fire for OUT s,
            // its loaded round is lost, POINTS to his side
@@ -231,7 +245,7 @@ const CONFIG = {
       // of the sap, the northern gallery (duckboard top + 8) and the chamber edge where that gallery comes in (x 150 mirrors to -150: at 130 the
       // British post stood in a wire reel,
       // so the two sides meet in the chamber). The user's sap benches are steps: players get in crouched (check_play T9, simulated)
-      undergroundopen: [{ x: 2120, y: -1376, z: -252 }, { x: 1100, y: -1352, z: -247 }, { x: 150, y: -1352, z: -258 }],   // galleries y + 1920
+      undergroundopen: [{ x: 2060, y: -1600, z: -256 }, { x: 1264, y: -1220, z: -384 }, { x: 900, y: -1500, z: -384 }, { x: 1160, y: -1760, z: -256 }, { x: 262, y: -1400, z: -384 }],   // galleries y + 1920
     },
   },
   AI: {

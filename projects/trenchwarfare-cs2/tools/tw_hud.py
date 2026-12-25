@@ -465,8 +465,8 @@ def build_layout():
     # ---- mortar plotting board
     box('#tw_target', 920, 690, center=True, cx=80, y=196, **bg('board.png')); fades('#tw_target', '0.2s')
     rule('#tw_tmap', width=px(TM), height=px(TM), margin_left='24px', margin_top='24px', background_size='100% 100%')
-    rule('#tw_tmap.mt', background_image='url("%starget_t.png")' % IMG)
-    rule('#tw_tmap.mct', background_image='url("%starget_ct.png")' % IMG)
+    rule('#tw_tmap.mt', background_image='url("%starget_t_png.vtex")' % IMG)
+    rule('#tw_tmap.mct', background_image='url("%starget_ct_png.vtex")' % IMG)
     rule('.MCol', width=px(MK), height=px(TM), opacity='0')
     rule('.MCol.on', opacity='1')
     rule('.MSq', width=px(MK), height=px(MK), background_size='100% 100%')

@@ -16,6 +16,7 @@ from scipy import ndimage
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import layout as LY
+import radarvtex as RV
 
 ROOT = os.path.join(HERE, '..')
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'out', 'addon')
@@ -149,6 +150,8 @@ def main():
         im = im.resize((S, S), Image.LANCZOS)
         im = finish(im, team, np.random.RandomState(7 if team == 't' else 8))
         im.convert('RGB').save(os.path.join(d_, 'target_%s.png' % team), optimize=True)
+        # lossless like the radar (25 Dec 2026): the css names this .vtex (tools/tw_hud.py); a css that names the .png gets the compiler's own DXT5
+        with open(os.path.join(d_, 'target_%s_png.vtex' % team), 'w', encoding='utf-8', newline='\n') as f: f.write(RV.text('panorama/images/custom_game/tw/target_%s.png' % team, S))
         # check picture: the pits through the script's own sight math must land on the printed pit rings
         chk = im.copy(); dc = ImageDraw.Draw(chk)
         for s in (-1, 1):

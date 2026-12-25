@@ -829,7 +829,8 @@ AMB_KIDS = ['tw.amb.wind', 'tw.amb.barrage', 'tw.amb.guns', 'tw.amb.arty', 'tw.a
             'tw.amb.crows', 'tw.amb.rifles', 'tw.amb.whiz']
 # round 2 (18 Nov 2026): one soundscape per place (env_soundscape in make_map.py): the wood and the mine galleries
 WOODS_KIDS = ['tw.amb.leaves', 'tw.amb.crows', 'tw.amb.arty_far', 'tw.amb.planes', 'tw.amb.rifles']
-GALLERY_KIDS = ['tw.amb.gallery_bed', 'tw.amb.arty_earth']
+GALLERY_KIDS = ['tw.amb.gallery_bed', 'tw.amb.arty_earth', 'tw.amb.mine_drips']
+MINE_HALL_KIDS = ['tw.amb.gallery_bed', 'tw.amb.mine_pump', 'tw.amb.mine_drips', 'tw.amb.arty_earth']      # 24 Dec 2026: the hall of the new mines (stage 9w_mine)
 CONTRACT = ['tw.mortar_launch', 'tw.mortar_whistle', 'tw.shell_incoming', 'tw.plane_gun_ct', 'tw.plane_wind_0', 'tw.plane_engine_t_3', 'tw.plane_engine_ct_3', 'tw.plane_engine_far_t_3', 'tw.plane_engine_far_ct_3', 'tw.mortar_impact', 'tw.plane_engine', 'tw.plane_gun', 'tw.amb.front', 'tw.amb.woods', 'tw.amb.gallery',
             'tw.whistle_attack', 'tw.plane_dive', 'tw.amb.rain_tin', 'tw.amb.rain', 'tw.flare_pop', 'tw.flare_burn', 'tw.gas_alarm',
             'tw.gunflash_boom']
@@ -935,6 +936,10 @@ def events():
     ev.append(E._event('tw.amb.gallery', ['base = "amb.soundscapeParent.base"', 'enable_child_events = true', 'soundevent_01 =', '['] +
                        ['	"%s",' % k for k in GALLERY_KIDS] + [']']))
     ev.append(ev_loop('tw.amb.gallery_bed', files('amb_gallery'), 0.70))
+    ev.append(E._event('tw.amb.mine_hall', ['base = "amb.soundscapeParent.base"', 'enable_child_events = true', 'soundevent_01 =', '['] +
+                       ['\t"%s",' % k for k in MINE_HALL_KIDS] + [']']))
+    ev.append(ev_loop('tw.amb.mine_pump', ['sounds/ambient/common/machines/generator_crude_lp.vsnd'], 0.20))                    # the oil engine of the pump (CS2's own sound)
+    ev.append(ev_rand('tw.amb.mine_drips', ['sounds/ambient/common/water/drip_0%d.vsnd' % i for i in (2, 3, 5)], 0.35, 120, 480, 2.0, 7.0, (0.85, 1.05)))
     ev.append(ev_rand('tw.amb.arty_earth', files('amb_arty', 4), 0.35, 300, 1200, 8.0, 24.0, (0.70, 0.82)))   # felt through the earth
     ev.append(ev_rand('tw.amb.whistles', files('amb_whistle', 3), 0.32, 2500, 5500, 40.0, 110.0, (0.97, 1.03)))
     ev.append(ev_rand('tw.amb.planes', ['sounds/ambient/cbble/biplane_0%d.vsnd' % i for i in (1, 2, 3)], 1.0, 2500, 6000, 45.0, 110.0, (0.97, 1.03)))

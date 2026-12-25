@@ -44,7 +44,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2), posArgs = argv.filter((a) => !a.includes('=')), opt = Object.fromEntries(argv.filter((a) => a.includes('=')).map((a) => { const i = a.indexOf('='); return [a.slice(0, i), a.slice(i + 1)]; }));
 const N = Math.min(64, +(posArgs[0] || 32)), SECONDS = +(posArgs[1] || 120);
 const SCEN = opt.scenario || '', BAL = opt.mode === 'balance', JSONONLY = opt.json === '1';
-const SCENARIOS = ['round', 'restart', 'room', 'lethal', 'clock', 'churn', 'crew', 'air', 'reload', 'edge', 'bots', 'lopsided', 'full', 'yield', 'threshold', 'botround', 'handover', 'nobots', 'addbots', 'front', 'barrage', 'sound', 'spot', 'gas', 'weather', 'hudstuck', 'plates', 'shop', 'server', 'events', 'farm', 'looks', 'nades', 'library', 'rifles', 'cadence', 'gaslock', 'sabgas', 'lives', 'ram', 'sight', 'limits'];
+const SCENARIOS = ['mine', 'round', 'restart', 'room', 'lethal', 'clock', 'churn', 'crew', 'air', 'reload', 'edge', 'bots', 'lopsided', 'full', 'yield', 'threshold', 'botround', 'handover', 'nobots', 'addbots', 'front', 'barrage', 'sound', 'spot', 'gas', 'weather', 'hudstuck', 'plates', 'shop', 'server', 'events', 'farm', 'looks', 'nades', 'library', 'rifles', 'cadence', 'gaslock', 'sabgas', 'lives', 'ram', 'sight', 'limits'];
 // the bot scenarios: humans per side (T, CT); bots join through an admin's bot_quota (fill)
 const FILLSCEN = { bots: [2, 2], lopsided: [4, 0], full: [32, 32], yield: [2, 2], threshold: [2, 2], botround: [2, 2], handover: [2, 2], nobots: [2, 2], addbots: [2, 2] };
 const ADMINFILL = 16;     // the map adds no bots by itself: in the fill runs an admin sets bot_quota_mode fill, bot_quota 16 before the first round
@@ -183,7 +183,7 @@ const INPUTS = { point_soundevent: ['StartSound', 'StopSound', 'SetSourceEntity'
 const fin = (v) => v && Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.z);
 class Ent {
   constructor(name, cls, pos, ang) { this.name = name || ''; this.cls = cls; this.pos = { ...pos }; this.ang = ang ? { ...ang } : { pitch: 0, yaw: 0, roll: 0 }; this.valid = true; this.scale = 1; }
-  IsValid() { return this.valid; } GetAbsOrigin() { return { ...this.pos }; } GetAbsAngles() { return { ...this.ang }; }
+  IsValid() { return this.valid; } GetAbsOrigin() { return { ...this.pos }; } GetAbsVelocity() { return { ...(this.vel || { x: 0, y: 0, z: 0 }) }; } GetAbsAngles() { return { ...this.ang }; }
   GetClassName() { return this.cls; } GetEntityName() { return this.name; } GetTeamNumber() { return 0; }
   GetModelName() { return this.model || ''; }
   SetModel(m) { if (!/^tw_prop_(t|ct)_/.test(this.name)) fail('SetModel on ' + this.name); if (!propModels.has(m)) fail('SetModel to a model this map does not show: ' + m); this.model = m; stats.propModels = (stats.propModels || 0) + 1; }
@@ -414,7 +414,7 @@ function hurt(v, d) {
   hpLoss = Math.max(1, Math.round(hpLoss));
   stats.dmg++;
   const a = byWhom(d.attacker);
-  if (a && a !== v && (d.damageTypes & DT.BLAST) && d.damageFlags && Number.isInteger(d.damage) && hpLoss < v.hp) v.share = { by: a.ctl, gen: a.ctl.gen, t: time };   // a mortar loader's share: flagged blast in whole points that leaves him alive (the gunner's part is flagged too, but not whole)
+  if (a && a !== v && (d.damageTypes & DT.BLAST) && d.damageFlags && Number.isInteger(d.damage) && hpLoss < v.hp) v.share = { by: a.ctl, gen: a.ctl.gen, t: time, shell: dbg().stats.impacts };   // a mortar loader's share: flagged blast in whole points that leaves him alive (the gunner's part is flagged too, but not whole)
   v.lastHp = v.hp;
   if (a && a !== v) v.dmgBy.set(a.ctl, (v.dmgBy.get(a.ctl) || 0) + Math.min(hpLoss, v.hp));
   v.hp -= hpLoss;
@@ -452,7 +452,7 @@ function expectKill(v, a, tell, weapon) {
   }
   const s = vp && vp.spot && vp.spot[A && A.team], sp = s && D.players.get(s.by);
   if (told && ap && ap.role === 'mortar' && s && time < s.until && sp && sp.gen === s.gen && sp.team === A.team && !sp.bot) want.push(s.by + ' spotter');
-  const L = v.pawn.share, lp = L && L.t === time && D.players.get(L.by.slot);                     // the shell's loader hurt him first, in the same blast
+  const L = v.pawn.share, lp = L && L.t === time && L.shell === D.stats.impacts && D.players.get(L.by.slot);                     // the shell's loader hurt him first, in the same blast
   if (told && lp && L.by !== A && !L.by.bot && L.by.team === A.team && curSrc !== 'rifle') want.push(L.by.slot + ' assist');
   // a victim with 1 health left has no room for the loader's non-lethal share: he loaded the shell that killed him all the same
   const ld = vp && vp.loadedBy, lq = ld && ld.t === time && D.players.get(ld.by);
@@ -952,6 +952,60 @@ if (SCEN === 'spot') {
   });
   when(146, () => { if (!seen) fail('spot: no crewman at the table ever saw a spot marker'); });
 }
+if (SCEN === 'mine') {                    // 81_mine.js: ten seconds alone = the small charge; contest, run back, wait; the big mine behind its switch; the ear; the bomb store; earth over a man's head
+  const D = dbg(), M = CFG.MINE, F = M.FINISH, X = { x: 1200, y: -1220, z: -391 }, HALL = { x: 0, y: -1590, z: -391 }, HALLB = { x: 0, y: -1860, z: -263 };
+  const o0 = 156;                          // the mines open at 150 s at the latest
+  let a = [], b = [];
+  const put = (l, q) => l.forEach((c, i) => { c.god = true; if (alive(c)) c.pawn.pos = { x: q.x + i * 34, y: q.y, z: q.z }; });
+  const hold = (l, q, t0, t1) => { for (let tt = t0; tt < t1; tt += 0.2) when(tt, () => put(l(), q)); };
+  const tubes = (team) => D.crews[team];
+  for (let tt = o0; tt < o0 + 126; tt += 0.1) when(tt, () => { for (const c of everyone()) if (alive(c) && !a.includes(c) && !b.includes(c)) { const q = c.pawn.pos; if (q.z < -240 && q.z > -430 && Math.abs(q.x) > 1000 && Math.abs(q.x) < 1400) c.pawn.pos = { x: 0, y: -1700, z: -391 }; } });      // nobody else strays in
+  when(2, () => { D.front.limit = 9999; });        // the bots' round must not end on points before the test does
+  when(9, () => {
+    const free = (t) => humansOf(t).filter((c) => alive(c) && PR(c.slot) && PR(c.slot).deployed && !PR(c.slot).air && PR(c.slot).role === 'infantry');
+    a = free(2).slice(0, 3); b = free(3).slice(0, 2); if (a.length < 3 || b.length < 2) fail('mine: no men'); put(a, X);
+  });
+  when(10, () => { if (D.mine.prog[2] > 0) fail('mine: laid before the mines are open'); put(a, HALL); });
+  hold(() => b, HALLB, 9.2, o0 + 3.8); hold(() => a, HALL, 10.2, o0 - 0.2);
+  if (F.ON) fail('mine: the big mine must be delivered switched off');
+  hold(() => a, X, o0, o0 + 6); hold(() => b, { x: 1100, y: -1390, z: -391 }, o0 + 4, o0 + 6);
+  when(o0 + 3.9, () => { D.p4 = D.mine.prog[2]; if (!(D.p4 > 3 && D.p4 < 4.6)) fail('mine: three men are not faster than one, but ' + D.p4); else piece('three Germans lay it no faster than one'); });
+  when(o0 + 5.9, () => { if (D.mine.prog[2] > D.p4 + 0.6) fail('mine: laid while contested'); else piece('contested: stands still'); });
+  hold(() => a, HALL, o0 + 6.1, o0 + 9); hold(() => b, HALLB, o0 + 6.1, o0 + 46);
+  when(o0 + 8.9, () => { if (D.mine.prog[2] !== 0) fail('mine: did not run back, ' + D.mine.prog[2]); else piece('nobody there: runs back'); });
+  let s0 = 0; const hp = {};
+  when(o0 + 9, () => { s0 = D.stats.frontPoints.mine || 0; });
+  hold(() => a.slice(0, 1), X, o0 + 9.1, o0 + 21); hold(() => a.slice(1), HALL, o0 + 9.1, o0 + 21);
+  when(o0 + 18.4, () => { if (D.mine.n[2]) fail('mine: went off before 10 s'); for (const c of everyone()) if (alive(c)) hp[c.slot] = c.pawn.hp; });
+  when(o0 + 20.6, () => {
+    const t = time, left = tubes(3).map((c) => (c.spikedUntil || 0) - t), gas = tubes(3).map((c) => (c.gasAt || 0) - t);
+    if (D.mine.n[2] !== 1 || (D.stats.frontPoints.mine || 0) - s0 !== M.POINTS) fail('mine: one man alone for 11 s: n ' + D.mine.n[2] + ', points ' + D.stats.frontPoints.mine);
+    else if (left.some((v) => v < M.OUT - 4 || v > M.OUT)) fail('mine: the British mortars are out for ' + left); else if (gas.some((v) => v < M.OUT - 4)) fail('mine: their gas is out for ' + gas);
+    else if (tubes(2).some((c) => (c.spikedUntil || 0) > t)) fail('mine: the German mortars are out too'); else if (D.stats.killsBy.mine) fail('mine: the small charge killed');
+    else piece('small charge: both mortars and gas out ' + M.OUT + ' s, +' + M.POINTS);
+  });
+  hold(() => a, X, o0 + 22, o0 + 46);
+  when(o0 + 45, () => { if (D.mine.n[2] !== 1 || D.mine.prog[2] !== 0) fail('mine: laid again within COOL'); else piece('no second charge within ' + M.COOL + ' s'); });
+  when(o0 + 46, () => {                    // the big mine, switched on for the test only
+    if (D.mine.fuseAt[2] || D.stats.minesBig) fail('mine: big mine with the switch off');
+    F.ON = true; D.front.limit = 1000; D.front.score[2] = 700; D.front.score[3] = 0; });
+  hold(() => a, X, o0 + 46, o0 + 50); hold(() => b, HALLB, o0 + 46, o0 + 73);
+  when(o0 + 49.8, () => { if (D.mine.prog[2]) fail('mine: big mine under ' + 100 * F.SHARE + ' %'); else piece('big mine: not under 80 %'); D.front.score[2] = 800; });
+  hold(() => a, X, o0 + 50, o0 + 72.5);
+  when(o0 + 72, () => { if (!D.mine.fuseAt[2]) fail('mine: no fuse after 22 s, prog ' + D.mine.prog[2]); else piece('big mine: fuse lit'); });
+  hold(() => a, HALL, o0 + 72.6, o0 + 81); hold(() => b, X, o0 + 73, o0 + 80);
+  when(o0 + 80, () => { if (D.mine.fuseAt[2]) fail('mine: the leads were not cut'); else piece('leads cut'); });
+  when(o0 + 80.5, () => { D.mine.big[2] = 0; D.front.score[2] = Math.max(800, D.front.score[2]); });       // a second one, for the test only
+  hold(() => b, HALLB, o0 + 80.2, o0 + 124); hold(() => a, X, o0 + 81, o0 + 103); hold(() => a, HALL, o0 + 103.2, o0 + 124);
+  when(o0 + 124, () => { if (D.stats.minesBig !== 1 || D.stats.frontPoints.minebig !== 100) fail('mine: the big mine: ' + D.stats.minesBig + ', points ' + D.stats.frontPoints.minebig); else piece('big mine up, +100'); D.front.limit = 9999; F.ON = false; });
+  when(o0 + 126, () => put([b[0]], { x: 1072, y: -1800, z: -263 })); 
+  when(o0 + 126.4, () => { put(a, { x: 700, y: -1400, z: -391 }); });
+  when(o0 + 128, () => { if (/Haulage way/.test(D.mine.heard[3])) fail('mine: the post hears men who stand still'); else piece('standing men are not heard'); });
+  hold(() => { a.forEach((c) => { if (alive(c)) c.pawn.vel = { x: 220, y: 0, z: 0 }; }); return a; }, { x: 700, y: -1400, z: -391 }, o0 + 128.2, o0 + 131);
+  when(o0 + 130.8, () => { if (!/Haulage way/.test(D.mine.heard[3])) fail('mine: the post heard "' + D.mine.heard[3] + '"'); else piece('listening post: ' + D.mine.heard[3]); });
+  when(1, () => { if (!D.inMine({ x: 0, y: -1448, z: -260 }) || D.inMine({ x: 1641, y: -900, z: -76 }) || D.inMine({ x: 0, y: -1448, z: 0 }) || D.inMine({ x: 0, y: -1448, z: -2400 }) || D.inMine({ x: 928, y: -1248, z: -185 }) || !D.inMine({ x: 1928, y: -1300, z: -231 }) || !D.inMine({ x: -1650, y: -1352, z: -330 })) fail('mine: inMine is wrong'); else piece('earth over his head'); });
+}
+
 if (SCEN === 'gas') {
   // a German gas cloud on a British rifleman: he is hurt a little every TICK while in it (credited to the German crewman), sees the tint
   // and is warned; a German in it is not hurt; out of it, no more damage and the tint goes; a man left in it dies of it (a kill for the

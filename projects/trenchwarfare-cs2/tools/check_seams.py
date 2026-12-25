@@ -56,7 +56,7 @@ DEFAULT_MAP = os.path.join(OUT, 'step9', 'chain', '5_nav.vmap')
 CONTENT = os.environ.get('TW_CONTENT', r'C:\source1\links\content_addons\mg_trenchwarfare')
 STAGE = os.path.join(OUT, 'addon')
 CACHE = os.path.join(OUT, 'seams', 'cache')
-GEN = ('tw_gen', 'tw_nav')
+GEN = ('tw_gen', 'tw_nav', 'tw_mine')
 DECALS = ('tw_craters', 'tw_mud')                                      # 11 Dec 2026: crater scorch overlays (tools/patch_dress.py)
 RES = 1.0                        # raster cell (u)
 HOLE_DZ = 8.0                    # a bank cell whose top surface is this far under the bank base is a hole (banks stand >= base - 4.5)
@@ -92,7 +92,7 @@ def mesh_kind(mats, lo, hi):
     ms = ' '.join(mats)
     if all('/tools/' in x for x in mats): return 'tool'
     if 'water' in ms: return 'water'
-    if 'floor_boards' in ms: return 'tunnel'
+    if 'floor_boards' in ms or 'tw_mine_' in ms: return 'tunnel'
     if 'hr_ancient_blend' in ms or 'tw_blend_mud_grass' in ms:
         span = hi[:2] - lo[:2]
         if np.all(np.abs(span - 512) < 1) and np.all(np.abs(lo[:2] / 512 - np.round(lo[:2] / 512)) < 1e-3): return 'terrain'
@@ -606,6 +606,7 @@ def hole_instances(sc, R, sg, slit_cells, near_siding=4):
         uid = set(R.user_id[slc][cm].tolist()) - {-1}
         covered = bool(np.all(top_a[slc][cm] >= g[slc][cm] - HOLE_DZ))
         ax, ay = float(xs.mean()), float(ys.mean())
+        if any(k_ == 'cut' and x0_ - 4 < ax < x1_ + 4 and y0_ - 4 < ay < y1_ + 4 for x0_, y0_, x1_, y1_, k_ in LY.mines()): continue      # an open cut of the mines is a way down, not a hole
         place = 'sap mouth' if (abs(abs(ax) - LY.TUN_SAP_XC) < 120 and ay < LY.TUN_PORTAL_Y + 80) else \
                 'dugout front' if any(abs(ay - sy) < 120 and abs(abs(ax) - LY.XS - 100) < 130 for sy in LY.SHELTER_Y) else 'bank'
         own = 'user' if any(sc['props'][p]['owner'] == 'user' and any(t in sc['props'][p]['model'] for t in SIDING) for p in pids) else 'generated'

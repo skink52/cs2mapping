@@ -68,7 +68,7 @@ function impact(sh) {
   if (sh.gas) { gasPop(pos); gasStart(sh, pos); } else effects(pos, false);
   if (sh.k >= 0) { const c = crews[sh.team][sh.k]; c.impacts.unshift({ x: sh.x, y: sh.y }); if (c.impacts.length > 3) c.impacts.length = 3; }
   const SZ = shellSize(), R = sh.radius || SZ.R, DMG = sh.damage || SZ.DMG, src = sh.src || "mortar";
-  stats.impacts++;
+  stats.impacts++; const t0 = now();
   // damage: credited to whoever fired, while he is still that player on that side (creditOf); else nobody
   const firer = creditOf(sh.firerSlot, sh.firerTeam || sh.team, sh.firerGen);
   const loader = sh.loaderSlot >= 0 && sh.loaderSlot !== sh.firerSlot ? creditOf(sh.loaderSlot, sh.team, sh.loaderGen) : undefined;
@@ -80,7 +80,8 @@ function impact(sh) {
     if (team === sh.team && !CONFIG.FRIENDLY_SPLASH) continue;
     const o = pawn.GetAbsOrigin(); const chest = v3(o.x, o.y, o.z + 40);
     const d = dist3(chest, pos);
-    if (d > R) continue;
+    if (d > R || inMine(o)) continue;
+    if (sh.spare) { const q = players.get(s); if (!q || !q.deployed || t0 - q.deployedAt < sh.spare) continue; }      // 81_mine: nobody dies where he came in
     let k = Math.pow(1 - d / R, 1.2);
     const tr = Instance.TraceLine({ start: v3(pos.x, pos.y, pos.z + 16), end: chest, ignorePlayers: true });
     const covered = !!(tr && tr.didHit && tr.fraction < 0.98); if (covered) k *= CONFIG.TRENCH_COVER;

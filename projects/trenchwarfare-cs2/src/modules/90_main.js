@@ -38,6 +38,7 @@ function think() {
   try { tickGuns(t); } catch (e) { logErr("guns", e); }
   try { tickGas(t); } catch (e) { logErr("gas", e); }        // the set pieces must not stop the director below
     try { tickBarrage(t); } catch (e) { logErr("barrage", e); }
+    try { tickMine(t); } catch (e) { logErr("mine", e); }
     tickUnlocks(t);
     tickScore(t);
     aiThink(t, dt);
@@ -187,7 +188,7 @@ function thinkPlayer(s, t, dt) {
         break;
       }
     }
-    if (p.role === "infantry" && !p.bot && points) { const sp = tickSpike(p, o, t, dt, held); if (sp) prompt = sp; }
+    if (p.role === "infantry" && !p.bot && points) { const sp = tickSpike(p, o, t, dt, held) || minePrompt(p, pawn, o, t, dt, held); if (sp) prompt = sp; }
     if (p.role === "mortar" && p.crew >= 0) {
       const pr = tickMortar(p, pawn, dt, pressed, held);
       if (pr) prompt = pr;
@@ -259,7 +260,7 @@ function startThink() { if (!thinking) { thinking = true; Instance.SetThink(thin
 Instance.OnActivate(() => {
   for (const c of CONFIG.CVARS) Console.ServerCommand(c);
   lookForBots(); botsAtStart(); botCvars = false;
-  points = null; lastTick = now(); if (!front.limit) scoreReset(now()); flareRigs = null; barrageReset(now()); gasReset(now()); weatherReset(now());   // a script reload has already carried the score in
+  points = null; lastTick = now(); if (!front.limit) scoreReset(now()); flareRigs = null; barrageReset(now()); gasReset(now()); mineReset(now()); weatherReset(now());   // a script reload has already carried the score in
   srvInit("map start");
   watchCvars(CONFIG.ROUNDCFG.LOAD_FOR);
   startThink();
@@ -274,7 +275,7 @@ Instance.OnBeginRoundRestart(() => {
 Instance.OnRoundStart(() => {
   watchCvars(CONFIG.ROUNDCFG.ROUND_FOR);
   lookForBots();
-  roundStart = now(); roundKills = 0; unlocked.clear(); scoreReset(roundStart); flareRigs = null; barrageReset(roundStart); gasReset(roundStart); weatherReset(roundStart);
+  roundStart = now(); roundKills = 0; unlocked.clear(); scoreReset(roundStart); flareRigs = null; barrageReset(roundStart); gasReset(roundStart); mineReset(roundStart); weatherReset(roundStart);
   points = null; shells.length = 0; bombs.length = 0; tracers.length = 0; diveBusy.length = 0;
   planRain(roundStart);
   whistleAt = now() + CONFIG.LOBBY_ROUND;        // over the top as the briefing room empties (deployAt below)

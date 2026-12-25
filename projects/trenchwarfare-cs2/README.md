@@ -53,7 +53,7 @@ the server's shop and credits ([docs/SERVER_SHOP.md](docs/SERVER_SHOP.md)); with
 - **Dawn and dusk**: half the rounds are night as before. A dawn round starts in a thick pale mist on the wire that burns off over
   a few minutes, with no star shells; a dusk round starts clear and the night mist closes in. Star shells and distant gun flashes on
   the horizon come only in the dark.
-- **The wood** opens after 15 enemy kills or 2 minutes. **The mine galleries** open after 30 kills or 4 minutes. Each opening comes
+- **The wood** opens after 15 enemy kills or 2 minutes. **The mine galleries** open after 20 kills or 2.5 minutes. Each opening comes
   with a blast and a headline.
 - Chat commands (type them exactly, with `!`):
 

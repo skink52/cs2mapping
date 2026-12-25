@@ -409,6 +409,16 @@ def plane_spawns(s):
     return [(s * (HANGAR_X - 640 + (60 if k % 2 else 0)), y) for k, y in enumerate((-720, -360, 0, 360, 720))]
 
 
+def mines():
+    """(x0, y0, x1, y1, kind) of the mines as they are since 24 Dec 2026 (tools/mine_plan.py), with the open cuts; for the radar and the checks. tunnels() below is the old plan: make_map.py and patch_terrain.py still shape the
+    ground by it (moving it would move craters and what stands on them), and stage 9w_mine takes the old galleries out again"""
+    import mine_plan as P
+    k = {'E1': 'sap', 'E2': 'sap', 'H': 'chamber', 'D': 'chamber', 'S': 'chamber', 'C': 'chamber', 'K': 'chamber', 'Z': 'chamber', 'LP': 'post'}
+    out = [(float(r[0]), float(r[1]), float(r[2]), float(r[3]), k.get(n.rstrip("'"), 'gallery')) for n, r in P.rooms().items()]
+    for x0, x1, yt, yp, _, _ in P.HEADS.values(): out += [(float(x0), float(yp), float(x1), float(yt), 'cut'), (float(-x1), float(yp), float(-x0), float(yt), 'cut')]
+    return out
+
+
 # ---------------------------------------------------------------- mine tunnels at the south end (both sides meet under no man's land)
 TUN_CELL = 16.0
 TUN_FLOOR = -260.0
