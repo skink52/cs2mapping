@@ -1478,7 +1478,7 @@ function deploy(p, pawn, swap) {
   }
   if (p.aiRole === "crew") { try { pawn.SetMoveType(CSMoveType.NONE); } catch (e) {} }   // the script runs the tube; the bot stays at the table
   if (p.role === "air") p.usedCam = true;
-  p.deployed = true; p.deployedAt = now(); p.lastActive = now(); p.outT = 0;
+  p.deployed = true; p.deployedAt = now(); p.deployedFrom = dest ? dest.pos : undefined; p.lastActive = now(); p.outT = 0;
   foughtFor(p, team);
   if (p.role === "air" && !startFlight(p, pawn, dest)) { if (p.aiRole) aiDrop(p, pawn, "lost"); setRole(p, "infantry", team); deploy(p, pawn); return; }
   stats.deploys[p.role] = (stats.deploys[p.role] || 0) + 1;
@@ -2274,7 +2274,7 @@ function impact(sh) {
     const o = pawn.GetAbsOrigin(); const chest = v3(o.x, o.y, o.z + 40);
     const d = dist3(chest, pos);
     if (d > R || inMine(o)) continue;
-    if (sh.spare) { const q = players.get(s); if (!q || !q.deployed || t0 - q.deployedAt < sh.spare) continue; }      // 81_mine: nobody dies where he came in
+    if (sh.spare) { const q = players.get(s); if (!q || !q.deployed || t0 - q.deployedAt < sh.spare || q.deployedFrom && dist2(o, q.deployedFrom) < 200) continue; }      // 81_mine: nobody dies where he came in
     let k = Math.pow(1 - d / R, 1.2);
     const tr = Instance.TraceLine({ start: v3(pos.x, pos.y, pos.z + 16), end: chest, ignorePlayers: true });
     const covered = !!(tr && tr.didHit && tr.fraction < 0.98); if (covered) k *= CONFIG.TRENCH_COVER;
@@ -2593,7 +2593,7 @@ function tickSpot(t) {
       if (q.team !== enemyOf(p.team) || !q.deployed || q.air) continue;
       const pw = pawnOf(q.slot); if (!pw) continue;
       let o; try { if (!pw.IsAlive()) continue; o = pw.GetAbsOrigin(); } catch (e) { continue; }
-      if (o.z < CONFIG.BOTS.LOBBY_Z || dist2(o, a) > S.R || a.z - o.z > S.ALT || a.z < o.z) continue;
+      if (o.z < CONFIG.BOTS.LOBBY_Z || dist2(o, a) > S.R || a.z - o.z > S.ALT || a.z < o.z || inMine(o)) continue;      // nobody sees through the earth (81_mine)
       if (!spotted(q, p.team, t)) fresh++;
       (q.spot = q.spot || {})[p.team] = { until: t + S.LASTS, by: p.slot, gen: p.gen };
     }
@@ -2615,7 +2615,7 @@ function spotList(team, near, t) {
   for (const q of players.values()) {
     if (q.team !== enemyOf(team) || !spotted(q, team, t)) continue;
     const pw = pawnOf(q.slot); if (!pw) continue;
-    try { if (!pw.IsAlive()) continue; const o = pw.GetAbsOrigin(); l.push({ x: o.x, y: o.y, d: near ? dist2(o, near) : 0 }); } catch (e) {}
+    try { if (!pw.IsAlive()) continue; const o = pw.GetAbsOrigin(); if (!inMine(o)) l.push({ x: o.x, y: o.y, d: near ? dist2(o, near) : 0 }); } catch (e) {}
   }
   return l.sort((a, b) => a.d - b.d);
 }
@@ -3118,10 +3118,10 @@ try { globalThis.__twDebug.front = front; globalThis.__twDebug.inEnemyWorks = in
 // Everywhere below, own = the side that attacks: its charge lies in the room under the enemy's line.
 
 const mine = { next: 0, last: 0, n: { [T]: 0, [CT]: 0 }, prog: { [T]: 0, [CT]: 0 }, coolAt: { [T]: 0, [CT]: 0 }, warnAt: { [T]: -99, [CT]: -99 }, att: { [T]: 0, [CT]: 0 }, def: { [T]: 0, [CT]: 0 },
-               heard: { [T]: "", [CT]: "" }, heardAt: 0, fuseAt: { [T]: 0, [CT]: 0 }, cut: { [T]: 0, [CT]: 0 }, big: { [T]: 0, [CT]: 0 }, damp: { [T]: 0, [CT]: 0 } };
+               heard: { [T]: "", [CT]: "" }, heardAt: 0, fuseAt: { [T]: 0, [CT]: 0 }, cut: { [T]: 0, [CT]: 0 }, big: { [T]: 0, [CT]: 0 }, damp: { [T]: 0, [CT]: 0 }, kind: { [T]: 0, [CT]: 0 }, gas: { [T]: 0, [CT]: 0 } };
 function mineReset(t) {
   mine.next = 0; mine.last = t; mine.heardAt = 0;
-  for (const s of [T, CT]) { for (const k of ["n", "prog", "coolAt", "att", "def", "fuseAt", "cut", "big", "damp"]) mine[k][s] = 0; mine.warnAt[s] = -99; mine.heard[s] = ""; }
+  for (const s of [T, CT]) { for (const k of ["n", "prog", "coolAt", "att", "def", "fuseAt", "cut", "big", "damp", "kind", "gas"]) mine[k][s] = 0; mine.warnAt[s] = -99; mine.heard[s] = ""; }
   for (const p of players.values()) p.bombAt = -999;
 }
 // under the earth: the galleries and the lower half of the ways down (the briefing room lies far deeper and is not it). Between Z and DEEP only behind SIDE, where the ways
@@ -3148,7 +3148,7 @@ function tickMine(t) {
     const foe = enemyOf(own), inn = men.filter((m) => inBox(m.o, M.ROOM, mineSide(own)));
     const mates = inn.filter((m) => m.p.team === own), a = mates.length, d = inn.length - a, man = mates.find((m) => !m.p.bot);
     mine.att[own] = a; mine.def[own] = d;
-    if (t < mine.damp[own]) for (const m of inn) hurt(m.pawn, { damage: Math.max(1, Math.round(F.DAMP_DPS * dt)), damageTypes: CSDamageTypes.POISON }, "mine");
+    if (t < mine.damp[own] && t >= mine.gas[own]) { mine.gas[own] = t + 1; for (const m of inn) hurt(m.pawn, { damage: F.DAMP_DPS, damageTypes: CSDamageTypes.POISON }, "mine"); }
     if (mine.fuseAt[own]) {                                     // the big mine's fuse burns
       mine.cut[own] = d > 0 && a === 0 ? mine.cut[own] + dt : 0;
       if (mine.cut[own] >= F.CUT) {
@@ -3159,15 +3159,16 @@ function tickMine(t) {
       continue;
     }
     const big = mineBig(own);
-    if (t < mine.coolAt[own] && !big) { mine.prog[own] = 0; continue; }
+    if (t < mine.coolAt[own] && !big && !(mine.prog[own] && mine.kind[own])) { mine.prog[own] = 0; continue; }
     if (a > 0 && d > 0) continue;                               // contested: nothing moves
     if (!man) { mine.prog[own] = Math.max(0, mine.prog[own] - dt * M.UNDO); continue; }
-    if (t - mine.warnAt[own] > M.WARN) { mine.warnAt[own] = t; for (const p of players.values()) if (p.team === foe && !p.air) toast(p, "Enemy in the charge room under our line", 4); }
+    if (t - mine.warnAt[own] > M.WARN) { mine.warnAt[own] = t; for (const p of players.values()) if (p.team === foe && !p.air) headline(p, "ENEMY IN OUR CHARGE ROOM - drive him out or our mortars fall silent", 4); }
+    if (!mine.prog[own]) mine.kind[own] = big ? 1 : 0;           // what they began is what goes off, also when the limit moves in between
     mine.prog[own] += dt;
-    if (mine.prog[own] < (big ? F.HOLD : M.NEED)) continue;
+    if (mine.prog[own] < (mine.kind[own] ? F.HOLD : M.NEED)) continue;
     mine.prog[own] = 0;
-    if (!big) { mineSmall(own, t, man.p); continue; }
-    mine.big[own] = 1; mine.cut[own] = 0; mine.fuseAt[own] = t + F.FUSE; stats.mineSets = (stats.mineSets || 0) + 1;
+    if (!mine.kind[own]) { mineSmall(own, t, man.p); continue; }
+    mine.kind[own] = 0; mine.big[own] = 1; mine.cut[own] = 0; mine.fuseAt[own] = t + F.FUSE; stats.mineSets = (stats.mineSets || 0) + 1;
     mineSay(own, "OUR MINE IS SET - keep them out for " + F.FUSE + "s", foe, "MINE UNDER OUR TRENCH - cut the leads or clear the south bays");
   }
 }
@@ -3203,7 +3204,7 @@ function mineRuns(pawn) { try { const v = pawn.GetAbsVelocity(); return Math.hyp
 function mineHear(team, men) {
   const l = [];
   for (const g of CONFIG.MINE.GALLERIES) {
-    let n = 0; for (const m of men) if (m.p.team !== team && mineRuns(m.pawn) && (inBox(m.o, g.box, 1) || inBox(m.o, g.box, -1))) n++;
+    let n = 0; for (const m of men) if (m.p.team !== team && (inBox(m.o, g.box, 1) || inBox(m.o, g.box, -1)) && mineRuns(m.pawn)) n++;
     if (n) l.push(g.name + " " + n);
   }
   return l.length ? "You hear running: " + l.join(", ") : "Nothing stirs";
@@ -3214,7 +3215,8 @@ function minePrompt(p, pawn, o, t, dt, held) {
   if (!M.ON || !unlocked.has("undergroundopen") || !inMine(o)) { p.bombT = 0; return ""; }
   for (const own of [T, CT]) {
     if (!inBox(o, M.ROOM, mineSide(own))) continue;
-    const F = M.FINISH, big = mineBig(own), us = p.team === own;
+    if (front.over || warmup()) return "";
+    const F = M.FINISH, big = mine.prog[own] ? !!mine.kind[own] : mineBig(own), us = p.team === own;
     if (mine.fuseAt[own]) return us ? "Fuse lit: " + Math.max(0, Math.ceil(mine.fuseAt[own] - t)) + "s, get clear" : "Cutting the leads  " + Math.floor(100 * mine.cut[own] / F.CUT) + " %";
     if (t < mine.coolAt[own] && !big) return "New charge in " + Math.ceil(mine.coolAt[own] - t) + "s";
     const pc = Math.min(99, Math.floor(100 * mine.prog[own] / (big ? F.HOLD : M.NEED)));
@@ -3384,6 +3386,7 @@ function aiStart(q) {
 function tickAICrew(team, k, t) {
   const A = CONFIG.AI, c = crews[team][k], q = players.get(c.a);
   if (!q || !q.deployed || c.b >= 0) return;
+  if (t < (c.spikedUntil || 0)) { c.ai = undefined; return; }      // out of action: he starts over when the tube is whole again, like a man
   const st = c.ai || (c.ai = { state: "plot", at: t + A.CREW_THINK });
   if (t < st.at) return;
   const pawn = pawnOf(q.slot); let alive = false;

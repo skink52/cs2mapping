@@ -1162,7 +1162,7 @@ if (SCEN === 'front') {
     const killer = humansOf(3).find((c) => alive(c) && !(PR(c.slot) && PR(c.slot).air));
     const stop0 = dbg().stats.frontPoints.stop || 0;
     raider.god = false;
-    if (killer) { die(raider.pawn, killer.pawn, killer.pawn, undefined); if (!((dbg().stats.frontPoints.stop || 0) > stop0)) fail('front: stopping a raider scored nothing'); else piece('raider stopped'); }
+    if (killer) { raider.pawn.hp = 0; die(raider.pawn, killer.pawn, killer.pawn, undefined); if (!((dbg().stats.frontPoints.stop || 0) > stop0)) fail('front: stopping a raider scored nothing'); else piece('raider stopped'); }
   });
   // a British rifleman spikes German mortar 1: 3 s of E at the tube; the German crew cannot fire it until it clears
   let spiker;

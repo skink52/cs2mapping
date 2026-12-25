@@ -142,6 +142,7 @@ function aiStart(q) {
 function tickAICrew(team, k, t) {
   const A = CONFIG.AI, c = crews[team][k], q = players.get(c.a);
   if (!q || !q.deployed || c.b >= 0) return;
+  if (t < (c.spikedUntil || 0)) { c.ai = undefined; return; }      // out of action: he starts over when the tube is whole again, like a man
   const st = c.ai || (c.ai = { state: "plot", at: t + A.CREW_THINK });
   if (t < st.at) return;
   const pawn = pawnOf(q.slot); let alive = false;

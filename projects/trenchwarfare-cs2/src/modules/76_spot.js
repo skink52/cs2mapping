@@ -18,7 +18,7 @@ function tickSpot(t) {
       if (q.team !== enemyOf(p.team) || !q.deployed || q.air) continue;
       const pw = pawnOf(q.slot); if (!pw) continue;
       let o; try { if (!pw.IsAlive()) continue; o = pw.GetAbsOrigin(); } catch (e) { continue; }
-      if (o.z < CONFIG.BOTS.LOBBY_Z || dist2(o, a) > S.R || a.z - o.z > S.ALT || a.z < o.z) continue;
+      if (o.z < CONFIG.BOTS.LOBBY_Z || dist2(o, a) > S.R || a.z - o.z > S.ALT || a.z < o.z || inMine(o)) continue;      // nobody sees through the earth (81_mine)
       if (!spotted(q, p.team, t)) fresh++;
       (q.spot = q.spot || {})[p.team] = { until: t + S.LASTS, by: p.slot, gen: p.gen };
     }
@@ -40,7 +40,7 @@ function spotList(team, near, t) {
   for (const q of players.values()) {
     if (q.team !== enemyOf(team) || !spotted(q, team, t)) continue;
     const pw = pawnOf(q.slot); if (!pw) continue;
-    try { if (!pw.IsAlive()) continue; const o = pw.GetAbsOrigin(); l.push({ x: o.x, y: o.y, d: near ? dist2(o, near) : 0 }); } catch (e) {}
+    try { if (!pw.IsAlive()) continue; const o = pw.GetAbsOrigin(); if (!inMine(o)) l.push({ x: o.x, y: o.y, d: near ? dist2(o, near) : 0 }); } catch (e) {}
   }
   return l.sort((a, b) => a.d - b.d);
 }

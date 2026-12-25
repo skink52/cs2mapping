@@ -81,7 +81,7 @@ function impact(sh) {
     const o = pawn.GetAbsOrigin(); const chest = v3(o.x, o.y, o.z + 40);
     const d = dist3(chest, pos);
     if (d > R || inMine(o)) continue;
-    if (sh.spare) { const q = players.get(s); if (!q || !q.deployed || t0 - q.deployedAt < sh.spare) continue; }      // 81_mine: nobody dies where he came in
+    if (sh.spare) { const q = players.get(s); if (!q || !q.deployed || t0 - q.deployedAt < sh.spare || q.deployedFrom && dist2(o, q.deployedFrom) < 200) continue; }      // 81_mine: nobody dies where he came in
     let k = Math.pow(1 - d / R, 1.2);
     const tr = Instance.TraceLine({ start: v3(pos.x, pos.y, pos.z + 16), end: chest, ignorePlayers: true });
     const covered = !!(tr && tr.didHit && tr.fraction < 0.98); if (covered) k *= CONFIG.TRENCH_COVER;

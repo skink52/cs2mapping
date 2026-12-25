@@ -327,7 +327,7 @@ function deploy(p, pawn, swap) {
   }
   if (p.aiRole === "crew") { try { pawn.SetMoveType(CSMoveType.NONE); } catch (e) {} }   // the script runs the tube; the bot stays at the table
   if (p.role === "air") p.usedCam = true;
-  p.deployed = true; p.deployedAt = now(); p.lastActive = now(); p.outT = 0;
+  p.deployed = true; p.deployedAt = now(); p.deployedFrom = dest ? dest.pos : undefined; p.lastActive = now(); p.outT = 0;
   foughtFor(p, team);
   if (p.role === "air" && !startFlight(p, pawn, dest)) { if (p.aiRole) aiDrop(p, pawn, "lost"); setRole(p, "infantry", team); deploy(p, pawn); return; }
   stats.deploys[p.role] = (stats.deploys[p.role] || 0) + 1;

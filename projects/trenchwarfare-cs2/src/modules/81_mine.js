@@ -5,10 +5,10 @@
 // Everywhere below, own = the side that attacks: its charge lies in the room under the enemy's line.
 
 const mine = { next: 0, last: 0, n: { [T]: 0, [CT]: 0 }, prog: { [T]: 0, [CT]: 0 }, coolAt: { [T]: 0, [CT]: 0 }, warnAt: { [T]: -99, [CT]: -99 }, att: { [T]: 0, [CT]: 0 }, def: { [T]: 0, [CT]: 0 },
-               heard: { [T]: "", [CT]: "" }, heardAt: 0, fuseAt: { [T]: 0, [CT]: 0 }, cut: { [T]: 0, [CT]: 0 }, big: { [T]: 0, [CT]: 0 }, damp: { [T]: 0, [CT]: 0 } };
+               heard: { [T]: "", [CT]: "" }, heardAt: 0, fuseAt: { [T]: 0, [CT]: 0 }, cut: { [T]: 0, [CT]: 0 }, big: { [T]: 0, [CT]: 0 }, damp: { [T]: 0, [CT]: 0 }, kind: { [T]: 0, [CT]: 0 }, gas: { [T]: 0, [CT]: 0 } };
 function mineReset(t) {
   mine.next = 0; mine.last = t; mine.heardAt = 0;
-  for (const s of [T, CT]) { for (const k of ["n", "prog", "coolAt", "att", "def", "fuseAt", "cut", "big", "damp"]) mine[k][s] = 0; mine.warnAt[s] = -99; mine.heard[s] = ""; }
+  for (const s of [T, CT]) { for (const k of ["n", "prog", "coolAt", "att", "def", "fuseAt", "cut", "big", "damp", "kind", "gas"]) mine[k][s] = 0; mine.warnAt[s] = -99; mine.heard[s] = ""; }
   for (const p of players.values()) p.bombAt = -999;
 }
 // under the earth: the galleries and the lower half of the ways down (the briefing room lies far deeper and is not it). Between Z and DEEP only behind SIDE, where the ways
@@ -35,7 +35,7 @@ function tickMine(t) {
     const foe = enemyOf(own), inn = men.filter((m) => inBox(m.o, M.ROOM, mineSide(own)));
     const mates = inn.filter((m) => m.p.team === own), a = mates.length, d = inn.length - a, man = mates.find((m) => !m.p.bot);
     mine.att[own] = a; mine.def[own] = d;
-    if (t < mine.damp[own]) for (const m of inn) hurt(m.pawn, { damage: Math.max(1, Math.round(F.DAMP_DPS * dt)), damageTypes: CSDamageTypes.POISON }, "mine");
+    if (t < mine.damp[own] && t >= mine.gas[own]) { mine.gas[own] = t + 1; for (const m of inn) hurt(m.pawn, { damage: F.DAMP_DPS, damageTypes: CSDamageTypes.POISON }, "mine"); }
     if (mine.fuseAt[own]) {                                     // the big mine's fuse burns
       mine.cut[own] = d > 0 && a === 0 ? mine.cut[own] + dt : 0;
       if (mine.cut[own] >= F.CUT) {
@@ -46,15 +46,16 @@ function tickMine(t) {
       continue;
     }
     const big = mineBig(own);
-    if (t < mine.coolAt[own] && !big) { mine.prog[own] = 0; continue; }
+    if (t < mine.coolAt[own] && !big && !(mine.prog[own] && mine.kind[own])) { mine.prog[own] = 0; continue; }
     if (a > 0 && d > 0) continue;                               // contested: nothing moves
     if (!man) { mine.prog[own] = Math.max(0, mine.prog[own] - dt * M.UNDO); continue; }
-    if (t - mine.warnAt[own] > M.WARN) { mine.warnAt[own] = t; for (const p of players.values()) if (p.team === foe && !p.air) toast(p, "Enemy in the charge room under our line", 4); }
+    if (t - mine.warnAt[own] > M.WARN) { mine.warnAt[own] = t; for (const p of players.values()) if (p.team === foe && !p.air) headline(p, "ENEMY IN OUR CHARGE ROOM - drive him out or our mortars fall silent", 4); }
+    if (!mine.prog[own]) mine.kind[own] = big ? 1 : 0;           // what they began is what goes off, also when the limit moves in between
     mine.prog[own] += dt;
-    if (mine.prog[own] < (big ? F.HOLD : M.NEED)) continue;
+    if (mine.prog[own] < (mine.kind[own] ? F.HOLD : M.NEED)) continue;
     mine.prog[own] = 0;
-    if (!big) { mineSmall(own, t, man.p); continue; }
-    mine.big[own] = 1; mine.cut[own] = 0; mine.fuseAt[own] = t + F.FUSE; stats.mineSets = (stats.mineSets || 0) + 1;
+    if (!mine.kind[own]) { mineSmall(own, t, man.p); continue; }
+    mine.kind[own] = 0; mine.big[own] = 1; mine.cut[own] = 0; mine.fuseAt[own] = t + F.FUSE; stats.mineSets = (stats.mineSets || 0) + 1;
     mineSay(own, "OUR MINE IS SET - keep them out for " + F.FUSE + "s", foe, "MINE UNDER OUR TRENCH - cut the leads or clear the south bays");
   }
 }
@@ -90,7 +91,7 @@ function mineRuns(pawn) { try { const v = pawn.GetAbsVelocity(); return Math.hyp
 function mineHear(team, men) {
   const l = [];
   for (const g of CONFIG.MINE.GALLERIES) {
-    let n = 0; for (const m of men) if (m.p.team !== team && mineRuns(m.pawn) && (inBox(m.o, g.box, 1) || inBox(m.o, g.box, -1))) n++;
+    let n = 0; for (const m of men) if (m.p.team !== team && (inBox(m.o, g.box, 1) || inBox(m.o, g.box, -1)) && mineRuns(m.pawn)) n++;
     if (n) l.push(g.name + " " + n);
   }
   return l.length ? "You hear running: " + l.join(", ") : "Nothing stirs";
@@ -101,7 +102,8 @@ function minePrompt(p, pawn, o, t, dt, held) {
   if (!M.ON || !unlocked.has("undergroundopen") || !inMine(o)) { p.bombT = 0; return ""; }
   for (const own of [T, CT]) {
     if (!inBox(o, M.ROOM, mineSide(own))) continue;
-    const F = M.FINISH, big = mineBig(own), us = p.team === own;
+    if (front.over || warmup()) return "";
+    const F = M.FINISH, big = mine.prog[own] ? !!mine.kind[own] : mineBig(own), us = p.team === own;
     if (mine.fuseAt[own]) return us ? "Fuse lit: " + Math.max(0, Math.ceil(mine.fuseAt[own] - t)) + "s, get clear" : "Cutting the leads  " + Math.floor(100 * mine.cut[own] / F.CUT) + " %";
     if (t < mine.coolAt[own] && !big) return "New charge in " + Math.ceil(mine.coolAt[own] - t) + "s";
     const pc = Math.min(99, Math.floor(100 * mine.prog[own] / (big ? F.HOLD : M.NEED)));
