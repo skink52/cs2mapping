@@ -87,6 +87,7 @@ def watch(root, is_alive, a):
         write = sum(p['WriteTransferCount'] for p in procs)
         first = first or (cpu, write)
         now_pids = {p['ProcessId'] for p in procs}; now_files = file_state(a.watch)
+        if base_cpu is not None: base_cpu, base_write = min(base_cpu, cpu), min(base_write, write)   # a helper that ended took its total with it: measure from the lower sum, or a busy run counts as idle
         if base_cpu is None or cpu - base_cpu >= a.min_cpu or write - base_write >= 4096 or now_pids - pids or now_files != files:
             base_cpu, base_write, last = cpu, write, time.time()
         pids, files = now_pids, now_files
