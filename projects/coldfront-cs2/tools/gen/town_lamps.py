@@ -12,7 +12,7 @@ import town_parts as T
 from town import WALL, STOREY, SLAB, DEEP, LID
 
 WARM, COLD = '255 220 180', '226 234 255'      # bulb in the houses (150 blue in v15 made every pale wall yellow), tube light in the drains
-REACH, STEP, WANT, MOST = 215.0, 24.0, .94, 9          # u on the floor one lamp lights well, grid of the test points, share of them that has to be reached, lamps a room at most
+REACH, STEP, WANT, MOST, CORNER = 215.0, 24.0, .94, 9, 4          # u on the floor one lamp lights well, grid of the test points, share of them that has to be reached, lamps a room at most, test points (24 u apart) of a corner that gets its own
 
 
 def rooms(C):
@@ -32,17 +32,19 @@ def sees(C, a, b, z):
     n = max(2, int(math.dist(a, b) / 12)); return not any(C.hit(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n, z - 4, z + 4, 1.0) for k in range(1, n))
 
 
-def places(C, polys, z0, z1, reach, most, room=13.0):
-    """greedy: the place that lights most of what is still dark, until WANT of the floor is reached"""
+def places(C, polys, z0, z1, reach, most, rooms=(13.0,)):
+    """greedy: the place that lights most of what is still dark, until WANT of the floor is reached. rooms = free space round a lamp: the wide one first, the next only for what stays dark"""
     b = [S.bounds(p) for p in polys]; xs = np.arange(min(q[0] for q in b) + 6, max(q[2] for q in b), STEP); ys = np.arange(min(q[1] for q in b) + 6, max(q[3] for q in b), STEP)
     pts = [(float(x), float(y)) for x in xs for y in ys if any(S.inside(x, y, p) for p in polys)]; eye = z0 + 98
-    pts = [q for q in pts if not C.hit(*q, eye - 4, eye + 4, 2.0)]; hang = [q for q in pts if not C.hit(*q, z1 - 34, z1 - 2, room) and not C.hit(*q, z0 + 84, z1 - 30, 10.0)]
-    seen = {a: {b for b in pts if math.dist(a, b) < reach and sees(C, a, b, eye)} for a in hang}; dark, out = set(pts), []
-    mid = {a: sum(math.dist(a, b) for b in s) / max(1, len(s)) for a, s in seen.items()}      # equal ones: the one in the middle of what it lights
-    while dark and seen and len(out) < most and len(dark) > (1 - WANT) * len(pts):
-        a = max(seen, key=lambda q: (len(seen[q] & dark), -mid[q])); got = seen[a] & dark
-        if len(got) < 4: break
-        out.append(a); dark -= got
+    pts = [q for q in pts if not C.hit(*q, eye - 4, eye + 4, 2.0)]; dark, out = set(pts), []
+    for room in rooms:
+        hang = [q for q in pts if not C.hit(*q, z1 - 34, z1 - 2, room) and not C.hit(*q, z0 + 84, z1 - 30, 10.0)]
+        seen = {a: {b for b in pts if math.dist(a, b) < reach and sees(C, a, b, eye)} for a in hang}
+        mid = {a: sum(math.dist(a, b) for b in s) / max(1, len(s)) for a, s in seen.items()}      # equal ones: the one in the middle of what it lights
+        while dark and seen and len(out) < most:
+            a = max(seen, key=lambda q: (len(seen[q] & dark), -mid[q])); got = seen[a] & dark
+            if len(got) < CORNER: break      # goes on when WANT is reached: a dark corner gets a lamp of its own (the back room is 5 points of 146)
+            out.append(a); dark -= got
     return out, 1 - len(dark) / max(1, len(pts))
 
 
@@ -57,9 +59,8 @@ def light(C):
     n, bad, close = 0, [], []; C.room_lamps = []
     for key, polys, z0, z1, kind in rooms(C):
         high = z1 - z0; drain = kind == 'drain'
-        for gap in ((40.0,) if drain else (46.0, 30.0, 13.0)):      # 40: clear of the haunches and ribs of ground_vault.py; 46: a lamp close to a wall burns a white spot on it (v15, the pharmacy's back room)
-            at, share = places(C, polys, z0, z1, *((200.0, 40) if drain else (REACH, MOST)), gap)
-            if share >= WANT - .06: break
+        # 40: clear of the haunches and ribs of ground_vault.py. 46: a lamp close to a wall burns a white spot on it (v15's first build); the narrower ones light what 46 leaves dark (its second: the pharmacy's back room)
+        at, share = places(C, polys, z0, z1, *((200.0, 40, (40.0,)) if drain else (REACH, MOST, (46.0, 30.0, 13.0))))
         K = T.Kit(C, 'town/%s/lamps' % key); drop = 5.0 if drain else min(26.0 if high < 190 else 60.0, high - 100)
         if share < WANT - .06: bad.append('%s %.0f %%' % (key, 100 * share))
         for j, (x, y) in enumerate(at):

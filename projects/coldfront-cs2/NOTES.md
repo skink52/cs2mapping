@@ -2,13 +2,21 @@
 
 AI-generated (Claude) for skink52. Third warfare map: 64 players, five flags, 1-2 tanks a side, a gunship with a gunner that can be shot down.
 
-## Resume here (26 Dec 2026, 00:45)
-**v14 stands in the addon (put back and checked). v15 was built, seen and taken out again: pink and black radiators and a pink TV set. The mended v15 is generated and staged (vmap 1a21a0e1, 0 red, paths whole, town tests 36 of 36, `test_props.py` ok), not compiled, not seen in CS2.**
+## Resume here (26 Dec 2026, 02:50)
+**v15 (furnished rooms, mended) is built with baked light and cubemaps, was looked at in a hidden CS2 and stands in the addon. Ready for skink52's play test.** Second build 00:52 to 02:37: exit 0, map 90 min, main nav island 11,312 areas, 40 cubemaps, 141 pictures, none dark, not one missing texture in the console.
+- Seen: radiators, TV set, hay bales, papers, all rooms from inside, Pez, HUD on a fresh load. Sheets `D:/work/warfare3/look/v15_00.jpg` to `v15_09.jpg`, copy of the map in `F:/CS2Offload/coldfront_v15_20261225`. v14 whole: `F:/CS2Offload/coldfront_v14_20261225`, back with `python -X cfkeep D:/work/warfare3/ready/night_v15.py restore`.
+- **Frame rate, one player, no bots, read 3 s after each jump:** lowest 165 (gate tower), gunship 186, whole town 171 to 180, streets 258 to 394. Many real players: not measured.
+- **Known fault: the back corner of the pharmacy (S1, by the sink) is dim.** The lamp that burnt out its wall in the first v15 went to the front room. Mended in `town_lamps.py` (wide spots first, then a lamp for each dark corner of 4 test points: 63 lamps instead of 52), tried on the houses alone, **not generated, not tested in the town tests, not built**.
+- Plaster walls are still creamy in lamp light (gate towers, guard room, barracks): the paint `w_cream`, no longer the bulb. Take a greyer paint if skink52 minds.
+- The addon's map is ours + Pez (CRC fe8fd152, sky aef5728d): the next build needs that as `--vmap-base` and in the check of its go script.
+- Own guns: `weapon.SetModel()` does not change what the owner sees in first person (tried by the management session), the input `Skin` does. One look per weapon class stays.
+
+### The night's history
 - First v15: second start exit 0 in 102 min (map 89 min), 11,342 nav areas, 40 cubemaps, 143 + 78 pictures. All rooms read as what they are, papers readable, coals dark, Pez there. Kept: `F:/CS2Offload/coldfront_v15_first_20261225` (maps, sheets), `D:/work/warfare3/look/first`.
 - **Frame rate of v15, one player, no bots:** outdoors 151 to 558, gunship 178, rooms 119 to 276 when measured twice for 3 s. The first pass showed 12 to 68 in five rooms; measured again they had 136 to 276 (`look/v15b.log`), so nothing in those rooms is slow. One 31 s hitch in the second pass, at the second view, not explained.
 - **Cause of the pink: CS2 ships models whose textures are gone** (`radiator01a`, `tv_monitor01_static`, `book_shelf_a`). `test/gen/test_props.py [<.vmap> ...]` finds them in seconds, in the rooms' list and in a whole map. Run it after each generation.
 - Mended: cast-iron radiators from the game's parts (`room_sets.radiator`), another TV set, no glass case; hay bales lie on each other (the straws were taken for the bale, 24 instead of 14.6 a layer); lamps keep 46 u from walls where the room allows, weaker when nearer (the pharmacy's back room had a burnt-out wall), bulbs less yellow.
-- Next build: same start as below, in a slot the management session gives. `night_v15.py` has a DEADLINE (26 Dec 02:00) to move first. Look at first: radiators, TV, bales, pharmacy's back room, wall colour. All rooms from inside: `rooms/cams_in.py`, then `LOOK_TAG=v15b LOOK_CAMS=cams_b.txt ... look_v15.py --no-cubes`.
+- Next build: in a slot the management session gives; `night_v15.py` has a DEADLINE (26 Dec 02:00) and knows v14 as the map to put back: both to change first. All rooms from inside: `rooms/cams_in.py`, then `LOOK_TAG=v15b LOOK_CAMS=cams_b.txt ... look_v15.py --no-cubes`.
 
 ## Before that (25 Dec 2026, evening)
 **v15 = v14 + furnished rooms. Generated and staged: 0 red, paths `cut off: none`, about 11,800 nav areas, town tests 36 of 36, `go_v15.sh check` says ready (vmap d10ec51e, `D:/work/warfare3/gen/v15/out`). Not compiled, not seen in CS2. v14 stays in the addon for skink52's test.**
