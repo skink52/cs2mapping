@@ -231,12 +231,12 @@ def slide_front():
     im = Image.fromarray((a.clip(0, 1) * 255).astype(np.uint8)).convert('RGBA')
     d = ImageDraw.Draw(im)
     names = {'woodsopen': ('THE WOOD', (0, WOOD_Y), 'climb out at the north end of the fire trench'),
-             'undergroundopen': ('THE MINES', (0, GALLERY_Y), 'saps at the south end of the support trench')}
+             'undergroundopen': ('THE MINES', (0, GALLERY_Y), 'two ways down at the south end')}
     for nm, kills, secs in UNLOCK:
         title, (x, y), where = names.get(nm, (nm.upper(), (0, 0), ''))
         c = px(x, y)
         f = font(30, 'title'); f2 = font(15, 'sans')
-        l1 = ('OPEN' if title.upper().endswith('S') else 'OPENS') + ' AT %s KILLS OR %d MINUTES' % (kills, int(secs) // 60); l2 = where.upper()
+        l1 = ('OPEN' if title.upper().endswith('S') else 'OPENS') + ' AT %s KILLS OR %g MINUTES' % (kills, int(secs) / 60); l2 = where.upper()
         wd = max(f.getlength(title), f2.getlength(l1) * 1.08, f2.getlength(l2) * 1.08) + 50
         cx, yb = (720, 340) if y < 0 else (1020, 640)
         tip = (c[0] + (40 if y < 0 else -40), c[1])

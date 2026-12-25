@@ -355,6 +355,7 @@ for (x0, y0, x1, y1, k) in TR:
             y = (y0 + y1) / 2 if x1 - x0 > y1 - y0 else y0 + (y1 - y0) * f
             q = px(x, y); r = plen(9); dr.ellipse([q[0] - r, q[1] - r, q[0] + r, q[1] + r], fill=(255, 196, 110, 210))
 
+from mine_plan import AID as MINE_AID      # noqa: E402
 # ladders out of the trenches (every ladder prop), dressing stations (red cross), sap entrances
 def glyph_ladder(x, y, yaw):
     ux, uy = math.cos(yaw), math.sin(yaw); vx, vy = -uy, ux
@@ -364,8 +365,8 @@ def glyph_ladder(x, y, yaw):
 for (m, o, a, sc) in props:
     if m.endswith('/ladder.vmdl'): glyph_ladder(o[0], o[1], math.radians(a[1]))
 for s_ in (-1, 1):
-    for y in LY.SHELTER_Y:
-        c = px(s_ * (LY.station_x(y) + LY.HW + 4 + 48), y); r = plen(34)
+    for hx, hy in [(LY.station_x(y) + LY.HW + 4 + 48, y) for y in LY.SHELTER_Y] + [MINE_AID[:2]]:      # and the aid post in the mine's dugout
+        c = px(s_ * hx, hy); r = plen(34)
         dr.ellipse([c[0] - r, c[1] - r, c[0] + r, c[1] + r], fill=(236, 230, 214, 255), outline=(120, 30, 26, 255), width=SS)
         w = plen(9); h = plen(24)
         dr.rectangle([c[0] - w, c[1] - h, c[0] + w, c[1] + h], fill=(178, 34, 30, 255)); dr.rectangle([c[0] - h, c[1] - w, c[0] + h, c[1] + w], fill=(178, 34, 30, 255))
