@@ -59,6 +59,19 @@ few seconds re-sends the hide of each panel the cache has hidden: `projects/tren
 [docs/HUD.md "Failsafe"](../../projects/trenchwarfare-cs2/docs/HUD.md#failsafe-nothing-stays-on-screen-13-dec-2026).
 Panel types, scoreboard classes and other engine-side limits: [cs2-gotchas, HUD](../reference/cs2-gotchas.md#hud-radar-loading-screens-and-workshop).
 
+### `observable`: a watched player's HUD
+
+`observable 1` shows whoever watches a player (dead, spectator, no side yet) that player's version of the layout. When he stops watching, whatever the watched player had on and he himself
+has no value for stays on his screen until he joins again (seen on mg_monsoon with two players, 26 Dec 2026; the cause is read from client.dll; [gotchas](../reference/cs2-gotchas.md#hud-radar-loading-screens-and-workshop)).
+
+- **New map:** leave `observable` at 0 unless watchers need that HUD. A script that draws its own spectator screen (the racers, IRONFRAME) does not need it.
+- **A map that is out already, or one that needs 1:** `create/hudguard.js`, no map compile. The class `HudGuard` gives each class that makes a panel visible a value for everybody, alternating between
+  "off" and "not set" (they look the same), so that every client looks it up again; and it clears the letters, bars and colours of the watched player for the one who stopped watching. The file's head shows the call.
+  Used by the racers, Hellmatch, Hellmatch ZE, CS 1.6, IRONFRAME and Nanite Temple. A script that writes true or false for every class to every player anyway (TTT) does not need it.
+- **Test:** `node create/test/hudstuck.mjs` runs any mock engine with clients who watch each other and says what stays on whose screen. A project's runs are in its `test/hudstuck.json`.
+
+Status: simulated against a client written after the files; the cure is not seen in the game yet.
+
 ## Generating a game HUD
 
 Original addons write the xml/css from Python. [`create/panorama.py`](../../create/panorama.py) holds the helpers (`Hud.rule`, `P`, `place`, `show_when`,
