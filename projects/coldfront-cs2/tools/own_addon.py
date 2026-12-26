@@ -19,13 +19,14 @@ SOURCES = {'houses': (WORK + '/own/houses/out', 'addon'), 'gunships': (WORK + '/
            'tank_w': (WORK + '/models/tanks/out/cf_tank_w', 'addon'), 'tank_e': (WORK + '/models/tanks/out/cf_tank_e', 'addon'),      # the builds models/tanks/README.md names
            'soldiers': (WORK + '/soldiers/addon', 'addon'), 'launchers': (WORK + '/models/aa_hand/addon', 'addon'),
            'torch': (WORK + '/repair/addon', 'addon'),                                       # the SUPPORT class's blowtorch: models/torch/build_torch.py writes it
+           'guns': (WORK + '/own/guns/out', 'addon'),                                        # our own guns, skins and the last word on weapons.vdata: models/guns/cf_guns.py writes them
            'ember': (WORK + '/own/ember/out', 'addon'),                                     # the coals in the bakery's oven: tools/gen/ember.py paints them
            'notices': (WORK + '/own/notices/out', 'addon'),                                 # menu, calendar, notices on the walls inside: tools/gen/notices.py paints them
            'fx': (WORK + '/fx/final', 'addon'),                                              # the tank gun's particles: fx/final/tank_fx.py writes them
            'burn': (WORK + '/fx/burn', 'addon'),                                             # smoke, fire and explosion of a hit tank: models/tanks/burn_fx.py writes them
            'ground': (WORK + '/own/ground/out', 'addon'), 'ui': (WORK + '/own/ui/addon', 'addon')}
-# a file two sources write on purpose: the first is the later build and holds the other's text too. Its own block (one weapon) apart, both must say the same
-LATER = {'scripts/weapons.vdata': ('torch', 'weapon_taser')}
+# a file several sources write on purpose, one on top of the other: the later one of the list holds the others' text too. Its own blocks (weapons) apart, both must say the same
+LATER = {'scripts/weapons.vdata': [('torch', ['weapon_taser']), ('guns', ['weapon_' + c for c in 'galilar mp5sd m4a1 m249 negev ssg08 awp hkp2000 glock'.split()])]}
 BUILT = {'gunships': WORK + '/own/gunships/src/parts.json', 'aa': WORK + '/own/aa/src/parts.json', 'tanks': WORK + '/models/tanks/out/parts.json'}
 KEEP = ('.vmdl', '.vmat', '.smd', '.dmx', '.fbx', '.obj', '.png', '.tga', '.jpg', '.psd', '.exr', '.tif', '.vtex', '.vdata', '.vpcf', '.vsndevts', '.wav', '.mp3', '.vsurf', '.svg')
 IMAGE = ('.png', '.tga', '.jpg', '.psd', '.exr', '.tif', '.vtex'); TOP = ('models/', 'materials/', 'scripts/', 'particles/', 'sounds/', 'soundevents/', 'panorama/')
@@ -76,11 +77,13 @@ def listing(name, folder, form, newer=''):
     return out, [q for q, _ in left]
 
 
-def without(path, block):
-    """the lines of a vdata file without one weapon's block"""
-    L = open(path, encoding='utf8').read().splitlines(); a = next((i for i, x in enumerate(L) if x.startswith('\t%s = ' % block)), None)
-    if a is None: return L
-    b = next(i for i in range(a + 1, len(L)) if L[i].rstrip(',') == '\t}'); return L[:a] + L[b + 1:]
+def without(path, blocks):
+    """the lines of a vdata file without these weapons' blocks"""
+    L = open(path, encoding='utf8').read().splitlines()
+    for block in blocks:
+        a = next((i for i, x in enumerate(L) if x.startswith('\t%s = ' % block)), None)
+        if a is not None: b = next(i for i in range(a + 1, len(L)) if L[i].rstrip(',') == '\t}'); L = L[:a] + L[b + 1:]
+    return L
 
 
 def collect(src, out, say=print):
@@ -94,9 +97,10 @@ def collect(src, out, say=print):
         for q, f in L:
             k = q.lower()
             if k not in want: want[k] = (q, f, name); continue
-            q0, f0, n0 = want[k]; first, block = LATER.get(k, ('', ''))
-            if q == q0 and first in (name, n0):
-                if without(f, block) != without(f0, block): bad.append('%s of %s and of %s differ in more than %s: build %s again' % (q, n0, name, block, first))
+            q0, f0, n0 = want[k]; chain = [c for c in LATER.get(k, []) if c[0] in (name, n0)]
+            if q == q0 and chain:
+                first, blocks = chain[-1]; blocks = sum((b for _, b in LATER[k][:[c[0] for c in LATER[k]].index(first) + 1]), []) if len(chain) < 2 else blocks      # against a source below the list (launchers): all blocks up to his
+                if without(f, blocks) != without(f0, blocks): bad.append('%s of %s and of %s differ in more than %s: build %s again' % (q, n0, name, ', '.join(blocks), first))
                 if first == name: want[k] = (q, f, name)
                 continue
             if q != q0: bad.append('%s (%s) and %s (%s) differ only in capitals' % (q0, n0, q, name))
@@ -167,6 +171,11 @@ def smd_materials(path):
     L = open(path, encoding='utf8', errors='replace').read().split('triangles\n', 1)[-1].splitlines(); return {L[i].strip() for i in range(0, len(L) - 3, 4)} - {'end', ''}
 
 
+def dmx_materials(files):
+    """the materials named inside binary .dmx meshes (our guns): a skin may remap those directly"""
+    return {x.decode().lower() for p in files if p.lower().endswith('.dmx') and os.path.exists(p) for x in re.findall(rb'[A-Za-z0-9_/]+\.vmat', open(p, 'rb').read())}
+
+
 BARE = lambda s: re.sub(r'\.vmat$', '', s.lower()).split('/')[-1]
 
 
@@ -215,7 +224,7 @@ class Check:
                     if p.lower().endswith('.smd') and os.path.exists(s) and not m['whole']:
                         miss = {n for n in smd_materials(s) if BARE(n) not in have and n.lower() not in self.have}
                         if miss: self.bad.append('%s: material %s of %s goes nowhere' % (q, ', '.join(sorted(miss)), p.split('/')[-1]))
-                for n, g in m['skins']: self.bad += ['%s: skin %s remaps from %s, which is not a material of the default skin' % (q, n, a) for a in g if a.lower() not in to]
+                for n, g in m['skins']: self.bad += ['%s: skin %s remaps from %s, which is not a material of the default skin' % (q, n, a) for a in g if a.lower() not in to and a.lower() not in dmx_materials('%s/%s' % (self.out, p) for p in m['render'])]
         return self
 
     def named(self, gen, js):

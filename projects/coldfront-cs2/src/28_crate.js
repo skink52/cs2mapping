@@ -46,7 +46,7 @@ function refillAmmo(p, pawn) {
   const K = CONFIG.CRATE; let short = false; p.refillMain = false;
   gunsOf(p, p.team).forEach((n, i) => {
     try {
-      const w = pawn.FindWeapon(n); if (!w) return;
+      const w = findGun(pawn, n); if (!w) return;
       const max = w.GetData().GetMaxReserveAmmo(), res = w.GetReserveAmmo(); if (!(max > 0) || !(res < max)) return;
       if (max - res < K.MIN_ROUNDS && (max - res) / max < K.MIN_FRAC) return;
       w.SetReserveAmmo(max | 0); short = true; if (i === 0) p.refillMain = true;

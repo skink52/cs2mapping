@@ -85,7 +85,7 @@ const S = {
       for (let q = 0; q < 64; q++) { s.run(1 / 64); if (s.torch(i)) seen++; } ok(near(v.hp - a, 50, 8) && !seen && !s.on().length && s.act(i) !== "taser", "by hand 5 % a second, no torch, no sparks", [v.hp - a, seen, s.on()]); s.go(i);
     }
     v.hp = 900; s.k.tkHurtBy(v, "rack", "front", 0); const h = v.hp; s.hold(3, 9); s.run(8.8); ok(v.hp === h && h === 700 && s.bar(3) === "UNDER FIRE", "nothing by hand after a hit either", [v.hp, s.bar(3)]); s.run(1.5);
-    s.pw(1).GiveNamedItem(TORCH, true); s.run(1.1); ok(!s.torch(1) && s.act(1) === "famas" && s.mine(1), "a rifleman who got one from somewhere: gone within a second, his gun in his hands", s.has(1));
+    s.pw(1).GiveNamedItem(TORCH, true); s.run(1.1); ok(!s.torch(1) && s.act(1) === "mp5sd" && s.mine(1), "a rifleman who got one from somewhere: gone within a second, his gun in his hands", s.has(1));
     s.pw(5).GiveNamedItem(TORCH, false); const own = s.torch(5); s.run(2); ok(s.torch(5) === own, "SUPPORT keeps one that a server gave him");
     s.away(); s.fresh(v, 300); s.rear(5, v); s.hold(5, 1.5); s.run(1.2); ok(s.pw(5).active === own && own.clip === 0, "and works with it", [s.act(5), own.clip]); s.run(1.5); ok(s.torch(5) === own && own.clip === 1 && s.act(5) === "m249", "it stays his, flame out", [s.has(5), own.clip]); end(s);
   },

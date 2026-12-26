@@ -19,7 +19,7 @@ const laLook = (kind, make) => (LAYOUT.models && LAYOUT.models.tubes && LAYOUT.m
 const laT = CONFIG.LAB.LAUNCHER;
 const laFixed = () => laT.HANDS === "fixed";
 function laHeld(p) { return p.held ? p.held.kind : ""; }
-function laFind(pawn, c) { try { return pawn.FindWeapon(c); } catch (e) { return undefined; } }
+function laFind(pawn, c) { try { return findGun(pawn, c); } catch (e) { return undefined; } }
 function laStrip(pawn, c) { const w = laFind(pawn, c); if (w) { try { pawn.DestroyWeapon(w); } catch (e) {} } return !!w; }
 function laInHand(pawn) { try { return classNameOf(pawn.GetActiveWeapon()); } catch (e) { return ""; } }
 function laMainOf(pawn) { for (const c of laMains) { const w = laFind(pawn, c); if (w) return w; } return undefined; }
@@ -33,7 +33,7 @@ function laClip(p, pawn, n) {
 // ------------------------------------------------------------------ the main gun: put away, given back once
 function laStore(pawn) {
   const w = laMainOf(pawn); if (!w) return null;
-  let g = null; try { g = { c: w.GetClassName(), clip: w.GetClipAmmo() | 0, res: w.GetReserveAmmo() | 0 }; pawn.DestroyWeapon(w); } catch (e) { logErr("store gun", e); }
+  let g = null; try { g = { c: classNameOf(w), clip: w.GetClipAmmo() | 0, res: w.GetReserveAmmo() | 0 }; pawn.DestroyWeapon(w); } catch (e) { logErr("store gun", e); }
   return g;
 }
 // wait = s until it is given. Looked at again until it is really there: a gun that did not arrive is given again, one he threw away is not
@@ -132,8 +132,9 @@ function laHome(e, name, q, yaw, i) {
   if (!h) h = [0, (i - 2) * 12, 40, 0, 0, 0];
   return laSlot(h, q, yaw);
 }
+function laMainsRead() { laMains = [...new Set(/** @type {any[]} */ (Object.values(CONFIG.KITS)).flatMap((k) => [k.weapon[T], k.weapon[CT]]))]; }
 function laLoad() {
-  laRacks.length = 0; laMains = [...new Set(/** @type {any[]} */ (Object.values(CONFIG.KITS)).flatMap((k) => [k.weapon[T], k.weapon[CT]]))];
+  laRacks.length = 0; laMainsRead();
   const C = CONFIG.LAUNCHER;
   for (const a of LAYOUT.racks || []) {
     /** @type {Rack} */

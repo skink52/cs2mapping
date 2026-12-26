@@ -1,7 +1,7 @@
 // ------------------------------------------------------------------ 00_cfg_core: names, pools, performance (docs/SCRIPT_PLAN.md section 11)
 // AI-generated (Claude) for skink52. The script starts as a fork of mg_monsoon's (repo HEAD 39209ce5, last monsoon commit 08c23542).
 // One file per system; no file overrides another. Tests may overwrite CONFIG before the script starts. Simulated only: never seen in CS2.
-const VERSION = "0.1.0";
+const VERSION = "0.2.0";
 const CONFIG = /** @type {any} */ ({
   NAME: "mg_coldfront", TITLE: "COLDFRONT", TAG: "[cf] ", PREFIX: "cf_", SCRIPT: "cf_script", HUDENT: "cf_hud", PARAMS: "cf_params",
   TEAMS: { 2: "EAST", 3: "WEST" },

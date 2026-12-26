@@ -76,7 +76,7 @@ function tickAfk(p, pawn, r) {
 function afkOut(p, pawn) { if (p.seat.v) vehLeave(p, pawn, "yield"); else mountLeave(p, pawn, "key"); }
 function tickBipod(p, pawn, r) {
   const B = CONFIG.BIPOD; if (!B.ON || p.kit !== "mg") return;
-  let ok = false; if (Math.hypot(r.vel.x, r.vel.y) < B.SPEED) { try { const w = pawn.GetActiveWeapon(); ok = (pawn.IsDucked() || pawn.IsCrouched()) && !!w && w.GetClassName() === gunsOf(p, p.team)[0]; } catch (e) {} }
+  let ok = false; if (Math.hypot(r.vel.x, r.vel.y) < B.SPEED) { try { const w = pawn.GetActiveWeapon(); ok = (pawn.IsDucked() || pawn.IsCrouched()) && !!w && classNameOf(w) === gunsOf(p, p.team)[0]; } catch (e) {} }
   if (!ok) { p.bipodSince = 0; p.bipod = false; return; }
   if (!p.bipodSince) p.bipodSince = TNOW;
   if (!p.bipod && TNOW - p.bipodSince >= B.HOLD) { p.bipod = true; bump("bipods"); toast(p, "BIPOD", 1.5); }
@@ -230,7 +230,8 @@ on("OnBotControl", ({ controller }) => {
   if (!was) lobbyIn(p, false);
 });
 const isMg = (cls) => cls === "weapon_negev" || cls === "weapon_m249";
-function classNameOf(w) { try { return w ? w.GetClassName() : ""; } catch (e) { return ""; } }
+// the MP5-SD's class says "weapon_mp7"; its data says which of the two it is
+function classNameOf(w) { try { const c = w ? w.GetClassName() : ""; return c === "weapon_mp7" && w.GetData().GetName() !== c ? "weapon_mp5sd" : c; } catch (e) { return ""; } }
 on("OnPlayerKill", ({ player, attacker, inflictor, weapon }) => {
   const victim = live(player), vs = victim ? slotOfPawn(victim) : -1, vp = vs >= 0 ? players.get(vs) : undefined; if (!victim || !vp) return;
   const counted = vp.deployed, src = dmgSrc, vr = rosterAt[vs]; let vpos = vr ? vr.pos : v3(0, 0, 0); try { const o = victim.GetAbsOrigin(); if (finiteV(o)) vpos = o; } catch (e) {}
@@ -299,9 +300,10 @@ on("OnPlayerChat", ({ player, text }) => {
 
 // ------------------------------------------------------------------ the script was reloaded in the tools: the match goes on, everybody deploys again
 if (typeof Instance.OnScriptReload === "function") Instance.OnScriptReload({
-  before: () => ({ tickets: game.tickets, full: game.full, players: game.players, phase: game.phase, elapsed: now() - game.start, rounds: game.rounds, score: game.score, flags: flags.map((f) => [f.id, f.owner, f.active]),
+  before: () => ({ guns: mapGuns.said, tickets: game.tickets, full: game.full, players: game.players, phase: game.phase, elapsed: now() - game.start, rounds: game.rounds, score: game.score, flags: flags.map((f) => [f.id, f.owner, f.active]),
     men: [...players.values()].map((p) => ({ slot: p.slot, name: p.name, cls: p.cls, streak: p.streak, got: [...p.stk.got], had: [...p.stk.had], due: p.stk.due, token: p.stk.token, spawnSel: p.spawnSel, rk: p.rk, caps: p.caps })), mods: mods.filter((m) => m.save).map((m) => [m.name, m.save()]) }),
   after: (/** @type {any} */ m) => {
+    if (m && typeof m.guns === "boolean") { mapGuns.said = m.guns; if (!m.guns) ownGunsOff(); }      // before any kit is read: the first word holds for the whole map load
     TNOW = now(); lastTick = TNOW; entCache.clear(); points = null; const men = new Map(((m && m.men) || []).map((o) => [o.slot, o]));
     try {
       loadWorld(); if (m) { game.rounds = m.rounds | 0; if (m.score) Object.assign(game.score, m.score); } startGame();

@@ -9,7 +9,10 @@ AI-generated (Claude) for skink52. Third warfare map: 64 players, five flags, 1-
 - **Known fault: the back corner of the pharmacy (S1, by the sink) is dim.** The lamp that burnt out its wall in the first v15 went to the front room. Mended in `town_lamps.py` (wide spots first, then a lamp for each dark corner of 4 test points: 63 lamps instead of 52), tried on the houses alone, **not generated, not tested in the town tests, not built**.
 - Plaster walls are still creamy in lamp light (gate towers, guard room, barracks): the paint `w_cream`, no longer the bulb. Take a greyer paint if skink52 minds.
 - The addon's map is ours + Pez (CRC fe8fd152, sky aef5728d): the next build needs that as `--vmap-base` and in the check of its go script.
-- Own guns: `weapon.SetModel()` does not change what the owner sees in first person (tried by the management session), the input `Skin` does. One look per weapon class stays.
+- **Own guns are in the source (26 Dec, 11:00), not compiled, not in the addon:** nine models with camo and gold, `weapons.vdata`, script 0.2.0 with the server's line `g1`. All in [models/guns/README.md](models/guns/README.md). In a slot: `bash /d/work/coldguns/install_guns.sh go` (about 15 min, no map build).
+- `weapon.SetModel()` in the same tick as `GiveNamedItem` does show in first person (seen by the management session), later it does not. So each side could have a sniper rifle of its own in one class: skink52 decides.
+- Old fault in a test, there before the guns: `test_gunship.mjs` "but it hits somebody" (1 of 246).
+- **`make_addon.py --apply` with the stage of v15 would take Pez out of the map and the sound file**: his part is added after it, outside the repo.
 
 ### The night's history
 - First v15: second start exit 0 in 102 min (map 89 min), 11,342 nav areas, 40 cubemaps, 143 + 78 pictures. All rooms read as what they are, papers readable, coals dark, Pez there. Kept: `F:/CS2Offload/coldfront_v15_first_20261225` (maps, sheets), `D:/work/warfare3/look/first`.

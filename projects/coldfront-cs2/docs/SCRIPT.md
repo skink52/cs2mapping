@@ -64,7 +64,8 @@ Balance on the real layout: [SCRIPT_REVIEW_1.md](SCRIPT_REVIEW_1.md), "Balance".
 | `10_util`, `11_grid` | maths, entities, traces with their limit, damage, module registry, effects, `PJ`; the ground grids |
 | `12_input`, `13_prompt` | the only key reads; use points on a grid |
 | `20_players`, `25_streak`, `28_crate` | records, roster, classes, deploy; rewards; crate |
-| `27_server`, `29_skins` | plugin bridge 1.1; what a player wears |
+| `27_server`, `29_skins` | plugin bridge 1.1, own guns or CS2's (`g1`); what a player wears; `cf_gun_skin` |
+| `09_cfg_own_guns` | our guns' names and classes over the kits of `03_cfg_class` (models/guns/README.md) |
 | `30_vehicle`, `31`-`33` | seats, cameras, exits, damage; tank maths, placing, game |
 | `34_tank_up` | what a server's shop may change on a tank: paint, the driver's upgrades ([SERVER_TANK.md](SERVER_TANK.md)) |
 | `36_tank_burn` | what a hit tank shows: smoke, fire, explosion, the solid burnt hull |

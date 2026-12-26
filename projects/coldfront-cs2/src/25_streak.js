@@ -46,7 +46,7 @@ function stkTake(p, pawn, id) {
   if (id === "gun") {
     if (p.held) { toast(p, "DROP THE TUBE", 2); return false; }
     const was = gunsOf(p, p.team)[0]; K.got.add("gun"); p.kit = classKit(p); const gun = gunsOf(p, p.team)[0];
-    if (gun !== was) { try { const w = pawn.FindWeapon(was); if (w) pawn.DestroyWeapon(w); } catch (e) {} give(pawn, gun, true); }
+    if (gun !== was) { try { const w = findGun(pawn, was); if (w) pawn.DestroyWeapon(w); } catch (e) {} give(pawn, gun, true); }
   } else if (id === "rockets") {      // in his pack, not a tube in the hand: he takes them out like the first ones
     if (!classOf(p.cls).engineer) { stkDrop(p, id); return false; }
     enStock(p).rockets = Math.min(2 * CONFIG.ENGINEER.ROCKETS, enStock(p).rockets + CONFIG.ENGINEER.ROCKETS); toast(p, "+" + CONFIG.ENGINEER.ROCKETS + " ROCKETS", 2.5);

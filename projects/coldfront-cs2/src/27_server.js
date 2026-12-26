@@ -109,6 +109,28 @@ function srvOn(f) {
   srv.ups = CONFIG.TANK.UP.ON && fe.includes("upgrades"); if (srv.ups) tuHello(); else tuForget();      // a tank driver's levels: docs/SERVER_TANK.md
   for (const p of players.values()) { p.skinDone = false; srvJoin(p); }
 }
+// g1.<1|0>: this server runs the map with its own guns, or with CS2's (contract section 21). Never said: our own. The first one decides for the whole map load (kept over a
+// script reload); it comes with the answer to the first hello, before anybody deploys. A little later, still in the first round, who holds one of our classes gets CS2's gun
+// for it; after that round it is too late: from the next map load on
+const mapGuns = { said: /** @type {boolean | null} */ (null) };
+function srvGuns(v) {
+  if (v !== "0" && v !== "1") return;
+  const own = v === "1", O = CONFIG.OWN_GUNS;
+  if (mapGuns.said !== null) { if (mapGuns.said !== own) log("server: g1." + v + " now, but this map load runs with " + (O.ON ? "its own" : "CS2's") + " guns: from the next one on"); return; }
+  if (!own && O.ON && (game.rounds > 0 || game.over)) { mapGuns.said = true; log("server: g1.0 after the first round: CS2's guns from the next map load on"); return; }
+  mapGuns.said = own; log("server: " + (own ? "the map's own guns" : "CS2's own guns")); if (!own && O.ON) gunsOff();
+}
+function gunsOff() {
+  const list = () => CONFIG.CLASS_ORDER.flatMap((c) => [CONFIG.CLASSES[c].kit, CONFIG.CLASSES[c].up]).filter(Boolean).flatMap((k) => [T, CT].map((t) => CONFIG.KITS[k].weapon[t])), was = list(); ownGunsOff();
+  const cs2 = list(), now2 = {}; was.forEach((c, i) => { if (c !== cs2[i]) now2[c] = cs2[i]; }); laMainsRead();
+  const saved = (g) => { if (g && now2[g.c]) g.c = now2[g.c]; };
+  for (const d of laDue) saved(d.gun);
+  for (const p of players.values()) {
+    for (const g of p.stowed || []) saved(g); if (p.held) saved(p.held.stored);
+    const pawn = pawnOf(p.slot); if (!pawn || !isAlive(pawn)) continue;
+    for (const c of Object.keys(now2)) if (laStrip(pawn, c)) { give(pawn, now2[c], true); bump("gunsSwapped"); }
+  }
+}
 function srvMail(pl) {
   const f = String(pl).split("."), kind = f[0]; srv.got++;
   if (kind === "on") { srvOn(f); return; }
@@ -116,6 +138,7 @@ function srvMail(pl) {
   if (kind === "p1") { srv.asked = 0; return; }
   if (kind === "i1") { skinItem(f); return; }
   if (kind === "u1") { tuMail(f); return; }
+  if (kind === "g1") { srvGuns(f[1]); return; }
   if (kind !== "m1" && kind !== "w1") return;      // lines of an economy, or newer than this script (contract: ignore them)
   const p = tuMan(f[1]); if (!p) return;      // an empty or odd field is nobody, not slot 0
   if (kind === "m1") { if (f[2] === "1") { const w = pawnOf(p.slot); if (w) skinRestore(p, w); bump("skinSets"); } return; }

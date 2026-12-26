@@ -11,7 +11,7 @@ export class MockPlugin {
     this.env = env;
     this.features = opts.features === undefined ? 'economy-skins-shop-credits' : opts.features;
     this.skins = this.features === null ? opts.skins === true : this.features.includes('skins');
-    this.wear = opts.wear || {}; this.pack = opts.pack || []; this.noWear = !!opts.noWear;
+    this.guns = opts.guns; this.wear = opts.wear || {}; this.pack = opts.pack || []; this.noWear = !!opts.noWear;
     this.paint = opts.paint || {}; this.ups = opts.ups || {}; this.noUps = !!opts.noUps; this.tree = null; this.upAsked = []; this.upNo = {};
     this.items = new Map(); this.events = []; this.evs = []; this.refused = []; this.hello = null; this.order = [];
     this.grace = 0.2;
@@ -92,7 +92,9 @@ export class MockPlugin {
     this.send('m1.' + slot + '.1');
   }
   // ---------------------------------------------------------------- plugin -> map
-  sendOn() { this.send('on.1.1x1x0.' + (this.skins ? 1 : 0) + (this.features === null ? '' : '.' + this.features), 'cf_srv_on'); if (this.features === null || this.features.includes('economy')) for (const l of ['l1.support-4', 'c1.rifle-10', 's1.1.12.rifle.0.sync', 'k1.1.1.0', 'b1.1.rifle.0.10', 'z9.new']) this.send(l); }
+  // opts.guns "0" | "1": the line g1, own guns or CS2's (contract section 21); left out = a plugin that does not say it
+  sendGuns(v) { this.send('g1.' + v); }
+  sendOn() { this.send('on.1.1x1x0.' + (this.skins ? 1 : 0) + (this.features === null ? '' : '.' + this.features), 'cf_srv_on'); if (this.guns !== undefined) this.sendGuns(this.guns); if (this.features === null || this.features.includes('economy')) for (const l of ['l1.support-4', 'c1.rifle-10', 's1.1.12.rifle.0.sync', 'k1.1.1.0', 'b1.1.rifle.0.10', 'z9.new']) this.send(l); }
   sendWear(slot) {
     const c = this.env.ctl(slot); if (!c || c.bot) return; const side = c.team === 2 ? 't' : 'ct', w = (this.wear[slot] || {})[side] || {};
     for (const k of this.items.keys()) { const l = k === 'skin' ? Object.entries(w).map(([key, id]) => key + '-' + id) : k === 'vehicle' && (this.paint[slot] || {})[side] ? ['tank-' + this.paint[slot][side]] : []; this.send('w1.' + slot + '.' + side + '.' + k + '.' + (l.length ? l.join('.') : '0')); }

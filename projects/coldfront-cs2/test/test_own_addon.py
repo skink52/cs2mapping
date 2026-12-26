@@ -54,6 +54,13 @@ try:
     rc, j, t = run(T + '/s5', dict(reversed(src.items()))); ok(rc == 0 and 'm_nDamage = 0' in open(T + '/s5/own_addon' + vd).read(), 'in either order', j['errors'])
     rc, j, t = run(T + '/s5', src, '--skip', 'torch'); ok(rc == 0 and 'm_nDamage = 500' in open(T + '/s5/own_addon' + vd).read(), 'without the torch the launchers\' file is taken', j['errors'])
     put(T + '/la' + vd, V % (2, 500)); rc, j, t = run(T + '/s5', src); ok(rc == 1 and any('build torch again' in e for e in j['errors']), 'launchers built after the torch are noticed', j['errors'])
+    # the own guns' file on top of both, in any order, and only while the rest says the same
+    G = V[:-2] + '\tweapon_mp5sd = \n\t{\n\t\tm_nDamage = 30\n\t}\n}\n'; H = V[:-2] + '\tweapon_mp5sd = \n\t{\n\t\tm_nDamage = 28\n\t}\n}\n'
+    put(T + '/la' + vd, H % (1, 500)); put(T + '/to' + vd, H % (1, 0)); put(T + '/gu' + vd, G % (1, 0)); src = {'launchers': T + '/la', 'torch': T + '/to', 'guns': T + '/gu'}
+    for order in ('launchers torch guns', 'guns torch launchers', 'torch guns launchers', 'launchers guns torch'):
+        rc, j, t = run(T + '/s6', {n: src[n] for n in order.split()}); x = open(T + '/s6/own_addon' + vd).read(); ok(rc == 0 and 'm_nDamage = 30' in x and 'm_nDamage = 0' in x, 'the guns\' file wins: ' + order, j['errors'])
+    put(T + '/gu' + vd, G % (1, 500)); rc, j, t = run(T + '/s6', src); ok(rc == 1 and any('build guns again' in e for e in j['errors']), 'a torch built after the guns is noticed', j['errors'])
+    src = {'launchers': T + '/la', 'torch': T + '/to'}; put(T + '/to' + vd, V % (1, 0))
     put(T + '/la/materials/cf/z.png', 'a'); put(T + '/to/materials/cf/z.png', 'b'); put(T + '/la' + vd, V % (1, 500)); rc, j, t = run(T + '/s5', src); ok(rc == 1 and 'not the same file' in j['errors'][0], 'for any other file the old rule holds', j['errors'])
 finally: shutil.rmtree(T)
 # our rack is longer than the stand-in: it slides away from a man's spawn, and only then

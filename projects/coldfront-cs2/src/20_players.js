@@ -113,7 +113,9 @@ function stepClass(p, dir) {
 }
 
 // ------------------------------------------------------------------ equipment
-function give(pawn, cls, deployIt) { try { if (!pawn.FindWeapon(cls)) pawn.GiveNamedItem(cls, !!deployIt); } catch (e) {} }
+// CS2 calls a weapon_mp5sd in the hand "weapon_mp7" (seen 26 Dec): so ask for guns here and by classNameOf, never the engine alone
+function findGun(pawn, c) { const w = pawn.FindWeapon(c); if (w || c !== "weapon_mp5sd") return w; const m = pawn.FindWeapon("weapon_mp7"); return m && classNameOf(m) === c ? m : undefined; }
+function give(pawn, cls, deployIt) { try { if (!findGun(pawn, cls)) pawn.GiveNamedItem(cls, !!deployIt); } catch (e) {} }
 const NADES = ["weapon_hegrenade", "weapon_smokegrenade", "weapon_molotov", "weapon_incgrenade", CONFIG.AID.ITEM];      // the server's shop sells fire too
 function gunsOf(p, team) { const K = CONFIG.KITS[p.kit] || CONFIG.KITS.rifle; return [K.weapon[team], CONFIG.PISTOL[team]]; }
 // a new issue: armour, full weapons, the medi-shot, the frag pouch
@@ -142,7 +144,7 @@ function stow(p, pawn, knife) {
   if (p.stowed) { if (knife) bareHands(pawn, true); return; }
   /** @type {any[]} */
   const keep = [], [main, side] = gunsOf(p, p.team);
-  const look = (c, full) => { try { const w = pawn.FindWeapon(c); if (!w) return false; const k = full ? { c, clip: w.GetClipAmmo(), res: w.GetReserveAmmo() } : { c }; if (full && c !== main && c !== side && !(k.clip + k.res > 0)) return false; keep.push(k); return true; } catch (e) { return false; } };
+  const look = (c, full) => { try { const w = findGun(pawn, c); if (!w) return false; const k = full ? { c, clip: w.GetClipAmmo(), res: w.GetReserveAmmo() } : { c }; if (full && c !== main && c !== side && !(k.clip + k.res > 0)) return false; keep.push(k); return true; } catch (e) { return false; } };
   if (!look(main, true)) for (const c of laMains) if (c !== main && look(c, true)) break;      // a main gun he picked up from the ground is his as well
   look(side, true); for (const c of NADES) look(c, false);
   p.stowed = keep; bareHands(pawn, knife);
@@ -153,7 +155,7 @@ function unstow(p, pawn) {
   for (let i = 0; i < keep.length; i++) {
     const k = keep[i]; give(pawn, k.c, i === 0);
     if (k.clip === undefined) continue;
-    try { const w = pawn.FindWeapon(k.c); if (w) { w.SetClipAmmo(k.clip | 0); w.SetReserveAmmo(k.res | 0); } } catch (e) {}
+    try { const w = findGun(pawn, k.c); if (w) { w.SetClipAmmo(k.clip | 0); w.SetReserveAmmo(k.res | 0); } } catch (e) {}
   }
 }
 // a man inside a vehicle: too small to see and frozen, or back to normal
