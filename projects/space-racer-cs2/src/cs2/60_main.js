@@ -851,7 +851,7 @@ Instance.SetThink(think);
 Instance.OnActivate(() => { guard('init', init); Instance.SetNextThink(gameTime()); });
 Instance.OnScriptReload({
   before: () => { guard('reload', () => cleanupRound(false)); return null; },
-  after: () => { guard('init', init); Instance.SetNextThink(gameTime()); },
+  after: () => { guard('hudwipe', hudWipe); guard('init', init); Instance.SetNextThink(gameTime()); },
 });
 Instance.OnRoundStart(() => guard('roundstart', () => {
   hudGuard.soon(gameTime());

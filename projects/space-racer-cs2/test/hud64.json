@@ -20,7 +20,9 @@
     "0",
     "{seconds}",
     "churn,held,seed=7"
-   ]
+   ],
+   "xml": "out/addon/panorama/layout/custom_game/depth_racer.xml",
+   "css": "out/addon/panorama/styles/custom_game/depth_racer.css"
   }
  ]
 }

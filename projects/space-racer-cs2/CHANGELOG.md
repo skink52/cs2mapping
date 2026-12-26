@@ -1,5 +1,9 @@
 # Space Racer changelog
 
+## v0.7.7 (27 Dec 2026; simulated, not on the Workshop yet)
+
+- A script reload empties the HUD layouts first (they still held what the old script had sent).
+
 ## v0.7.6: 64 players (27 Dec 2026; all three titles; simulated, not on the Workshop yet)
 
 - **The HUD holds for 64 connected players.** The map had one HUD entity: with 64 people 17.6 million HUD writes were left out in 100 s. Now it carries 22 copies (`spr_hud2` .. `spr_hud22`), a slot keeps its copy

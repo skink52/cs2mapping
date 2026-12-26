@@ -72,6 +72,8 @@ function hud() {
   for (const slot of slots) { try { hudLay(slot).ent.ResetForPlayer(slot); } catch (err) { /* ignore */ } }
   return true;
 }
+// script reload: the script has forgotten what it sent to whom, the entities have not
+function hudWipe() { if (hud()) for (const L of hudLays) { try { L.ent.Reset(); } catch (err) { /* ignore */ } } }
 function hudForget() { hudLays.length = 0; }      // a round restart may have made the entities anew: look them up again (hud() then resets everybody in hudSlots, in case they are the old ones)
 // a map made for 64 players: many copies, all with observable 0 (create/hud_copies.py --observable 0): nobody is shown another player's panels, so there is nothing to guard
 function hudWide() { return hudLays.length >= 8; }
