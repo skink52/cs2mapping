@@ -1,0 +1,22 @@
+{
+ "about": "The HUD for 64 players, everybody on Tab, the shops used: node ../../create/test/hud64.mjs .  What each player reads: test/run_mock.sh (roles.mjs)",
+ "runs": [
+  {
+   "name": "ttt, 16 copies",
+   "script": "addon/maps/scripts/ttt.js",
+   "refused": "hudPack.held+hudPack.refused",
+   "press": 2048,
+   "cmd": [
+    "node",
+    "../../create/test/mock_point_script.mjs",
+    "{script}",
+    "test/ents64.json",
+    "players=64",
+    "seconds={seconds}",
+    "held",
+    "churn",
+    "noinputs=ttt:server,ttt_server"
+   ]
+  }
+ ]
+}

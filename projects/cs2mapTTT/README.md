@@ -2,7 +2,7 @@
 
 > **AI-generated code.** Written by Claude (Anthropic) for skink52. Free for non-commercial use (see Licence). Tested on a mock engine only until the TESTING notes say otherwise.
 
-Version: `VERSION` at the top of `ttt.js` (1.1.0, 27 Dec 2026); raise it with every build that is uploaded. It is in the console and in the hello to a server plugin.
+Version: `VERSION` at the top of `ttt.js` (1.2.0, 27 Dec 2026); raise it with every build that is uploaded. It is in the console and in the hello to a server plugin.
 
 One cs_script (`ttt.js`) plus an optional HUD. No server plugins. Works on any map once the map has a `point_script` pointing at it.
 
@@ -17,12 +17,16 @@ One cs_script (`ttt.js`) plus an optional HUD. No server plugins. Works on any m
    - HUD backgrounds (optional): `python3 tools/hud_theme.py <banner.png>` cuts kf/sb/top/shop.png from a server banner into `addon/panorama/images/custom_game/ttt/` (git-ignored). They aren't really optional as the stylesheet stands: if one is missing, `ttt_hud.css` fails to compile (`Tried to register an empty resource weak-reference`) and the map has no HUD at all. Either make them or remove the `background-image` lines for flat colours. autoport does this for you.
 3. Build the map. HUD: the cs2port `run_build.bat` compiles the xml and css; otherwise `resourcecompiler -f -i` them.
 
-**How full the HUD entity is** (1.1.0, simulated): CS2 packs it with all its players into about 16 KB and crashes past that. Until 1.0 everything went to everybody and the scoreboard every second: 15 / 86 / 170 KB with
-12 / 32 / 64 players. Now what a living innocent sees goes out once for everybody (`hudShare`), the scoreboard's texts too, and only what differs is sent to a player. The script counts what it sends and holds back past
-11,000 bytes (12,500 for what a living player needs, 13,500 for his role and the traitors' names). One entity is enough for 64 players; no map compile, and no copies of the entity: what everybody has would stand on each of them.
-In an hour with everybody on Tab and 31-letter names it reached 12.7 KB; from about 25 minutes on single shop titles were missing and a karma number was old, roles and traitors' names were right to the end.
-What changed on the screen: a dead player's own list no longer names the missing (who watches somebody sees that player's HUD anyway), a long list of traitors is cut and counted, the red names on the scoreboard come while Tab is
-held, and the message for everybody after the deal names no role.
+**64 players** (1.2.0, simulated): CS2 packs a HUD entity with all its players into about 16 KB and crashes past that. Until 1.0 everything went to everybody and the scoreboard every second: 15 / 86 / 170 KB with 12 / 32 / 64
+players. Now what is the same for everybody goes out once, and the map carries **16 copies** of the entity (`ttt_hud`, `ttt_hud2` .. `ttt_hud16`, all `observable 0`; `tools/ttt_convert.py` and `ttt_patch.json` make them,
+`create/hud_copies.py` adds them to a map that is there). In an hour with 64 players, all on Tab, 31-letter names, coming and going: nothing left out, 3,133 of 3,133 shops shown, all mates red, 9.4 KB on the fullest copy.
+A map with one entity works as before, up to about 24 players without leaving anything out.
+- The scoreboard has 68 rows (64 players, 4 headings), three columns from 49 rows on. **Layout and css changed with it: copy and compile both with the script.**
+- A living traitor's mates are red without Tab being held: their rows carry a class for everybody that shows nothing, only his own board has the class that colours it.
+- Nobody has a role, a karma number or credits by default: what had no room stays empty. The shop holds a player and sells only when all of it is on his screen.
+- Changed for players: a dead player's own list no longer names the missing; a long list of traitors in the info line is cut and counted.
+- Checks: `sh test/run_mock.sh` (what each player reads: `test/roles.mjs`), `node ../../create/test/hud64.mjs . seconds=3600`.
+- Spawn points (what the maps have): Minecraft 98, Skyscraper 66, **Island 40, Terrortrain 34: too few for 64.**
 
 A map's `info_map_parameters` is used to end rounds if present; otherwise the round clock is used.
 

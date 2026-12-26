@@ -20,7 +20,172 @@
    ],
    "targetname": "ttt_hud",
    "layout": "panorama/layout/custom_game/ttt_hud.vxml",
-   "observable": "1"
+   "observable": "0"
+  },
+  {
+   "classname": "custom_hud_layout",
+   "origin": [
+    0,
+    0,
+    16
+   ],
+   "targetname": "ttt_hud2",
+   "layout": "panorama/layout/custom_game/ttt_hud.vxml",
+   "observable": "0"
+  },
+  {
+   "classname": "custom_hud_layout",
+   "origin": [
+    0,
+    0,
+    16
+   ],
+   "targetname": "ttt_hud3",
+   "layout": "panorama/layout/custom_game/ttt_hud.vxml",
+   "observable": "0"
+  },
+  {
+   "classname": "custom_hud_layout",
+   "origin": [
+    0,
+    0,
+    16
+   ],
+   "targetname": "ttt_hud4",
+   "layout": "panorama/layout/custom_game/ttt_hud.vxml",
+   "observable": "0"
+  },
+  {
+   "classname": "custom_hud_layout",
+   "origin": [
+    0,
+    0,
+    16
+   ],
+   "targetname": "ttt_hud5",
+   "layout": "panorama/layout/custom_game/ttt_hud.vxml",
+   "observable": "0"
+  },
+  {
+   "classname": "custom_hud_layout",
+   "origin": [
+    0,
+    0,
+    16
+   ],
+   "targetname": "ttt_hud6",
+   "layout": "panorama/layout/custom_game/ttt_hud.vxml",
+   "observable": "0"
+  },
+  {
+   "classname": "custom_hud_layout",
+   "origin": [
+    0,
+    0,
+    16
+   ],
+   "targetname": "ttt_hud7",
+   "layout": "panorama/layout/custom_game/ttt_hud.vxml",
+   "observable": "0"
+  },
+  {
+   "classname": "custom_hud_layout",
+   "origin": [
+    0,
+    0,
+    16
+   ],
+   "targetname": "ttt_hud8",
+   "layout": "panorama/layout/custom_game/ttt_hud.vxml",
+   "observable": "0"
+  },
+  {
+   "classname": "custom_hud_layout",
+   "origin": [
+    0,
+    0,
+    16
+   ],
+   "targetname": "ttt_hud9",
+   "layout": "panorama/layout/custom_game/ttt_hud.vxml",
+   "observable": "0"
+  },
+  {
+   "classname": "custom_hud_layout",
+   "origin": [
+    0,
+    0,
+    16
+   ],
+   "targetname": "ttt_hud10",
+   "layout": "panorama/layout/custom_game/ttt_hud.vxml",
+   "observable": "0"
+  },
+  {
+   "classname": "custom_hud_layout",
+   "origin": [
+    0,
+    0,
+    16
+   ],
+   "targetname": "ttt_hud11",
+   "layout": "panorama/layout/custom_game/ttt_hud.vxml",
+   "observable": "0"
+  },
+  {
+   "classname": "custom_hud_layout",
+   "origin": [
+    0,
+    0,
+    16
+   ],
+   "targetname": "ttt_hud12",
+   "layout": "panorama/layout/custom_game/ttt_hud.vxml",
+   "observable": "0"
+  },
+  {
+   "classname": "custom_hud_layout",
+   "origin": [
+    0,
+    0,
+    16
+   ],
+   "targetname": "ttt_hud13",
+   "layout": "panorama/layout/custom_game/ttt_hud.vxml",
+   "observable": "0"
+  },
+  {
+   "classname": "custom_hud_layout",
+   "origin": [
+    0,
+    0,
+    16
+   ],
+   "targetname": "ttt_hud14",
+   "layout": "panorama/layout/custom_game/ttt_hud.vxml",
+   "observable": "0"
+  },
+  {
+   "classname": "custom_hud_layout",
+   "origin": [
+    0,
+    0,
+    16
+   ],
+   "targetname": "ttt_hud15",
+   "layout": "panorama/layout/custom_game/ttt_hud.vxml",
+   "observable": "0"
+  },
+  {
+   "classname": "custom_hud_layout",
+   "origin": [
+    0,
+    0,
+    16
+   ],
+   "targetname": "ttt_hud16",
+   "layout": "panorama/layout/custom_game/ttt_hud.vxml",
+   "observable": "0"
   },
   {
    "classname": "point_template",

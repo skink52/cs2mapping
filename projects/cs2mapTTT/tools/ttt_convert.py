@@ -310,7 +310,8 @@ have = {(cls_of(c), P(c).get('targetname') or '') for c in vmapgen.entities(d)}
 classes = {k for k, _ in have}
 BODY_T, BODY_CT = 'agents/models/tm_phoenix/tm_phoenix.vmdl', 'agents/models/ctm_sas/ctm_sas.vmdl'   # real agents; characters/models/* are one-bone placeholders
 add = [('point_script', 'ttt_script', dict(cs_script='maps/scripts/ttt.vjs')),
-       ('custom_hud_layout', 'ttt_hud', dict(layout='panorama/layout/custom_game/ttt_hud.vxml', observable='1')),
+       # 16 copies for 64 players: CS2 packs each into about 16 KB (docs/creation/hud.md); observable 0: nobody is shown another player's HUD
+       *(('custom_hud_layout', 'ttt_hud' + (str(k) if k > 1 else ''), dict(layout='panorama/layout/custom_game/ttt_hud.vxml', observable='0')) for k in range(1, 17)),
        ('point_template', 'ttt_body_tpl', dict(Template01='ttt_body_src', spawnflags='0', asynchronous='0', timeoutInterval='0',
                                                spawnGroupType='INSERT_INTO_POINT_TEMPLATE_SPAWN_GROUP',
                                                clientOnlyEntityBehavior='CREATE_FOR_CURRENTLY_CONNECTED_CLIENTS_ONLY')),

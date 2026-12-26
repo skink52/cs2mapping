@@ -87,7 +87,6 @@
 .SbRow.stH3 { background-color: #4a4a4ad8; }
 .SbRow.stH0 .SbName, .SbRow.stH1 .SbName, .SbRow.stH2 .SbName, .SbRow.stH3 .SbName { font-weight: bold; color: #ffffff; }
 .SbRow.stH0 .SbKarma, .SbRow.stH1 .SbKarma, .SbRow.stH2 .SbKarma, .SbRow.stH0 .SbScore, .SbRow.stH1 .SbScore, .SbRow.stH2 .SbScore { height: 24px; font-size: 17px; margin-top: 6px; color: #ffffffcc; }
-.SbRow.stMe { border: 1px solid #7dff9a90; }
 .SbRow.stDet .SbName { color: #7aa8ff; }
 .SbRow.stTra .SbName { color: #ff5a5a; }
 .SbRow.stMia .SbName { color: #e8c060; }
@@ -142,3 +141,143 @@
 .SbP46 { margin-left: 628px; width: 596px; margin-top: 832px; opacity: 0; }
 .SbP47 { margin-left: 628px; width: 596px; margin-top: 866px; opacity: 0; }
 .Sb.stTwo .SbP24, .Sb.stTwo .SbP25, .Sb.stTwo .SbP26, .Sb.stTwo .SbP27, .Sb.stTwo .SbP28, .Sb.stTwo .SbP29, .Sb.stTwo .SbP30, .Sb.stTwo .SbP31, .Sb.stTwo .SbP32, .Sb.stTwo .SbP33, .Sb.stTwo .SbP34, .Sb.stTwo .SbP35, .Sb.stTwo .SbP36, .Sb.stTwo .SbP37, .Sb.stTwo .SbP38, .Sb.stTwo .SbP39, .Sb.stTwo .SbP40, .Sb.stTwo .SbP41, .Sb.stTwo .SbP42, .Sb.stTwo .SbP43, .Sb.stTwo .SbP44, .Sb.stTwo .SbP45, .Sb.stTwo .SbP46, .Sb.stTwo .SbP47 { opacity: 1; }
+/* 49 to 68 rows (64 players and 4 headings, 27 Dec 2026): three columns of 24 */
+.SbP48 { margin-left: 828px; width: 396px; margin-top: 84px; opacity: 0; }
+.SbP49 { margin-left: 828px; width: 396px; margin-top: 118px; opacity: 0; }
+.SbP50 { margin-left: 828px; width: 396px; margin-top: 152px; opacity: 0; }
+.SbP51 { margin-left: 828px; width: 396px; margin-top: 186px; opacity: 0; }
+.SbP52 { margin-left: 828px; width: 396px; margin-top: 220px; opacity: 0; }
+.SbP53 { margin-left: 828px; width: 396px; margin-top: 254px; opacity: 0; }
+.SbP54 { margin-left: 828px; width: 396px; margin-top: 288px; opacity: 0; }
+.SbP55 { margin-left: 828px; width: 396px; margin-top: 322px; opacity: 0; }
+.SbP56 { margin-left: 828px; width: 396px; margin-top: 356px; opacity: 0; }
+.SbP57 { margin-left: 828px; width: 396px; margin-top: 390px; opacity: 0; }
+.SbP58 { margin-left: 828px; width: 396px; margin-top: 424px; opacity: 0; }
+.SbP59 { margin-left: 828px; width: 396px; margin-top: 458px; opacity: 0; }
+.SbP60 { margin-left: 828px; width: 396px; margin-top: 492px; opacity: 0; }
+.SbP61 { margin-left: 828px; width: 396px; margin-top: 526px; opacity: 0; }
+.SbP62 { margin-left: 828px; width: 396px; margin-top: 560px; opacity: 0; }
+.SbP63 { margin-left: 828px; width: 396px; margin-top: 594px; opacity: 0; }
+.SbP64 { margin-left: 828px; width: 396px; margin-top: 628px; opacity: 0; }
+.SbP65 { margin-left: 828px; width: 396px; margin-top: 662px; opacity: 0; }
+.SbP66 { margin-left: 828px; width: 396px; margin-top: 696px; opacity: 0; }
+.SbP67 { margin-left: 828px; width: 396px; margin-top: 730px; opacity: 0; }
+.Sb.stThree .SbRow { width: 396px; }
+.Sb.stThree .SbName { width: 268px; font-size: 16px; margin-top: 6px; }
+.Sb.stThree .SbScore { width: 50px; margin-right: 68px; font-size: 17px; margin-top: 6px; }
+.Sb.stThree .SbKarma { width: 58px; margin-right: 8px; font-size: 17px; margin-top: 6px; }
+.Sb.stThree .SbP24 { margin-left: 422px; width: 396px; opacity: 1; }
+.Sb.stThree .SbP25 { margin-left: 422px; width: 396px; opacity: 1; }
+.Sb.stThree .SbP26 { margin-left: 422px; width: 396px; opacity: 1; }
+.Sb.stThree .SbP27 { margin-left: 422px; width: 396px; opacity: 1; }
+.Sb.stThree .SbP28 { margin-left: 422px; width: 396px; opacity: 1; }
+.Sb.stThree .SbP29 { margin-left: 422px; width: 396px; opacity: 1; }
+.Sb.stThree .SbP30 { margin-left: 422px; width: 396px; opacity: 1; }
+.Sb.stThree .SbP31 { margin-left: 422px; width: 396px; opacity: 1; }
+.Sb.stThree .SbP32 { margin-left: 422px; width: 396px; opacity: 1; }
+.Sb.stThree .SbP33 { margin-left: 422px; width: 396px; opacity: 1; }
+.Sb.stThree .SbP34 { margin-left: 422px; width: 396px; opacity: 1; }
+.Sb.stThree .SbP35 { margin-left: 422px; width: 396px; opacity: 1; }
+.Sb.stThree .SbP36 { margin-left: 422px; width: 396px; opacity: 1; }
+.Sb.stThree .SbP37 { margin-left: 422px; width: 396px; opacity: 1; }
+.Sb.stThree .SbP38 { margin-left: 422px; width: 396px; opacity: 1; }
+.Sb.stThree .SbP39 { margin-left: 422px; width: 396px; opacity: 1; }
+.Sb.stThree .SbP40 { margin-left: 422px; width: 396px; opacity: 1; }
+.Sb.stThree .SbP41 { margin-left: 422px; width: 396px; opacity: 1; }
+.Sb.stThree .SbP42 { margin-left: 422px; width: 396px; opacity: 1; }
+.Sb.stThree .SbP43 { margin-left: 422px; width: 396px; opacity: 1; }
+.Sb.stThree .SbP44 { margin-left: 422px; width: 396px; opacity: 1; }
+.Sb.stThree .SbP45 { margin-left: 422px; width: 396px; opacity: 1; }
+.Sb.stThree .SbP46 { margin-left: 422px; width: 396px; opacity: 1; }
+.Sb.stThree .SbP47 { margin-left: 422px; width: 396px; opacity: 1; }
+.Sb.stThree .SbP48 { opacity: 1; }
+.Sb.stThree .SbP49 { opacity: 1; }
+.Sb.stThree .SbP50 { opacity: 1; }
+.Sb.stThree .SbP51 { opacity: 1; }
+.Sb.stThree .SbP52 { opacity: 1; }
+.Sb.stThree .SbP53 { opacity: 1; }
+.Sb.stThree .SbP54 { opacity: 1; }
+.Sb.stThree .SbP55 { opacity: 1; }
+.Sb.stThree .SbP56 { opacity: 1; }
+.Sb.stThree .SbP57 { opacity: 1; }
+.Sb.stThree .SbP58 { opacity: 1; }
+.Sb.stThree .SbP59 { opacity: 1; }
+.Sb.stThree .SbP60 { opacity: 1; }
+.Sb.stThree .SbP61 { opacity: 1; }
+.Sb.stThree .SbP62 { opacity: 1; }
+.Sb.stThree .SbP63 { opacity: 1; }
+.Sb.stThree .SbP64 { opacity: 1; }
+.Sb.stThree .SbP65 { opacity: 1; }
+.Sb.stThree .SbP66 { opacity: 1; }
+.Sb.stThree .SbP67 { opacity: 1; }
+/* a living traitor (stSees, his alone) sees the traitors' rows (stT, for everybody, shows nothing by itself) in red */
+.Sb.stSees .SbRow.stT .SbName { color: #ff5a5a; }
+/* everybody's own row: its number in base 3 as classes of his own on the board */
+.Sb.mA0.mB0.mC0.mD0 .SbP0 { border: 1px solid #7dff9a90; }
+.Sb.mA1.mB0.mC0.mD0 .SbP1 { border: 1px solid #7dff9a90; }
+.Sb.mA2.mB0.mC0.mD0 .SbP2 { border: 1px solid #7dff9a90; }
+.Sb.mA0.mB1.mC0.mD0 .SbP3 { border: 1px solid #7dff9a90; }
+.Sb.mA1.mB1.mC0.mD0 .SbP4 { border: 1px solid #7dff9a90; }
+.Sb.mA2.mB1.mC0.mD0 .SbP5 { border: 1px solid #7dff9a90; }
+.Sb.mA0.mB2.mC0.mD0 .SbP6 { border: 1px solid #7dff9a90; }
+.Sb.mA1.mB2.mC0.mD0 .SbP7 { border: 1px solid #7dff9a90; }
+.Sb.mA2.mB2.mC0.mD0 .SbP8 { border: 1px solid #7dff9a90; }
+.Sb.mA0.mB0.mC1.mD0 .SbP9 { border: 1px solid #7dff9a90; }
+.Sb.mA1.mB0.mC1.mD0 .SbP10 { border: 1px solid #7dff9a90; }
+.Sb.mA2.mB0.mC1.mD0 .SbP11 { border: 1px solid #7dff9a90; }
+.Sb.mA0.mB1.mC1.mD0 .SbP12 { border: 1px solid #7dff9a90; }
+.Sb.mA1.mB1.mC1.mD0 .SbP13 { border: 1px solid #7dff9a90; }
+.Sb.mA2.mB1.mC1.mD0 .SbP14 { border: 1px solid #7dff9a90; }
+.Sb.mA0.mB2.mC1.mD0 .SbP15 { border: 1px solid #7dff9a90; }
+.Sb.mA1.mB2.mC1.mD0 .SbP16 { border: 1px solid #7dff9a90; }
+.Sb.mA2.mB2.mC1.mD0 .SbP17 { border: 1px solid #7dff9a90; }
+.Sb.mA0.mB0.mC2.mD0 .SbP18 { border: 1px solid #7dff9a90; }
+.Sb.mA1.mB0.mC2.mD0 .SbP19 { border: 1px solid #7dff9a90; }
+.Sb.mA2.mB0.mC2.mD0 .SbP20 { border: 1px solid #7dff9a90; }
+.Sb.mA0.mB1.mC2.mD0 .SbP21 { border: 1px solid #7dff9a90; }
+.Sb.mA1.mB1.mC2.mD0 .SbP22 { border: 1px solid #7dff9a90; }
+.Sb.mA2.mB1.mC2.mD0 .SbP23 { border: 1px solid #7dff9a90; }
+.Sb.mA0.mB2.mC2.mD0 .SbP24 { border: 1px solid #7dff9a90; }
+.Sb.mA1.mB2.mC2.mD0 .SbP25 { border: 1px solid #7dff9a90; }
+.Sb.mA2.mB2.mC2.mD0 .SbP26 { border: 1px solid #7dff9a90; }
+.Sb.mA0.mB0.mC0.mD1 .SbP27 { border: 1px solid #7dff9a90; }
+.Sb.mA1.mB0.mC0.mD1 .SbP28 { border: 1px solid #7dff9a90; }
+.Sb.mA2.mB0.mC0.mD1 .SbP29 { border: 1px solid #7dff9a90; }
+.Sb.mA0.mB1.mC0.mD1 .SbP30 { border: 1px solid #7dff9a90; }
+.Sb.mA1.mB1.mC0.mD1 .SbP31 { border: 1px solid #7dff9a90; }
+.Sb.mA2.mB1.mC0.mD1 .SbP32 { border: 1px solid #7dff9a90; }
+.Sb.mA0.mB2.mC0.mD1 .SbP33 { border: 1px solid #7dff9a90; }
+.Sb.mA1.mB2.mC0.mD1 .SbP34 { border: 1px solid #7dff9a90; }
+.Sb.mA2.mB2.mC0.mD1 .SbP35 { border: 1px solid #7dff9a90; }
+.Sb.mA0.mB0.mC1.mD1 .SbP36 { border: 1px solid #7dff9a90; }
+.Sb.mA1.mB0.mC1.mD1 .SbP37 { border: 1px solid #7dff9a90; }
+.Sb.mA2.mB0.mC1.mD1 .SbP38 { border: 1px solid #7dff9a90; }
+.Sb.mA0.mB1.mC1.mD1 .SbP39 { border: 1px solid #7dff9a90; }
+.Sb.mA1.mB1.mC1.mD1 .SbP40 { border: 1px solid #7dff9a90; }
+.Sb.mA2.mB1.mC1.mD1 .SbP41 { border: 1px solid #7dff9a90; }
+.Sb.mA0.mB2.mC1.mD1 .SbP42 { border: 1px solid #7dff9a90; }
+.Sb.mA1.mB2.mC1.mD1 .SbP43 { border: 1px solid #7dff9a90; }
+.Sb.mA2.mB2.mC1.mD1 .SbP44 { border: 1px solid #7dff9a90; }
+.Sb.mA0.mB0.mC2.mD1 .SbP45 { border: 1px solid #7dff9a90; }
+.Sb.mA1.mB0.mC2.mD1 .SbP46 { border: 1px solid #7dff9a90; }
+.Sb.mA2.mB0.mC2.mD1 .SbP47 { border: 1px solid #7dff9a90; }
+.Sb.mA0.mB1.mC2.mD1 .SbP48 { border: 1px solid #7dff9a90; }
+.Sb.mA1.mB1.mC2.mD1 .SbP49 { border: 1px solid #7dff9a90; }
+.Sb.mA2.mB1.mC2.mD1 .SbP50 { border: 1px solid #7dff9a90; }
+.Sb.mA0.mB2.mC2.mD1 .SbP51 { border: 1px solid #7dff9a90; }
+.Sb.mA1.mB2.mC2.mD1 .SbP52 { border: 1px solid #7dff9a90; }
+.Sb.mA2.mB2.mC2.mD1 .SbP53 { border: 1px solid #7dff9a90; }
+.Sb.mA0.mB0.mC0.mD2 .SbP54 { border: 1px solid #7dff9a90; }
+.Sb.mA1.mB0.mC0.mD2 .SbP55 { border: 1px solid #7dff9a90; }
+.Sb.mA2.mB0.mC0.mD2 .SbP56 { border: 1px solid #7dff9a90; }
+.Sb.mA0.mB1.mC0.mD2 .SbP57 { border: 1px solid #7dff9a90; }
+.Sb.mA1.mB1.mC0.mD2 .SbP58 { border: 1px solid #7dff9a90; }
+.Sb.mA2.mB1.mC0.mD2 .SbP59 { border: 1px solid #7dff9a90; }
+.Sb.mA0.mB2.mC0.mD2 .SbP60 { border: 1px solid #7dff9a90; }
+.Sb.mA1.mB2.mC0.mD2 .SbP61 { border: 1px solid #7dff9a90; }
+.Sb.mA2.mB2.mC0.mD2 .SbP62 { border: 1px solid #7dff9a90; }
+.Sb.mA0.mB0.mC1.mD2 .SbP63 { border: 1px solid #7dff9a90; }
+.Sb.mA1.mB0.mC1.mD2 .SbP64 { border: 1px solid #7dff9a90; }
+.Sb.mA2.mB0.mC1.mD2 .SbP65 { border: 1px solid #7dff9a90; }
+.Sb.mA0.mB1.mC1.mD2 .SbP66 { border: 1px solid #7dff9a90; }
+.Sb.mA1.mB1.mC1.mD2 .SbP67 { border: 1px solid #7dff9a90; }
