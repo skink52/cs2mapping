@@ -183,7 +183,7 @@ class Pawn extends Entity {
     if (!this.alive) return 0;
     const r = hooks.OnModifyPlayerDamage && hooks.OnModifyPlayerDamage({ player: this, damage: d.damage, attacker: d.attacker });
     if (r && r.abort) return 0;
-    stats.scriptKills++;
+    stats.scriptKills++; killTimes.push(time);
     this.die(d.attacker);
     return d.damage;
   }
@@ -200,7 +200,7 @@ class Pawn extends Entity {
     hooks.OnPlayerKill && hooks.OnPlayerKill({ player: this, attacker });
     const team = this.ctrl.team;
     const respawn = cvar(team === 2 ? 'mp_respawn_on_death_t' : 'mp_respawn_on_death_ct') === '1';
-    if (respawn) later(1.5, () => this.ctrl.respawn());
+    if (respawn) later(respawnDelay(team), () => this.ctrl.respawn());
   }
 }
 class Controller {
@@ -210,6 +210,11 @@ class Controller {
   AddScore(n) { this.score += n; stats.addScore = (stats.addScore || 0) + n; } GetScore() { return this.score || 0; } JoinTeam(t) { this.team = t; } IsValid() { return this.connected; }
   respawn() { if (!this.connected) return; this.pawn = new Pawn(this); hooks.OnPlayerReset && hooks.OnPlayerReset({ player: this.pawn }); }
 }
+// how long CS2 takes to respawn a killed player. Option wave: a server's common.cfg with waves of 12 s, unless the script sets mp_respawnwavetime_t/ct 0; late: 12 s whatever it sets;
+// stall=<s>: nobody respawns before that second (then everybody does): the real kills must come back (27 Dec 2026)
+const STALL = +((OPTS.match(/stall=(\d+)/) || [])[1] || 0);
+function respawnDelay(team) { const w = OPTS.includes('late') || (OPTS.includes('wave') && cvar(team === 2 ? 'mp_respawnwavetime_t' : 'mp_respawnwavetime_ct') !== '0') ? 12 : 1.5; return Math.max(w, STALL - time); }
+const killTimes = [];
 const players = [];
 for (let i = 0; i < HUMANS + BOTS; i++) players.push(new Controller(i, (i < HUMANS ? 'human' : 'bot') + i, i % 2 ? 3 : 2, i >= HUMANS));
 
@@ -315,7 +320,7 @@ let thinkMs = 0, maxThink = 0;
 const perf = { ms: [], mv: [], hud: [], snd: 0, sp: 0 };
 // 'spec': human0 spectates, asks for help, comes back (and again later); other spectators type !back now and then
 const CHATS = OPTS.includes('spec')
-  ? { 25: "!afk", 28: "!help", 38: "!back", 45: "!afk", 47: "!doom", 56: "!back" }
+  ? { 25: "!watch", 28: "!help", 38: "!back", 45: "!watch", 47: "!doom", 56: "!back" }
   : { 20: "!hud", 30: "!help", 35: "!doom", 40: "!hud small", 50: "!hud", 60: "!hud center", 70: "!hud scores" };
 const SPEC_LOOK = [24, 26, 29, 37, 39, 46, 48, 55, 57];
 const spec = { lines: [], seen: new Map(), backs: { in: 0, stay: 0 }, problems: [], empty: [] };
@@ -519,6 +524,15 @@ console.log(`hud layouts: ${hudLayouts.map((h) => h.name + ' ' + h.slotsEver.siz
 console.log(`props spawned ${stats.spawned}, moves ${stats.moves}, teleports ${stats.teleports}, setModel ${stats.setModel}, skins ${stats.skins}, hud calls ${stats.hudCalls}, sounds ${stats.sounds}`);
 console.log(`CS2 kills ${stats.kills} (scripted ${stats.scriptKills}), camera modes ${JSON.stringify(cams)}`);
 console.log(`think time: avg ${(thinkMs / (SECONDS * 64)).toFixed(3)} ms, max ${maxThink.toFixed(1)} ms`);
+if (OPTS.includes('wave') || OPTS.includes('late') || STALL) {
+  const from = STALL ? STALL + 30 : SECONDS / 2, n = killTimes.filter((t) => t > from).length, off = stats.msgs.filter((m) => /is not respawning killed players/.test(m)).length, on = stats.msgs.filter((m) => /real kills are (on|tried) again/i.test(m)).length;
+  console.log(`respawn test: ${killTimes.length} scripted kills, ${n} after ${from} s; real kills switched off ${off} times, on again ${on} times`);
+  const rm = ctx.__dbg && ctx.__dbg().rm, mode = rm ? rm.modeKey : '';
+  if (/^(elim|lms)$/.test(mode)) console.log('respawn test: says nothing, the mode is ' + mode + ' (one life)');
+  else if (off > on) stats.errors.push('respawn test: the real kills stayed off');
+  else if (!n) console.log('respawn test: nobody died after ' + from + ' s, the real kills are on: run it again');
+  if (!STALL && off) stats.errors.push('respawn test: late respawns switched the real kills off');
+}
 console.log('think ticks over 16 ms:', (stats.slow || []).length, (stats.slow || []).slice(0, 12).join(' '));
 console.log('cvars', JSON.stringify(stats.cvars));
 if (process.env.MOCK_OVERLAP) console.log('overlap: ' + (stats.overlap ? '\n  ' + stats.overlap.join('\n  ') : 'none'));

@@ -72,7 +72,8 @@ const CONFIG = {
     "mp_maxmoney 0",
     "sv_disable_radar 1",         // the CS2 radar can't be hidden per client from a script; this is the server-side switch
   ],
-  RESPAWN_CVARS_ON: ["mp_respawn_on_death_t 1", "mp_respawn_on_death_ct 1"],
+  // mp_respawnwavetime: a server's common.cfg may make everybody wait for a wave of 10 s (27 Dec 2026)
+  RESPAWN_CVARS_ON: ["mp_respawn_on_death_t 1", "mp_respawn_on_death_ct 1", "mp_respawnwavetime_t 0", "mp_respawnwavetime_ct 0"],
   RESPAWN_CVARS_OFF: ["mp_respawn_on_death_t 0", "mp_respawn_on_death_ct 0"],
   EYE_FORWARD: 15,               // Doom units the camera sits ahead of the player centre (keeps the eye outside the marine model)
   OWN_BODY: "move",            // own Doom marine: "move" (smoothed), "snap" (teleport each tick), "off" (invisible to everyone)
@@ -120,4 +121,4 @@ const CONFIG = {
 };
 
 const ZSCALE = 1.2;
-const VERSION = "0.2.4";
+const VERSION = "0.2.5";
