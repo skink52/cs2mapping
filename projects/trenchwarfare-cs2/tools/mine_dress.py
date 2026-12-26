@@ -236,7 +236,7 @@ def props(zt=None, g=None):
 
 def lights(zt=None):
     zt = zt or {1: dict(E1=-80.0, E2=-80.0), -1: dict(E1=-80.0, E2=-80.0)}; o = []
-    for l in P.lamps(): k, x, y, h, lm, rg, rm, sd = l; o.append(dict(o=(float(x), float(y), P.lamp_z(l, zt[1 if x > 0 else -1].get(rm, -80)) - (5 if k == 'bulb' else 0)), color=P.COLOR[(k, sd)], lumens=lm, range=rg, shadow=P.shadowed(k, x, y), kind=k, room=rm))
+    for l in P.lamps(): k, x, y, h, lm, rg, rm, sd = l; o.append(dict(o=(float(x), float(y), P.lamp_z(l, zt[1 if x > 0 else -1].get(rm, -80)) - (5 if k == 'bulb' else 0)), color=P.COLOR[(k, sd)], lumens=lm, range=rg, shadow=P.shadowed(k, x, y), kind=k, room=rm, h=float(h)))
     return o
 
 

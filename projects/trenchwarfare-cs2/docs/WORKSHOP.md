@@ -91,13 +91,13 @@ The same text as the staged `mg_trenchwarfare STEAM DESCRIPTION.txt`; paste it i
 [b]Private server build. Not for public release.[/b]
 [i]A free, non-commercial fan project. The soldier models come from Battlefield 1 (DICE / Electronic Arts) through Garry's Mod Workshop packs; small parts of those packs may come from other games. They belong to their owners, no licence has been granted for them, and this map claims no rights in them. If you own something used here and want it removed, leave a comment and it will be taken out. Not affiliated with, sponsored by or endorsed by Electronic Arts, DICE or Valve.[/i]
 
-Two trench lines across a shell-torn valley: German infantry on one side, British on the other, no man's land between them. Fight from the fire step, crew the mortars behind the lines, or fly from the aerodrome. Up to 64 players. The map runs on its own script: [b]no plugins needed[/b].
+German infantry on one side of a shell-torn valley, British on the other, no man's land between them. Fight from the fire step, crew the mortars behind the lines, or fly from the aerodrome. Up to 64 players. The map runs on its own script: [b]no plugins needed[/b].
 
-[i]Status: the remaster. Its rules were checked on a test harness and the map with automated checks; this version has not been through a public playtest yet. Please report anything odd (type !pos in chat and quote the line).[/i]
+[i]Status: the remaster, not yet through a public playtest. Please report anything odd (type !pos in chat and quote the line).[/i]
 
 [h2]The front[/h2]
 [list]
-[*][b]Fire and support trenches[/b] for each side, with fire steps, dressing stations, shelters and duckboards
+[*][b]Fire and support trenches[/b] for each side, joined by two paths, with fire steps, dressing stations and shelters
 [*][b]No man's land[/b]: shell holes still smouldering, barbed wire, knocked-out tanks, mud and flooded craters
 [*][b]Mortar pits[/b] behind each line: two crews per side
 [*][b]Aerodromes[/b] on both flanks with five aircraft each: SPAD VII biplanes for the British, Fokker Dr.I triplanes for the Germans
@@ -105,18 +105,17 @@ Two trench lines across a shell-torn valley: German infantry on one side, Britis
 [/list]
 
 [h2]How a round goes[/h2]
-You start in the briefing room with your orders, then move up to your post. After a death you are back in the briefing room for a moment, then deploy again. Every enemy kill scores a point for your side (an aircraft brought down, three); get into the enemy's trench and stay alive there to score for a [b]raid[/b] every few seconds. The first side to the limit takes the front, or the side ahead when the clock runs out, and the next round starts at once. At night [b]star shells[/b] go up over no man's land and light it for a few seconds; a raid brings one up over the trench it is in. Fall well behind and your guns lay a creeping barrage on the enemy's fire trench; when it lifts the whistle blows and for half a minute your raids score double. Pilots spot men below them for their side's mortars, and a mortar kill on a spotted man is a point to the pilot. The way to the wood opens after 15 kills or 2 minutes, the mine galleries after 20 kills or 2.5 minutes, each with a blast and a headline. 
+You start in the briefing room with your orders, then move up to your post; after a death you pass through it again. Every enemy kill scores a point for your side (an aircraft brought down, three); get into the enemy's trench and stay alive there to score for a [b]raid[/b] every few seconds. The first side to the limit takes the front, or the side ahead when the clock runs out, and the next round starts at once. At night [b]star shells[/b] go up over no man's land and light it for a few seconds; a raid brings one up over the trench it is in. Fall well behind and your guns lay a creeping barrage on the enemy's fire trench; when it lifts the whistle blows and for half a minute your raids score double. Pilots spot men below them for their side's mortars, and a mortar kill on a spotted man is a point to the pilot. The way to the wood opens after 15 kills or 2 minutes, the mine galleries after 20 kills or 2.5 minutes, each with a blast and a headline.
 
 [h2]Roles[/h2]
 [b]Infantry[/b] ([b]!infantry[/b]) - Bolt-action rifle and pistol: Gewehr 98 and Luger for the Germans, Lee-Enfield and Colt M1911 for the British. Three kills in one life earn a self-loader with a telescope, the Mondragon M1908 or the Winchester 1907; [b]SHIFT+E[/b] or [b]!swap[/b] switches back to the rifle. Stand at a dressing station to heal.
 
-[b]Mortar crews[/b] ([b]!mortar[/b]) - Crews of two. One plots at the map table: E to use the sight, WASD to move the marker over the printed trench map, MOUSE1 to lock, SPACE to fire. The other fetches a bomb from the ammunition box (E) and loads the tube. Shells take time to fall and spread with range; the loader shares the credit.
+[b]Mortar crews[/b] ([b]!mortar[/b]) - Crews of two. One plots at the map table: E to use the sight, WASD to move the marker over the printed trench map, MOUSE1 to lock, SPACE to fire. The other fetches a bomb from the ammunition box (E) and loads the tube. Shells take time to fall and spread with range; the loader shares the credit. Two kills in one life earn gas shells.
 
-[b]Pilots[/b] ([b]!air[/b]) - Five aircraft per side. The mouse steers, W/S throttle, A/D roll, MOUSE1 fires the twin guns, MOUSE2 drops a bomb (two at a time, re-armed 18 s after use). Two sorties per posting, then back to the trench. Rifles can bring you down.
+[b]Pilots[/b] ([b]!air[/b]) - Five aircraft per side. The mouse steers, W/S throttle, A/D roll, MOUSE1 fires, MOUSE2 drops a bomb (two at a time, re-armed 18 s after use), E switches to the pilot's own view. Two sorties per posting, then back to the trench. Rifles can bring you down, and aircraft that touch both crash.
 
 [h2]Chat commands[/h2]
-[code]/ or ! before any command
-!infantry  !rifle        infantry, at once (from a mortar pit)
+[code]!infantry  !rifle        infantry, at once (from a mortar pit)
 !mortar  !artillery      a mortar crew, at once (if a seat is free)
 !air  !pilot             the aerodrome, after your next death
 !random                  let the map choose your role
@@ -131,23 +130,23 @@ Infantry and mortar crews can change places at once, out of combat, without dyin
 [*]The map sets its own cvars when it loads: respawn on death for both teams, no freeze time, 8-minute rounds, a 42-minute time limit (the round in play is finished: 50 minutes at most), no buying, solid team-mates, no C4, no bots at the start (the server can add some: [b]bot_add[/b], or [b]bot_quota_mode normal[/b] and [b]bot_quota 14[/b] in its config; with [b]bot_path_require_reachable_goal 0[/b], or they stand still).
 [*]The script holds pilots (shrunk, frozen, on a chase camera) while they fly and plotters frozen at the table. Plugins likely to conflict: AFK managers that judge by position, anti-stuck / noblock, third-person or FOV changers, loadout givers, no-respawn modes, spawn protection, team-kill punishment, and anything that blocks scripted damage.
 [*]Uniforms can be sold for server credits with the server's own plugin. Without it everybody wears the normal uniform.
-[*]Rain is off by default; [b]ent_fire tw_rain FireUser1[/b] starts it, [b]FireUser2[/b] stops it.
+[*]A shower falls in about half the rounds; [b]ent_fire tw_rain FireUser1[/b] starts one, [b]FireUser2[/b] stops it.
 [/list]
 
 [h2]What's new[/h2]
 [list]
 [*]New soldiers on both sides, in period uniforms
-[*]Six weapons modelled for this map; the British earn a Winchester 1907 now, not the Lewis gun
-[*]No more grey haze over no man's land: the mist lies in the shell holes now
+[*]Six weapons modelled for this map
+[*]No more grey haze: the mist lies in the shell holes now
 [*]Both trench lines run on to the horizon; brown mud on walls and boards; a timbered briefing room
 [*]The front score: kills and trench raids win the round, and its best soldiers are named at the end
-[*]Night, dawn and dusk rounds, star shells, distant gun flashes, optional rain
+[*]Night, dawn and dusk rounds, star shells, rain
 [*]Creeping barrages, air spotting for the mortars, gas shells
-[*]A new HUD, radar, loading screens and 31 new sounds
+[*]A new HUD, radar, loading screens and sounds
 [/list]
 
 [h2]How it was made[/h2]
-The terrain, trenches, props, the six weapons, textures, HUD, radar, sounds (all synthesised) and the game script are generated by code. That code was written by an AI coding agent (Claude, by Anthropic) under skink52's direction.
+The terrain, trenches, props, the six weapons, textures, HUD, radar, sounds and the game script are generated by code. That code was written by an AI coding agent (Claude, by Anthropic) under skink52's direction.
 
 Source: https://github.com/skink52/cs2mapping (projects/trenchwarfare-cs2)
 

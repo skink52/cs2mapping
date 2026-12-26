@@ -2,7 +2,7 @@
 """The six guns made in code as ONE deploy step (23 Dec 2026): models and materials, scripts/weapons.vdata with the changed classes, CREDITS.txt and the Steam description, in out/step33/addon and out/addon,
 with the list out/step33/deploy_files.txt. deploy_tw.py merges it LAST and then drops every weapon file of the earlier lists: 11, 12 and 19 hold the old guns, 10 the old credits, and without this step each
 deploy would put them back.
-usage: python tools/build_step33.py --guns <folder> [--vdata <weapons.vdata to start from>]
+usage: python tools/build_step33.py [--guns <folder>] [--vdata <weapons.vdata to start from>]
   --guns   an addon folder as tools/weapons/build_weapon.py leaves it: models/weapons/ww1/<gun>/ and materials/models/weapons/ww1/<gun>/ for all six; the Lewis gun and everything else in it is left out
   --vdata  default: the one in the content addon. Only the values in EDITS change (stock file otherwise, too large and not ours to keep in the repo); running it on a changed file is harmless
 CREDITS.txt and the description are the code blocks of docs/WORKSHOP.md: change them there. Ends with tools/check_guns.py on the result. Level: files only, nothing compiled. AI-generated (Claude) for skink52."""
@@ -36,7 +36,7 @@ def block(head):
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument('--guns', required=True); ap.add_argument('--vdata', default=os.path.join(CG.CONTENT, *CG.VDATA.split('/')))
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument('--guns', default=os.path.join(S, 'source'), help='default out/step33/source: the guns of the live build with the straight rifles (26 Dec 2026). D:/work/twbig/guns_out/addon is OLDER (23 Dec): it would bring the first Colt back'); ap.add_argument('--vdata', default=os.path.join(CG.CONTENT, *CG.VDATA.split('/')))
     ap.add_argument('--necks', choices=('installed', 'thick', 'original'), default='thick', help='the four rifles\' stocks: installed = slim and bent, as in the build of 25 Dec 2026; thick = bent with the real thickness, skink52\'s choice of 26 Dec 2026; original = as first made (CS2\'s hand sinks in: it can\'t be moved by a map)')
     a = ap.parse_args(); sha = lambda b: hashlib.sha256(b.replace(b'\r\n', b'\n')).hexdigest(); credits, desc = block('CREDITS.txt'), block('Description (BBCode)')
     live, before = os.path.join(CG.CONTENT, CG.DESC), os.path.join(OUT, 'step10', 'addon', CG.DESC)
@@ -61,7 +61,7 @@ def main():
     if not os.path.isdir(og): sys.exit('build_step33: out/step33/%s (the four rifles\' stocks) is missing' % a.necks)
     for d, _, fs in os.walk(og):
         for f in fs: shutil.copyfile(os.path.join(d, f), os.path.join(ADD, os.path.relpath(os.path.join(d, f), og)))
-    # 25 Dec 2026: the skins camo and gold (tools/gun_skins.py): material groups in the .vmdl files, two materials a gun. Painted on the bent guns: after a change of shape run source, paint and look again first
+    # 25 Dec 2026: the skins camo, gold and camo2 (tools/gun_skins.py): material groups in the .vmdl files, three materials a gun. Painted on the bent guns: after a change of shape run source, paint and look again first
     sk = os.path.join(S, 'skins'); shutil.rmtree(sk, ignore_errors=True); subprocess.run([sys.executable, os.path.join(HERE, 'gun_skins.py'), 'stage', '--out', sk.replace('\\', '/')], check=True)
     for d, _, fs in os.walk(sk):
         for f in fs: q = os.path.join(d, f); r = os.path.relpath(q, sk).replace(os.sep, '/'); src[r] = os.path.join(ADD, *r.split('/')); os.makedirs(os.path.dirname(src[r]), exist_ok=True); shutil.copyfile(q, src[r])

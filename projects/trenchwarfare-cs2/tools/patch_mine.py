@@ -266,6 +266,10 @@ def main():
     for q in MD.lights(zt):
         o = np.array(q['o']); d = np.linalg.norm(over - o, axis=1); up = over[:, 2] > o[2] + 40; r = q['range']; dg = d[up].min() if up.any() else 1e9; hole = min(math.hypot(o[0] - x, o[1] - y) for x, y in cutc) < 200
         lm = q['lumens']
+        if not hole and not q['shadow'] and dg - 18 < min(r, q['h'] + 70):          # so near under the grass its range would end above its own floor (seen in CS2 on 25 Dec: a black floor in the high drive): the light comes from lower down, the lamp stays where it hangs
+            for dn in range(4, int(q['h']) - 35, 4):
+                o2 = o - [0, 0, dn]; d2 = np.linalg.norm(over - o2, axis=1); up2 = over[:, 2] > o2[2] + 40; g2 = d2[up2].min() if up2.any() else 1e9
+                if g2 - 18 >= min(r, q['h'] - dn + 70) or dn >= int(q['h']) - 39: o, dg = o2, g2; C['lights hung lower than their lamps'] += 1; break
         if not hole and not q['shadow'] and dg - 18 < r: k = r / max(80.0, dg - 18); r /= k; lm *= min(1.7, k ** 1.5); C['lamp ranges cut under the grass'] += 1          # a lamp without shadow shines through the earth: shorter, but brighter. One with shadow cannot
         ent('light_omni2', o, dict(light, color=q['color'], brightness_lumens=str(int(lm)), range='%.0f' % r, castshadows='1' if q['shadow'] else '0'), 'lamp: ' + q['room'], (90, 0, 0)); C['lamps'] += 1
     kv = {k.decode(): v.decode() if isinstance(v, bytes) else v for k, t, v in m.E[m.g(probe, b'entity_properties')]['attrs'] if k not in (b'classname',)}

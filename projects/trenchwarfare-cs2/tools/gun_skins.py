@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""The woodland camo and the gold skin of the six guns (skink52, 25 Dec 2026): textures, materials and the material groups in the models. AI-generated (Claude) for skink52.
+"""The two camos and the gold skin of the six guns (skink52, 25 and 26 Dec 2026): textures, materials and the material groups in the models. AI-generated (Claude) for skink52.
 
-usage: python tools/gun_skins.py source [gun ..]      out/step33/addon -> <work>/<gun>/<gun>_lod0.glb + tex/   (the finished, bent guns, as the paint tool wants them)
-       python tools/gun_skins.py paint  [gun ..] [--only gold]      runs the paint tool (skin.py, recipes woodland1917 and gold) -> <work>/skins/<gun>/
-       python tools/gun_skins.py look   [gun ..]      pictures on the processor -> <work>/look/<gun>_<own|camo|gold>.jpg and <work>/look/sheet_<own|camo|gold>.jpg
-       python tools/gun_skins.py stage  [gun ..] [--out <addon content folder>] [--check]      <gun>_<camo|gold>.vmat and textures, and the groups in the .vmdl files
+usage: python tools/gun_skins.py source [gun ..]      out/step33/addon -> <work>/<gun>/<gun>_lod0.glb + tex/   (the finished guns, the rifles' bodies from out/step33/thick, as the paint tool wants them)
+       python tools/gun_skins.py paint  [gun ..] [--only gold]      runs the paint tool (skin.py, recipes woodland1917, gold and mud1917) -> <work>/skins/<gun>/
+       python tools/gun_skins.py look   [gun ..]      pictures on the processor -> <work>/look/<gun>_<own|camo|gold|camo2>.jpg and <work>/look/sheet_<the same>.jpg
+       python tools/gun_skins.py stage  [gun ..] [--out <addon content folder>] [--check]      <gun>_<camo|gold|camo2>.vmat and textures, and the groups in the .vmdl files
   --work <folder>   default D:/work/trench_pt25/skins; the paint tool lies in <work>/weapon_skins (warfare-cloud, branch cloud/weapon-skins, design/weapon_skins)
 
-Groups in the models, in this order: `camo` = skin 1, `gold` = skin 2 (the server plugin sends the input `Skin`). Normal and occlusion maps stay the gun's own; so does the glass of the scopes.
+Groups in the models, in this order: `camo` = skin 1, `gold` = skin 2, `camo2` = skin 3 (the server plugin sends the input `Skin`). Normal and occlusion maps stay the gun's own; so does the glass of the scopes.
 Colour and metal 2048, roughness 1024; pistols half of that. `stage` writes to out/step50/addon unless told otherwise: never into the installed addon. Level: painted and staged; nothing compiled."""
 import io, json, os, re, struct, subprocess, sys
 import numpy as np
@@ -15,8 +15,8 @@ from PIL import Image
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__)); PROJ = os.path.dirname(HERE); sys.path.insert(0, os.path.join(PROJ, '..', '..', 'tools', 'weapons'))
 GUNS = ('gewehr98', 'lee_enfield', 'mondragon_m1908', 'winchester_1907', 'luger_p08', 'colt_m1911'); PISTOL = ('luger_p08', 'colt_m1911')
-SKINS = (('camo', 'woodland1917'), ('gold', 'gold')); PICS = {'color': 'RGB', 'rough': 'L', 'metal': 'L'}      # name in the model, recipe; the order is the skin number: 1, 2
-SRC = PROJ + '/out/step33/addon'; MD, TD = 'models/weapons/ww1/%s', 'materials/models/weapons/ww1/%s'; U = 39.37007874
+SKINS = (('camo', 'woodland1917'), ('gold', 'gold'), ('camo2', 'mud1917')); PICS = {'color': 'RGB', 'rough': 'L', 'metal': 'L'}      # name in the model, recipe; the order is the skin number: 1, 2, 3; never change it, the shop has sold by it
+SRC = PROJ + '/out/step33/addon'; NECK = PROJ + '/out/step33/thick'; MD, TD = 'models/weapons/ww1/%s', 'materials/models/weapons/ww1/%s'; U = 39.37007874
 # loose pieces the paint tool guesses wrong from their colour (steel in a straw or brown tone); numbers: skin.py <gun> --pieces. The Lee-Enfield's butt plate and marking disc are brass and stay so
 METAL = {'gewehr98': [67], 'lee_enfield': [58, 61, 62], 'winchester_1907': [41], 'luger_p08': [5, 6, 7, 11, 12, 13, 32, 34, 54]}
 # engraved panels of the gold skin, on both sides: (x0, z0, x1, z1) in units. Without them the tool looks for faces itself and picks the scopes and the Lee-Enfield's nose cap. The pistols stay plain (the tool refuses a panel on the Colt's slide and the Luger's ear)
@@ -28,7 +28,7 @@ NODE = {'bolt_action': 'bolt', 'bolt_no_rotation': 'bolt', 'rail': 'cocking_piec
 def mesh(gun):
     """[(node, glass, P, N, uv with v from the bottom)] with three corners per triangle, in units, z up, muzzle +x"""
     import dmx
-    d = dmx.DMX.load('%s/%s/%s_body.dmx' % (SRC, MD % gun, gun)); vd = [e for e in d.elements if e.type == 'DmeVertexData'][0]; g = lambda k: np.array(vd.get(k))
+    d = dmx.DMX.load('%s/%s/%s_body.dmx' % (SRC if gun in PISTOL else NECK, MD % gun, gun)); vd = [e for e in d.elements if e.type == 'DmeVertexData'][0]; g = lambda k: np.array(vd.get(k))
     P, Pi, N, Ni, T, Ti = g('position$0').astype(float), g('position$0Indices'), g('normal$0').astype(float), g('normal$0Indices'), g('texcoord$0').astype(float), g('texcoord$0Indices')
     T[:, 1] = 1 - T[:, 1]      # a .dmx counts v from the top
     n = len(g('blendindices$0')) // len(P); bone = g('blendindices$0').reshape(len(P), n)[np.arange(len(P)), g('blendweights$0').reshape(len(P), n).argmax(1)]; names = [e.name for e in d.elements if e.type == 'DmeJoint']

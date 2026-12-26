@@ -9,21 +9,24 @@ Read this first when resuming. Newest state at the top.
 > The shop script is staged in `out/ov_warfare/shop/`; `docs/SERVER_SHOP.md` is rewritten there and is committed with it, not before. `!uniform` goes away with it.
 > **Resume here (phase 2, building since 22 Dec):** `out/ov_warfare/RESUME.md` (not in git) says what runs, what comes next and what skink52 approved.
 
-## Resume here: which stocks, gun skins, gun switch (26 Dec 2026)
+## Resume here: the next full build is prepared (26 Dec 2026, afternoon)
 
-**Nothing of this is in the addon or compiled for it.** The installed build is still the one below, for skink52's test.
-- **Stocks: `thick`** (skink52, 26 Dec: "has to be the thickened dropped ones then"), after a look in CS2. **Seen in CS2** (26 Dec 11:15 to 11:24, scratch addon, hidden desktop; `D:/work/trench_pt25/handtest/thick_look.jpg`, again with `go_thick.py`): no wood through the glove on any of the four at idle, bolt or shot, reload and inspect; Lee-Enfield, Gewehr 98 and Mondragon are fine.
-  **To do before the build: the Winchester.** Its steel strip on top of the neck (with the small knob) is bent into an S, and above it the back of the receiver shows a dark hollow (`zoom.jpg`; the installed one was too dark in its picture to compare). Let the strip run down smoothly with the wood and close the hollow, then look at that one rifle again.
-  Before that they had asked for "the original, history-accurate stocks prior to the thinning, and ... the hand ... positioned to use it correctly without clipping". **The hand can't be moved from a map** (in-game verified 26 Dec 2026, scratch addon `tw_handclip`, hidden desktop):
-  CS2 has loaded all its first-person clips at the main menu, before a map's files are mounted, and keeps them; clips in an addon at the same path are ignored, in three file forms (AWP, SSG 08, SCAR-20: the hands sat exactly as without them; `resource_list idle_awp` at the menu names the clip).
-  The clips hang on the entry in `weapons.vdata`: a numeric copy of the SCAR-20 put on a held G3SG1 with `ChangeSubclass` gave it the SCAR-20's hands and pose, the model stayed. So one can choose among CS2's own clip sets, not add one; all of them hold a pistol grip.
-  The choices, each with all LODs in `out/step33/<name>`, taken with `build_step33.py --necks <name>`:
-  `installed` (slim and bent, in the addon now), `thick` (the default since skink52's choice; skink52's first idea: the real thickness, going down at the grip, butt lower; CS2's hand fits; computed only, picture `D:/work/trench_pt25/wrist/now_or_thick.jpg`), `original` (as first made; the hand is 0.65 to 0.87 u in the wood).
-  Test and pictures: `D:/work/trench_pt25/handtest` (`go.py`, `sheet1.jpg`, `cmp.jpg`, `sub.jpg`; private, Valve's hands). Not tested: a player joining a server (a local addon would not mount late in that start); it can't be better than this. `tools/hand_pose.py` and `hand_clips.py` stay for the measuring only.
-- **Skins `camo` (1) and `gold` (2)** of all six guns: `tools/gun_skins.py` (work folder `D:/work/trench_pt25/skins`, pictures in `look/`), painted on the first stocks. Staged in `out/step50/addon`; `build_step33.py` puts them into list 33 by itself. No wear from hands (the paint tool has no data for our guns), no engraving on the pistols.
-  skink52: "yes, maybe we could add another camo for each gun, and then you can only buy gold after purchasing the other two". **To do:** `source`, `paint`, `look`, `stage` again on the thick stocks; a third skin, number 3, group `camo2`, recipe `mud1917` (broad brushed bands of earth brown, field grey and chalk), on branch `cloud/weapon-skins` of warfare-cloud (take `skin.py` and `recipes.json` together; paint after the Winchester's shape is final); numbers 1 and 2 stay. The gold rule is the shop's. Spec: warfare-cloud `design/weapon_skins/SPEC.md`, section 26 Dec 2026.
-- **Server switch `g1.0` / `g1.1`:** `srvGuns` in `35_server.js`, `CONFIG.GUNS_CS2`; scenarios `guns0`, `guns1` (simulated, 45 of 45 scenarios with seeds 7 and 23). The SSG 08 and not the AWP for both sides: our rifles do its damage, an AWP would kill with one shot. The map script never sends the input `Skin`.
-- **Next build:** `build_step33.py --guns <the same folder as before> --necks thick` (adds the skins by itself), then `deploy_tw.py --chain --no-gate --resume` and `--apply`.
+**Nothing of this is in the addon or compiled.** The installed build is the mines build below, for skink52's test. skink52's notes on the mines, if any, go into this same build first.
+**The build, on the coordinator's "go":**
+1. The short look (about 5 minutes): `python D:/work/trench_pt25/handtest/go_win.py` (`--dry` checks): the mended Winchester and its three skins in the scratch addon `tw_handclip`; sheet `win1.jpg`. Afterwards delete that addon (content and game folder, after a look for links).
+2. `python tools/build_step33.py` (already staged on 26 Dec; again only after a change of the guns), `python tools/deploy_tw.py --chain --resume`, then `--apply`; cubemaps; a look in CS2. The build of 25 December took 46 minutes from deploy to finished map.
+**In it:**
+- **Stocks `thick`** for the four rifles (skink52: "has to be the thickened dropped ones then"): real thickness, going down at the grip, butt lower. In-game verified in the scratch addon, first shape (`D:/work/trench_pt25/handtest/thick_look.jpg`): no wood through the glove at idle, bolt, reload, inspect.
+  The Winchester was mended after that look (`bend_wrist.py`, `HOLD` and `SIDE`): its steel tang was a bent S and the wood dropped away from the receiver, which showed a dark hollow. Rendered: tang straight, hollow closed, the hand as deep as before (0.49 u, computed). Not seen in CS2 yet.
+- **Guns come from `out/step33/source`** (default of `build_step33.py`): the live build's guns with the straight rifles. `D:/work/twbig/guns_out/addon`, named here before, is OLDER (23 Dec) and would bring the first Colt back.
+- **Three skins on all six guns** (`tools/gun_skins.py`; work folder `D:/work/trench_pt25/skins`, sheet `look/all_three.jpg`): 1 `camo` (polygons of 1917), 2 `gold`, 3 `camo2` (bands of mud, recipe `mud1917`). The numbers never change: the shop sells by them. Gold only for an owner of both camos is the shop's rule, not the map's.
+  Painted on the thick stocks with the paint tool of branch `cloud/weapon-skins`, commit 1a9920f. No hand wear, no engraving on the pistols. After a change of a gun's shape: `source`, `paint`, `look`, then `build_step33.py`.
+- **Light in the mines.** The black floor of the high drive: a lamp without shadow gets a shorter range so that it doesn't shine through the earth onto the grass, and under thin earth that range ended above its own floor (27 of 90 lamps). `patch_mine.py` now lets such a light come from lower down while the lamp stays where it hangs.
+  The listening gallery has a lamp every 220 u or so instead of two in all, and one a side at the fall of the break-in: 98 lamps. Computed on the floor along the routes (no bounce): high drive median 0.9 to 5.9 lux, listening gallery 2.2 to 6.5, haulage way 3.4 to 4.5. Not seen in CS2: look for light on the grass over the drives, and at the frame rate.
+- **Server switch `g1.0` / `g1.1`:** `srvGuns` in `35_server.js`, `CONFIG.GUNS_CS2`; scenarios `guns0`, `guns1` (simulated). The SSG 08 and not the AWP for both sides: our rifles do its damage, an AWP would kill with one shot. The map script never sends the input `Skin`.
+- **Grid letters of the minimap:** nothing to do. Bigger and softened since the build of 25 December.
+- The Steam description in `docs/WORKSHOP.md` is the shorter one that has been in the addon since 24 December.
+**The hand can't be moved from a map** (in-game verified 26 Dec): CS2 loads its first-person clips at the main menu and keeps them; which set a gun uses hangs on its entry in `weapons.vdata`. `tools/hand_pose.py` and `hand_clips.py` stay for measuring only. Other stocks to go back to: `--necks installed` (slim, in the addon now) and `original` (the hand is 0.65 to 0.87 u in the wood).
 
 ## Before that: the mines are in the map (25 Dec 2026, 20:30)
 
@@ -34,7 +37,7 @@ The map before it (both .vpk, content, scripts) is in `F:/CS2Offload/trench_befo
   Frames per second with 24 bots, 1080p: hall 82, balcony 79, haulage way 100, fire step 84, trench 108, middle of the field 112, from the air 91; without bots hall 338, field 215.
 - **Found in that look and fixed:** the charge's 5 points can put the enemy far enough behind to call his barrage, whose sign wiped the charge's sign at once. The barrage now waits 6 s after a charge (`mineSmall`; in-game verified).
 - **Simulated only:** the enemy mortars being out, the warning to the enemy, cutting the leads, the big mine (`FINISH.ON` is false until skink52 has seen the small charge). **Not seen:** the blast on the ground above the charge room, a mortar shell at the crater (928, -1248), sounds, anything with two players.
-- **Looks to watch:** the outer end of the high drive has a black floor; the break-in and the listening gallery are dark.
+- **Looks to watch:** the outer end of the high drive has a black floor; the break-in and the listening gallery are dark (mended in the next build, above).
 - **Open for skink52:** does the man who blows the charge earn shop credits, as for sabotage by hand (now 5 points, no credits)? Pez only on skink52's yes.
 
 ## Before that: skink52's notes of 24 December, all in one build (24 Dec 2026; computed and simulated)

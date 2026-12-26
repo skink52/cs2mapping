@@ -1,7 +1,7 @@
 """The wooden wrist of the four rifles, bent into the hand (25 Dec 2026, skink52: "hand intersects ... significantly" on both bolt rifles, the Mondragon and the Winchester). CS2's right hand holds a
 pistol grip: the web and the ball of the thumb lie where a straight wrist passes. There is room lower down and a little to the left, so the stock dips into it and rises again behind the hand, as on a
 half pistol grip. Bends the finished meshes (all four levels, normals with them); uvs, parts, bones, the metal in front of the trigger and everything above the wood stay as they are.
-Its result of 25 Dec 23:38 is out/step33/thick (build_step33.py --necks thick).
+Its results are out/step33/thick (build_step33.py --necks thick): three rifles of 25 Dec 23:38, the Winchester of 26 Dec.
 usage: python tools/bend_wrist.py [--src out/step33/straight] [--out out/step33/addon] [gun ..]      build_step33.py runs it at its end
   --src  the straight guns as they were built; build_step33.py keeps them there. Never bend a bent one again
 PC only: the hand comes out of CS2's own clips (out/ov_warfare/gunfit/work). Level: computed; first person only in CS2. AI-generated (Claude) for skink52."""
@@ -17,8 +17,9 @@ HERE = os.path.dirname(os.path.abspath(__file__)); PROJ = os.path.dirname(HERE);
 GUNS = ('lee_enfield', 'gewehr98', 'mondragon_m1908', 'winchester_1907'); LOD = ('', '_lod1', '_lod2', '_lod3')
 X0 = dict(lee_enfield=-1.9, gewehr98=-2.0, mondragon_m1908=-2.0, winchester_1907=-2.6)      # in front of this nothing moves
 KN = np.array([0, -.5, -1.1, -1.7, -2.3, -3.0, -3.7, -4.5, -5.3, -6.1, -7.0, -8.0, -9.2, -12.5])          # knots behind X0; the last two hold the butt
-HOLD = dict(mondragon_m1908=(-1.05, -3.5, -4.5))      # z above which the wood stays, from x .. to x
+HOLD = dict(mondragon_m1908=(-1.05, -3.5, -4.5), winchester_1907=(-1.6, -2.9, -3.9))      # z above which the wood stays, from x .. to x
 BUTT = dict(lee_enfield=1.3, gewehr98=2.2, mondragon_m1908=2.0, winchester_1907=1.25)      # u: how far the butt comes down with it
+SIDE = dict(winchester_1907=.6)      # how stiff the line is sideways (.02 for the others): the steel tang on top shows every swing. Seen in CS2 on 26 Dec 2026 without this and without HOLD: the tang a bent S, a dark hollow under the receiver
 THICK, WIDE, HIDE = .95, .66, .12      # half height across the wood, half width, and how deep the skin may lie in the wood (unseen). 25 Dec 2026, skink52: "the thin wood used as the gun handle looks so silly"; before it was as little as .42
 G = .08; LO = np.array([-9.6, -2.2, -7.2]); HI = np.array([-1.2, 2.6, .4])
 
@@ -96,7 +97,7 @@ def solve(S, sec, x0, n):
         d = np.maximum(depth(S, np.stack([X, y.ravel(), z.ravel()], -1)) - HIDE, 0).reshape(y.shape)
         if full: return d.max(1) + HIDE * (d.max(1) > 0)
         a = Bend(x0, sec, v).at(xx); w, h = CC[:, 2] * a[:, 2], CC[:, 3] * a[:, 3]; mid = CC[:, 1] + a[:, 1]; top, low = mid + h, mid - h; real = h / np.sqrt(1 + g(mid) ** 2)
-        return (100 * (d ** 1.5 * (C[:, 2] * C[:, 3])[:, None]).mean() + ((.02 + .25 * (xx < x0 - 3)) * (g(g(top)) ** 2 + g(g(low)) ** 2)).mean() + .02 * (g(g(CC[:, 0] + a[:, 0])) ** 2).mean() + 60 * (np.maximum(WIDE - w, 0) ** 2).mean() + 40 * (np.maximum(THICK - real, 0) ** 2).mean()
+        return (100 * (d ** 1.5 * (C[:, 2] * C[:, 3])[:, None]).mean() + ((.02 + .25 * (xx < x0 - 3)) * (g(g(top)) ** 2 + g(g(low)) ** 2)).mean() + SIDE.get(n, .02) * (g(g(CC[:, 0] + a[:, 0])) ** 2).mean() + 60 * (np.maximum(WIDE - w, 0) ** 2).mean() + 40 * (np.maximum(THICK - real, 0) ** 2).mean()
                 + 1.5 * (np.maximum(g(top) - 1.1, 0) ** 2).mean() + 3 * (np.maximum(np.abs(g(mid)) - 1.25, 0) ** 2).mean() + .03 * (np.maximum(real - 1.35 * np.maximum(CC[:, 3], THICK), 0) ** 2).mean() + .06 * (a[:, 0] ** 2).mean() + .02 * ((a[:, 2] - 1) ** 2).mean()
                 + 60 * (np.maximum(top - CC[:, 1] - CC[:, 3], 0) ** 2).mean() + .3 * ((a[:, 3] - 1) ** 2 * (xx < x0 - 6)).mean() + 8 * (np.maximum(FLOOR - low, 0) ** 2 * (xx > x0 - 6)).mean() + 3 * (np.maximum(-g(low), 0) ** 2 * (xx > x0 - 10)).mean() + 6 * (np.maximum(-g(top) - .06, 0) ** 2).mean())      # not above the old line, not below the hand, no belly and no hump behind it
     z0 = BUTT[n]; z = np.r_[np.zeros(m), np.interp(KN[1:], [-12.5, -5, -3, -1, 0], [-z0, -1.2, -1.3, -.5, 0]), np.ones(m), np.interp(KN[1:], [-12.5, -5, -3, -1, 0], [1, 1.1, 1.4, 1.1, 1])]; z[m - 2:m] = 0
