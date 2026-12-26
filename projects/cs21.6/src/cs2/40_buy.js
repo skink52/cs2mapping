@@ -14,6 +14,7 @@ function canBuyNow(rec) {
 // CS2 weapon -> 1.6 id (by its weapon data name, then its class name)
 function weaponId(w) {
   if (!w) return null;
+  if (gunAs.has(w)) return gunAs.get(w);
   let n = '';
   try { n = w.GetData().GetName(); } catch (err) { /* ignore */ }
   if (BY_CLASS[n]) return BY_CLASS[n];
@@ -58,7 +59,7 @@ function buy(rec, item, quiet) {
   // a gun bought a moment ago that CS2 hasn't handed over yet: its ammo is the pending number
   for (const f of rec.ammoFix) {
     if (f.slot === 'primary' || f.slot === 'secondary') {
-      const id = BY_CLASS[f.cls];
+      const id = f.id;
       inv[f.slot] = id;
       inv[f.slot + 'Ammo'] = { reserve: Math.max(0, f.reserve), max: AMMO[WEAPONS[id].ammo].max, type: WEAPONS[id].ammo, fix: f };
     }
@@ -106,9 +107,9 @@ function buy(rec, item, quiet) {
     // 1.6: a bought gun comes with one magazine and no spare ammo (buy ammo separately)
     if ((w.slot === 'primary' || w.slot === 'secondary') && !CONFIG.SPARE_AMMO_ON_BUY) {
       rec.ammoFix = rec.ammoFix.filter((f) => f.slot !== w.slot);
-      const got = pawn.FindWeapon(w.cls);
-      if (got && got !== inv.primW && got !== inv.secW) got.SetReserveAmmo(0);
-      else rec.ammoFix.push({ cls: w.cls, slot: w.slot, reserve: 0, until: now() + 1 });
+      const got = gunOf(pawn, w.slot, plan.give);
+      if (got && got !== inv.primW && got !== inv.secW) as16(got, plan.give, 0);
+      else rec.ammoFix.push({ id: plan.give, slot: w.slot, reserve: 0, until: now() + 1, not: w.slot === 'primary' ? inv.primW : inv.secW });
     }
     spend(rec, plan.price);
     playTo(rec, 'gunpickup');
@@ -117,15 +118,33 @@ function buy(rec, item, quiet) {
   return true;
 }
 
+// The gun he holds in a slot, if it plays this 1.6 weapon. By the slot, not by the class that was asked for: CS2 gives the gun of the player's own loadout when he swapped it there
+// (M4A4 for the M4A1-S, MP7 for the MP5, R8 for the Deagle, CZ75 for the P250, P2000 for the USP), a moment after GiveNamedItem. BY_CLASS says which 1.6 weapon each of them is.
+function gunOf(pawn, slot, id) {
+  const w = pawn.FindWeaponBySlot(slot === 'primary' ? CSGearSlot.RIFLE : CSGearSlot.PISTOL);
+  if (!w) return undefined;
+  if (weaponId(w) === id) return w;
+  let name = ''; try { name = w.GetData().GetName(); } catch (err) { /* ignore */ }
+  if (id !== 'fiveseven' || name !== 'weapon_cz75a') return undefined;      // (BY_CLASS has the CZ75 as the P228; the one that came for a Five-SeveN is one)
+  gunAs.set(w, id); return w;
+}
+const gunAs = new WeakMap();      // weapon -> the 1.6 weapon it stands for, where its class says another one
+// spare ammo as in 1.6; a swapped gun also gets the 1.6 magazine (an R8 holds 8, the Deagle 7)
+function as16(w, id, reserve) {
+  if (reserve >= 0) w.SetReserveAmmo(reserve);
+  let name = ''; try { name = w.GetData().GetName(); } catch (err) { /* ignore */ }
+  if (name && name !== WEAPONS[id].cls && WEAPONS[id].clip) w.SetClipAmmo(WEAPONS[id].clip);
+}
 // the ammo a gun should have after it was given (applied once the gun exists)
 function fixAmmo(rec, pawn) {
   if (!rec.ammoFix.length) return;
   const t = now();
   rec.ammoFix = rec.ammoFix.filter((f) => {
     if (t > f.until) return false;
-    const w = pawn.FindWeapon(f.cls);
-    if (!w) return true;
-    if (f.reserve >= 0) w.SetReserveAmmo(f.reserve);
+    const w = gunOf(pawn, f.slot, f.id);
+    if (!w || w === f.not) return true;
+    as16(w, f.id, f.reserve);
+    if (f.id === 'usp') { try { rec.p2000 = w.GetData().GetName() === 'weapon_hkp2000'; } catch (err) { /* ignore */ } }
     return false;
   });
 }
@@ -140,7 +159,7 @@ function rebuy(rec) {
 
 // "!buy ak47", "!ak47", "!vesthelm": the 1.6 console buy names
 function buyByName(rec, name) {
-  const id = BUY_ALIASES[name] || (WEAPONS[name] ? name : null);
+  const id = Object.hasOwn(BUY_ALIASES, name) ? BUY_ALIASES[name] : Object.hasOwn(WEAPONS, name) ? name : null;
   if (!id) return false;
   buy(rec, id);
   return true;

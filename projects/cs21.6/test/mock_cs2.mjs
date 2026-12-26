@@ -40,10 +40,10 @@ class Entity {
 const world = new Map();
 function addEnt(e) { world.set(e.name, e); return e; }
 class Hud extends Entity {
-  // the value for everybody (on left out: as the layout file has it); on only for a class the panel starts with (create/hudguard.js, test: create/test/hudstuck.mjs)
-  SetHasClass(panel, cls, on) { calls++; stats.hudAll = (stats.hudAll || 0) + 1; if (!hudIds.has(panel)) throw new Error('unknown HUD panel ' + panel); if (!css.includes('.' + cls)) throw new Error('class without css ' + cls); if (on && !/^c[A-Z]$/.test(cls)) throw new Error('on for everybody: ' + panel + ' ' + cls); }
+  // the value for everybody (on left out: as the layout file has it); on only for a class the panel starts with and the menu's first five rows (create/hudguard.js, test: create/test/hudstuck.mjs)
+  SetHasClass(panel, cls, on) { calls++; stats.hudAll = (stats.hudAll || 0) + 1; if (!hudIds.has(panel)) throw new Error('unknown HUD panel ' + panel); if (!css.includes('.' + cls)) throw new Error('class without css ' + cls); if (on && !/^c[A-Z]$/.test(cls) && !(cls === 'on' && /^cs_mb[0-4]$/.test(panel))) throw new Error('on for everybody: ' + panel + ' ' + cls); }
   SetHasClassForPlayer(slot, panel, cls, on) { calls++; stats.hud++; if (!hudIds.has(panel)) throw new Error('unknown HUD panel ' + panel); if (!css.includes('.' + cls)) throw new Error('class without css ' + cls); }
-  SetDialogVariableStringForPlayer(slot, panel, name, v) { calls++; stats.hudVars++; if (!hudIds.has(panel)) throw new Error('unknown HUD panel ' + panel); if (typeof v !== 'string') throw new Error('non-string'); }
+  SetDialogVariableStringForPlayer(slot, panel, name, v) { calls++; stats.hudVars++; if (/!(shop|skins?|models?|smoke)\b/i.test(v)) throw new Error('a text names a word of the server: ' + v); if (!hudIds.has(panel)) throw new Error('unknown HUD panel ' + panel); if (typeof v !== 'string') throw new Error('non-string'); }
   ResetForPlayer() { calls++; }
   SetInputCaptureEnabled(slot, on) { calls++; const c = players[slot]; if (c) c.capture = on; }
   IsInputCaptureEnabled(slot) { return !!(players[slot] && players[slot].capture); }
@@ -67,7 +67,11 @@ const WDATA = {   // CS2 weapon data: name, type, gear slot, damage, range modif
   weapon_knife_css: ['weapon_knife_css', 0, 2, 40, 1, -1, -1],             // the Classic Knife
   weapon_c4: ['weapon_c4', 7, 4, 0, 1, -1, -1], weapon_hegrenade: ['weapon_hegrenade', 9, 3, 0, 1, -1, 1], weapon_flashbang: ['weapon_flashbang', 9, 3, 0, 1, -1, 2],
   weapon_smokegrenade: ['weapon_smokegrenade', 9, 3, 0, 1, -1, 1],
+  weapon_m4a1: ['weapon_m4a1', 3, 0, 33, 0.97, 30, 90], weapon_mp7: ['weapon_mp7', 2, 0, 29, 0.85, 30, 120], weapon_revolver: ['weapon_revolver', 1, 1, 86, 0.94, 8, 8], weapon_cz75a: ['weapon_cz75a', 1, 1, 31, 0.85, 12, 12],
 };
+// option swap: a third of the players have the other gun in their CS2 loadout; GiveNamedItem hands that one over, a moment later
+const SWAP = { weapon_m4a1_silencer: 'weapon_m4a1', weapon_mp5sd: 'weapon_mp7', weapon_deagle: 'weapon_revolver', weapon_p250: 'weapon_cz75a', weapon_usp_silencer: 'weapon_hkp2000', weapon_fiveseven: 'weapon_cz75a' };
+const CLIP16 = { weapon_m4a1: 30, weapon_mp7: 30, weapon_revolver: 7, weapon_cz75a: 13, weapon_hkp2000: 12 };
 class WeaponData {
   constructor(d) { this.d = d; }
   GetName() { calls++; return this.d[0]; } GetType() { calls++; return this.d[1]; } GetGearSlot() { return this.d[2]; } GetDamage() { calls++; return this.d[3]; }
@@ -77,7 +81,7 @@ class Weapon extends Entity {
   constructor(cls, owner) { super('', cls); const d = WDATA[cls]; if (!d) throw new Error('GiveNamedItem unknown ' + cls); this.data = new WeaponData(d); this.owner = owner; this.clip = d[5]; this.reserve = d[6]; this.sil = cls.includes('silencer'); }
   GetData() { calls++; return this.data; } GetOwner() { calls++; return this.owner; }
   GetClipAmmo() { calls++; return this.clip; } GetReserveAmmo() { calls++; return this.reserve; }
-  SetClipAmmo(n) { calls++; this.clip = n; } SetReserveAmmo(n) { calls++; if (!(n >= 0)) throw new Error('bad reserve ' + n); this.reserve = n; }
+  SetClipAmmo(n) { calls++; this.clip = n; } SetReserveAmmo(n) { calls++; this.set = true; if (!(n >= 0)) throw new Error('bad reserve ' + n); this.reserve = n; }
   IsSilencerOn() { calls++; return this.sil; }
   SetModel(m) { calls++; stats.knifeModels = (stats.knifeModels || 0) + 1; if (!/^models\/weapons\/cs16\/.+\.vmdl$/.test(m)) throw new Error('bad weapon model ' + m); }
 }
@@ -108,6 +112,9 @@ class Pawn extends Entity {
   GetActiveWeapon() { calls++; return this.active; }
   GetC4() { calls++; return this.weapons.find((w) => w.cls === 'weapon_c4'); }
   GiveNamedItem(cls) { calls++; if (/^weapon_knife(_t|_css)?$/.test(cls) && this.ctrl.slot % 8 === 1) cls = 'weapon_knife_karambit';   // CS2 handing the inventory knife back
+    if (OPTS.includes('swap') && this.ctrl.slot % 3 === 0 && SWAP[cls]) { const got = SWAP[cls], sl = WDATA[got][2], at = time; (this.gives ||= []).push([sl, at]); stats.swaps = (stats.swaps || 0) + 1;
+      after(0.05, () => { if (!this.alive) return; const w = this.give(got); after(1.3, () => { if (this.gives.filter((g) => g[0] === sl && Math.abs(g[1] - at) < 0.2).length > 1) return;      // (two guns for one slot in the same moment: which arrives last is the mock's order)
+        if (this.alive && this.valid && this.ctrl.connected && this.ctrl.pawn === this && this.weapons.includes(w) && (!w.set || w.clip !== (cls === 'weapon_fiveseven' ? 20 : CLIP16[got]))) stats.errors.push('a swapped gun kept CS2\'s ammo: ' + got + ' ' + w.clip + '/' + w.reserve + (w.set ? '' : ', reserve never set') + (OPTS.includes('dbg') ? ' slot ' + this.ctrl.slot + ' at ' + time.toFixed(2) : '')); }); }); return; }
     if (OPTS.includes('defer')) after(0.02, () => { if (this.alive) this.give(cls); }); else this.give(cls); }
   DropWeapon(w) { calls++; this.weapons = this.weapons.filter((x) => x !== w); if (this.active === w) this.active = this.weapons[0]; }
   DestroyWeapon(w) { calls++; this.DropWeapon(w); }
@@ -219,7 +226,8 @@ function act(c) {
     if (r && r.menu && r.menu.kind === 'class' && !c.fPressed) { c.fPressed = true; p.buttons |= 4096; stats.classF = (stats.classF || 0) + 1;
       after(0.5, () => { const r2 = globalThis.__cs16.recs.get(c.slot);
         if (p.alive && c.team === p.team && !(r2 && r2.menu && r2.menu.kind === 'class') && (!r2 || !r2.cls || r2.clsTeam !== c.team || !p.model))
-          stats.errors.push('F over the class menu left slot ' + c.slot + ' without a model'); }); }
+          after(1, () => { const r3 = globalThis.__cs16.recs.get(c.slot);       // (churn may have changed his side in that half second: still so a second later?)
+            if (c.pawn === p && p.alive && c.connected && c.team === p.team && !(r3 && r3.menu && r3.menu.kind === 'class') && (!r3 || !r3.cls || r3.clsTeam !== c.team || !p.model)) stats.errors.push('F over the class menu left slot ' + c.slot + ' without a model'); }); }); }
     else if (!(r && r.menu && r.menu.kind === 'class')) c.fPressed = false; }
   if (c.capture && Math.random() < 0.05) { stats.clicks++; hooks.OnCustomHudClicked({ player: c, buttonId: 'cs_mb' + Math.floor(Math.random() * 10) }); }
   if (Math.random() < 0.002) hooks.OnPlayerChat({ player: c, text: BUY_CHAT[Math.floor(Math.random() * BUY_CHAT.length)], team: 0 });
@@ -294,6 +302,13 @@ while (time < SECONDS) {
     if (c.connected && Math.random() < 0.5) { c.connected = false; if (c.pawn) c.pawn.valid = false; hooks.OnPlayerDisconnect({ playerSlot: c.slot }); after(R(2, 20), () => { c.connected = true; c.team = Math.random() < 0.5 ? 2 : 3; c.money = 800; c.pawn = null; hooks.OnPlayerActivate({ player: c }); if (warmup) c.spawn(); }); }
     else if (c.connected) { c.team = c.team === 2 ? 3 : 2; if (c.pawn) { c.pawn.alive = false; hooks.OnPlayerTeamChanged({ player: c.pawn, oldTeam: 0 }); } if (warmup) c.spawn(); }
   }
+  // the server's own words (27 Dec 2026): the map must do nothing at all on them
+  if (!warmup && Math.abs(time - 40) < TICK / 2) for (const w of ['!shop', '!shop 3', '!skin', '!model', '!model frog', '!smoke', '!skins', '!models']) for (const c of players.slice(0, 8)) {
+    const r = globalThis.__cs16.recs.get(c.slot); if (!r) continue; const b = [r.menu, r.msg, r.msgUntil, c.money, c.pawn && c.pawn.weapons.length].join('|');
+    hooks.OnPlayerChat({ player: c, text: w, team: 0 }); stats.serverWords = (stats.serverWords || 0) + 1;
+    if ([r.menu, r.msg, r.msgUntil, c.money, c.pawn && c.pawn.weapons.length].join('|') !== b) stats.errors.push('the map answers ' + w);
+  }
+  if (!warmup && Math.abs(time - 40) < TICK / 2) for (const n of Object.keys(inputs)) if (/^cs16_cmd_(shop|skins?|models?|smoke)$/.test(n)) stats.errors.push('an input for a word of the server: ' + n);
   calls = 0;
   const t0 = process.hrtime.bigint();
   thinkFn && thinkFn();
@@ -310,6 +325,7 @@ console.log(`players ${N}, ${SECONDS} s: rounds ${stats.rounds} (end reasons ${J
 console.log(`script per tick: avg ${avg(stats.tickMs).toFixed(3)} ms, 99% ${pct(stats.tickMs, 0.99).toFixed(3)} ms, max ${Math.max(...stats.tickMs).toFixed(2)} ms; engine calls avg ${avg(stats.callsPerTick).toFixed(0)}, 99% ${pct(stats.callsPerTick, 0.99)}`);
 console.log(`hud classes ${stats.hud}, slash inputs ${stats.slash}, hud texts ${stats.hudVars}, sounds ${stats.sounds}, teleports ${stats.teleports}, menu clicks ${stats.clicks}, models ${stats.models}, knife models ${stats.knifeModels || 0}; ticks with a player off every map ${stats.outside}`);
 console.log(`damage: ${stats.dmg.n} hits, CS2 avg ${(stats.dmg.cs2 / Math.max(1, stats.dmg.n)).toFixed(1)} -> 1.6 avg ${(stats.dmg.s16 / Math.max(1, stats.dmg.n)).toFixed(1)}; money samples ${JSON.stringify(stats.money.slice(-3))}`);
+if (stats.swaps) console.log('guns swapped by the loadout: ' + stats.swaps);
 const msgs = stats.msgs.filter((m) => !/script time/.test(m));
 console.log('script log (last 12):\n  ' + msgs.slice(-12).join('\n  '));
 // every living human with no class menu open wears a model (6 Dec 2026: F over the class menu left the player without one)

@@ -72,7 +72,8 @@ const CONFIG = {
   ],
   // names of the map's entities
   SCRIPT: 'cs16_script',
-  HUD: 'cs16_hud',
+  HUD: 'cs16_hud',                 // copies of it in the map are cs16_hud2, cs16_hud3 ... (create/hud_copies.py, an entities-only compile)
+  HUD_PACK: { LIMIT: 12500, HARD: 13000, COPIES: 16 },   // bytes one layout may hold, all its players together (16_hudpack.js): CS2 crashes near 16 KB
   // nothing of a watched player's HUD stays on a screen (15_hudguard.js; 26 Dec 2026, seen on mg_monsoon with two players: the map's layouts are `observable 1`). ON false: as before.
   // EVERY: s for a round over all layout copies; AGAIN: s after a spawn / join for the second quick round; POLL: s between looks at who watches whom;
   // CALLS: letters, bars and colours of a watched player cleared per tick at most (one player's whole set is never split)
@@ -84,7 +85,7 @@ const CONFIG = {
   DEBUG_DAMAGE: false,         // every hit's CS2 and 1.6 damage in the console
 };
 
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 // the 1.6 player models, rebuilt on CS2's player skeleton (tools/models.py)
 const CLASS_MODELS_16 = {
   terror: 'models/player/cs16/terror/terror.vmdl', leet: 'models/player/cs16/leet/leet.vmdl',

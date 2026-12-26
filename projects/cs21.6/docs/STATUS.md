@@ -5,6 +5,17 @@ AI-generated (Claude) for skink52. Words for how far something was checked follo
 
 ## Resume here
 
+**v0.2.0, 27 Dec 2026 (simulated, not seen in the game; the script goes in with `deploy.py`, not installed yet).**
+- **HUD size.** One layout holds about 16 KB for all players; past that the server crashes. Closed menus kept every text: 14.8 / 31.6 / 57.9 KB with 12 / 32 / 64 players (counted as in Nov 2026), 32 / 80 / 168 KB with every
+  entry that ever was. Now a closed menu is emptied and `src/cs2/16_hudpack.js` (create/hudpack.js) counts everything that goes out, also what the HUD guard sends for people who watch others: 9.8 / 12.2 / 13.0 KB, never more.
+  Pictures and descriptions stop first; a menu without room does not open (the class menu picks a random model, the buy menu says which chat words buy); `!hud raised` only while the layout has 1,400 bytes left for each who has it.
+  One layout opens every menu for 40 people; with 48 about 1 in 4 buy menus is refused, with 64 nearly all. **For more than 40: twelve copies in the map** (cs16_hud2 .. 12; `tools/convert_map.py` makes them,
+  `python create/hud_copies.py <map.vmap> --name cs16_hud --copies 12` adds them to an installed map after a backup, then an entities-only compile). The script finds them itself; it cannot make them (docs/reference/cs2-gotchas.md, `Entities.Spawn`).
+- **Words of the server.** `!shop` belongs to the server (skink52), `!skin`, `!model` and `!smoke` to its plugin: the map no longer answers them, and the inputs `cs16_cmd_shop`, `_skin`, `_model`, `_smoke` are gone. `!class` is
+  the player model, `!sgren` or `!smokegrenade` the grenade, `!buy smoke` still works.
+- **Guns swapped in the loadout** (M4A4, MP7, R8, CZ75, P2000) are looked up by what is in the hand a moment after `GiveNamedItem`: 1.6 spare ammo and magazine for them too.
+- Tests: `node test/mock_cs2.mjs 24 300 swap`, the server's words in every run, `node ../../create/test/hudsize.mjs <script> env=CS16_SCRIPT humans limit=13000 -- node test/mock_cs2.mjs 64 300 churn`.
+
 **Buying with F in a buy zone works: seen in game by skink52, 26 Dec 2026.** Next (skink52, same day): three skins per gun, the same on every cs16_ map
 (two interpretations of popular CS2 skins, gold last), and the guns through the server plugin, because the map's own `weapons.vdata` does not work on the dedicated server.
 

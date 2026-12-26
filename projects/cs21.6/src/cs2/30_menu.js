@@ -72,7 +72,21 @@ function openMenu(rec, kind, page) {
   if (rec.menu && rec.menu.kind === 'class' && kind !== 'class') closeMenu(rec);     // no pick yet: a random model goes on
   rec.menu = { kind, page: page || 'main', sel: 0, opened: now(), rows: [], title: '', team: rec.team };
   buildPage(rec);
+  if (!menuRoom(rec)) {
+    // the layout is full (many players with a menu open at once): no half a menu with the cursor over it
+    if (kind === 'class') { chooseClass(rec, null); return; }       // (as AUTO-SELECT)
+    rec.menu = null; setCapture(rec, false);      // (a page of the menu may have been open, with the cursor)
+    message(rec, 'No room for the buy menu right now. In chat: !ak47  !m4a1  !vesthelm  !primammo  !rebuy', 6, true);
+    return;
+  }
   setCapture(rec, true);
+}
+// is there room for this page's title, lines and prices (pictures and descriptions are left out when it gets tight)?
+function menuRoom(rec) {
+  if (!hud()) return true;                        // (no layout at all: as before)
+  let need = 40 + hudBytes(rec.menu.title);       // the root's classes, title and foot
+  for (const row of rec.menu.rows) need += 22 + hudBytes(row.key + '  ' + row.text) + hudBytes(row.price || '');
+  return hudPack.room(rec.slot, 1) > need;
 }
 function closeMenu(rec) {
   if (!rec.menu) return;
@@ -99,9 +113,8 @@ function classFallback(rec) {
 function setCapture(rec, on) {
   if (!CONFIG.MENU_MOUSE) on = false;
   if (rec.capture === on) return;
-  const h = hud();
-  if (!h) return;
-  guard('capture', () => h.SetInputCaptureEnabled(rec.slot, on));
+  if (!hud()) return;
+  guard('capture', () => hudPack.entOf(rec.slot).SetInputCaptureEnabled(rec.slot, on));
   rec.capture = on;
 }
 
@@ -130,9 +143,10 @@ function menuKeys(rec, pawn) {
 
 function drawMenu(rec) {
   const s = rec.slot, m = rec.menu;
-  hudFlag(s, 'cs_root', 'stMenu', !!m);
-  hudFlag(s, 'cs_root', 'stKeys', !!m && !rec.capture);
-  if (!m) return;
+  hudFlag(s, 'cs_root', 'stMenu', !!m, HUDPACK_MUST);
+  hudFlag(s, 'cs_root', 'stKeys', !!m && !rec.capture, HUDPACK_MUST);
+  if (!m) { if (rec.menuDrawn) clearMenu(rec); return; }
+  rec.menuDrawn = true;
   hudVar(s, 'cs_mtitle', m.title);
   if (m.kind === 'buy') hudVar(s, 'cs_mfoot', '$' + rec.money);
   else hudVar(s, 'cs_mfoot', '');
@@ -140,15 +154,27 @@ function drawMenu(rec) {
     const row = m.rows[i];
     const b = 'cs_mb' + i;
     hudFlag(s, b, 'on', !!row);
-    if (!row) continue;
+    if (!row) { menuRowClear(s, i); continue; }
     const cantAfford = !!row.item && itemPrice(row.item) > rec.money;
-    hudFlag(s, b, 'dis', !!row.disabled || cantAfford);
+    hudFlag(s, b, 'dis', !!row.disabled || cantAfford, HUD_LEVEL.DIS);
     hudFlag(s, b, 'sel', !rec.capture && i === m.sel);
     hudVar(s, 'cs_ml' + i, row.key + '  ' + row.text);
-    hudVar(s, 'cs_mp' + i, row.price || '');
-    hudCls(s, 'cs_mpic' + i, 'p', row.pic || null);
-    hudVar(s, 'cs_mi' + i, row.info || '');
+    hudVar(s, 'cs_mp' + i, row.price || '', HUD_LEVEL.PRICE);
+    hudCls(s, 'cs_mpic' + i, 'p', row.pic || null, HUD_LEVEL.PIC);
+    hudVar(s, 'cs_mi' + i, row.info || '', HUD_LEVEL.INFO);
   }
+}
+// a line's texts and picture off (true: nothing of it is left)
+function menuRowClear(s, i) {
+  let ok = true;
+  for (const p of ['cs_ml', 'cs_mp', 'cs_mi']) if (!hudVar(s, p + i, '')) ok = false;
+  return hudCls(s, 'cs_mpic' + i, 'p', null) && ok;
+}
+// a closed menu keeps no text: the layout has to hold every letter of it for this player (27 Dec 2026: that alone filled it with 10 to 20 people)
+function clearMenu(rec) {
+  let ok = hudVar(rec.slot, 'cs_mtitle', '') && hudVar(rec.slot, 'cs_mfoot', '');
+  for (let i = 0; i < MENU_ROWS; i++) if (!menuRowClear(rec.slot, i)) ok = false;
+  if (ok) rec.menuDrawn = false;                  // (the tick's budget can cut it short: then again in the next)
 }
 
 // ---------------------------------------------------------------- the class menu (player models)

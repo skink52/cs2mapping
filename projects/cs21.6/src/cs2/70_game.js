@@ -5,15 +5,15 @@ class PlayerRec {
     this.slot = slot;
     this.team = 0; this.map = null; this.want = null;
     this.cls = null; this.clsTeam = 0;
-    this.hudMode = CONFIG.HUD_MODE;
+    this.hudMode = CONFIG.HUD_MODE; this.hudRoom = false; this.menuDrawn = false;
     this.pawn = undefined; this.alive = false;
     this.health = 100; this.armor = 0; this.helmet = false; this.weapon = null; this.money = 0;
     this.inBuy = false; this.inSite = false; this.hasC4 = false; this.hasDefuser = false;
     this.pos = null; this.vz = 0;
     this.menu = null; this.capture = false;
-    this.msg = ''; this.msgUntil = 0; this.top = ''; this.topUntil = 0;
+    this.msg = ''; this.msgUntil = 0; this.msgLevel = 1; this.top = ''; this.topUntil = 0;
     this.hpHot = 0; this.apHot = 0; this.moneyHot = 0; this.delta = 0; this.deltaUntil = 0;
-    this.flashes = 0; this.ammoFix = []; this.bought = []; this.lastBuys = [];
+    this.p2000 = false; this.flashes = 0; this.ammoFix = []; this.bought = []; this.lastBuys = [];
     this.placeUntil = 0; this.placePos = null; this.spawnFixAt = 0; this.cs2Buy = false; this.teamCheckAt = 0; this.fresh = false; this.survived = false;
     this.helpShown = false; this.helpPending = false; this.moneyKnown = false; this.botBuyAt = 0;
   }
@@ -211,19 +211,20 @@ function adoptPawn(rec, pawn) {
 // a moment after spawning: the 1.6 starting pistol (USP for CTs) with 1.6 spare ammo
 function spawnFix(rec, pawn) {
   rec.spawnFixAt = 0;
-  if (CONFIG.SWAP_P2000_FOR_USP && rec.team === TEAM_CT) {
+  let given = false, spare = -1;
+  if (CONFIG.SWAP_P2000_FOR_USP && rec.team === TEAM_CT && !rec.p2000) {      // (p2000: CS2 hands him the P2000 of his loadout again; it plays the USP)
     const p2k = pawn.FindWeapon('weapon_hkp2000');
     if (p2k && !pawn.FindWeapon('weapon_usp_silencer')) {
       let isP2k = true;
       try { isP2k = p2k.GetData().GetName() === 'weapon_hkp2000'; } catch (err) { /* ignore */ }
-      if (isP2k) { pawn.DestroyWeapon(p2k); pawn.GiveNamedItem('weapon_usp_silencer', false); }
+      if (isP2k) { spare = p2k.GetReserveAmmo(); pawn.DestroyWeapon(p2k); pawn.GiveNamedItem('weapon_usp_silencer', false); given = true; }
     }
   }
-  if (!rec.fresh) return;
+  if (!rec.fresh) { if (given) rec.ammoFix.push({ id: 'usp', slot: 'secondary', reserve: Math.max(0, spare), until: now() + 1 }); return; }
   for (const id of ['glock18', 'usp']) {
     const W = WEAPONS[id];
     const w = pawn.FindWeapon(W.cls) || (id === 'usp' ? pawn.FindWeapon('weapon_hkp2000') : undefined);
-    if (w) rec.ammoFix.push({ cls: W.cls, reserve: W.clip * (W.spawnMags || 0), until: now() + 1 });
+    if (w || (id === 'usp' && given)) rec.ammoFix.push({ id, slot: 'secondary', reserve: W.clip * (W.spawnMags || 0), until: now() + 1 });
   }
   // CS2 can start players with armour (game mode settings); 1.6 never does
   if (CONFIG.NO_SPAWN_ARMOR && pawn.GetArmor() > 0) { pawn.SetArmor(0); pawn.SetHasHelmet(false); }

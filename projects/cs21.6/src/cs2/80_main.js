@@ -112,6 +112,7 @@ function dropPlayer(slot) {
   if (rec && rec.capture) setCapture(rec, false);
   recs.delete(slot);
   hudCache.delete(slot);
+  hudPack.free(slot);
   knifeSwings.delete(slot);
   pendingPay.delete(slot);
 }
@@ -149,6 +150,9 @@ const HELP = [
   '!class = player model',
 ].join('\n');
 
+// words that belong to the server (skink52, 27 Dec 2026: the server has its own !shop; its plugin has !skin, !model and !smoke too): the map never answers them, and no help names them.
+// The map's own: !buy or F, !class for the player model, !sgren or !smokegrenade for the grenade (after !buy every name still works: !buy smoke).
+const SERVER_WORDS = new Set(['shop', 'skin', 'skins', 'model', 'models', 'smoke']);
 function onChat(ev) {
   const c = ev.player;
   if (!c) return;
@@ -164,14 +168,14 @@ function runCommand(s, text) {
   const parts = text.slice(1).toLowerCase().split(/\s+/);
   const cmd = parts[0], arg = parts[1] || '';
   dlog(`chat command from slot ${s}: ${text}`);
-  const mapKey = (k) => (MAP_BY_KEY[k] ? k : MAP_BY_KEY[k.replace(/^de_/, '')] ? k.replace(/^de_/, '') : null);
+  const mapKey = (k) => { k = k.replace(/^de_/, ''); return Object.hasOwn(MAP_BY_KEY, k) ? k : null; };
   switch (cmd) {
-    case 'buy': case 'b': case 'shop':
+    case 'buy': case 'b':
       if (arg) { if (!buyByName(rec, arg)) message(rec, 'Unknown item: ' + arg, 3); return; }
       { const why = canBuyNow(rec); if (why === null) openMenu(rec, 'buy'); else message(rec, why || 'You are not in a buy zone', 3); }
       return;
     case 'rebuy': rebuy(rec); return;
-    case 'class': case 'model': case 'skin':
+    case 'class':
       if (rec.team === TEAM_T || rec.team === TEAM_CT) openMenu(rec, 'class');
       return;
     case 'close': closeMenu(rec); return;
@@ -195,6 +199,7 @@ function runCommand(s, text) {
       return;
     }
   }
+  if (SERVER_WORDS.has(cmd)) return;
   const k = mapKey(cmd);
   if (k) { rec.want = k; message(rec, `You asked for ${MAP_BY_KEY[k].title}: from the next round when it runs`, 4); return; }
   buyByName(rec, cmd);
@@ -228,8 +233,7 @@ Instance.OnPlayerActivate((ev) => guard('activate', () => {
   const rec = recOf(s);
   hudReset(s);
   // (cursor mode left over from a previous player in this slot)
-  const h = hud();
-  if (h) guard('capture', () => h.SetInputCaptureEnabled(s, false));
+  if (hud()) guard('capture', () => hudPack.entOf(s).SetInputCaptureEnabled(s, false));
   rec.capture = false;
   rec.moneyKnown = false;
   hudGuard.soon(Instance.GetGameTime());
@@ -259,12 +263,12 @@ Instance.OnKnifeAttack((ev) => guard('knife', () => onKnifeAttack(ev)));
 Instance.OnPlayerChat((ev) => guard('chat', () => onChat(ev)));
 // commands passed on by the server plugin: one input per command word and per word + argument (inputs carry no text)
 const CMD_INPUTS = (() => {
-  const words = ['buy', 'b', 'shop', 'rebuy', 'class', 'model', 'skin', 'close', 'help', 'cs16', 'commands', 'hud', 'maps', 'map'];
+  const words = ['buy', 'b', 'rebuy', 'class', 'close', 'help', 'cs16', 'commands', 'hud', 'maps', 'map'];
   const out = words.map((w) => [w, '']);
   for (const m of ['raised', 'classic', 'off']) out.push(['hud', m]);
   for (const m of MAPS) { out.push([m.key, '']); out.push(['map', m.key]); }
   const items = new Set(Object.keys(BUY_ALIASES).concat(Object.keys(WEAPONS)));
-  for (const it of items) if (/^[a-z0-9_]+$/.test(it) && !words.includes(it)) { out.push([it, '']); out.push(['buy', it]); }
+  for (const it of items) if (/^[a-z0-9_]+$/.test(it) && !words.includes(it)) { if (!SERVER_WORDS.has(it)) out.push([it, '']); out.push(['buy', it]); }
   return out;
 })();
 for (const [w, arg] of CMD_INPUTS) {

@@ -8,7 +8,7 @@
  "options": [
   "xml=out/dust2/addon/panorama/layout/custom_game/cs16.xml"
  ],
- "vis": "^cs_root#|#on$",
+ "vis": "^cs_root#|^cs_(amb|mdb|msgb|topb|ibuy|ic4|idef)#on$",
  "small": [
   "node",
   "test/mock_cs2.mjs",

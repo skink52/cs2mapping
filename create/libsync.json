@@ -71,6 +71,9 @@
    "ironframe-cs2": "src/cs2/49_hudguard.js",
    "space-racer-cs2": "src/cs2/25_hudguard.js"
   },
+  "create/hudpack.js": {
+   "cs21.6": "src/cs2/16_hudpack.js"
+  },
   "create/loading.py": {
    "monsoon-cs2": "tools/loading.py",
    "trenchwarfare-cs2": "tools/loading.py"

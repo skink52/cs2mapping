@@ -660,8 +660,11 @@ for x in find('point_nav_walkable'):
     if not any(x is s for s in NAV_SEEDS):
         x['origin'] = (float(tsp[0]), float(tsp[1]), float(tsp[2]) + 16)
 add(entity('point_script', (tsp[0], tsp[1], tsp[2] + 64), props={'targetname': 'cs16_script', 'cs_script': 'maps/scripts/cs16.vjs'}, group=GROUP))
-add(entity('custom_hud_layout', (tsp[0] + 32, tsp[1], tsp[2] + 64), props={'targetname': 'cs16_hud', 'layout': 'panorama/layout/custom_game/cs16.vxml',
-           'observable': '1'}, group=GROUP))
+# twelve copies of the HUD layout (27 Dec 2026): CS2 packs one with all its players into about 16 KB; the script shares the players out over them (src/cs2/16_hudpack.js). One carries the menus
+# of about 40 people, twelve those of 64 with the 1.6 HUD on. Into a map that is there already: create/hud_copies.py <map.vmap> --name cs16_hud --copies 12, then an entities-only compile
+for k in range(1, 13):
+    add(entity('custom_hud_layout', (tsp[0] + 32 + 8 * (k - 1), tsp[1], tsp[2] + 64), props={'targetname': 'cs16_hud' + (str(k) if k > 1 else ''), 'layout': 'panorama/layout/custom_game/cs16.vxml',
+               'observable': '1'}, group=GROUP))
 # the CS2 agents the script puts on players for the 1.6 classes (src/cs2/00_config.js): hidden props far under the first
 # map so the models are loaded with the map
 cfg_js = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'cs2', '00_config.js')
