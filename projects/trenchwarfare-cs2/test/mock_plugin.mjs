@@ -9,8 +9,9 @@
 // The plugin has the only list of uniforms: it announces every one (`i1`) after the script's first `items` line since its hello, and sells and names
 // (`w1`) only those the script answered with. The script keeps none.
 // env: { now(), ctl(slot), input(name, data), makeEnt(name, hidden), tick() }
-// the uniforms of this map: id -> { side, keys ([] = all), path (the model without models/ and .vmdl) }
-const map = (side, slug) => ({ side, keys: ['infantry', 'mortar'], path: 'tw/players/' + slug + '/' + slug });
+// the uniforms of this map: id -> { side, keys ([] = all), path (the model without models/ and .vmdl), own (the map's own model: its line ends in
+// .map) }. The real plugin (1.8.1) announces only what lies under models/player/ (Protocol.ItemModelRx): the maps' own are in models/player/tw/
+const map = (side, slug) => ({ side, keys: ['infantry', 'mortar'], own: true, path: 'player/tw/' + slug + '/' + slug });
 export const CATALOG = { ukgasmask: map('ct', 'bf1_uk_gasmask'), ukindianmedic: map('ct', 'bf1_uk_medic'), ukflyingcoat: map('ct', 'bf1_uk_pilot'),
   gerstoss: map('t', 'bf1gw_stoss'), gerstossmask: map('t', 'bf1gw_stoss_mask'), gerpioneer: map('t', 'bf1gw_pioneer'), gergreatcoat: map('t', 'bf1gw_greatcoat'),
   gernco: map('t', 'bf1gw_nco'), gerofficer: map('t', 'bf1gw_officer') };
@@ -102,8 +103,8 @@ export class MockPlugin {
   }
   // i1: on the first `items`, or later (its catalog was read again)
   announce(id, it = this.catalog.get(id)) {
-    this.catalog.set(id, it); if (it.path.startsWith('player/')) this.precached.add(modelOf(it));
-    this.send('i1.' + id + '.skin.' + it.side + '.' + (it.keys.length ? it.keys.join('-') : 'all') + '.' + it.path);
+    this.catalog.set(id, it); if (!it.own && it.path.startsWith('player/')) this.precached.add(modelOf(it));
+    this.send('i1.' + id + '.skin.' + it.side + '.' + (it.keys.length ? it.keys.join('-') : 'all') + '.' + it.path + (it.own ? '.map' : ''));
   }
   // everything he wears on his side that the script listed and has not refused
   sendWear(c) {

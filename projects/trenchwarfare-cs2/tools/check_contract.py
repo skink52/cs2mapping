@@ -238,9 +238,9 @@ def main():
     known = {'models/tw/players/%s/%s.vmdl' % (g, g) for k in soldiers for g in soldiers[k]}
     for n in look_props:                                     # models only the server plugin names
         for m in sorted({str((e.get('keys') or {}).get('model')) for e in by_name[n]} - known):
-            c, g = mdl_status(m); path = m.startswith('models/tw/players/')
+            c, g = mdl_status(m); path = m.startswith(('models/player/tw/', 'models/tw/players/'))
             row('model', m, 'OK' if c and g and path else 'MISSING', 'SetModel when the server plugin announces it', '', 'separate work', 'content %s, game vmdl_c %s, precache %s%s' % (
-                'yes' if c else 'NO', 'yes' if g else 'NO', n, '' if path else ': not under models/tw/players/, so it is never taken'))
+                'yes' if c else 'NO', 'yes' if g else 'NO', n, '' if path else ': not under models/player/tw/, so the plugin never announces it'))
     for m in sorted(set(re.findall(r'"(models/[^"]+\.vmdl)"', js))):
         c, g = mdl_status(m)
         pre = [e.get('name', '#%d' % e['i']) for e in ents if (e.get('keys') or {}).get('model') == m]

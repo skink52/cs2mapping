@@ -38,7 +38,7 @@ with the payload in the name of an `info_target`, `tw_mail.<seq>.<payload>`.
 | `-1 hello 1 1.1 0 0 0 0 0 1` | protocol 1, script version, five zeros (no points to spend, no class limits, no crates), 1 = this script knows the lines below (always 1, also with `CONFIG.SHOP.ON` false) |
 | `on.1.<version>.<flag>.<features>` | the plugin is here. Used: `shop`, `credits`. `skins` (the plugin sets models itself) is ignored on purpose, below. No feature field = an old plugin: nothing happens |
 | `-1 items skin 0` | right after an `on` that names `shop`: this script knows the kind and has no ids of its own |
-| `i1.<id>.skin.<side>.<classes>.<path>` | the plugin announces a uniform: any time after the `on`, also again. `<path>` is the model without `models/` and `.vmdl` |
+| `i1.<id>.skin.<side>.<classes>.<path>` or the same with `.map` at the end | the plugin announces a uniform: any time after the `on`, also again. `<path>` is the model without `models/` and `.vmdl`. `.map` = the model is the map's own (`"Source": "map"` in the catalogue) |
 | `-1 items skin <ids>` | the answer: the announced uniforms **this build can show**. One answer for all that came in the same tick (9 ids an argument, 2 arguments a line). The plugin sells and names no others. With the present map no such line comes |
 | `-1 events kill-killbot-assist-mortar-aircraft-defend-spotter-raid-gun roundwon` | what this build reports |
 | `<slot> wear t`, `w1.<slot>.t.skin.infantry-gerstoss.mortar-gerstoss` | the question at a join or side change, and after each `on` (once the list was answered, or after 1 s without one), and the answer. Also sent unasked after a purchase |
@@ -56,8 +56,8 @@ Taken is an announced uniform when all of this holds. If not, the console says w
 | Check | Rule |
 |---|---|
 | id, kind, side, classes | `[a-z][a-z0-9]{2,15}`, `skin`, `t` or `ct`, at least one of `infantry`, `mortar`, `air` (or `all`) |
-| path `tw/players/...` | a model of this map: one of the hidden props `tw_uniform_N` must show it |
-| path `player/...` | the server's own model pack: the plugin has loaded it. `CONFIG.SHOP.PACK: false` refuses these |
+| `.map` at the end | a model of this map, path `player/tw/...`: one of the hidden props `tw_uniform_N` must show it. The plugin (1.8.1) announces nothing outside `models/player/`, so shop models live in `models/player/tw/<slug>/`, not in `models/tw/players/` with the normal ones |
+| path `player/...` without `.map` | the server's own model pack: the plugin has loaded it. `CONFIG.SHOP.PACK: false` refuses these |
 | any other path, a dot anywhere | refused |
 | number | at most 24 (`CONFIG.SHOP.MAX`): each model of the server's pack costs every player memory |
 
@@ -102,7 +102,7 @@ normal uniforms in `CONFIG` may name models before the map has them:
 If the props are there but not one of them names a model under `models/tw/players/`, the script cannot tell what is loaded. It then puts on the four of
 `UNIFORMS_OLD` unasked, as the map always did, and offers nothing. So those four keep their props.
 
-**When the models arrive:** put them in `models/tw/players/<slug>/<slug>.vmdl`, run `tools/patch_uniforms.py` (one prop per model), compile. No script edit. Then switch the
+**When the models arrive:** put them in `models/player/tw/<slug>/<slug>.vmdl`, run `tools/patch_uniforms.py` (one prop per model), compile. No script edit. Then switch the
 items on in the server's catalogue.
 
 **One more shop uniform later:** the model with its prop (or in the server's pack), and a row in the server's catalogue. Nothing in the script.
@@ -116,7 +116,7 @@ What a catalogue row for this map must observe:
 
 - `Keys` exactly `["infantry", "mortar"]`: one purchase for both, no odd case when a man changes post. Not pilots: their pawn is invisible in flight. A row without `Keys` counts for pilots too,
   so a pilot would wear it in the briefing room.
-- The model path is the real one: `models/tw/players/<slug>/<slug>.vmdl`. Nothing in the script could correct it.
+- `"Source": "map"`, `"Maps": ["trench"]`, and the model path is the real one: `models/player/tw/<slug>/<slug>.vmdl`. Nothing in the script could correct it.
 - An id is what players own: never rename or reuse one.
 - The model: 66 to 80 units tall, 0 cloth bones, hit boxes on CS2's joints ([gmod-playermodels.md](../../../docs/creation/gmod-playermodels.md)).
 

@@ -834,22 +834,22 @@ function shopFeature(yes) {
 function shopOff() { if (shop.on) { shop.on = false; for (const p of players.values()) shopForget(p); } }
 function shopForget(p) { if (p.wear) p.uniformDone = false; p.wear = null; p.wearOk = false; p.wearAsks = 0; p.wearAt = -99; }
 
-// ---- the list. i1.<id>.<kind>.<side>.<roles joined by -, or all>.<model path without models/ and .vmdl>, looked at in the next tick
-// why it can't be shown, or "". tw/players/ = a model of this map: a hidden prop must have it loaded (20_points readUniforms); player/ = the
-// server's own pack, loaded by the plugin
+// ---- the list. i1.<id>.<kind>.<side>.<roles joined by -, or all>.<model path without models/ and .vmdl>[.map], looked at in the next tick
+// why it can't be shown, or "". With the last field `map` (it.own) it is a model of this map, in whatever folder: a hidden prop must have it
+// loaded (20_points readUniforms), an unloaded one gives giant weapons. Without: one of the server's own pack (player/), loaded by the plugin
 function shopWhy(id, kind, it, path) {
   if (!/^[a-z][a-z0-9]{2,15}$/.test(id) || kind !== "skin" || (it.side !== "t" && it.side !== "ct") || !it.keys.length) return "not a uniform for this map";
-  if (!/^(tw\/players|player)\/[A-Za-z0-9_\/-]+$/.test(path) || (path[0] === "p" && !CONFIG.SHOP.PACK)) return "path not allowed";
-  if (path[0] === "t" && !modelLoaded(it.model)) return "its model is not in this map";
+  if (!/^(tw\/players|player)\/[A-Za-z0-9_\/-]+$/.test(path) || (!it.own && (path[0] === "t" || !CONFIG.SHOP.PACK))) return "path not allowed";
+  if (it.own && !modelLoaded(it.model)) return "its model is not in this map";
   return shop.items.size < CONFIG.SHOP.MAX ? "" : "more than " + CONFIG.SHOP.MAX;
 }
 // one answer for all that came together. An id that comes again replaces the old item; whoever wears it is dressed anew by uniform()
 function shopTake() {
   const roles = Object.keys(ROLE_NAME), ids = [];
   for (const [id, f] of shop.mail) {
-    const path = f.slice(5).join("."), keys = f[4] === "all" ? roles : roles.filter((r) => String(f[4]).split("-").includes(r));
-    const it = { side: f[3], keys, model: "models/" + path + ".vmdl" };
-    if (path[0] === "t") it.model = modelKey(it.model);          // as the map's prop spells it
+    const own = f.length === 7 && f[6] === "map", path = f.slice(5, own ? 6 : undefined).join("."), keys = f[4] === "all" ? roles : roles.filter((r) => String(f[4]).split("-").includes(r));
+    const it = { side: f[3], keys, own, model: "models/" + path + ".vmdl" };
+    if (own) it.model = modelKey(it.model);          // as the map's prop spells it
     shop.items.delete(id);
     const why = shopWhy(id, f[2], it, path);
     if (!why) { shop.items.set(id, it); ids.push(id); }

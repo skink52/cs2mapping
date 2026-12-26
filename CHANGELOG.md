@@ -1,5 +1,6 @@
 # Changelog
 
+- 2026-12-26 [trenchwarfare] The shop script takes uniforms that lie in the map itself: a model line ending in `.map` was refused before. Shop models go to `models/player/tw/`, the only folder the server plugin announces; the stand-in plugin of the tests now sends the real form (simulated, not in the live map).
 - 2026-12-26 [trenchwarfare] The build of 26 December is live: thick, dropped rifle stocks, three skins a gun, lit mines, the server switch for CS2's own guns; pruned from 1,533 to 1,385 MB. In-game verified with one player. HUD layouts are `observable 0` now (a watched player's panels stayed on the watcher's screen on a server with mg_monsoon), and the gate no longer reads a time-out as a failure.
 - 2026-12-26 [trenchwarfare] `tools/prune_game.py` also looks the other way round (asked for but missing: HUD pictures, sounds, models, and the radar by the map's name) and stops before moving a file that is asked for (tried with wrong files on the list; nothing moved yet).
 - 2026-12-26 [trenchwarfare] `tools/prune_game.py`: lists the compiled files nothing uses, moves them out of the game folder to a store and puts them back (computed; move and restore tried on a copy). Steam description written anew, credits completed.

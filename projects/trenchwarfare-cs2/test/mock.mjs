@@ -2577,7 +2577,7 @@ if (SCEN === 'shop') {
   addUniforms([...CFG.UNIFORMS[2], ...CFG.UNIFORMS[3], ...Object.values(CATALOG).map(modelOf)]);
   // besides the nine: one of the server's own pack, seven that are not taken (five of them named on the console), and more than there is room for
   plugin.catalog.set('pkdoughboy', { side: 'ct', keys: ['infantry'], path: 'player/tw_pack/pk_doughboy/pk_doughboy' });
-  const NO = { nopath: { path: 'weapons/not_allowed' }, nodots: { path: 'player/../weapons/x' }, noother: { path: 'tw/ext/plane_dr1/plane_dr1_dyn' }, notinmap: { path: 'tw/players/not_in_map/not_in_map' },
+  const NO = { nopath: { path: 'weapons/not_allowed' }, nodots: { path: 'player/../weapons/x' }, noother: { path: 'tw/ext/plane_dr1/plane_dr1_dyn' }, notinmap: { path: 'player/tw/not_in_map/not_in_map' },
                noside: { side: 'x' }, noroles: { keys: ['rifleman'] }, noprefix: { path: 'xplayer/a/a' } };
   for (const [id, x] of Object.entries(NO)) plugin.catalog.set(id, { ...CATALOG.gerstoss, ...x });
   for (let i = 0; i < 16; i++) plugin.catalog.set('spare' + 'abcdefghijklmnop'[i], { side: 't', keys: [], path: 'player/tw_pack/spare/s' + i });
@@ -2635,7 +2635,7 @@ if (SCEN === 'shop') {
   // (c) each refused code, told once however often he spawns, and he wears the normal uniform
   when(4, () => {                                                   // (the list has settled again by then)
     plugin.announce('sparea', { ...plugin.catalog.get('sparea'), keys: ['air'] });
-    const it = plugin.catalog.get('gernco'); plugin.announce('gernco', { ...it, path: 'tw/players/BF1GW_NCO/Bf1gw_nco' }); tickOnce(); plugin.catalog.set('gernco', it);
+    const it = plugin.catalog.get('gernco'); plugin.announce('gernco', { ...it, path: 'player/tw/BF1GW_NCO/Bf1gw_nco' }); tickOnce(); plugin.catalog.set('gernco', it);
     const x = dbg().shop.items.get('gernco'); if (!x || x.model !== modelOf(it)) fail('shop: a path in other letters gives ' + (x && x.model)); else piece('a path in other letters: the name the map loaded');
   });
   when(9.5, () => {
