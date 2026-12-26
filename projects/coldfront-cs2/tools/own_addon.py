@@ -26,7 +26,7 @@ SOURCES = {'houses': (WORK + '/own/houses/out', 'addon'), 'gunships': (WORK + '/
            'burn': (WORK + '/fx/burn', 'addon'),                                             # smoke, fire and explosion of a hit tank: models/tanks/burn_fx.py writes them
            'ground': (WORK + '/own/ground/out', 'addon'), 'ui': (WORK + '/own/ui/addon', 'addon')}
 # a file several sources write on purpose, one on top of the other: the later one of the list holds the others' text too. Its own blocks (weapons) apart, both must say the same
-LATER = {'scripts/weapons.vdata': [('torch', ['weapon_taser']), ('guns', ['weapon_' + c for c in 'galilar mp5sd m4a1 m249 negev ssg08 awp hkp2000 glock'.split()])]}
+LATER = {'scripts/weapons.vdata': [('torch', ['weapon_taser']), ('guns', ['weapon_' + c for c in 'galilar mp5sd ak47 m4a1 m249 negev ssg08 awp hkp2000 glock'.split()])]}
 BUILT = {'gunships': WORK + '/own/gunships/src/parts.json', 'aa': WORK + '/own/aa/src/parts.json', 'tanks': WORK + '/models/tanks/out/parts.json'}
 KEEP = ('.vmdl', '.vmat', '.smd', '.dmx', '.fbx', '.obj', '.png', '.tga', '.jpg', '.psd', '.exr', '.tif', '.vtex', '.vdata', '.vpcf', '.vsndevts', '.wav', '.mp3', '.vsurf', '.svg')
 IMAGE = ('.png', '.tga', '.jpg', '.psd', '.exr', '.tif', '.vtex'); TOP = ('models/', 'materials/', 'scripts/', 'particles/', 'sounds/', 'soundevents/', 'panorama/')

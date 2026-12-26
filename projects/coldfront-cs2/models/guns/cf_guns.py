@@ -19,6 +19,7 @@ RIFLE_CASE = ('particles/weapons/cs_weapon_fx/weapon_shell_casing_9mm.vpcf', 'pa
 GUNS = {
     'mpi_ak74n': dict(cls='weapon_galilar', name='MPi-AK-74N'),
     'g3a3': dict(cls='weapon_mp5sd', name='G3A3', swap=[('particles/unified_weapon_fx/uweapon_muzsilenced_subm.vpcf', 'particles/unified_weapon_fx/uweapon_muzflsh_riffle_lrg.vpcf', 'game'), RIFLE_CASE]),
+    'mpi_km': dict(cls='weapon_ak47', name='MPi-KM'),
     'g41': dict(cls='weapon_m4a1', name='G41'),
     'mg3': dict(cls='weapon_m249', name='MG3', eject=(60, -90, 0)),                 # its cases fall out below
     'rpd': dict(cls='weapon_negev', name='RPD'),                                    # its arctic: weapon_skins/skin.py on the lab's rpd, 26 Dec
@@ -44,7 +45,8 @@ def put(p, d):
 
 
 def spec():
-    a, b = (json.load(open(SRC + '/src/' + f, encoding='utf8')) for f in ('guns_a.json', 'guns_b.json')); a['guns'].update(b['guns']); return a
+    a, b, c = (json.load(open(SRC + '/src/' + f, encoding='utf8')) for f in ('guns_a.json', 'guns_b.json', 'guns_c.json'))      # c: MPi-KM with the measures of CS2's AK-47
+    a['guns'].update(b['guns'] | c['guns']); a['bases'].update(c['bases']); return a
 
 
 def lab(names):

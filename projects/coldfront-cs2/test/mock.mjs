@@ -138,7 +138,7 @@ const S = {
   },
   // our own guns, and the server's word g1.1 / g1.0 (WarfareMode docs/CONTRACT.md section 21)
   async ownguns() {
-    const names = (D) => ["rifle", "mg", "scout", "ak", "awp"].flatMap((k) => [T, CT].map((t) => D.CONFIG.KITS[k].name[t])).join("/"), OURS = "MPi-AK-74N/G3A3/RPD/MG3/SSG 69/SSG 69/AK-47/G41/L96A1/L96A1", CS2 = "GALIL AR/FAMAS/PK/MG3/SSG 08/SSG 08/AK-47/M4A4/AWP/AWP";
+    const names = (D) => ["rifle", "mg", "scout", "ak", "awp"].flatMap((k) => [T, CT].map((t) => D.CONFIG.KITS[k].name[t])).join("/"), OURS = "MPi-AK-74N/G3A3/RPD/MG3/SSG 69/SSG 69/MPi-KM/G41/L96A1/L96A1", CS2 = "GALIL AR/FAMAS/PK/MG3/SSG 08/SSG 08/AK-47/M4A4/AWP/AWP";
     const west = (s) => [...s.D.players.values()].filter((p) => p.team === CT && p.cls === "rifleman" && p.deployed && !p.seat).map((p) => wpn(s, p.slot).join()), all = (s, c, no) => west(s).length > 1 && west(s).every((w) => w.includes(c) && !w.includes(no));
     const cfg = (C) => { C.PHASE.ROUND = 9999; };
     for (const [guns, own] of [[undefined, true], ["1", true], ["0", false]]) {

@@ -7,7 +7,7 @@ AI-generated (Claude) for skink52. **Compiled and in the addon; all nine seen in
 | INFANTRY | East | `weapon_galilar` | MPi-AK-74N | camo (arctic), gold |
 | INFANTRY | West | `weapon_mp5sd` (was `weapon_famas`) | G3A3 | same |
 | INFANTRY, reward | West | `weapon_m4a1` | G41 | same |
-| INFANTRY, reward | East | `weapon_ak47` | CS2's AK-47 until the MPi-KM is modelled | none |
+| INFANTRY, reward | East | `weapon_ak47` | MPi-KM (from the next build) | same |
 | SUPPORT | West | `weapon_m249` | MG3 | same |
 | SUPPORT | East | `weapon_negev` | RPD | same (arctic painted 26 Dec with weapon_skins/skin.py) |
 | SNIPER | West / East | `weapon_ssg08` | SSG 69 / Mosin PU (by script) | same |
@@ -41,7 +41,8 @@ right in sun and in shade.
   ChangeSubclass was not taken: it changes hands and numbers, not the model. The map must hold the model by a `cf_cache_` prop (`tools/gen/play.py own_looks`); without it the class's gun and name stay.
   For another one: a line in `GUNS` with `side=` and a line in `LOOK`, then generate the map again. A server plugin that hands out this class itself has to do the same; `weapons.json` has the model under `sides`.
 - **G3A3 muzzle flash**: the event in the model started our flash with the config of the old one (`thirdperson`); that particle only knows `game`, so nothing showed. `cf_guns.py check` now compares every pair with CS2's own guns.
-- **Second camouflage** `camo2` = 3: `autumn`, painted in the cloud (`cloud/weapon-skins`), the Mosin's here with the same tool. In all ten models.
+- **MPi-KM** (`cloud/ak-family`, 47,452 triangles): CS2's AK-47 hands fit it, the left hand pulls the real handle on the right. Numbers, sound and flash of the AK-47. Measures in `D:/work/coldguns/src/guns_c.json`.
+- **Second camouflage** `camo2` = 3: `autumn`, painted in the cloud (`cloud/weapon-skins`), the Mosin's here with the same tool. In all eleven models. Final pictures of the cloud taken 26 Dec, 15:00 (all of `autumn`, the RPD's arctic and gold); the Mosin painted again with the final tool.
 
 ## Still to look at
 Sound of each gun, tracers, third person and on the ground, through the telescopes, on a dedicated server.

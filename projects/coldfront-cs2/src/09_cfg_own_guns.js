@@ -1,6 +1,6 @@
 // ------------------------------------------------------------------ 09_cfg_own_guns: our own guns of 1987: which CS2 weapon a kit issues and what the texts call it
 // Looks and numbers are the addon's (scripts/weapons.vdata, models/guns/cf_guns.py). Every number is that of the kit in 03_cfg_class.js: the G3A3 stands on the MP5-SD's
-// hands and clips (weapon_mp5sd) with all numbers of the FAMAS. The East's reward rifle stays CS2's AK-47 until the MPi-KM is modelled.
+// hands and clips (weapon_mp5sd) with all numbers of the FAMAS.
 // ON false = the kits and names of 03 as they are. G3 false = only that one back to the FAMAS.
 // LOOK: a class has one model in weapons.vdata; these go to one side as another gun with the same hands and numbers: [class][side] = [model, name]. It is put on in the tick of the
 // hand-out (20_players.js give), the only moment at which CS2 shows it in the hand too (seen 26 Dec). The map holds the model by a cf_cache prop (tools/gen/play.py); a map without
@@ -27,5 +27,5 @@ if (CONFIG.OWN_GUNS.ON) {
   ownSet(K.rifle, { name: { 2: "MPi-AK-74N", 3: CONFIG.OWN_GUNS.G3 ? "G3A3" : "FAMAS" } });
   if (CONFIG.OWN_GUNS.G3) ownSet(K.rifle, { weapon: { 2: "weapon_galilar", 3: "weapon_mp5sd" } });
   ownSet(K.mg, { name: { 2: "RPD", 3: "MG3" } }); ownSet(K.scout, { name: { 2: "SSG 69", 3: "SSG 69" } });
-  ownSet(K.ak, { name: { 2: "AK-47", 3: "G41" } }); ownSet(K.awp, { label: "L96A1", name: { 2: "L96A1", 3: "L96A1" } });
+  ownSet(K.ak, { name: { 2: "MPi-KM", 3: "G41" } }); ownSet(K.awp, { label: "L96A1", name: { 2: "L96A1", 3: "L96A1" } });
 }
