@@ -1,0 +1,9 @@
+{
+ "about": "Nothing of a watched player's HUD stays on a screen: node ../../create/test/hudstuck.mjs suite=test/hudstuck.json. ttt.js needs no guard for it: every class a player can get has a value for everybody (hudShare, drawBoard). Everybody holds Tab. The control is the script as it was before 1.1.0 and is left out here. Simulated. AI-generated (Claude).",
+ "script": "addon/maps/scripts/ttt.js",
+ "options": ["root=^Ttt#stOn$", "sharedon", "press=2048"],
+ "vis": "^Ttt#|^SbR|#(stOpen|show)$",
+ "only": ["small game", "larger game", "the script is not told who watches whom"],
+ "small": ["node", "../../create/test/mock_point_script.mjs", "{script}", "test/ents.json", "players=12", "seconds=200", "held", "churn", "unassigned", "noinputs=ttt:server,ttt_server"],
+ "large": ["node", "../../create/test/mock_point_script.mjs", "{script}", "test/ents.json", "players=40", "seconds=200", "held", "churn", "unassigned", "noinputs=ttt:server,ttt_server"]
+}

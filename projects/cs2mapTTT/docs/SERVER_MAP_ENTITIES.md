@@ -66,7 +66,7 @@ server command, so the plugin needs no entity IO hook:
 ```
 echo ttt_srv_msg <slot> <activator name> <op> <id>   slot: the activator's player slot, or -1 (a prop or none)
                                                      activator name: its targetname for a non-player, "-" for a player or none
-echo ttt_srv_hello                                   sent once at script load: answer with ttt:server (§0) at once
+echo ttt_srv_hello <version>                         sent once at script load: answer with ttt:server (§0) at once. The version (e.g. 1.1.0) since 27 Dec 2026, older builds send none
 ```
 
 They go through `echo` (8 Nov 2026) because a dedicated server drops any command a Workshop map sends that is not on Valve's allow list

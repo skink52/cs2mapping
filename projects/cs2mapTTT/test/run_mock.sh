@@ -5,6 +5,14 @@ D=$(cd "$(dirname "$0")/.." && pwd); T=$(mktemp -d)
 echo '[{"name":"ttt_hud","cls":"custom_hud_layout","origin":[0,0,0],"angles":[0,0,0]},{"name":"ttt_params","cls":"info_map_parameters","origin":[0,0,0],"angles":[0,0,0]},{"name":"ttt_body_tpl","cls":"point_template","origin":[0,0,0],"angles":[0,0,0]},{"name":"crate1","cls":"prop_physics","origin":[50,0,0],"angles":[0,0,0]}]' > "$T/ents.json"
 JS="$D/addon/maps/scripts/ttt.js"; HUD="$D/addon/panorama/layout/custom_game/ttt_hud.xml"
 sh "$CM/create/test/tscheck.sh" "$JS" || exit 1
+# the class HudPack inside ttt.js is create/hudpack.js
+node -e "const f=require('fs'),r=(p)=>f.readFileSync(p,'utf8').replace(/\\r\\n/g,'\\n'),s=r(process.argv[1]),a=s.indexOf('HUDPACK_BEGIN'),i=s.indexOf('\\n',a)+1,j=s.indexOf('// HUDPACK_END');if(a<0||s.slice(i,j)!==r(process.argv[2])){console.log('FAIL: HudPack in ttt.js differs from create/hudpack.js');process.exit(1)}" "$JS" "$CM/create/hudpack.js" || exit 1
+# everybody reads his own role, nobody a secret; the HUD entity stays under its limit with everybody on Tab; nothing of a watched player's HUD stays
+{ cat "$JS"; echo 'globalThis.__ttt = { players, get phase() { return phase; } };'; } > "$T/ttt_state.js"
+for o in "players=12 seconds=400 seed=3" "players=40 seconds=400 seed=4 churn" "players=64 seconds=300 seed=6 unassigned"; do
+  echo "== roles $o"; node "$CM/create/test/mock_point_script.mjs" "$T/ttt_state.js" "$T/ents.json" $o held noinputs=ttt:server,ttt_server hud="$HUD" scenario="$D/test/roles.mjs" | grep -E "^roles|^OK|ERRORS|PROBLEMS|^  " | grep -v "script time" | head -16 | cut -c1-260; done
+for n in 12 32 64; do echo "== HUD size, $n players"; node "$CM/create/test/hudsize.mjs" "$JS" humans watch names=31 press=2048 limit=13500 -- node "$CM/create/test/mock_point_script.mjs" {script} "$T/ents.json" players=$n seconds=600 held churn noinputs=ttt:server,ttt_server || exit 1; done
+node "$CM/create/test/hudstuck.mjs" suite="$D/test/hudstuck.json" || exit 1
 for o in "players=16 seconds=900 seed=5 held churn" "players=24 seconds=900 seed=9 silent unassigned resetfirst" \
          "players=64 seconds=600 seed=2 held churn hudwipe" "players=8 seconds=300 warmup norespawn" "players=2 seconds=200"; do
   echo "== $o"; node "$CM/create/test/mock_point_script.mjs" "$JS" "$T/ents.json" $o noinputs=ttt:server,ttt_server hud="$HUD" "$@" | grep -E "^rounds|^script time|^OK|ERRORS|PROBLEMS" || exit 1

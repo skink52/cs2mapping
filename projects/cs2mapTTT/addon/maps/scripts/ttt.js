@@ -1,7 +1,7 @@
 // ttt.js: Trouble in Terrorist Town for any CS2 map, one cs_script. AI-generated (Claude), MIT. github.com/skink52/cs2mapping/tree/main/projects/cs2mapTTT
-import { Instance, CSPlayerPawn, CSPlayerController, CustomHudLayout, PointTemplate, BaseModelEntity, CSGearSlot, CSWeaponType, CSInputs,
-         CSDamageFlags, CSDamageTypes, CSRoundEndReason, CSMoveType } from "cs_script/point_script";
+import { Instance, Entities, Console, GameRules, CSPlayerPawn, CSPlayerController, CustomHudLayout, PointTemplate, BaseModelEntity, CSGearSlot, CSWeaponType, CSInputs, CSDamageFlags, CSDamageTypes, CSRoundEndReason, CSMoveType } from "cs_script/point_script";
 
+const VERSION = "1.1.0";          // said in the console and in the hello to a server plugin; raise it with every build that is uploaded
 const CONFIG = {
     SERVER_WAIT: 3,               // seconds after the map loads before TTT starts, so a server-side TTT plugin can switch this script off first
                                   // (it sends this point_script RunScriptInput "ttt:server" or "ttt_server"; players can't, ent_fire needs sv_cheats)
@@ -48,6 +48,9 @@ const CONFIG = {
     DETECTIVE_TINT: { r: 120, g: 160, b: 255, a: 255 },
     HUD_NAME: "ttt_hud",
     HUD_BUDGET: 600,
+    // CS2 packs the HUD entity with all its players into about 16 KB; past that the server crashes. LIMIT: bytes the script lets it hold (class HudPack below), HARD for what must
+    // be right, 1000 more for a player's role and the traitors' names. One entity is enough for 64 players. COPIES stays 1: what everybody has would stand on every copy, over a player's own values.
+    HUD_PACK: { LIMIT: 11000, HARD: 12500, COPIES: 1 },
     CARRY: true,
     CARRY_CLASSES: ["prop_physics", "prop_physics_multiplayer", "prop_physics_override", "func_physbox"],
     CARRY_RANGE: 110, CARRY_AIM_RADIUS: 28, CARRY_HOLD_TIME: 0.35, CARRY_DIST: 70, CARRY_GAIN: 12, CARRY_MAX_SPEED: 900, CARRY_BREAK_DIST: 200, CARRY_THROW: 550,
@@ -118,7 +121,9 @@ class PState {
         this.lastHit = null;
         this.pendingKill = false;
         this.name = "";
-        this.hud = new Map();
+        this.hud = new Map();         // what this player has of his own on the HUD ("panel#class", "panel.variable")
+        this.hudWait = new Map();     // what had no room: the tick to try it again
+        this.mates = [];              // rows of the scoreboard coloured for him alone
         this.loadoutAt = 0;
         this.ctrl = null;
         this.hold = null;
@@ -138,6 +143,9 @@ class PState {
         this.radarText = "";
         this.confirmed = false;
         this.sbAt = 0;
+        this.shopDrawn = false;
+        this.hudNow = true;
+        this.msgMust = false;
     }
 }
 
@@ -153,7 +161,6 @@ let globalMsg = "";
 let globalMsgUntil = 0;
 let tick = 0;
 let now = 0;
-let hud = undefined;
 let hudFails = 0;
 let hudBudget = 0;
 let killing = false;
@@ -171,8 +178,8 @@ const live = () => mode === M_ON;
 const st = (slot) => { let p = players.get(slot); if (!p) { p = new PState(slot); players.set(slot, p); } return p; };
 const clean = (s, n = 40) => String(s).replace(/[;"\\\n\r]/g, "").slice(0, n);
 const mmss = (s) => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
-const say = (t) => { if (CONFIG.CHAT_ANNOUNCE) Instance.ServerCommand("say " + clean(t, 120)); };
-const log = (t) => Instance.Msg("[ttt] " + t);
+const say = (t) => { if (CONFIG.CHAT_ANNOUNCE) Console.ServerCommand("say " + clean(t, 120)); };
+const log = (t) => Console.Log("[ttt] " + t);
 
 function toPawn(ent) {
     if (ent instanceof CSPlayerPawn) return ent;
@@ -204,7 +211,7 @@ function side(role) { return role === R_TRA ? 2 : (role === R_INN || role === R_
 
 function applyCvars(respawn) {
     if (!CONFIG.APPLY_CVARS) return;
-    Instance.ServerCommand([
+    Console.ServerCommand([
         "mp_teammates_are_enemies 1", "mp_friendlyfire 1", "mp_autokick 0", "mp_respawn_immunitytime 0", "mp_freezetime 0",
         "mp_ignore_round_win_conditions 1", "mp_roundtime 15", "mp_round_restart_delay " + CONFIG.POST_TIME, "mp_give_player_c4 0",
         "mp_buy_anywhere 0", "mp_buytime 0", "mp_startmoney 0", "mp_maxmoney 0", "mp_afterroundmoney 0", "mp_playercashawards 0",
@@ -214,34 +221,226 @@ function applyCvars(respawn) {
     ].join(";"));
 }
 
+// HUDPACK_BEGIN (a copy of create/hudpack.js; test/run_mock.sh compares them)
+// hudpack.js: what a script sends to its custom_hud_layout, counted, so that no layout entity can grow past what CS2 can pack. Neutral cs_script code, joined into a map script before
+// its HUD code (no import of its own). Master: create/hudpack.js; project copies are kept the same by create/libsync.py. Size test: create/test/hudsize.mjs. AI-generated (Claude) for skink52.
+//
+// CS2 packs a custom_hud_layout with everything it holds for every player into about 16 KB; past that the server crashes in PackEntity (worked out from three crashes in Nov 2026, never
+// measured). What fills it: every panel id and class name ever used (once each), every (player, panel, class) that was ever set, also when it is off again or the player has left
+// (read from CS2's files, 26 Dec 2026), and every text with its letters. The bytes an entry takes (ENTRY 5, TEXT 6) are a guess on the safe side.
+//   - Send what is the same for everybody once with clsAll / textAll; a player's own value goes before it.
+//   - Do not send "off" for a class he never had (cls() leaves it out), and empty the texts of what is not shown.
+//   - level: how full the layout may be for this write, 1 = LIMIT. Pictures and descriptions get less, so they go first; MUST (2) goes on to HARD, LAST (3) 1,000 bytes further: only for what would
+//     be a lie when it is missing (a player's role). A write that makes nothing bigger always goes.
+//   - Several copies of the layout (<name>, <name>2, <name>3 ...) share the players out. They must be in the map: Entities.Spawn refuses the class (its list of allowed classes, read from
+//     server.dll 17 Dec 2026: cable_*, chicken, func_*, info_target*, info_teleport_destination, light_*, post_processing_volume, prop_*, snd_*, trigger_*, weapon_*).
+//     create/hud_copies.py adds them; that needs an entities-only compile.
+//
+//   const pack = new HudPack({ LIMIT: 12000, HARD: 13000, COPIES: 16 }, 'my_hud', { find: (name) => Entities.FindByName(name)[0], fresh: () => forgetWhatWasSent(), log,
+//     start: [['bar', 'red']] })      start: classes the layout file has on, so that "off" is sent for them
+//   pack.ready(tickNo) once a tick before the first write: false = no layout. fresh() is called when a layout is a new entity: nothing that was sent is on it any more.
+
+const HUDPACK_MUST = 2, HUDPACK_LAST = 3;
+/** bytes of a text on the wire @param {string} s */
+function hudBytes(s) {
+  let n = 0;
+  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); n += c < 0x80 ? 1 : c < 0x800 ? 2 : c >= 0xd800 && c < 0xe000 ? 2 : 3; }
+  return n;
+}
+
+class HudPack {
+  /** @param {any} cfg @param {string} name @param {any} io */
+  constructor(cfg, name, io) {
+    this.LIMIT = cfg.LIMIT || 12000; this.HARD = cfg.HARD || 13000; this.COPIES = cfg.COPIES || 1; this.ENTRY = cfg.ENTRY || 5; this.TEXT = cfg.TEXT || 6;
+    this.name = name; this.io = io; this.tick = -1;
+    /** @type {any[]} */ this.lays = [];           // { ent, ids, names, cls: Set of entries, txt: Map text entry -> letters, bytes, n: players on it, said }
+    /** @type {Map<number, number>} */ this.on = new Map();       // slot -> copy
+    /** @type {Map<string, any[]>} */ this.all = new Map();       // what everybody has: key -> [panel, class or variable, value, is a text]
+    this.start = new Set((io.start || []).map((x) => x[0] + '#' + x[1]));      // classes the layout file itself has on
+    this.held = 0; this.calls = 0;
+  }
+  /** the layouts are there (looked at once a tick) @param {number} tick */
+  ready(tick) {
+    if (this.tick === tick && tick >= 0) return this.lays.length > 0;
+    this.tick = tick;
+    let ok = this.lays.length > 0;
+    for (const L of this.lays) { try { if (!L.ent.IsValid()) ok = false; } catch (err) { ok = false; } }
+    if (ok) return true;
+    const old = this.lays; this.lays = [];
+    for (let k = 0; k < this.COPIES; k++) {
+      const ent = this.io.find(k ? this.name + (k + 1) : this.name);
+      if (!ent || !ent.IsValid()) break;
+      const was = old.find((L) => L.ent === ent);
+      if (!was) { try { ent.Reset(); } catch (err) { /* ignore */ } }      // (a script reload: the entity still has what the old script sent)
+      this.lays.push(was || { ent, ids: new Set(), names: new Set(), cls: new Set(), txt: new Map(), bytes: 0, n: 0, said: false });
+    }
+    for (const L of this.lays) L.n = 0;
+    const slots = [...this.on.keys()]; this.on.clear();
+    if (!this.lays.length) return false;
+    for (const s of slots) { this.copyOf(s); try { this.entOf(s).ResetForPlayer(s); } catch (err) { /* ignore */ } }
+    for (const [panel, key, value, txt] of this.all.values()) for (let k = 0; k < this.lays.length; k++) if (!old.includes(this.lays[k])) this.write(k, 'all', panel, key, value, txt, HUDPACK_MUST);
+    this.io.fresh();
+    return true;
+  }
+  /** the copy that serves this player: the one with the fewest, and he keeps it until free() */
+  copyOf(slot) {
+    let k = this.on.get(slot);
+    if (k === undefined) {
+      if (!this.lays.length) return -1;
+      k = 0; for (let i = 1; i < this.lays.length; i++) if (this.lays[i].n < this.lays[k].n) k = i;
+      this.on.set(slot, k); this.lays[k].n++;
+    }
+    return k;
+  }
+  entOf(slot) { const k = this.copyOf(slot); return k < 0 ? undefined : this.lays[k].ent; }
+  /** bytes this player's copy may still grow for a write of this level */
+  room(slot, level) { const k = this.copyOf(slot); return k < 0 ? 0 : this.cap(level) - this.lays[k].bytes; }
+  cap(level) { return level === undefined || level === 1 ? this.LIMIT : level > 2 ? this.HARD + 1000 : level > 1 ? this.HARD : this.LIMIT * level; }
+  /** did he ever have this class (since the layout exists)? Only then "off" has to be sent */
+  had(slot, panel, cls) { const k = this.copyOf(slot); return k >= 0 && this.lays[k].cls.has(slot + '|' + panel + '|' + cls); }
+  cls(slot, panel, cls, on, level) {
+    const k = this.copyOf(slot); if (k < 0) return false;
+    if (!on && !this.lays[k].cls.has(slot + '|' + panel + '|' + cls) && !this.all.has(panel + '#' + cls) && !this.start.has(panel + '#' + cls)) return true;      // (nothing there to switch off)
+    return this.write(k, slot, panel, cls, on, false, level);
+  }
+  /** his own value for a class away again: everybody's counts for him */
+  unset(slot, panel, cls) { const k = this.copyOf(slot); return k < 0 || !this.lays[k].cls.has(slot + '|' + panel + '|' + cls) || this.write(k, slot, panel, cls, undefined, false, HUDPACK_MUST); }
+  /** value undefined: his own text away again, everybody's counts for him */
+  text(slot, panel, v, value, level) { const k = this.copyOf(slot); return k >= 0 && this.write(k, slot, panel, v, value, true, level); }
+  /** the same for everybody, on every copy. on undefined: as the layout file has it */
+  clsAll(panel, cls, on, level) { return this.every(panel + '#' + cls, panel, cls, on, false, level); }
+  textAll(panel, v, value, level) { return this.every(panel + '$' + v, panel, v, value, true, level); }
+  /** bytes the fullest copy grows by when everybody gets these [panel, class or variable, value, is a text] */
+  growAll(list) {
+    let most = 0;
+    for (const L of this.lays) { let n = 0; const ids = new Set(), names = new Set();
+      for (const [panel, what, value, txt] of list) { const key = 'all|' + panel + '|' + what; if (!L.ids.has(panel) && !ids.has(panel)) { ids.add(panel); n += panel.length + 2; }
+        if (txt) { const had = L.txt.get(key), len = value ? hudBytes(value) : 0; n += had === undefined ? this.TEXT + len : len - had; } else { if (!L.names.has(what) && !names.has(what)) { names.add(what); n += what.length + 2; } if (!L.cls.has(key)) n += this.ENTRY; } }
+      most = Math.max(most, n); }
+    return most;
+  }
+  roomAll(level) { return this.lays.length ? this.cap(level) - this.fullest() : 0; }
+  every(key, panel, what, value, txt, level) {
+    const a = this.all.get(key); if (a && a[2] === value) return true;
+    let ok = true; for (let k = 0; k < this.lays.length; k++) if (!this.write(k, 'all', panel, what, value, txt, level)) ok = false;
+    if (ok) this.all.set(key, [panel, what, value, txt]);
+    return ok;
+  }
+  write(k, who, panel, what, value, txt, level) {
+    const L = this.lays[k], key = who + '|' + panel + '|' + what;
+    let grow = L.ids.has(panel) ? 0 : panel.length + 2, len = 0;
+    if (txt) { const had = L.txt.get(key); len = value ? hudBytes(value) : 0; grow += had === undefined ? this.TEXT + len : len - had; }
+    else { if (!L.names.has(what)) grow += what.length + 2; if (!L.cls.has(key)) grow += this.ENTRY; }
+    if (grow > 0 && L.bytes + grow > this.cap(level)) {
+      this.held++;
+      if (!L.said && (level === undefined || level >= 1)) { L.said = true; if (this.io.log) this.io.log('HUD: ' + L.bytes + ' of ' + this.LIMIT + ' bytes on ' + (k ? this.name + (k + 1) : this.name) + ' with ' + L.n + ' players; parts of the HUD wait'); }
+      return false;
+    }
+    L.bytes += grow; L.ids.add(panel); this.calls++;
+    if (txt) { L.txt.set(key, len); if (who === 'all') L.ent.SetDialogVariableString(panel, what, value); else if (value === undefined) L.ent.SetDialogVariableStringForPlayer(who, panel, what); else L.ent.SetDialogVariableStringForPlayer(who, panel, what, value); }
+    else {
+      L.names.add(what); L.cls.add(key);
+      if (who === 'all') { if (value === undefined) L.ent.SetHasClass(panel, what); else L.ent.SetHasClass(panel, what, value); }
+      else if (value === undefined) L.ent.SetHasClassForPlayer(who, panel, what); else L.ent.SetHasClassForPlayer(who, panel, what, value);
+    }
+    return true;
+  }
+  /** create/hudguard.js sends a class of one player (his own value: false, later undefined) through this: counted like the rest, left out when the layout is too full for it */
+  guard(k, slot, panel, cls, value) { const L = this.lays[k]; return !!L && (value === false || L.cls.has(slot + '|' + panel + '|' + cls)) && this.write(k, slot, panel, cls, value, false, 0.8); }
+  /** something else (create/hudguard.js) sent a class for everybody on this copy: count it */
+  count(k, panel, cls) {
+    const L = this.lays[k], key = 'all|' + panel + '|' + cls; if (!L) return;
+    if (!L.ids.has(panel)) { L.ids.add(panel); L.bytes += panel.length + 2; } if (!L.names.has(cls)) { L.names.add(cls); L.bytes += cls.length + 2; } if (!L.cls.has(key)) { L.cls.add(key); L.bytes += this.ENTRY; }
+  }
+  /** his HUD back to the layout file and the values for everybody. The entries stay (they are never freed), their letters go */
+  reset(slot) {
+    const k = this.copyOf(slot); if (k < 0) return;
+    const L = this.lays[k]; try { L.ent.ResetForPlayer(slot); } catch (err) { /* ignore */ }
+    for (const [key, len] of L.txt) if (len && key.startsWith(slot + '|')) { L.bytes -= len; L.txt.set(key, 0); }
+  }
+  /** he has left: reset, and his place on the copy is free */
+  free(slot) { const k = this.on.get(slot); if (k === undefined) return; this.reset(slot); this.lays[k].n--; this.on.delete(slot); }
+  fullest() { return this.lays.reduce((m, L) => Math.max(m, L.bytes), 0); }
+}
+// HUDPACK_END
+
 // ------------------------------------------------------------------ HUD
+// What a living innocent sees is the same for all of them: it goes out once, for everybody (hudShare), and only what differs for a player is sent for him (27 Dec 2026). Until then everything
+// went to everybody, the scoreboard every second: 15 KB on the HUD entity with 12 players, 86 KB with 32, and CS2 crashes near 16.
+const hudPack = new HudPack(CONFIG.HUD_PACK, CONFIG.HUD_NAME, {
+    find: (name) => {
+        const e = Entities.FindByName(name)[0];
+        if (e instanceof CustomHudLayout) return e;
+        if (name === CONFIG.HUD_NAME) for (const h of Entities.FindByClass("custom_hud_layout")) if (h instanceof CustomHudLayout) return h;
+        return undefined;
+    },
+    fresh: () => { for (const p of players.values()) p.hud.clear(); share.clear(); shareSent.clear(); shareRole = ""; boardAt = 0; },
+    log,
+});
+const share = new Map(), shareSent = new Map();      // "panel#class" / "panel.variable" -> what everybody has: wanted now / on the layout
+let shareRole = "", shareDirty = false, boardAt = 0, hudGone = false;
 function findHud() {
-    if (hudFails > 5) return undefined;
-    if (hud && hud.IsValid()) return hud;
-    hud = undefined;
-    const e = Instance.FindEntityByName(CONFIG.HUD_NAME);
-    if (e instanceof CustomHudLayout) hud = e;
-    else for (const h of Instance.FindEntitiesByClass("custom_hud_layout")) if (h instanceof CustomHudLayout) { hud = h; break; }
-    if (hud) for (const p of players.values()) p.hud.clear();
-    return hud;
+    if (hudFails > 5) {                                                         // (something is wrong with the HUD: none rather than a wrong one)
+        if (!hudGone) { hudGone = true; log("the HUD is off for the rest of the map"); for (const L of hudPack.lays) try { L.ent.Reset(); } catch (e) { } }
+        return undefined;
+    }
+    try { return hudPack.ready(tick) ? hudPack.lays[0].ent : undefined; } catch (e) { hudFails++; log("hud failed " + e); return undefined; }
 }
-function hudVar(p, panel, v, value) {
-    const k = panel + "." + v;
-    if (p.hud.get(k) === value || hudBudget <= 0) return;
-    try { hud.SetDialogVariableStringForPlayer(p.slot, panel, v, value); p.hud.set(k, value); hudBudget--; }
-    catch (e) { hudFails++; log("hud var failed " + e); }
+// a player's own value; the same as everybody's: none (his own, if he had one, is taken back)
+function hudOwn(p, k, panel, what, value, txt, level) {
+    const all = share.has(k) ? share.get(k) : txt ? "" : false, had = p.hud.has(k);
+    if (value === all ? !had : had && p.hud.get(k) === value) return true;
+    if (hudBudget <= 0) { hudShort = true; return false; }
+    if (!had && value !== all && (p.hudWait.get(k) || 0) > tick) return false;          // (no room a moment ago)
+    try {
+        const send = value === all ? undefined : value;
+        if (txt ? hudPack.text(p.slot, panel, what, send, level) : send === undefined ? hudPack.unset(p.slot, panel, what) : hudPack.cls(p.slot, panel, what, send, level)) {
+            if (send === undefined) p.hud.delete(k); else p.hud.set(k, value);
+            hudBudget--; return true;
+        }
+        p.hudWait.set(k, tick + 64);
+        if (had && txt) { hudPack.text(p.slot, panel, what, undefined, HUDPACK_MUST); p.hud.delete(k); }
+    } catch (e) { hudFails++; log("hud failed " + e); }
+    return false;
 }
-function hudCls(p, panel, cls, on) {
-    const k = panel + "#" + cls;
-    if (p.hud.get(k) === on || hudBudget <= 0) return;
-    try { hud.SetHasClassForPlayer(p.slot, panel, cls, on); p.hud.set(k, on); hudBudget--; }
-    catch (e) { hudFails++; log("hud class failed " + e); }
-}
+let hudShort = false;
+function hudVar(p, panel, v, value, level) { return hudOwn(p, panel + "." + v, panel, v, value, true, level); }
+function hudCls(p, panel, cls, on, level) { return hudOwn(p, panel + "#" + cls, panel, cls, on, false, level); }
 function resetHud(slot) {
     const p = players.get(slot);
-    if (p) p.hud.clear();
-    if (findHud()) try { hud.ResetForPlayer(slot); } catch (e) { }
+    if (p) { p.hud.clear(); p.hudWait.clear(); p.hudNow = true; }
+    if (!findHud()) return;
+    try { hudPack.reset(slot); } catch (e) { }
+    if (!p || !p.ctrl || !live() || !share.size) return;
+    const b = hudBudget; hudBudget = 60;                                       // (his own values again at once: until then he would read everybody's INNOCENT)
+    try { drawHud(p, p.ctrl); } catch (e) { } finally { hudBudget = b; }
 }
+// what everybody has on the HUD now: a living innocent's view (hudShareSend puts it on the layout once every player's own values are out)
+function hudShare() {
+    const left = phaseEnd - now, K = CONFIG.HUD_IN_KILLFEED ? "K" : "", set = (k, v) => { if (share.get(k) !== v) { share.set(k, v); shareDirty = true; } };
+    const role = phase === P_WAIT ? "stWait" : phase === P_PREP ? "stPrep" : "stInn";
+    if (role !== shareRole) { shareRole = role; hudAll = true; hudAllAt = tick; }              // (everybody's own values first, all in this tick: no traitor reads INNOCENT for a moment)
+    set("Ttt#stOn", true); set("Ttt#stKF", CONFIG.HUD_IN_KILLFEED); set("Ttt#stTop", CONFIG.COVER_TOPBAR); set("Ttt#stNoNat", false);
+    for (const k of ROLE_CLS.concat(["stSpec", "stWait", "stPrep"])) if (k) set("Ttt#" + k, k === role);
+    set("ShopBox#stOpen", false); set("Trap#show", false);
+    for (let i = 0; i < SHOP_ROWS; i++) { set("Shop" + i + "#stSel", false); set("Shop" + i + "#stOff", false); }      // (a value for everybody also takes it off the screen of who watched a shopper)
+    set(K + "Role.role", phase === P_WAIT ? (GameRules.IsWarmupPeriod() ? "WARMUP" : "WAITING") : phase === P_PREP ? "PREPARING" : ROLE_NAME[R_INN]);
+    set(K + "Sub.sub", phase === P_WAIT ? "TTT starts next round" : phase === P_PREP ? "Roles in " + mmss(left) : phase === P_POST ? "Round over" : "Haste " + mmss(left));
+    set(K + "Info.info", "Karma " + CONFIG.KARMA_START);
+    set("MsgA.msga", now < globalMsgUntil ? globalMsg : ""); set("MsgB.msgb", now < dealtUntil ? DEALT_MSG : "");
+    if (CONFIG.COVER_TOPBAR) set("TopT.t", phase === P_WAIT ? "WAITING" : phase === P_PREP ? "PREP " + mmss(left) : phase === P_POST ? "ROUND OVER" : "HASTE " + mmss(left));
+    SHOP[R_TRA].forEach((it, i) => set("ShopL" + i + ".row", it.name + "  [" + it.cost + "]"));      // (the box is open only for who shops)
+}
+function hudShareSend() {
+    if (!shareDirty && shareSent.size) return;
+    shareDirty = false;
+    for (const [k, v] of share) if (shareSent.get(k) !== v) {
+        const i = k.search(/[#.]/), panel = k.slice(0, i), what = k.slice(i + 1);
+        try { if (k[i] === "#" ? hudPack.clsAll(panel, what, v, HUDPACK_MUST) : hudPack.textAll(panel, what, v, HUDPACK_MUST)) shareSent.set(k, v); else shareDirty = true; } catch (e) { hudFails++; log("hud failed " + e); return; }
+    }
+}
+let hudAll = false, hudAllAt = 0, dealtUntil = 0;
+const DEALT_MSG = "The roles are dealt. Yours is at the top.";      // (for everybody, so it names none)
 
 function dirText(from, yaw, to) {
     const dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
@@ -256,8 +455,6 @@ function dirText(from, yaw, to) {
 function drawHud(p, c) {
     const pawn = c.GetPlayerPawn();
     const alive = !!pawn && pawn.IsValid() && pawn.IsAlive();
-    hudCls(p, "Ttt", "stOn", true);
-    hudCls(p, "Ttt", "stKF", CONFIG.HUD_IN_KILLFEED);
     hudCls(p, "Ttt", "stNoNat", p.nativeHidden === true && alive);
     hudVar(p, "Chat", "chat", p.nativeHidden === true ? chatText(p) : "");
     if (p.nativeHidden === true && alive) {
@@ -276,16 +473,16 @@ function drawHud(p, c) {
     }
     let roleCls = "stSpec", role = "SPECTATING", sub = "", info = "", track = "";
     const left = phaseEnd - now;
-    if (phase === P_WAIT) { roleCls = "stWait"; role = Instance.IsWarmupPeriod() ? "WARMUP" : "WAITING"; sub = "TTT starts next round"; }
+    if (phase === P_WAIT) { roleCls = "stWait"; role = GameRules.IsWarmupPeriod() ? "WARMUP" : "WAITING"; sub = "TTT starts next round"; }
     else if (phase === P_PREP) { roleCls = "stPrep"; role = "PREPARING"; sub = "Roles in " + mmss(left); }
     else {
         if (alive && p.role) { roleCls = ROLE_CLS[p.role]; role = ROLE_NAME[p.role]; }
         sub = phase === P_POST ? "Round over" : (p.role === R_TRA || !alive ? "Time " + mmss(left) : "Haste " + mmss(left));
     }
     if (phase >= P_ACTIVE) {
-        if (alive && p.role === R_TRA) info = "Traitors: " + traitorNames(p.slot) + "\nCredits " + p.credits;
+        if (alive && p.role === R_TRA) info = "Traitors: " + traitorNames(p.slot, hudPack.room(p.slot, 0.75) > 0 ? 150 : hudPack.room(p.slot, 1) > 0 ? 80 : 40) + "\nCredits " + p.credits;
         else if (alive && p.role === R_DET) info = "Credits " + p.credits + "   Tap E on a body: inspect / DNA";
-        else if (!alive) info = "Traitors: " + traitorNames(-1);
+        else if (!alive) info = hudPack.room(p.slot, 0.75) > 0 ? "Traitors: " + traitorNames(-1, 60) : share.get((CONFIG.HUD_IN_KILLFEED ? "K" : "") + "Info.info");
     }
     if (alive) info += (info ? (p.role === R_TRA ? "   " : "\n") : "") + "Karma " + Math.round(p.karmaBase);
     if (alive && p.trackSlot >= 0 && now < p.trackUntil) {
@@ -295,30 +492,33 @@ function drawHud(p, c) {
     }
     if (alive && now < p.radarUntil && (!p.radarText || (tick + p.slot) % 32 === 0)) p.radarText = radarText(p, pawn);
     if (alive && now < p.radarUntil) track += (track ? "\n" : "") + (p.radarText || "");
-    for (const k of ROLE_CLS.concat(["stSpec", "stWait", "stPrep"])) if (k) hudCls(p, "Ttt", k, k === roleCls);
+    for (const k of ROLE_CLS.concat(["stSpec", "stWait", "stPrep"])) if (k) hudCls(p, "Ttt", k, k === roleCls, HUDPACK_LAST);
     const K = CONFIG.HUD_IN_KILLFEED ? "K" : "";
-    hudVar(p, K + "Role", "role", role);
-    hudVar(p, K + "Sub", "sub", sub);
-    hudVar(p, K + "Info", "info", info);
+    hudVar(p, K + "Role", "role", role, HUDPACK_LAST);
+    hudVar(p, K + "Sub", "sub", sub, HUDPACK_MUST);
+    hudVar(p, K + "Info", "info", info, !alive ? 0.8 : p.role === R_TRA ? HUDPACK_LAST : HUDPACK_MUST);
     hudVar(p, K + "Track", "track", track);
-    hudVar(p, "MsgA", "msga", now < globalMsgUntil ? globalMsg : "");
-    hudVar(p, "MsgB", "msgb", now < p.msgUntil ? p.msg : "");
+    hudVar(p, "MsgB", "msgb", now < p.msgUntil ? p.msg : now < dealtUntil ? DEALT_MSG : "", p.msgMust ? HUDPACK_MUST : 0.8);
     hudVar(p, "Trap", "trap", now < p.trapUntil ? p.trap : "");
     hudCls(p, "Trap", "show", now < p.trapUntil);
-    hudCls(p, "Ttt", "stTop", CONFIG.COVER_TOPBAR);
     if (CONFIG.COVER_TOPBAR) hudVar(p, "TopT", "t", phase === P_WAIT ? "WAITING" : phase === P_PREP ? "PREP " + mmss(left) : phase === P_POST ? "ROUND OVER" : (p.role === R_TRA || !alive ? "" : "HASTE ") + mmss(left));
-    if (CONFIG.SCOREBOARD && (now >= p.sbAt || (alive && pawn.IsInputPressed(CSInputs.SHOW_SCORES)))) { p.sbAt = now + 1; drawBoard(p, alive); }
+    if (CONFIG.SCOREBOARD) drawMates(p, alive && pawn.IsInputPressed(CSInputs.SHOW_SCORES), c.IsBot());
     const items = SHOP[p.role] || [];
     const open = p.shopOpen && alive;
     hudCls(p, "ShopBox", "stOpen", open);
     if (open) {
-        hudVar(p, "ShopTitle", "title", ROLE_NAME[p.role] + " SHOP - credits " + p.credits);
+        hudVar(p, "ShopTitle", "title", ROLE_NAME[p.role] + " SHOP - credits " + p.credits, HUDPACK_MUST);
         for (let i = 0; i < SHOP_ROWS; i++) {
             const it = items[i];
-            hudVar(p, "ShopL" + i, "row", it ? it.name + "  [" + it.cost + "]" : "");
-            hudCls(p, "Shop" + i, "stSel", !!it && i === p.shopSel);
-            hudCls(p, "Shop" + i, "stOff", !it || it.cost > p.credits);
+            hudVar(p, "ShopL" + i, "row", it ? it.name + "  [" + it.cost + "]" : "", HUDPACK_MUST);
+            hudCls(p, "Shop" + i, "stSel", !!it && i === p.shopSel, HUDPACK_MUST);
+            hudCls(p, "Shop" + i, "stOff", !it || it.cost > p.credits, 0.75);
         }
+        p.shopDrawn = true;
+    } else if (p.shopDrawn) {                             // closed: his own title and rows go
+        let ok = hudVar(p, "ShopTitle", "title", "");
+        for (let i = 0; i < SHOP_ROWS; i++) if (!hudVar(p, "ShopL" + i, "row", share.get("ShopL" + i + ".row") || "")) ok = false;
+        if (ok) p.shopDrawn = false;
     }
 }
 const SB_ROWS = 48, SB_HALF = 24, SB_KINDS = ["stH0", "stH1", "stH2", "stH3", "stDet", "stTra", "stMia", "stDead", "stSpec"];
@@ -356,25 +556,57 @@ function boardRows(view) {
     sbCache.views[view] = rows;
     return rows;
 }
-function drawBoard(p, alive) {
-    const view = phase === P_POST || !alive ? 2 : p.role === R_TRA && phase >= P_ACTIVE ? 1 : 0;
-    const rows = boardRows(view);
-    hudCls(p, "Sb", "stOn", true);
-    hudVar(p, "SbSub", "sub", Instance.GetMapName() + "   " + (phase === P_WAIT ? "waiting for players" : phase === P_PREP ? "preparing" : phase === P_POST ? "round over" : "round in progress"));
-    hudCls(p, "Sb", "stTwo", rows.length > SB_HALF);
-    for (let i = 0; i < SB_ROWS; i++) {
-        let r = rows[i];
-        if (i === SB_ROWS - 1 && rows.length > SB_ROWS) r = { t: "+" + (rows.length - SB_ROWS + 1) + " more", k: "", s: "", c: "stH3", slot: -1 };
-        hudVar(p, "SbN" + i, "n", r ? r.t : "");
-        hudVar(p, "SbK" + i, "k", r ? r.k : "");
-        hudVar(p, "SbS" + i, "s", r ? r.s : "");
-        for (const k of SB_KINDS) hudCls(p, "SbR" + i, k, !!r && r.c === k);
-        hudCls(p, "SbR" + i, "stMe", !!r && r.slot === p.slot);
-    }
+// The scoreboard's texts are the same for everybody and go out once: the innocent's view while the round runs (nobody's role but the detectives', nobody missing), the whole truth when it is over.
+// (Who is dead and watches somebody sees that player's HUD, so an own list for the dead was hardly ever seen.) A living traitor's mates turn red for him while he holds Tab, and everybody's own row is marked.
+function drawBoard() {
+    if (now < boardAt) return;
+    boardAt = now + 1;
+    const rows = boardRows(phase === P_POST ? 2 : 0), L = 0.9;
+    const n = Math.min(rows.length, SB_ROWS), todo = []; let moved = false;
+    const add = (list, k, panel, what, value, txt) => { const old = share.has(k) ? share.get(k) : txt ? "" : undefined; if (old !== value && !(value === false && old === undefined && what !== "stMe" && what !== "stTra")) list.push([panel, what, value, txt, k]); };
+    const send = (list) => { for (const [panel, what, value, txt, k] of list) if (txt ? hudPack.textAll(panel, what, value, HUDPACK_MUST) : hudPack.clsAll(panel, what, value, HUDPACK_MUST)) { share.set(k, value); shareSent.set(k, value); } };
+    const rowOf = (i, r) => {
+        const list = [];
+        add(list, "SbN" + i + ".n", "SbN" + i, "n", r ? r.t : "", true); add(list, "SbK" + i + ".k", "SbK" + i, "k", r ? r.k : "", true); add(list, "SbS" + i + ".s", "SbS" + i, "s", r ? r.s : "", true);
+        for (const k of SB_KINDS) add(list, "SbR" + i + "#" + k, "SbR" + i, k, !!r && r.c === k, false);
+        if (r) add(list, "SbR" + i + "#stMe", "SbR" + i, "stMe", false, false);      // (stMe and stTra are given to single players too: with a value for everybody they also go off the screen of who watched one)
+        return list;
+    };
+    try {
+        const head = []; add(head, "Sb#stOn", "Sb", "stOn", true, false); add(head, "Sb#stTwo", "Sb", "stTwo", rows.length > SB_HALF, false);
+        add(head, "SbSub.sub", "SbSub", "sub", Instance.GetMapName() + "   " + (phase === P_WAIT ? "waiting for players" : phase === P_PREP ? "preparing" : phase === P_POST ? "round over" : "round in progress"), true); send(head);
+        for (let i = 0; i < SB_ROWS; i++) {
+            let r = i < n ? rows[i] : undefined;
+            if (i === SB_ROWS - 1 && rows.length > SB_ROWS) r = { t: "+" + (rows.length - SB_ROWS + 1) + " more", k: "", s: "", c: "stH3", slot: -1 };
+            const list = rowOf(i, r); if (boardSlots[i] !== (r ? r.slot : -1)) moved = true; boardSlots[i] = r ? r.slot : -1;
+            if (list.length) todo.push([hudPack.growAll(list), i, list]);
+        }
+        todo.sort((a, b) => a[0] - b[0]);                 // (what gets shorter first: it makes the room for the rest)
+        for (const [, i, list] of todo) { const g = hudPack.growAll(list); if (g <= 0 || g <= hudPack.roomAll(0.9)) send(list); else { send(rowOf(i, undefined)); boardSlots[i] = -1; } }      // (no room for the whole row: rather an empty one than half of one man and half of another)
+    } catch (e) { hudFails++; log("hud failed " + e); }
+    if (moved) for (const p of players.values()) if (p.mates.length) p.hudNow = true;      // (their marks move with the rows, in this tick)
 }
-function traitorNames(exceptSlot) {
+const boardSlots = [];                    // whose row each line of the scoreboard is, as it was sent
+function drawMates(p, tab, bot) {
+    if (bot || (!tab && !p.mates.length)) return;
+    const want = [];
+    if (tab && phase !== P_POST) {
+        const mine = p.role === R_TRA && phase === P_ACTIVE;
+        for (let i = 0; i < SB_ROWS; i++) {
+            const q = boardSlots[i] >= 0 ? players.get(boardSlots[i]) : undefined; if (!q) continue;
+            if (q === p) want.push([i, "stMe"]);
+            if (mine && q.role === R_TRA) want.push([i, "stTra"]);
+        }
+    }
+    for (const [i, k] of p.mates) if (!want.some((w) => w[0] === i && w[1] === k)) hudCls(p, "SbR" + i, k, false);
+    for (const [i, k] of want) hudCls(p, "SbR" + i, k, true, k === "stTra" ? 0.55 : 0.4);
+    p.mates = want;
+}
+// max: letters at most (the HUD entity has room for few): the rest are counted, the scoreboard shows them in red
+function traitorNames(exceptSlot, max) {
     const n = [];
-    for (const q of players.values()) if (q.role === R_TRA && q.slot !== exceptSlot) n.push(q.name + (isAlive(q.slot) ? "" : " (dead)"));
+    for (const q of players.values()) if (q.role === R_TRA && q.slot !== exceptSlot) n.push((max ? q.name.slice(0, 20) : q.name) + (isAlive(q.slot) ? "" : " (dead)"));
+    if (max) for (let len = 0, i = 0; i < n.length; i++) { len += n[i].length + 2; if (len > max && i) { const more = n.length - i; n.length = i; return n.join(", ") + " +" + more; } }
     return n.length ? n.join(", ") : "none";
 }
 function radarText(p, pawn) {
@@ -399,7 +631,7 @@ function wrap(text, n = 78) {
     return out.join("\n");
 }
 function tell(slot, text, secs = 6) {
-    const p = st(slot); p.msg = wrap(text); p.msgUntil = now + secs;
+    const p = st(slot); p.msg = wrap(text); p.msgUntil = now + secs; p.msgMust = false;
     if (!findHud()) log("to " + p.name + ": " + text);
 }
 function announce(text, secs = 7) { globalMsg = wrap(text, 70); globalMsgUntil = now + secs; say(text); }
@@ -413,11 +645,11 @@ function onRoundStart() {
         p.scoreDelta = 0; p.confirmed = false; p.role = R_NONE; p.credits = 0; p.knife = false; p.radarUntil = 0; p.trackUntil = 0; p.trackSlot = -1; p.cleanRound = true;
         p.lastHit = null; p.pendingKill = false; closeShop(p); p.msgUntil = 0; p.trapUntil = 0; p.hold = null;
     }
-    if (Instance.IsWarmupPeriod()) { phase = P_WAIT; applyCvars(true); return; }
+    if (GameRules.IsWarmupPeriod()) { phase = P_WAIT; applyCvars(true); return; }
     phase = P_PREP; phaseEnd = now + CONFIG.PREP_TIME;
     mapRoundStart();
     applyCvars(true);
-    Instance.SetRoundRemainingTime(CONFIG.PREP_TIME + CONFIG.ROUND_TIME + 20);
+    GameRules.SetRoundRemainingTime(CONFIG.PREP_TIME + CONFIG.ROUND_TIME + 20);
     for (const c of liveControllers()) { const p = st(c.GetPlayerSlot()); p.loadoutAt = now + 0.5; tint(c.GetPlayerPawn(), false); }
     announce("Preparing - roles are dealt in " + CONFIG.PREP_TIME + "s", 5);
 }
@@ -449,11 +681,13 @@ function startActive() {
         tell(p.slot, p.role === R_TRA ? "You are a TRAITOR. Kill the innocents. Hold F for the shop."
             : p.role === R_DET ? "You are the DETECTIVE. Find the traitors. Hold F for the shop."
             : "You are INNOCENT. Survive and find the traitors.", 8);
+        p.msgMust = p.role !== R_INN;
     });
+    dealtUntil = now + 8;
     mapFire("start");
     phase = P_ACTIVE; activeCap = now + CONFIG.ROUND_TIME; phaseEnd = Math.min(activeCap, now + CONFIG.HASTE_START); waitAnnounced = "";
     applyCvars(false);
-    Instance.SetRoundRemainingTime(phaseEnd - now + 20);
+    GameRules.SetRoundRemainingTime(phaseEnd - now + 20);
     const dets = cands.filter(c => st(c.GetPlayerSlot()).role === R_DET).map(c => st(c.GetPlayerSlot()).name);
     announce("Roles dealt: " + nT + " traitor" + (nT > 1 ? "s" : "") + (dets.length ? ". Detective: " + dets.join(", ") : ""), 7);
     if (!hasHud && CONFIG.NOHUD_TRAITOR_ITEM) say("No TTT HUD on this map: traitors were given a " + CONFIG.NOHUD_TRAITOR_ITEM.replace("weapon_", ""));
@@ -482,9 +716,9 @@ function endRound(winner, why) {
     }
     announce((winner === R_TRA ? "TRAITORS WIN. " : "INNOCENTS WIN. ") + why + ". Traitors: " + traitorNames(-1), postTime() + 2);
     const reason = winner === R_TRA ? CSRoundEndReason.TERRORISTS_WIN : CSRoundEndReason.CTS_WIN;
-    Instance.ServerCommand("mp_ignore_round_win_conditions 0;mp_default_team_winner_no_objective " + (winner === R_TRA ? 2 : 3) + ";mp_round_restart_delay " + postTime());
-    const imp = Instance.FindEntitiesByClass("info_map_parameters")[0];
-    if (imp) Instance.EntFireAtTarget({ target: imp, input: "FireWinCondition", value: reason, delay: 0.1 });
+    Console.ServerCommand("mp_ignore_round_win_conditions 0;mp_default_team_winner_no_objective " + (winner === R_TRA ? 2 : 3) + ";mp_round_restart_delay " + postTime());
+    const imp = Entities.FindByClass("info_map_parameters")[0];
+    if (imp) imp.FireInput({ input: "FireWinCondition", value: reason, delay: 0.1 });
     endFallbackAt = now + (imp ? 3 : 0.2);
 }
 
@@ -498,7 +732,7 @@ function syncNativeHud(p, pawn) {
     if (!CONFIG.HIDE_NATIVE_HUD && p.nativeHidden === null) return;
     const h = wantHidden(p);
     if (p.nativeHidden === h) return;
-    p.nativeHidden = h; nativeHud(pawn, !h); p.hud.delete("Ttt#stNoNat");
+    p.nativeHidden = h; nativeHud(pawn, !h);
 }
 const chatLog = [];
 function chatText(p) {
@@ -506,7 +740,7 @@ function chatText(p) {
     return lines.slice(-CONFIG.CHAT_LINES).map(m => m.name + ": " + m.text).join("\n");
 }
 function nativeHud(pawn, visible) {
-    try { if (pawn && pawn.IsValid()) Instance.EntFireAtTarget({ target: pawn, input: "SetHUDVisibility", value: visible }); } catch (e) { }
+    try { if (pawn && pawn.IsValid()) pawn.FireInput({ input: "SetHUDVisibility", value: visible }); } catch (e) { }
 }
 function tint(pawn, det) {
     try { if (pawn && pawn.IsValid()) pawn.SetColor(det ? CONFIG.DETECTIVE_TINT : { r: 255, g: 255, b: 255, a: 255 }); } catch (e) { }
@@ -540,12 +774,12 @@ function closeShop(p) {
     if (!p.shopOpen && !p.frozen) return;
     p.shopOpen = false;
     freeze(p, pawnOf(p.slot), false);
-    if (CONFIG.SHOP_CURSOR && findHud()) try { hud.SetInputCaptureEnabled(p.slot, false); } catch (e) { }
+    if (CONFIG.SHOP_CURSOR && findHud()) try { hudPack.entOf(p.slot).SetInputCaptureEnabled(p.slot, false); } catch (e) { }
 }
 function openShop(p, pawn) {
     if (!findHud() || !SHOP[p.role] || phase !== P_ACTIVE) return;
     p.shopOpen = true; p.shopSel = 0; p.shopAt = now;
-    if (CONFIG.SHOP_CURSOR) { try { hud.SetInputCaptureEnabled(p.slot, true); } catch (e) { } }
+    if (CONFIG.SHOP_CURSOR) { try { hudPack.entOf(p.slot).SetInputCaptureEnabled(p.slot, true); } catch (e) { } }
     else if (pawn.GetGroundEntity()) freeze(p, pawn, true);
 }
 function buy(p, pawn, idx) {
@@ -660,7 +894,7 @@ function nearestCarryable(eye, f, reach) {
     // debris objects (the gold block) can be missed by the trace: take the carryable entity closest to the aim line
     let best = null, bestD = CONFIG.CARRY_AIM_RADIUS;
     const list = [];
-    for (const cls of CONFIG.CARRY_CLASSES) for (const e of Instance.FindEntitiesByClass(cls)) list.push(e);
+    for (const cls of CONFIG.CARRY_CLASSES) for (const e of Entities.FindByClass(cls)) list.push(e);
     if (CONFIG.CARRY_BODIES) for (const b of bodies) if (b.ent) list.push(b.ent);
     for (const e of list) {
         let o;
@@ -715,7 +949,7 @@ function bodyPos(b) {
     return b.pos;
 }
 function findTemplate(name) {
-    const t = name ? Instance.FindEntityByName(name) : undefined;
+    const t = name ? Entities.FindByName(name)[0] : undefined;
     return t instanceof PointTemplate ? t : undefined;
 }
 function bodyTemplate(team) {
@@ -747,8 +981,8 @@ const WEAPON_CLASSES = ["ak47", "m4a1", "m4a1_silencer", "famas", "galilar", "au
     "p250", "fiveseven", "tec9", "cz75a", "deagle", "revolver", "elite"];
 // a map's own post-round time (map data "post_time", seconds): ttt_minecraft's diamond win teleports everyone to the End 7 s after the win
 function postTime() { return (MD && MD.post_time) || CONFIG.POST_TIME; }   // only called from endRound, after MD exists
-function mapFire(ev) { if (MD && MD.settings) Instance.EntFireAtName({ name: "ttt_ms__" + ev, input: "Trigger", delay: 0.05 }); }
-function relay(id, ev, activator) { Instance.EntFireAtName({ name: id + "__" + ev, input: "Trigger", activator }); }
+function mapFire(ev) { if (MD && MD.settings) Entities.FireInput({ name: "ttt_ms__" + ev, input: "Trigger", delay: 0.05 }); }
+function relay(id, ev, activator) { Entities.FireInput({ name: id + "__" + ev, input: "Trigger", activator }); }
 function mapRoundStart() {
     ptState.clear(); ownerClear.length = 0;
     mapState.btn.clear(); mapState.chk.clear(); mapState.txtOff.clear(); mapState.owner.clear();
@@ -757,8 +991,8 @@ function mapRoundStart() {
         for (const id in MD.checks || {}) mapState.chk.set(id, MD.checks[id].on);
     }
     mapWeapons = 0;
-    for (const w of WEAPON_CLASSES) for (const e of Instance.FindEntitiesByClass("weapon_" + w)) { try { if (!e.GetOwner()) mapWeapons++; } catch (x) { } }
-    if (MD && MD.settings) Instance.EntFireAtName({ name: "ttt_ms__prep", input: "Trigger", delay: 0.05 });
+    for (const w of WEAPON_CLASSES) for (const e of Entities.FindByClass("weapon_" + w)) { try { if (!e.GetOwner()) mapWeapons++; } catch (x) { } }
+    if (MD && MD.settings) Entities.FireInput({ name: "ttt_ms__prep", input: "Trigger", delay: 0.05 });
 }
 function roleOk(slot, want) {
     const r = st(slot).role;
@@ -808,7 +1042,7 @@ function ptouchFire(id, activator) {
     if (now - s.last < 1) return;
     s.last = now;
     let act = activator;
-    if (!act) { const c = MD.ptouch[id]; act = Instance.FindEntityByName(c.ent); }
+    if (!act) { const c = MD.ptouch[id]; act = Entities.FindByName(c.ent)[0]; }
     for (const q of players.values()) if (q.hold && act && q.hold === act) drop(q, null);
     relay(id, "touch", act);
 }
@@ -818,7 +1052,7 @@ function ptouchPoll() {
         const c = MD.ptouch[id], s = ptState.get(id) || { last: -10, inside: false };
         ptState.set(id, s);
         let hit = null;
-        for (const e of Instance.FindEntitiesByName(c.ent)) {
+        for (const e of Entities.FindByName(c.ent)) {
             let o;
             try { o = e.GetAbsOrigin(); } catch (err) { continue; }
             const x = o.x + c.off[0], y = o.y + c.off[1], z = o.z + c.off[2];
@@ -837,7 +1071,7 @@ function toServer(name, activator) {
     const parts = String(name).split(":");
     let an = "-";
     try { if (activator && slotOf(activator) < 0 && activator.GetEntityName) an = clean(activator.GetEntityName(), 64).replace(/\s/g, "") || "-"; } catch (e) { }
-    Instance.ServerCommand("echo ttt_srv_msg " + slotOf(activator) + " " + an + " " + clean(parts[1] || "", 16) + " " + clean(parts.slice(2).join(":"), 64));
+    Console.ServerCommand("echo ttt_srv_msg " + slotOf(activator) + " " + an + " " + clean(parts[1] || "", 16) + " " + clean(parts.slice(2).join(":"), 64));
 }
 function mapInput(name, fn) {
     Instance.OnScriptInput(name, (inp) => {
@@ -994,7 +1228,7 @@ function onDeath(pawn, attacker, weapon) {
         const bonus = p.role === R_DET || deathsSinceCredit >= CONFIG.CREDIT_EVERY_N_DEATHS;
         if (deathsSinceCredit >= CONFIG.CREDIT_EVERY_N_DEATHS) deathsSinceCredit = 0;
         if (bonus) for (const q of players.values()) if (q.role === R_TRA && isAlive(q.slot)) { q.credits++; tell(q.slot, "+1 credit", 3); }
-        Instance.SetRoundRemainingTime(phaseEnd - now + 20);
+        GameRules.SetRoundRemainingTime(phaseEnd - now + 20);
     }
 }
 function weaponName(w) {
@@ -1094,14 +1328,14 @@ Instance.OnPlayerConnect(({ player }) => { if (!live()) return; const s = player
 Instance.OnPlayerActivate(({ player }) => {
     if (!live()) return;
     const s = player.GetPlayerSlot(), p = st(s); p.name = clean(player.GetPlayerName()); resetHud(s);
-    if (CONFIG.TRY_HIDE_KILLFEED) Instance.ClientCommand(s, "cl_drawhud_force_deathnotices -1");
+    if (CONFIG.TRY_HIDE_KILLFEED) Console.ClientCommand(s, "cl_drawhud_force_deathnotices -1");
 });
-Instance.OnPlayerDisconnect(({ playerSlot }) => { if (!live()) return; const q = players.get(playerSlot); if (q && q.hold) drop(q, null); if (q && q.name && q.karma < CONFIG.KARMA_START) savedKarma.set(q.name, q.karma); players.delete(playerSlot); for (const b of bodies) if (b.killerSlot === playerSlot) b.killerSlot = -1; });
+Instance.OnPlayerDisconnect(({ playerSlot }) => { if (!live()) return; const q = players.get(playerSlot); if (q && q.hold) drop(q, null); if (q && q.name && q.karma < CONFIG.KARMA_START) savedKarma.set(q.name, q.karma); players.delete(playerSlot); hudPack.free(playerSlot); for (const b of bodies) if (b.killerSlot === playerSlot) b.killerSlot = -1; });
 Instance.OnPlayerReset(({ player }) => {
     if (!live()) return;
     const s = slotOf(player);
     if (s < 0) return;
-    const p = st(s); p.frozen = false; p.shopOpen = false; p.pendingKill = false; p.hud.clear();
+    const p = st(s); p.frozen = false; p.shopOpen = false; p.pendingKill = false;
     if (p.hold) drop(p, null);
     if (p.scaled) { p.scaled = false; try { player.SetModelScale(1); } catch (e) { } }
     try { p.name = clean(player.GetPlayerController().GetPlayerName()); } catch (e) { }
@@ -1143,7 +1377,7 @@ function think() {
     try {
         now = Instance.GetGameTime(); tick++;
         hudBudget = CONFIG.HUD_BUDGET;
-        if (Instance.IsWarmupPeriod() && phase !== P_WAIT) phase = P_WAIT;
+        if (GameRules.IsWarmupPeriod() && phase !== P_WAIT) phase = P_WAIT;
         runKills();
         if (tick % 8 === 4) {
             ptouchPoll();
@@ -1153,11 +1387,12 @@ function think() {
         if (phase === P_ACTIVE && tick % 8 === 0) checkWin();
         if (roundEnded && endFallbackAt && now >= endFallbackAt) {
             endFallbackAt = 0;
-            Instance.ServerCommand("mp_ignore_round_win_conditions 0");
-            Instance.SetRoundRemainingTime(1);
+            Console.ServerCommand("mp_ignore_round_win_conditions 0");
+            GameRules.SetRoundRemainingTime(1);
         }
         const h = findHud();
         const cs = liveControllers();
+        if (h) { hudShort = false; hudShare(); if (CONFIG.SCOREBOARD) drawBoard(); }
         for (const c of cs) {
             try {
                 let p = st(c.GetPlayerSlot());
@@ -1182,8 +1417,11 @@ function think() {
                     if (p.shopOpen || p.frozen) closeShop(p);
                     if (p.nativeHidden === true && pawn && pawn.IsValid()) { p.nativeHidden = false; nativeHud(pawn, true); }
                 }
-                if (h && (tick + p.slot) % 8 === 0) drawHud(p, c);
+                if (h && (hudAll || p.hudNow || (tick + p.slot) % 8 === 0)) { try { p.hudNow = false; drawHud(p, c); } catch (e) { hudShort = true; throw e; } }
             } catch (e) { log("player " + c.GetPlayerSlot() + ": " + e); }
+        }
+        if (h) {
+            if (!hudAll || !hudShort || tick - hudAllAt > 64) { hudAll = false; hudShareSend(); }      // (the tick's budget ran out before everybody had his own: in the next tick; a second at most)
         }
         if (tick % 640 === 0) {
             const s = "phase " + phase + " players " + cs.length + " hud " + (h ? "yes" : "no");
@@ -1229,6 +1467,7 @@ function serverOff() {
         } catch (e) { }
     }
     for (const o of ownerClear.splice(0)) releaseOwner(o.e, false);
+    for (const L of hudPack.lays) try { L.ent.Reset(); } catch (e) { }      // the values for everybody too: nothing of this HUD is left
 }
 Instance.OnScriptInput("ttt:server", () => serverOff());
 Instance.OnScriptInput("ttt_server", () => serverOff());   // same, for typing at the console: unquoted, ent_fire splits "ttt:server" at the colon
@@ -1241,8 +1480,8 @@ Instance.OnActivate(() => {
     // Handshake: a server TTT plugin answers with ttt:server at once, so switching off doesn't depend on SERVER_WAIT.
     // A server without one just prints the echo line in its console, and the script starts after SERVER_WAIT as before.
     // Sent through echo: a dedicated server drops Workshop map commands that aren't on Valve's allow list, and echo is on it.
-    Instance.ServerCommand("echo ttt_srv_hello");
-    log("loaded; TTT starts in " + CONFIG.SERVER_WAIT + "s unless a server TTT plugin switches this script off");
+    Console.ServerCommand("echo ttt_srv_hello " + VERSION);
+    log("v" + VERSION + " loaded; TTT starts in " + CONFIG.SERVER_WAIT + "s unless a server TTT plugin switches this script off");
 });
 Instance.OnScriptReload({
     before: () => { for (const p of players.values()) closeShop(p); return null; },

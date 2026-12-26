@@ -2,6 +2,8 @@
 
 > **AI-generated code.** Written by Claude (Anthropic) for skink52. Free for non-commercial use (see Licence). Tested on a mock engine only until the TESTING notes say otherwise.
 
+Version: `VERSION` at the top of `ttt.js` (1.1.0, 27 Dec 2026); raise it with every build that is uploaded. It is in the console and in the hello to a server plugin.
+
 One cs_script (`ttt.js`) plus an optional HUD. No server plugins. Works on any map once the map has a `point_script` pointing at it.
 
 ## Install (per map)
@@ -14,6 +16,13 @@ One cs_script (`ttt.js`) plus an optional HUD. No server plugins. Works on any m
    - or run `python3 patch_vmap.py <map.vmap> <out.vmap> "" tools/ttt_patch.json` from [cs2mapping/create](https://github.com/skink52/cs2mapping/tree/main/create) (re-runnable).
    - HUD backgrounds (optional): `python3 tools/hud_theme.py <banner.png>` cuts kf/sb/top/shop.png from a server banner into `addon/panorama/images/custom_game/ttt/` (git-ignored). They aren't really optional as the stylesheet stands: if one is missing, `ttt_hud.css` fails to compile (`Tried to register an empty resource weak-reference`) and the map has no HUD at all. Either make them or remove the `background-image` lines for flat colours. autoport does this for you.
 3. Build the map. HUD: the cs2port `run_build.bat` compiles the xml and css; otherwise `resourcecompiler -f -i` them.
+
+**How full the HUD entity is** (1.1.0, simulated): CS2 packs it with all its players into about 16 KB and crashes past that. Until 1.0 everything went to everybody and the scoreboard every second: 15 / 86 / 170 KB with
+12 / 32 / 64 players. Now what a living innocent sees goes out once for everybody (`hudShare`), the scoreboard's texts too, and only what differs is sent to a player. The script counts what it sends and holds back past
+11,000 bytes (12,500 for what a living player needs, 13,500 for his role and the traitors' names). One entity is enough for 64 players; no map compile, and no copies of the entity: what everybody has would stand on each of them.
+In an hour with everybody on Tab and 31-letter names it reached 12.7 KB; from about 25 minutes on single shop titles were missing and a karma number was old, roles and traitors' names were right to the end.
+What changed on the screen: a dead player's own list no longer names the missing (who watches somebody sees that player's HUD anyway), a long list of traitors is cut and counted, the red names on the scoreboard come while Tab is
+held, and the message for everybody after the deal names no role.
 
 A map's `info_map_parameters` is used to end rounds if present; otherwise the round clock is used.
 

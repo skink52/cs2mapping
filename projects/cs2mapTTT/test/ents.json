@@ -1,0 +1,1 @@
+[{"name":"ttt_hud","cls":"custom_hud_layout","origin":[0,0,0],"angles":[0,0,0]},{"name":"ttt_params","cls":"info_map_parameters","origin":[0,0,0],"angles":[0,0,0]},{"name":"ttt_body_tpl","cls":"point_template","origin":[0,0,0],"angles":[0,0,0]},{"name":"crate1","cls":"prop_physics","origin":[50,0,0],"angles":[0,0,0]}]
