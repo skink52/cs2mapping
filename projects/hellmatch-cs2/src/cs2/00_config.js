@@ -105,6 +105,10 @@ const CONFIG = {
   HUD: "fdm_hud",                // copies of it in the map are fdm_hud2, fdm_hud3... (30_hud.js "layout copies")
   HUD_COPIES: 8,                 // look for at most this many
   HUD_PER_COPY: 13,              // players on one copy before the next one is used
+  // nothing of a watched player's HUD stays on a screen (25_hudguard.js; 26 Dec 2026, seen on mg_monsoon with two players: the map's layouts are `observable 1`). ON false: as before.
+  // EVERY: s for a round over all layout copies; AGAIN: s after a spawn / join for the second quick round; POLL: s between looks at who watches whom;
+  // CALLS: letters, bars and colours of a watched player cleared per tick at most (one player's whole set is never split)
+  HUD_GUARD: { ON: true, EVERY: 2, AGAIN: 0.6, POLL: 0.0625, CALLS: 200 },
   PROP_TEMPLATE: "fdm_tpl_prop",
   BOOTH: "fdm_booth",
   SOUND_PREFIX: "fdm_snd_",

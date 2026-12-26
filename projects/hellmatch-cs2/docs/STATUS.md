@@ -2,6 +2,10 @@
 
 > **Committed untested, 14 Dec 2026** (skink52: commit now, test the next time this project is worked on). Check in game before building on it: v0.2.3, 64 players (HUD layout copies fdm_hud..fdm_hud5 via `create/hud_copies.py`, renderer and input savings): a full or bot-filled server, whole HUD on every player, no hitching.
 
+**HUD of a watched player (26 Dec 2026; simulated, not seen in the game, not deployed yet).** With `observable 1` the panels of a player somebody watched stayed on that somebody's screen until he joined again
+(seen on mg_monsoon with two players). Cure in the script: `src/cs2/25_hudguard.js` (a copy of `create/hudguard.js`), switch `CONFIG.HUD_GUARD`. The map keeps `observable 1`: a player on CS2's
+spectator team has no HUD of his own. Test: `node ../../create/test/hudstuck.mjs suite=test/hudstuck.json`.
+
 Repo: https://github.com/skink52/cs2mapping/tree/main/projects/hellmatch-cs2 (old repo skink52/hellmatch-cs2 deleted Dec 2026; renamed from freedm-cs2 by skink52 17 Oct; source only). Build: `FREEDOOM_DIR=/path/to/freedoom sh tools/build_all.sh`
 rebuilds the addon into out/addon (FREEDOOM_DIR not needed when the freedoom checkout is inside the repo).
 Always rebuild the map from skink52's latest Hammer save: `FDM_CURRENT_VMAP=<his mg_hellmatch.vmap>` keeps his edits.

@@ -1,0 +1,25 @@
+{
+ "about": "Nothing of a watched player's HUD stays on a screen (create/hudguard.js): node ../../create/test/hudstuck.mjs suite=test/hudstuck.json. Simulated. AI-generated (Claude).",
+ "script": "out/addon/maps/scripts/freedm.js",
+ "env": "FDM_SCRIPT",
+ "options": [
+  "root=^fdm_root#(On|Lobby)$"
+ ],
+ "vis": "^fdm_root#|^fdm_flash#",
+ "small": [
+  "node",
+  "test/mock_cs2.mjs",
+  "6",
+  "4",
+  "60",
+  "churn"
+ ],
+ "large": [
+  "node",
+  "test/mock_cs2.mjs",
+  "24",
+  "4",
+  "90",
+  "churn"
+ ]
+}

@@ -103,6 +103,8 @@ class CustomHudLayout extends Entity {
     for (const [set, v] of [[this.names, cls], [this.ids, panel]]) if (!set.has(v)) { set.add(v); this.table += v.length + 2; }
     this.bytesMax = Math.max(this.bytesMax, this.table + this.n * 4);
   }
+  // the value for everybody (on left out: as the layout file has it); it must never switch something on (create/hudguard.js, test: create/test/hudstuck.mjs)
+  SetHasClass(panel, cls, on) { stats.hudAll = (stats.hudAll || 0) + 1; if (!hudIds.has(panel)) throw new Error('unknown HUD panel ' + panel); if (on) throw new Error('on for everybody: ' + panel + ' ' + cls); }
   SetHasClassForPlayer(slot, panel, cls, on) {
     stats.hudCalls++; TRACE && th('H' + slot + panel + cls + on); const k = panel.replace(/\d+$/, "#"); (stats.hudBy ||= {})[k] = ((stats.hudBy[k]) || 0) + 1; if (!hudIds.has(panel)) throw new Error("unknown HUD panel " + panel);
     this.own(slot, panel, cls, on);

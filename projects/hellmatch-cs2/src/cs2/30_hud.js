@@ -451,3 +451,13 @@ function hudLobby(slot, info) {
   hudText(slot, "fdm_spec", 32, info.spec || "");
   hudText(slot, "fdm_spec2_", 40, info.spec2 || "");
 }
+
+// ---------------------------------------------------------------- nothing of a watched player's HUD stays on a screen (25_hudguard.js)
+// the classes that show a screen (or tint all of it); the letters, digits and sprites a watched player had on follow when somebody stops watching him
+const hudGuard = new HudGuard(CONFIG.HUD_GUARD, [["fdm_root", "On"], ["fdm_root", "Lobby"], ...HUD_RED.concat(HUD_GOLD, "invul").map((c) => ["fdm_flash", c])], {
+  copies: () => (hud() ? hudCopies.map((c) => (c.ids.size ? c.ent : undefined)) : []),      // (a copy nobody was ever put on has nothing to clear)
+  copyOf: (slot) => { const r = hudRecs[slot]; return r && r.copy ? hudCopies.indexOf(r.copy) : -1; },
+  shown: (slot) => { const c = hudCache.get(slot), o = []; if (c) for (const [panel, cls] of c) if (cls) o.push([panel, cls]); return o; },
+  note: (i, panel, cls) => { const k = hudCopies[i]; hudNoteTables(k, panel, cls); k.bytes += HUD_ENTRY_BYTES; },
+});
+function hudGuardTick(now) { hudGuard.tick(now, Instance.GetAllPlayerControllers()); }
