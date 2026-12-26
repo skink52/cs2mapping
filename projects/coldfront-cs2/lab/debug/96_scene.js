@@ -1,5 +1,5 @@
 // ------------------------------------------------------------------ 96_scene: only in a test build for one hidden look: console words that set up a picture on the real map. AI-generated (Claude)
-//   cfs in [class]      the first person deploys      cfs hurt <share of health>      cfs gun | drive | out      cfs boom      cfs side <degrees> <u> <u up>      cfs near      behind the own tank, as a man who repairs it
+//   cfs in [class]      the first person deploys      cfs hurt <share of health>      cfs gun | drive | out      cfs boom      cfs side <degrees> <u> <u up>      cfs give <weapon>      cfs cache      cfs near      behind the own tank, as a man who repairs it
 const scMe = () => [...players.values()].find((q) => !q.bot && onSide(q)); let scHp = -1;
 const scTank = (p) => tkAll.find((v) => v.team === p.team && vehAlive(v)) || tkAll.find((v) => v.team === p.team);
 function scGo(p, pawn, at, v) { const c = v.pose.pos, d = v3(c.x - at.x, c.y - at.y, c.z + 50 - at.z - 64); pawn.Teleport({ position: at, angles: { pitch: 0, yaw: Math.atan2(d.y, d.x) * 57.2958, roll: 0 }, velocity: v3(0, 0, 0) }); pawn.SetEyeAngles({ pitch: -Math.atan2(d.z, Math.hypot(d.x, d.y)) * 57.2958, yaw: Math.atan2(d.y, d.x) * 57.2958, roll: 0 }); }
@@ -15,6 +15,10 @@ function scDo(w) {
   else if (w[0] === "near") { const q = vadd(v.pose.pos, v.pose.B.f, -175); scGo(p, pawn, v3(q.x, q.y, q.z + 6), v); }
   else if (w[0] === "move") { v.pose.pos = v3(+w[1], +w[2], tkGround([+w[1], +w[2], 0])); taApply.reset(v, { x: +w[1], y: +w[2], z: v.pose.pos.z, yaw: +w[3] }); tkPose(v, 1); v.boxAt = -1; }
   else if (w[0] === "at") { scGo(p, pawn, v3(+w[1], +w[2], +w[3]), v); }
+  else if (w[0] === "give") {      // cfs give awp: through the script's own give(), so the side's model is on (console `give` skips it)
+    const old = pawn.FindWeaponBySlot(CSGearSlot.RIFLE); if (old) pawn.DestroyWeapon(old); give(pawn, "weapon_" + w[1], true); const g = findGun(pawn, "weapon_" + w[1]); log("scene gave " + w[1] + ": " + (g ? g.GetModelName() : "nothing"));
+  }
+  else if (w[0] === "cache") log("scene cache " + cachedModels.size + " models, guns " + [...cachedModels].filter((m) => /weapons\//.test(m)).join(" "));
   else if (w[0] === "hud") {
     const h = p.hudp, e = /** @type {any} */ (hqEnt(p.slot)); let on = []; for (const [k, r] of h.cls) if (r.sent) on.push(k); log("scene hud up " + h.up + " ready " + h.ready + " reset " + h.needReset + " bot " + h.bot + " skip " + h.skip + " back " + (h.backUntil - TNOW).toFixed(1) + " stat " + JSON.stringify(hqStat).slice(0, 220) + " ent " + (e ? e.GetClassName() + " " + e.GetEntityName() : e) + " slot " + p.slot + " copy " + hqCopy(p.slot));
     log("scene hud on: " + on.slice(0, 60).join(" ")); if (w[1] && e) { try { e.SetHasClassForPlayer(p.slot, w[1], w[2], w[3] !== "off"); log("scene hud set " + w[1] + "." + w[2]); } catch (x) { log("scene hud threw " + x); } }

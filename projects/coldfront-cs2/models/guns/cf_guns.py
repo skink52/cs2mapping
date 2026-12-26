@@ -40,8 +40,8 @@ RIFLE_FLASH = 'particles/unified_weapon_fx/uweapon_muzflsh_riffle_lrg.vpcf'
 FLASH = {'field': {'m_szMuzzleFlashParticle': 'resource_name:"%s"' % RIFLE_FLASH, 'm_szMuzzleFlashParticleConfig': '"game"', 'm_bGenerateMuzzleLight': 'true'},
          'tracer': {'m_szTracerParticle': 'resource_name:"particles/coldfront/cf_gun_tracer.vpcf"', 'm_nTracerFrequency': '[ 1, 1 ]'},
          'probe': {'m_szTracerParticle': 'resource_name:"particles/coldfront/cf_gun_tracer_probe.vpcf"', 'm_nTracerFrequency': '1'}}
-FLASHES = {'field': {'weapon_mp5sd': 'field'}, 'tracer': {'weapon_mp5sd': 'tracer'}, 'probe': {'weapon_mp5sd': 'field', 'weapon_galilar': 'probe'}}
-USE = os.environ.get('CF_FLASH', 'field')                                               # until seen in CS2
+FLASHES = {'field': {'weapon_mp5sd': 'field'}, 'tracer': {'weapon_mp5sd': 'tracer'}, 'probe': {'weapon_mp5sd': 'tracer', 'weapon_galilar': 'probe'}}
+USE = os.environ.get('CF_FLASH', 'tracer')                                              # seen in CS2 on 27 Dec: 'field' shows nothing, 'tracer' does
 NOT = set('_base _class m_DefaultLoadoutPosition m_szAnimClass m_szAnimSkeleton m_szName m_szWorldModel m_vecMuzzlePos0 m_bHasBurstMode m_flCycleTimeWhenInBurstMode m_flTimeBetweenBurstShots '
           'm_nPrimaryAmmoType m_nSecondaryAmmoType m_flDisallowAttackAfterReloadStartDuration m_WeaponType m_eSilencerType'.split())
 FROM_MONSOON = ('rpd', 'mosin_pu')

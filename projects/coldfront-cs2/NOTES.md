@@ -2,17 +2,16 @@
 
 AI-generated (Claude) for skink52. Third warfare map: 64 players, five flags, 1-2 tanks a side, a gunship with a gunner that can be shot down.
 
-## Resume here (27 Dec 2026, 03:00)
-**v16 is built with baked light and cubemaps, was looked at in a hidden CS2 and stands in the addon: ready for skink52's play test.** 26 Dec 23:13 to 01:28 (135 min), look 16 min, exit 0, 141 pictures, none dark. v15 whole: `F:/CS2Offload/coldfront_v15_guns_20261226`, back with `python -X cfkeep D:/work/warfare3/ready/night_v16.py restore`; stays until skink52 has played v16.
-- Seen: HUD on a fresh load (32 copies), all rooms, pharmacy, guard room, gate towers, MPi-KM (idle, shot, reload, inspect, autumn), `autumn` in daylight. Script 0.2 to 0.3 ms.
-- **Wrong in v16:** the East has no sniper rifles of its own (CS2 deletes a `prop_dynamic` whose model has propdata: `cf_cache_21/22`; the men get the West's), and the G3A3 has no muzzle flash (it comes from the firing clip of CS2's MP5-SD, not from our model).
-- **Frame rate not settled:** 105 to 340 without bots while a third of the processor was other work; v15 on a quiet PC 165 to 675. Measure again on a quiet PC, same views (`look/cams15.txt`).
+## Resume here (27 Dec 2026, 08:00)
+**v17 stands in the addon and was seen in CS2 (hidden, one player): ready for skink52's play test.** Entities, weapons and script only, on v16's walls, light, paths and reflections; 14 min. v16 whole: `F:/CS2Offload/coldfront_v16_whole_20261227`, back with `python -X cfkeep D:/work/warfare3/ready/night_v17.py restore`. v15 is kept on F: too.
+- Seen: Mosin and SSG 82 for the East (idle, autumn, arctic, inspect, shot, reload; given by the script's own `give()`, not by the class menu), G3A3 flash (our tracer particle), `guest_hurt` (4 hits, 4 deaths, one line each, 3 tickets: the first is free), all rooms, no script error.
+- **Wrong, also before v17:** the waiting room under the map has long smears on lit walls and floor and a partly black ceiling. `mat_fullbright 1` is clean, so not the texture mapping; a flat height picture changed nothing. Perhaps the baked light of the four lamps 24 u under the ceiling. Try on a small map, then a full build.
+- **Frame rate not settled:** 75 same views, no bots: v17 median 219 (127 to 526) while other work took about 15 % of the processor; v16 156; v15 300 (165 to 676) on a quiet PC. Measure again on a quiet PC: `LOOK_TAG=v17 look_v16.py --no-cubes`, 13 min.
+- Test words: `ready/scene.sh on` puts `lab/debug/96_scene.js` in (`cfs in <class>`, `cfs give <weapon>`, `cfs cache`), `ready/flashlook.sh <steps>` runs a steps file, `scene.sh off` puts the real script back. Console `give` skips the side's model.
 
-**Next step, in source and tested offline, not compiled:** cache props of guns as `prop_dynamic_override`; `loadModels` goes on after a missing one; G3A3 flash by `weapons.vdata` (`models/guns/flash_fx.py`, two ways); true muzzle positions for tracers (never written before); input `guest_hurt` (`src/83_guest.js`); shop uniforms (outside the repo) when they are done.
-- Only entities, weapons and script change, so walls, light, paths and reflections of v16 stay: generate (`ready/gen17.sh`), stage (`ready/restage17.sh`), then in a slot `python -X cfkeep D:/work/warfare3/ready/night_v17.py check`, `go`, `restore`. The first build has `CF_FLASH=probe`: look at the G3A3 (flash by vdata) and at the Galil's class (green line = where a tracer's flash would sit and point), then `FLASH=field` or `tracer` for the final `weapons.vdata`.
-- Look at: the East's sniper through the class menu (never console `give`, that skips the side's model), log without `DELETED`, reflections still there, guns' tracers, uniforms, frame rate.
+**Next step:** shop uniforms (built, in review; not in the source yet) as a second short build: generate, stage, a go script like `ready/go_v17.sh`.
 - HUD for 64 players: `node ../../create/test/hud64.mjs . seconds=3600` (`test/hud64.json`).
-- The addon's map is ours + the guest (CRC a4b9831b, sky aef5728d): the next build needs that as `--vmap-base` and in the check of its go script.
+- The addon's map is ours + the guest (CRC 3ddcb0bf, sky aef5728d): the next build needs that as `--vmap-base` and in the check of its go script.
 - **Own guns are compiled and in the addon, all nine seen in CS2 and good (26 Dec, 11:15):** models with arctic and gold, `weapons.vdata`, script 0.2.0 with the server's line `g1`. All in [models/guns/README.md](models/guns/README.md). Undo: `bash /d/work/coldguns/install_guns.sh back`. Pictures: `D:/work/warfare3/look/guns_in_cs2_20261226.jpg`. Open: sound not heard, icons and names in CS2's list.
 - **`make_addon.py --apply` alone would take the guest out of the map and the sound file**: his part is added after it, outside the repo (`ready/go_v16.sh` does both).
 
