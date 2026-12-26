@@ -5,7 +5,14 @@ AI-generated (Claude) for skink52. Words for how far something was checked follo
 
 ## Resume here
 
-**HUD of a watched player (26 Dec 2026; simulated, not seen in the game, not deployed yet).** With `observable 1` the panels of a player somebody watched stayed on that somebody's screen until he joined again
+**Buying with F in a buy zone works: seen in game by skink52, 26 Dec 2026.** Next (skink52, same day): three skins per gun, the same on every cs16_ map
+(two interpretations of popular CS2 skins, gold last), and the guns through the server plugin, because the map's own `weapons.vdata` does not work on the dedicated server.
+
+**1.6 magazine sizes** (skink52, 26 Dec 2026: "yes, use the 1.6 magazine sizes"): M4A1 and SG 550 30, AWP 10, P2000 12 (as the USP it looks like). `tools/weapons_vdata.py` reads them from
+`src/core/00_data.js`. Made offline and compared with the installed file: exactly these four `m_iMaxClip1` change. Not installed yet: it goes in with the skins. CS2's file has `m_bReserveAmmoAsClips = true`
+while the script writes the reserve in rounds: look at the number in game.
+
+**HUD of a watched player (26 Dec 2026; simulated, installed in the three addons 26 Dec, not seen in the game).** With `observable 1` the panels of a player somebody watched stayed on that somebody's screen until he joined again
 (seen on mg_monsoon with two players). Cure in the script: `src/cs2/15_hudguard.js` (a copy of `create/hudguard.js`), switch `CONFIG.HUD_GUARD`. The maps keep `observable 1`: who watches a team
 mate sees that player's HUD. Test: `node ../../create/test/hudstuck.mjs suite=test/hudstuck.json`.
 
