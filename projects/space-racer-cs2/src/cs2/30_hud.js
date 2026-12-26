@@ -7,7 +7,9 @@
 // without looking at its panels. A memo is only kept when every change of that part went out (HUD budget), and the
 // whole HudSlot is thrown away whenever the HUD is reset, so a memo can never hide a missing change.
 
-let hudEnt;
+// Layout copies (27 Dec 2026): the map carries the layout several times (spr_hud, spr_hud2 ...) and every slot has its copy for good (slot % copies), so 64 players fit and no copy ever holds more than
+// its share of them. A copy shows nothing to a player it does not serve (the root's state classes are his own). A map with only spr_hud works as before.
+const hudLays = [];            // { ent, ids, names, tables, on, vb, n }: what each copy holds
 let hudBudget = Infinity;
 // Packed-size budget (24 Nov 2026). The live JB box crashed three times when CS2's serializer ran out of room packing this layout
 // entity ("CFlattenedSerializer::EncodeField overflowed CCSCustomHudLayout m_vecPanelIds[480/489]", "... m_vecClassNames[162/203]"
@@ -17,27 +19,28 @@ let hudBudget = Infinity;
 // stays under CONFIG.HUD_PACK_BUDGET bytes: each player with a HUD gets an equal share of what the tables leave; near it the other
 // cars' minimap dots go first; a class or text that would pass it waits (like the per-tick budget). Screen states always go out.
 const HUD_ENTRY_BYTES = 4, HUD_STR_BYTES = 2;     // estimate per switched-on class / extra per string
-const hudIdsUsed = new Set(), hudNamesUsed = new Set();
-let hudOnTotal = 0, hudVarBytes = 0, hudTableBytes = 0, hudCapSaid = false;   // (said once a map)
-function hudPackBytes() { return hudTableBytes + hudOnTotal * HUD_ENTRY_BYTES + hudVarBytes; }
-function hudShareBytes() { return ((CONFIG.HUD_PACK_BUDGET || 1e9) - hudTableBytes) / Math.max(1, hudSlots.size); }
+let hudCapSaid = false, hudCapRefused = 0;   // (said once a map); refused: what had no room
+function hudLay(slot) { return hudLays[slot % hudLays.length]; }
+function hudPackBytes(L) { return L.tables + L.on * HUD_ENTRY_BYTES + L.vb; }
+function hudShareBytes(L) { return ((CONFIG.HUD_PACK_BUDGET || 1e9) - L.tables) / Math.max(1, L.n); }
 function hudSlotBytes(hs) { return hs.on * HUD_ENTRY_BYTES + hs.vb; }
-function hudNewTableBytes(panel, cls) { return (hudIdsUsed.has(panel) ? 0 : panel.length + HUD_STR_BYTES) + (cls && !hudNamesUsed.has(cls) ? cls.length + HUD_STR_BYTES : 0); }
-function hudNoteTables(panel, cls) {
-  if (!hudIdsUsed.has(panel)) { hudIdsUsed.add(panel); hudTableBytes += panel.length + HUD_STR_BYTES; }
-  if (cls && !hudNamesUsed.has(cls)) { hudNamesUsed.add(cls); hudTableBytes += cls.length + HUD_STR_BYTES; }
+function hudNewTableBytes(L, panel, cls) { return (L.ids.has(panel) ? 0 : panel.length + HUD_STR_BYTES) + (cls && !L.names.has(cls) ? cls.length + HUD_STR_BYTES : 0); }
+function hudNoteTables(L, panel, cls) {
+  if (!L.ids.has(panel)) { L.ids.add(panel); L.tables += panel.length + HUD_STR_BYTES; }
+  if (cls && !L.names.has(cls)) { L.names.add(cls); L.tables += cls.length + HUD_STR_BYTES; }
 }
 function hudOverBudget(hs, add, newTables) {
-  const budget = CONFIG.HUD_PACK_BUDGET || 1e9, now = hudPackBytes();   // (the share counts only once the budget is 80 % used: small games keep the whole HUD)
-  return now + newTables + add > budget || (now > budget * 0.8 && hudSlotBytes(hs) + add > hudShareBytes());
+  const budget = CONFIG.HUD_PACK_BUDGET || 1e9, now = hudPackBytes(hs.L);   // (the share counts only once the budget is 80 % used: small games keep the whole HUD)
+  return now + newTables + add > budget || (now > budget * 0.8 && hudSlotBytes(hs) + add > hudShareBytes(hs.L));
 }
-function hudCapNote() { if (!hudCapSaid) { hudCapSaid = true; log(`HUD byte budget reached: ${hudSlots.size} players, ~${Math.round(hudPackBytes())} of ${CONFIG.HUD_PACK_BUDGET} bytes; parts of the HUD wait`); } }
-function hudBudgetStats() { return { bytes: Math.round(hudPackBytes()), tables: hudTableBytes, ids: hudIdsUsed.size, names: hudNamesUsed.size, classes: hudOnTotal, vars: hudVarBytes }; }
+function hudCapNote(L) { hudCapRefused++; if (!hudCapSaid) { hudCapSaid = true; log(`HUD byte budget reached: ${L.n} players on one of ${hudLays.length} layouts, ~${Math.round(hudPackBytes(L))} of ${CONFIG.HUD_PACK_BUDGET} bytes; parts of the HUD wait`); } }
+function hudBudgetStats() { let L = hudLays[0]; if (!L) return { bytes: 0, tables: 0, ids: 0, names: 0, classes: 0, vars: 0, refused: hudCapRefused }; for (const x of hudLays) if (hudPackBytes(x) > hudPackBytes(L)) L = x; return { bytes: Math.round(hudPackBytes(L)), tables: L.tables, ids: L.ids.size, names: L.names.size, classes: L.on, vars: L.vb, refused: hudCapRefused }; }      // (the fullest copy)
 let hudCheckedTick = -1;
 const hudSlots = new Map();    // slot -> HudSlot
 
 class HudSlot {
-  constructor() {
+  constructor(L) {
+    this.L = L;                // his copy of the layout
     this.c = new Map();        // class slot key -> class (or dialog variable key -> text)
     this.on = 0;               // classes switched on for this player now (the byte budget)
     this.vb = 0;               // bytes of this player's dialog texts now
@@ -53,22 +56,29 @@ class HudSlot {
   }
 }
 
-// once per server tick (and when it is found again): the custom_hud_layout entity
+// once per server tick (and when they are found again): are the custom_hud_layout entities there?
 function hud() {
-  if (hudEnt && hudCheckedTick === tickNo) return hudEnt;
-  if (live(hudEnt)) { hudCheckedTick = tickNo; return hudEnt; }
-  hudEnt = live(Instance.FindEntityByName(CONFIG.HUD));
-  if (!hudEnt) { warnOnce('hud', 'no custom_hud_layout named ' + CONFIG.HUD + ' - no HUD'); return hudEnt; }
+  if (hudLays.length && hudCheckedTick === tickNo) return true;
+  if (hudLays.length && hudLays.every((L) => live(L.ent))) { hudCheckedTick = tickNo; return true; }
+  const slots = [...hudSlots.keys()];
+  hudLays.length = 0; hudSlots.clear();                // (new layout entities: their string tables start empty too)
+  for (let k = 0; k < (CONFIG.HUD_COPIES || 1); k++) {
+    const ent = live(Instance.FindEntityByName(CONFIG.HUD + (k ? k + 1 : '')));
+    if (!ent) break;
+    hudLays.push({ ent, ids: new Set(), names: new Set(), tables: 0, on: 0, vb: 0, n: 0 });
+  }
+  if (!hudLays.length) { warnOnce('hud', 'no custom_hud_layout named ' + CONFIG.HUD + ' - no HUD'); return false; }
   hudCheckedTick = tickNo;
-  for (const slot of hudSlots.keys()) { try { hudEnt.ResetForPlayer(slot); } catch (err) { /* ignore */ } }
-  hudSlots.clear(); hudOnTotal = 0; hudVarBytes = 0;   // (a new layout entity: its string tables start empty too)
-  hudIdsUsed.clear(); hudNamesUsed.clear(); hudTableBytes = 0;
-  return hudEnt;
+  for (const slot of slots) { try { hudLay(slot).ent.ResetForPlayer(slot); } catch (err) { /* ignore */ } }
+  return true;
 }
+function hudForget() { hudLays.length = 0; }      // a round restart may have made the entities anew: look them up again (hud() then resets everybody in hudSlots, in case they are the old ones)
+// a map made for 64 players: many copies, all with observable 0 (create/hud_copies.py --observable 0): nobody is shown another player's panels, so there is nothing to guard
+function hudWide() { return hudLays.length >= 8; }
 
 function hslot(slot) {
   let s = hudSlots.get(slot);
-  if (!s) { s = new HudSlot(); hudSlots.set(slot, s); }
+  if (!s) { const L = hud() ? hudLay(slot) : { ent: undefined, ids: new Set(), names: new Set(), tables: 0, on: 0, vb: 0, n: 0 }; L.n++; s = new HudSlot(L); hudSlots.set(slot, s); }
   return s;
 }
 // animation flips and the minimap's quarter turn: kept per slot for as long as the map runs (not reset with the HUD)
@@ -96,12 +106,12 @@ function hudSwapK(hs, slot, panel, key, cls) {
   if (old === cls) return true;
   if (old === undefined && cls === null) { c.set(key, null); return true; }    // nothing there yet: nothing to send
   if (hudBudget <= 0) return false;
-  const h = hud();
-  if (!h) return false;
+  if (!hud()) return false;
   if (hudSlots.get(slot) !== hs) return false;    // the HUD was reset while drawing: the next update starts clean
-  if (cls && panel !== 'spr_root' && hudOverBudget(hs, old ? 0 : HUD_ENTRY_BYTES, hudNewTableBytes(panel, cls))) { hudCapNote(); return false; }   // (screen states always go out)
-  hudNoteTables(panel, old); hudNoteTables(panel, cls);
-  const d = (cls ? 1 : 0) - (old ? 1 : 0); hs.on += d; hudOnTotal += d;
+  const L = hs.L, h = L.ent;
+  if (cls && panel !== 'spr_root' && hudOverBudget(hs, old ? 0 : HUD_ENTRY_BYTES, hudNewTableBytes(L, panel, cls))) { hudCapNote(L); return false; }   // (screen states always go out)
+  hudNoteTables(L, panel, old); hudNoteTables(L, panel, cls);
+  const d = (cls ? 1 : 0) - (old ? 1 : 0); hs.on += d; L.on += d;
   hudBudget -= old && cls ? 2 : 1;
   if (old) h.SetHasClassForPlayer(slot, panel, old, false);
   if (cls) h.SetHasClassForPlayer(slot, panel, cls, true);
@@ -120,13 +130,13 @@ function hudVar(slot, panel, text) {
   text = String(text === undefined || text === null ? '' : text);
   if (c.get(key) === text) return true;
   if (hudBudget <= 0) return false;
-  const h = hud();
-  if (!h) return false;
+  if (!hud()) return false;
   if (hudSlots.get(slot) !== hs) return false;
+  const L = hs.L, h = L.ent;
   const was = c.get(key), grow = text.length - (was === undefined ? -HUD_STR_BYTES : was.length);
-  if (grow > 0 && hudOverBudget(hs, grow, hudNewTableBytes(panel, null))) { hudCapNote(); return false; }
-  hudNoteTables(panel, null);
-  hs.vb += grow; hudVarBytes += grow;
+  if (grow > 0 && hudOverBudget(hs, grow, hudNewTableBytes(L, panel, null))) { hudCapNote(L); return false; }
+  hudNoteTables(L, panel, null);
+  hs.vb += grow; L.vb += grow;
   hudBudget--;
   h.SetDialogVariableStringForPlayer(slot, panel, 'v', text);
   c.set(key, text);
@@ -237,10 +247,9 @@ function hudCenter(slot, text, cls) {
 }
 
 function hudReset(slot) {
-  const hs = hudSlots.get(slot); if (hs) { hudOnTotal -= hs.on; hudVarBytes -= hs.vb; }
+  const hs = hudSlots.get(slot); if (hs) { hs.L.on -= hs.on; hs.L.vb -= hs.vb; hs.L.n--; }
   hudSlots.delete(slot);
-  const h = hud();
-  if (h) { try { h.ResetForPlayer(slot); } catch (err) { /* ignore */ } }
+  if (hud()) { try { hudLay(slot).ent.ResetForPlayer(slot); } catch (err) { /* ignore */ } }
 }
 
 // state classes on spr_root all start with "st" (stOn, stLobby, stPick, stHelp, stRes, stSpec, stBoost): a state
@@ -569,7 +578,7 @@ function hudRace(slot, car, arena, info) {
   rootSwap(hs, slot, 'boost', fast && car.padTimer > 0 ? 'stPadb' : fast && (car.boosting || car.novaTimer > 0) ? 'stBoost' : null);
   // near the class share the other cars' dots go first (the leader and the player's own dot stay)
   // (shed at 85 % of the share, back under 60 %, so the dots don't flicker at the line)
-  const share = hudShareBytes(), mine = hudSlotBytes(hs);
+  const share = hudShareBytes(hs.L), mine = hudSlotBytes(hs);
   if (mine >= share * 0.85 || (hs.dotsShed && mine >= share * 0.6)) {
     if (!hs.dotsShed) { for (let k = 0; k < MAX_DOTS; k++) hudDot(hs, slot, k, DOTS[k], null, null, -1, 1); hs.dotsShed = hs.dots.subarray(0, MAX_DOTS).every((v) => v === 0); }
   } else { hs.dotsShed = false; hudDots(hs, slot, arena, car); }
@@ -642,9 +651,9 @@ function hudOptions(slot, pe) {
 // ---------------------------------------------------------------- nothing of a watched player's HUD stays on a screen (25_hudguard.js)
 // the screen states on spr_root; the letters, bars and dots a watched player had on follow when somebody stops watching him
 const hudGuard = new HudGuard(CONFIG.HUD_GUARD, ['stOn', 'stLobby', 'stPick', 'stPickMini', 'stHelp', 'stRes', 'stSpec', 'stBoost', 'stPadb', 'stVote'].map((c) => ['spr_root', c]), {
-  copies: () => { const h = hud(); return h ? [h] : []; },
-  copyOf: () => 0,
+  copies: () => (hud() ? hudLays.map((L) => (L.ids.size ? L.ent : undefined)) : []),
+  copyOf: (slot) => (hudLays.length ? slot % hudLays.length : -1),
   shown: (slot) => { const hs = hudSlots.get(slot), o = []; if (hs) for (const [key, cls] of hs.c) if (cls && !key.endsWith('$')) { const i = key.indexOf('#'); o.push([i < 0 ? key : key.slice(0, i), cls]); } return o; },
-  note: (k, panel, cls) => { hudNoteTables(panel, cls); hudTableBytes += HUD_ENTRY_BYTES; },
+  note: (k, panel, cls) => { const L = hudLays[k]; hudNoteTables(L, panel, cls); L.tables += HUD_ENTRY_BYTES; },
 });
-function hudGuardTick(now) { hudGuard.tick(now, Instance.GetAllPlayerControllers()); }
+function hudGuardTick(now) { if (hud() && !hudWide()) hudGuard.tick(now, Instance.GetAllPlayerControllers()); }

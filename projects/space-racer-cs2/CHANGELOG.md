@@ -1,5 +1,12 @@
 # Space Racer changelog
 
+## v0.7.6: 64 players (27 Dec 2026; all three titles; simulated, not on the Workshop yet)
+
+- **The HUD holds for 64 connected players.** The map had one HUD entity: with 64 people 17.6 million HUD writes were left out in 100 s. Now it carries 22 copies (`spr_hud2` .. `spr_hud22`), a slot keeps its copy
+  (slot % 22): nothing left out in 10 minutes, 11.5 KB on the fullest. In with `python D:/work/hudfix/hud64.py go mg_space_racer` (script, copies, entities-only compile). A map with one entity works as before.
+- Not measured in CS2: what 22 copies (32,000 panels, nearly all hidden) cost a client. IRONFRAME has 24 copies with 46,000.
+- Test: `node ../../create/test/hud64.mjs .`
+
 ## v0.7.5: a changed name, late respawns (27 Dec 2026; all three titles; simulated, not on the Workshop yet)
 
 - **A player who changes his name stays in the race**, under the new name. The slot counts as somebody else's only with another controller (for bots the name still decides).

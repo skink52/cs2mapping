@@ -102,6 +102,7 @@ const CONFIG = {
   MAX_SOUNDS_PER_TICK: 24,
   SPAWN_BUDGET: 24,              // new props per server tick at most
   HUD_BUDGET: 900,               // HUD changes per server tick at most (pixel text sends one per changed letter)
+  HUD_COPIES: 32,                // look for at most this many copies of the layout (spr_hud2, spr_hud3 ...)
   HUD_PACK_BUDGET: 12500,        // bytes the HUD may fill in its layout entity, all players together (24 Nov 2026: the live server crashed
                                  // when the entity's packed size passed ~16 KB; the script's figure is an estimate, so it keeps a margin)
   STANDINGS_PERIOD: 0.5,         // seconds between standings refreshes
@@ -137,4 +138,4 @@ const CONFIG = {
   DEBUG: false,
 };
 
-const VERSION = '0.7.5';
+const VERSION = '0.7.6';

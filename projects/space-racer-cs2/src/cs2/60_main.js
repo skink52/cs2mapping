@@ -185,7 +185,7 @@ function cleanupRound(entitiesGone) {
   }
   views.clear();
   for (const slot of Array.from(parked.keys())) unpark(slot);
-  if (entitiesGone) { freeProps.length = 0; propTemplate = undefined; hudEnt = undefined; boothEnt = undefined; soundEnts.clear(); }
+  if (entitiesGone) { freeProps.length = 0; propTemplate = undefined; hudForget(); boothEnt = undefined; soundEnts.clear(); }
   rm.endRoundCleanup();
   rm.state = 'idle';
   pendingKills.length = 0;
