@@ -11,7 +11,7 @@ AI-generated (Claude) for skink52. **Compiled and in the addon; all nine seen in
 | SUPPORT | West | `weapon_m249` | MG3 | same |
 | SUPPORT | East | `weapon_negev` | RPD | same (arctic painted 26 Dec with weapon_skins/skin.py) |
 | SNIPER | West / East | `weapon_ssg08` | SSG 69 / Mosin PU (by script) | same |
-| SNIPER, reward | both | `weapon_awp` | L96A1 (East: SSG 82 to come) | same |
+| SNIPER, reward | both | `weapon_awp` | L96A1 / SSG 82 (by script) | same |
 | pistol | West / East | `weapon_hkp2000` / `weapon_glock` | Walther P1 / Makarov | same |
 
 - **Numbers are those of before**: damage, magazine, rate, spread, speed. `weapon_mp5sd` gets every number of the FAMAS, no silencer, tracers, and the shot of CS2's G3SG1. The time a reload blocks the trigger stays the MP5-SD's (2.97 s instead of 3.3), because it belongs to the hands' clip.
@@ -36,13 +36,13 @@ right in sun and in shade.
 - `cf_gun_skin` in the installed script does the own side's pistol only; the source does both, from the next build.
 
 ## In the source since then (26 Dec, afternoon), simulated only, not compiled
-- **A sniper rifle for each side** (skink52: "if period appropriate yes"). West: SSG 69, reward L96A1. East: **Mosin PU**, reward SSG 82; that one is being modelled (`cloud/snipers-2`), the L96A1 stands in.
-  Both rifles are `weapon_ssg08` with the same numbers and hands. `give()` in `src/20_players.js` puts the other model on in the tick of the hand-out (`CONFIG.OWN_GUNS.LOOK`), every time: new issue, back from a seat, back after a tube.
+- **A sniper rifle for each side** (skink52: "if period appropriate yes"). West: SSG 69, reward L96A1. East: **Mosin PU**, reward **SSG 82** (`cloud/snipers-2`; in 1987 State Security's marksmen had it, not the army: decided to keep it so).
+  A pair is one class (`weapon_ssg08`, `weapon_awp`) with the same numbers and hands. `give()` in `src/20_players.js` puts the other model on in the tick of the hand-out (`CONFIG.OWN_GUNS.LOOK`), every time: new issue, back from a seat, back after a tube.
   ChangeSubclass was not taken: it changes hands and numbers, not the model. The map must hold the model by a `cf_cache_` prop (`tools/gen/play.py own_looks`); without it the class's gun and name stay.
   For another one: a line in `GUNS` with `side=` and a line in `LOOK`, then generate the map again. A server plugin that hands out this class itself has to do the same; `weapons.json` has the model under `sides`.
 - **G3A3 muzzle flash**: the event in the model started our flash with the config of the old one (`thirdperson`); that particle only knows `game`, so nothing showed. `cf_guns.py check` now compares every pair with CS2's own guns.
 - **MPi-KM** (`cloud/ak-family`, 47,452 triangles): CS2's AK-47 hands fit it, the left hand pulls the real handle on the right. Numbers, sound and flash of the AK-47. Measures in `D:/work/coldguns/src/guns_c.json`.
-- **Second camouflage** `camo2` = 3: `autumn`, painted in the cloud (`cloud/weapon-skins`), the Mosin's here with the same tool. In all eleven models. Final pictures of the cloud taken 26 Dec, 15:00 (all of `autumn`, the RPD's arctic and gold); the Mosin painted again with the final tool.
+- **Second camouflage** `camo2` = 3: `autumn`, painted in the cloud (`cloud/weapon-skins`), the Mosin's here with the same tool. In all twelve models. Final pictures of the cloud taken 26 Dec, 15:00 (all of `autumn`, the RPD's arctic and gold); the Mosin painted again with the final tool.
 
 ## Still to look at
 Sound of each gun, tracers, third person and on the ground, through the telescopes, on a dedicated server.

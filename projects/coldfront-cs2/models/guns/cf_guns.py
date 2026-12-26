@@ -26,6 +26,7 @@ GUNS = {
     'ssg69': dict(cls='weapon_ssg08', name='SSG 69'),
     'mosin_pu': dict(cls='weapon_ssg08', name='MOSIN PU', side=2),                  # side: no entry in weapons.vdata, the script puts it on for that side alone (src/09_cfg_own_guns.js LOOK)
     'l96a1': dict(cls='weapon_awp', name='L96A1'),
+    'ssg82': dict(cls='weapon_awp', name='SSG 82', side=2),
     'p1': dict(cls='weapon_hkp2000', name='P1', eject=(-23.728098, 90.30484, -.07214)),      # to the left
     'makarov': dict(cls='weapon_glock', name='MAKAROV'),
 }
@@ -45,7 +46,7 @@ def put(p, d):
 
 
 def spec():
-    a, b, c = (json.load(open(SRC + '/src/' + f, encoding='utf8')) for f in ('guns_a.json', 'guns_b.json', 'guns_c.json'))      # c: MPi-KM with the measures of CS2's AK-47
+    a, b, c = (json.load(open(SRC + '/src/' + f, encoding='utf8')) for f in ('guns_a.json', 'guns_b.json', 'guns_c.json'))      # c: MPi-KM with the measures of CS2's AK-47, SSG 82
     a['guns'].update(b['guns'] | c['guns']); a['bases'].update(c['bases']); return a
 
 

@@ -5,7 +5,10 @@
 // LOOK: a class has one model in weapons.vdata; these go to one side as another gun with the same hands and numbers: [class][side] = [model, name]. It is put on in the tick of the
 // hand-out (20_players.js give), the only moment at which CS2 shows it in the hand too (seen 26 Dec). The map holds the model by a cf_cache prop (tools/gen/play.py); a map without
 // it keeps the class's gun and name (ownLooksRead). {} = the same rifle for both sides
-CONFIG.OWN_GUNS = { ON: true, G3: true, LOOK: { weapon_ssg08: { 2: ["models/weapons/cf/mosin_pu/mosin_pu.vmdl", "MOSIN PU"] } } };
+CONFIG.OWN_GUNS = { ON: true, G3: true, LOOK: {
+  weapon_ssg08: { 2: ["models/weapons/cf/mosin_pu/mosin_pu.vmdl", "MOSIN PU"] },
+  weapon_awp: { 2: ["models/weapons/cf/ssg82/ssg82.vmdl", "SSG 82"] },      // State Security's marksmen had it in 1987, not the army
+} };
 // the server's line g1.0 = CS2's own guns on this server (27_server.js srvGuns, WarfareMode docs/CONTRACT.md section 21): ownGunsOff() takes back every entry made here, once for the
 // whole map load. So all changes go through ownSet, and nothing may copy these tables while the script loads
 /** @type {Array<() => void>} */
