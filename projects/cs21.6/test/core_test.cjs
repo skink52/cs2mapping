@@ -38,6 +38,11 @@ const inv = { team: 2, money: 2600, primary: null, secondary: 'glock18', armor: 
 eq('buy ak', C.planPurchase(inv, 'ak47').ok, true);
 eq('T cannot buy m4', C.planPurchase(inv, 'm4a1').ok, false);
 eq('too poor for awp', C.planPurchase(inv, 'awp').msg, 'You have insufficient funds!');
+// spare ammo (27 Dec 2026): whole magazines where the gun counts them, what he can pay, full is refused
+{ const A = (reserve, max, type, mag, money, fill) => C.planPurchase({ ...inv, money, primaryAmmo: { reserve, max, type, mag } }, 'ammo_primary', fill), t = (p) => (p.ok ? p.rounds + ' for ' + p.price : p.msg);
+  eq('ak 0 of 3 magazines', t(A(0, 90, '762nato', 30, 16000, true)), '90 for 240'); eq('mac10: 12 rounds a pack, 30 a magazine', t(A(0, 90, '45acp', 30, 16000, true)), '90 for 200'); eq('mac10, money for one magazine', t(A(0, 90, '45acp', 30, 80, true)), '30 for 75');
+  eq('mac10, not even that', t(A(0, 90, '45acp', 30, 74, true)), 'You have insufficient funds!'); eq('glock full', t(A(60, 60, '9mm', 20, 16000, true)), 'You cannot carry any more ammo'); eq('glock, one missing', t(A(40, 60, '9mm', 20, 16000, true)), '20 for 20');
+  eq('m3 counts shells', t(A(5, 32, 'buckshot', 1, 16000, true)), '27 for 260'); eq('m3, money for two packs', t(A(0, 32, 'buckshot', 1, 131, true)), '16 for 130'); eq('one pack at a time', t(A(0, 32, 'buckshot', 1, 16000, false)), '8 for 65'); eq('one magazine at a time', t(A(0, 90, '45acp', 30, 16000, false)), '30 for 75'); }
 eq('helmet only', C.planPurchase({ ...inv, armor: 100 }, 'vesthelm').price, 350);
 // splitting 64 players over 3 maps
 const cfg = { MAPS_BY_PLAYERS: [[0, 1], [25, 2], [45, 3]], MAP_ORDER: ['dust2', 'train', 'nuke'] };

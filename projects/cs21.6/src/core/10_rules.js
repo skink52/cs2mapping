@@ -81,17 +81,23 @@ class LossBonus {
 
 // ---------------------------------------------------------------- buying
 // inv: { team, money, primary (1.6 id | null), secondary, armor, helmet, defuser, nades: {hegrenade, flashbang, smokegrenade},
-//        primaryAmmo: {reserve, max, type} | null, secondaryAmmo: same }
+//        primaryAmmo: {reserve, max, type, mag} | null, secondaryAmmo: same }: rounds; mag: rounds of a magazine when the gun's spare ammo only comes in whole magazines, else 1
+// fill: ammo as much as fits and he can pay (one click); without it one pack, or one magazine if that is more
 // returns { ok, price, msg, give?: id, armor?, helmet?, defuser?, ammo?: 'primary'|'secondary', drop?: 'primary'|'secondary' }
-function planPurchase(inv, item) {
+// the price of so many rounds: 1.6 sells packs
+function ammoPrice(type, rounds) { const A = AMMO[type]; return Math.ceil(rounds / A.buy) * A.price; }
+function planPurchase(inv, item, fill) {
   if (item === 'ammo_primary' || item === 'ammo_secondary') {
     const which = item === 'ammo_primary' ? 'primary' : 'secondary';
     const a = inv[which + 'Ammo'];
     if (!a) return { ok: false, msg: 'You have no weapon for that ammo' };
     const A = AMMO[a.type];
     if (!A || a.reserve >= a.max) return { ok: false, msg: 'You cannot carry any more ammo' };
-    if (inv.money < A.price) return { ok: false, msg: 'You have insufficient funds!' };
-    return { ok: true, price: A.price, ammo: which, rounds: Math.min(A.buy, a.max - a.reserve) };
+    const mag = a.mag || 1; let n = a.max - a.reserve;
+    if (!fill) n = Math.min(n, Math.max(1, Math.floor(A.buy / mag)) * mag);
+    while (n > 0 && ammoPrice(a.type, n) > inv.money) n -= mag;                 // (as many as he can pay)
+    if (n <= 0) return { ok: false, msg: 'You have insufficient funds!' };
+    return { ok: true, price: ammoPrice(a.type, n), ammo: which, rounds: n };
   }
   if (item === 'kevlar') {
     if (inv.armor >= 100) return { ok: false, msg: 'You already have Kevlar!' };

@@ -5,6 +5,13 @@ AI-generated (Claude) for skink52. Words for how far something was checked follo
 
 ## Resume here
 
+**v0.2.1, 27 Dec 2026: spare ammo (simulated; the script goes in with `python D:/work/cs16_script/deploy.py go`, no map compile).** 0.2.0 was seen in CS2 on dust2 the same morning: version, hello, skins, magazines, menus and HUD are right.
+One fault: CS2 counts spare ammo in **magazines**, the script wrote rounds. The Glock started with 3 magazines instead of 2, and a full gun was sold ammo again and again. Now one place converts (`40_buy.js`: `getSpare`, `setSpare`,
+`maxSpare`): 1.6's rounds up to whole magazines of the gun that is really there, no more than CS2 lets it hold; he pays for what the gun took; full is refused; the shotguns count shells. The 1.6 HUD shows rounds.
+**What CS2's limits mean:** fewer rounds than in 1.6, because `scripts/weapons.vdata` caps the magazines (Glock 60 of 120, USP 24 of 100: full at the round start, P90 100 of 100, AK 90 of 90, Scout 20 of 90). Raising
+`m_nPrimaryReserveAmmoMax` there would give 1.6's amounts; the script would follow by itself. Not done: skink52 to decide.
+Test: `node test/mock_cs2.mjs 24 200 swap,hudon` (also `defer`, `byclass`, `nodata`): every gun, empty, part full and full, with much, little and no money; the mock counts magazines and cuts like CS2, and the 0.2.0 script fails on it.
+
 **v0.2.0, 27 Dec 2026 (simulated, not seen in the game, not installed yet; skins, script, HUD copies and compile go in together: `sh D:/work/cs16_plugin/cs16_update.sh go`, `back` undoes it).**
 - **HUD size.** One layout holds about 16 KB for all players; past that the server crashes. Closed menus kept every text: 14.8 / 31.6 / 57.9 KB with 12 / 32 / 64 players (counted as in Nov 2026), 32 / 80 / 168 KB with every
   entry that ever was. Now a closed menu is emptied and `src/cs2/16_hudpack.js` (create/hudpack.js) counts everything that goes out, also what the HUD guard sends for people who watch others: 9.8 / 12.2 / 13.0 KB, never more.

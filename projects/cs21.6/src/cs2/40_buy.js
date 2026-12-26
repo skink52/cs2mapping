@@ -22,10 +22,37 @@ function weaponId(w) {
   return BY_CLASS[n] || null;
 }
 
+// ---- spare ammo. 1.6 counts rounds; CS2's GetReserveAmmo / SetReserveAmmo count MAGAZINES for most guns (weapons.vdata m_bReserveAmmoAsClips; seen in game 27 Dec 2026: a Glock written with 40
+// had 3, CS2's most, and was sold more for ever). Everything here speaks rounds; these three are the only ones that touch CS2's number. The script API does not tell which way a gun counts, but its
+// data do: the most it holds is 2 to 4 for magazines, always under the magazine's size, and 32 for the shotguns that count shells. A gun whose data say otherwise shows it when it is written to
+const spareOf = new WeakMap();     // weapon -> { mag: rounds of one of CS2's units, max: the most units CS2 holds }
+function spareUnit(w) {
+  let u = spareOf.get(w);
+  if (!u) {
+    let clip = 0, max = 0;
+    try { const d = w.GetData(); clip = d.GetMaxClipAmmo(); max = d.GetMaxReserveAmmo(); } catch (err) { /* ignore */ }
+    u = { mag: clip > 1 && max > 0 && max < clip ? clip : 1, max: max > 0 ? max : Infinity, clip }; spareOf.set(w, u);
+  }
+  return u;
+}
+/** rounds of spare ammo on this gun */
+function getSpare(w) { const n = w.GetReserveAmmo(); return n > 0 ? n * spareUnit(w).mag : n; }
+/** the most rounds of 1.6's limit it can hold: whole magazines, no more than CS2 lets it have */
+function maxSpare(w, limit) { const u = spareUnit(w); return Math.min(Math.ceil(limit / u.mag), u.max) * u.mag; }
+/** spare ammo to so many rounds, rounded up to whole magazines. Returns what the gun really has afterwards */
+function setSpare(w, rounds) {
+  const u = spareUnit(w), units = Math.min(Math.ceil(Math.max(0, rounds) / u.mag), u.max); w.SetReserveAmmo(units);
+  const got = w.GetReserveAmmo();
+  if (u.mag === 1 && u.clip > 1 && got < units && got < u.clip) {      // (cut to a handful: it does count magazines, whatever its data say)
+    u.mag = u.clip; u.max = got; w.SetReserveAmmo(Math.min(Math.ceil(rounds / u.mag), u.max));
+  }
+  return getSpare(w);
+}
+
 function inventory(rec, pawn) {
   const prim = pawn.FindWeaponBySlot(CSGearSlot.RIFLE), sec = pawn.FindWeaponBySlot(CSGearSlot.PISTOL);
   const pid = weaponId(prim), sid = weaponId(sec);
-  const ammoOf = (w, id) => (w && id && WEAPONS[id].ammo ? { reserve: w.GetReserveAmmo(), max: AMMO[WEAPONS[id].ammo].max, type: WEAPONS[id].ammo, w } : null);
+  const ammoOf = (w, id) => (w && id && WEAPONS[id].ammo ? { reserve: getSpare(w), max: maxSpare(w, AMMO[WEAPONS[id].ammo].max), mag: spareUnit(w).mag, type: WEAPONS[id].ammo, w } : null);
   const has = (cls) => !!pawn.FindWeapon(cls);
   return {
     team: rec.team, money: rec.money, primary: pid, secondary: sid,
@@ -56,28 +83,21 @@ function buy(rec, item, quiet) {
   const why = canBuyNow(rec);
   if (why !== null) { if (why && !quiet) message(rec, why, 3); return false; }
   const inv = inventory(rec, pawn);
-  // a gun bought a moment ago that CS2 hasn't handed over yet: its ammo is the pending number
+  // a gun that CS2 hasn't handed over yet (or whose ammo is still to be set): ammo for it waits until it is there, because only the gun itself says what a magazine is and how many it holds
   for (const f of rec.ammoFix) {
     if (f.slot === 'primary' || f.slot === 'secondary') {
-      const id = f.id;
-      inv[f.slot] = id;
-      inv[f.slot + 'Ammo'] = { reserve: Math.max(0, f.reserve), max: AMMO[WEAPONS[id].ammo].max, type: WEAPONS[id].ammo, fix: f };
+      inv[f.slot] = f.id;
+      if (item === 'ammo_' + f.slot) { f.then = true; return true; }
     }
   }
-  /** @type {any} */
-  let plan = planPurchase(inv, item);
+  const plan = planPurchase(inv, item, CONFIG.AMMO_FILL);
   if (!plan.ok) { if (!quiet) message(rec, plan.msg, 3); return false; }
   if (plan.ammo) {
-    // ammo: one pack per buy in 1.6 (the , and . keys); one click here keeps buying packs until full (CONFIG.AMMO_FILL)
-    const a = plan.ammo === 'primary' ? inv.primaryAmmo : inv.secondaryAmmo;
-    let total = 0, rounds = a.reserve;
-    do {
-      total += plan.price; rounds = Math.min(a.max, rounds + plan.rounds);
-      inv.money -= plan.price; a.reserve = rounds;
-      plan = CONFIG.AMMO_FILL ? planPurchase(inv, item) : { ok: false };
-    } while (plan.ok);
-    if (a.fix) a.fix.reserve = rounds; else a.w.SetReserveAmmo(rounds);
-    spend(rec, total);
+    // ammo: one pack per buy in 1.6 (the , and . keys); one click here fills up (CONFIG.AMMO_FILL). He pays for what the gun really took
+    const a = plan.ammo === 'primary' ? inv.primaryAmmo : inv.secondaryAmmo, had = a.w.GetReserveAmmo(), added = setSpare(a.w, a.reserve + plan.rounds) - a.reserve;
+    if (spareUnit(a.w).mag !== a.mag) { a.w.SetReserveAmmo(had); return buy(rec, item, quiet); }      // (only the writing showed that it counts magazines: once more, with the right numbers)
+    if (added <= 0) { setSpare(a.w, a.reserve); if (!quiet) message(rec, 'You cannot carry any more ammo', 3); return false; }
+    spend(rec, Math.min(plan.price, ammoPrice(a.type, added)));
     playTo(rec, 'ammo');
     rec.bought.push(item);
     return true;
@@ -131,22 +151,23 @@ function gunOf(pawn, slot, id) {
 const gunAs = new WeakMap();      // weapon -> the 1.6 weapon it stands for, where its class says another one
 // spare ammo as in 1.6; a swapped gun also gets the 1.6 magazine (an R8 holds 8, the Deagle 7)
 function as16(w, id, reserve) {
-  if (reserve >= 0) w.SetReserveAmmo(reserve);
+  if (reserve >= 0) setSpare(w, reserve);
   let name = ''; try { name = w.GetData().GetName(); } catch (err) { /* ignore */ }
   if (name && name !== WEAPONS[id].cls && WEAPONS[id].clip) w.SetClipAmmo(WEAPONS[id].clip);
 }
 // the ammo a gun should have after it was given (applied once the gun exists)
 function fixAmmo(rec, pawn) {
   if (!rec.ammoFix.length) return;
-  const t = now();
+  const t = now(), then = [];
   rec.ammoFix = rec.ammoFix.filter((f) => {
     if (t > f.until) return false;
     const w = gunOf(pawn, f.slot, f.id);
     if (!w || w === f.not) return true;
-    as16(w, f.id, f.reserve);
+    as16(w, f.id, f.reserve); if (f.then) then.push('ammo_' + f.slot);
     if (f.id === 'usp') { try { rec.p2000 = w.GetData().GetName() === 'weapon_hkp2000'; } catch (err) { /* ignore */ } }
     return false;
   });
+  for (const item of then) buy(rec, item, true);      // (ammo that was bought before the gun was there)
 }
 
 // the previous round's purchases again (1.6 "rebuy")

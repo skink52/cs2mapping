@@ -16,7 +16,7 @@ function weaponInfo(rec, w) {
   if (t === CSWeaponType.KNIFE || t === CSWeaponType.C4 || t === CSWeaponType.TASER || t === CSWeaponType.EQUIPMENT || t === CSWeaponType.STACKABLEITEM) return null;
   const sh = info.shown;
   if (t === CSWeaponType.GRENADE) { sh.clip = -1; sh.reserve = info.id === 'flashbang' ? Math.max(1, rec.flashes) : 1; sh.ammo = info.id; return sh; }
-  sh.clip = w.GetClipAmmo(); sh.reserve = w.GetReserveAmmo(); sh.ammo = info.ammo;
+  sh.clip = w.GetClipAmmo(); sh.reserve = getSpare(w); sh.ammo = info.ammo;
   return sh;
 }
 

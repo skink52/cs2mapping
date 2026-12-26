@@ -61,35 +61,42 @@ addEnt(new Entity('cs16_map_params', 'info_map_parameters'));
 for (const s of sounds) addEnt(new Entity('cs16_snd_' + s.split('.')[1], 'point_soundevent'));
 
 // ---------------------------------------------------------------- weapons
-const WDATA = {   // CS2 weapon data: name, type, gear slot, damage, range modifier, clip, reserve
-  weapon_glock: ['weapon_glock', 1, 1, 30, 0.85, 20, 120], weapon_usp_silencer: ['weapon_usp_silencer', 1, 1, 35, 0.91, 12, 24], weapon_hkp2000: ['weapon_hkp2000', 1, 1, 35, 0.91, 13, 52],
-  weapon_p250: ['weapon_p250', 1, 1, 38, 0.9, 13, 26], weapon_deagle: ['weapon_deagle', 1, 1, 53, 0.85, 7, 35], weapon_elite: ['weapon_elite', 1, 1, 38, 0.79, 30, 120],
-  weapon_fiveseven: ['weapon_fiveseven', 1, 1, 32, 0.81, 20, 100], weapon_nova: ['weapon_nova', 4, 0, 26, 0.7, 8, 32], weapon_xm1014: ['weapon_xm1014', 4, 0, 20, 0.7, 7, 32],
-  weapon_mac10: ['weapon_mac10', 2, 0, 29, 0.8, 30, 100], weapon_mp9: ['weapon_mp9', 2, 0, 26, 0.87, 30, 120], weapon_mp5sd: ['weapon_mp5sd', 2, 0, 27, 0.85, 30, 120],
-  weapon_ump45: ['weapon_ump45', 2, 0, 35, 0.85, 25, 100], weapon_p90: ['weapon_p90', 2, 0, 26, 0.86, 50, 100], weapon_galilar: ['weapon_galilar', 3, 0, 30, 0.98, 35, 90],
-  weapon_famas: ['weapon_famas', 3, 0, 30, 0.96, 25, 90], weapon_ak47: ['weapon_ak47', 3, 0, 36, 0.98, 30, 90], weapon_m4a1_silencer: ['weapon_m4a1_silencer', 3, 0, 38, 0.99, 20, 80],
-  weapon_sg556: ['weapon_sg556', 3, 0, 30, 0.98, 30, 90], weapon_aug: ['weapon_aug', 3, 0, 28, 0.98, 30, 90], weapon_ssg08: ['weapon_ssg08', 5, 0, 88, 0.98, 10, 90],
-  weapon_awp: ['weapon_awp', 5, 0, 115, 0.99, 10, 30], weapon_g3sg1: ['weapon_g3sg1', 5, 0, 80, 0.98, 20, 90], weapon_scar20: ['weapon_scar20', 5, 0, 80, 0.98, 20, 90],
-  weapon_m249: ['weapon_m249', 6, 0, 32, 0.97, 100, 200], weapon_knife: ['weapon_knife', 0, 2, 40, 1, -1, -1], weapon_knife_t: ['weapon_knife_t', 0, 2, 40, 1, -1, -1],
+// CS2 weapon data: name, type, gear slot, damage, range modifier, magazine, the most spare ammo. As in the map's scripts/weapons.vdata: the spare ammo is counted in MAGAZINES (m_bReserveAmmoAsClips),
+// all but the three shotguns that count shells. Seen in game 27 Dec 2026: SetReserveAmmo cuts to the most, GetReserveAmmo gives magazines back
+const WDATA = {
+  weapon_glock: ['weapon_glock', 1, 1, 30, 0.85, 20, 3], weapon_usp_silencer: ['weapon_usp_silencer', 1, 1, 35, 0.91, 12, 2], weapon_hkp2000: ['weapon_hkp2000', 1, 1, 35, 0.91, 12, 4],
+  weapon_p250: ['weapon_p250', 1, 1, 38, 0.9, 13, 3], weapon_deagle: ['weapon_deagle', 1, 1, 53, 0.85, 7, 3], weapon_elite: ['weapon_elite', 1, 1, 38, 0.79, 30, 2],
+  weapon_fiveseven: ['weapon_fiveseven', 1, 1, 32, 0.81, 20, 2], weapon_nova: ['weapon_nova', 4, 0, 26, 0.7, 8, 32], weapon_xm1014: ['weapon_xm1014', 4, 0, 20, 0.7, 7, 32],
+  weapon_mac10: ['weapon_mac10', 2, 0, 29, 0.8, 30, 3], weapon_mp9: ['weapon_mp9', 2, 0, 26, 0.87, 30, 2], weapon_mp5sd: ['weapon_mp5sd', 2, 0, 27, 0.85, 30, 3],
+  weapon_ump45: ['weapon_ump45', 2, 0, 35, 0.85, 25, 3], weapon_p90: ['weapon_p90', 2, 0, 26, 0.86, 50, 2], weapon_galilar: ['weapon_galilar', 3, 0, 30, 0.98, 35, 4],
+  weapon_famas: ['weapon_famas', 3, 0, 30, 0.96, 25, 4], weapon_ak47: ['weapon_ak47', 3, 0, 36, 0.98, 30, 3], weapon_m4a1_silencer: ['weapon_m4a1_silencer', 3, 0, 38, 0.99, 30, 3],
+  weapon_sg556: ['weapon_sg556', 3, 0, 30, 0.98, 30, 3], weapon_aug: ['weapon_aug', 3, 0, 28, 0.98, 30, 3], weapon_ssg08: ['weapon_ssg08', 5, 0, 88, 0.98, 10, 2],
+  weapon_awp: ['weapon_awp', 5, 0, 115, 0.99, 10, 2], weapon_g3sg1: ['weapon_g3sg1', 5, 0, 80, 0.98, 20, 2], weapon_scar20: ['weapon_scar20', 5, 0, 80, 0.98, 30, 2],
+  weapon_m249: ['weapon_m249', 6, 0, 32, 0.97, 100, 2], weapon_knife: ['weapon_knife', 0, 2, 40, 1, -1, -1], weapon_knife_t: ['weapon_knife_t', 0, 2, 40, 1, -1, -1],
   weapon_knife_karambit: ['weapon_knife_karambit', 0, 2, 40, 1, -1, -1],   // an inventory knife (a quarter of the players)
   weapon_knife_css: ['weapon_knife_css', 0, 2, 40, 1, -1, -1],             // the Classic Knife
   weapon_c4: ['weapon_c4', 7, 4, 0, 1, -1, -1], weapon_hegrenade: ['weapon_hegrenade', 9, 3, 0, 1, -1, 1], weapon_flashbang: ['weapon_flashbang', 9, 3, 0, 1, -1, 2],
   weapon_smokegrenade: ['weapon_smokegrenade', 9, 3, 0, 1, -1, 1],
-  weapon_m4a1: ['weapon_m4a1', 3, 0, 33, 0.97, 30, 90], weapon_mp7: ['weapon_mp7', 2, 0, 29, 0.85, 30, 120], weapon_revolver: ['weapon_revolver', 1, 1, 86, 0.94, 8, 8], weapon_cz75a: ['weapon_cz75a', 1, 1, 31, 0.85, 12, 12],
+  weapon_tec9: ['weapon_tec9', 1, 1, 33, 0.8, 18, 3], weapon_m4a1: ['weapon_m4a1', 3, 0, 33, 0.97, 30, 4], weapon_mp7: ['weapon_mp7', 2, 0, 29, 0.85, 30, 3], weapon_revolver: ['weapon_revolver', 1, 1, 86, 0.94, 8, 2], weapon_cz75a: ['weapon_cz75a', 1, 1, 31, 0.85, 12, 2],
 };
 // option swap: a third of the players have the other gun in their CS2 loadout; GiveNamedItem hands that one over, a moment later
 const SWAP = { weapon_m4a1_silencer: 'weapon_m4a1', weapon_mp5sd: 'weapon_mp7', weapon_deagle: 'weapon_revolver', weapon_p250: 'weapon_cz75a', weapon_usp_silencer: 'weapon_hkp2000', weapon_fiveseven: 'weapon_cz75a' };
 const CLIP16 = { weapon_m4a1: 30, weapon_mp7: 30, weapon_revolver: 7, weapon_cz75a: 13, weapon_hkp2000: 12 };
+const SHELLS = ['weapon_nova', 'weapon_xm1014', 'weapon_sawedoff'];
 class WeaponData {
   constructor(d) { this.d = d; }
   GetName() { calls++; return this.d[0]; } GetType() { calls++; return this.d[1]; } GetGearSlot() { return this.d[2]; } GetDamage() { calls++; return this.d[3]; }
-  GetRangeModifier() { calls++; return this.d[4]; } GetMaxClipAmmo() { return this.d[5]; } GetMaxReserveAmmo() { return this.d[6]; } GetPenetration() { return 1; }
+  GetRangeModifier() { calls++; return this.d[4]; } GetMaxClipAmmo() { return this.d[5]; } GetMaxReserveAmmo() { return OPTS.includes('nodata') ? (this.d[6] > 0 ? 0 : -1) : this.d[6]; } GetPenetration() { return 1; }
 }
 class Weapon extends Entity {
   constructor(cls, owner) { super('', cls); const d = WDATA[cls]; if (!d) throw new Error('GiveNamedItem unknown ' + cls); this.data = new WeaponData(d); this.owner = owner; this.clip = d[5]; this.reserve = d[6]; this.sil = cls.includes('silencer'); }
   GetData() { calls++; return this.data; } GetOwner() { calls++; return this.owner; }
   GetClipAmmo() { calls++; return this.clip; } GetReserveAmmo() { calls++; return this.reserve; }
-  SetClipAmmo(n) { calls++; this.clip = n; } SetReserveAmmo(n) { calls++; this.set = true; if (!(n >= 0)) throw new Error('bad reserve ' + n); this.reserve = n; }
+  SetClipAmmo(n) { calls++; this.clip = n; }
+  SetReserveAmmo(n) { calls++; this.set = true; if (!(n >= 0) || !Number.isInteger(n)) throw new Error('bad reserve ' + n); if (n > this.data.d[6] && !OPTS.includes('nodata')) stats.errors.push('spare ammo over the most CS2 holds: ' + n + ' for ' + this.cls + ', the most is ' + this.data.d[6]); this.reserve = Math.min(n, this.data.d[6]); }
+  // the entity's class is the older gun's: seen in game for the M4A1-S (ent_fire knows it as weapon_m4a1), the others by the same rule; GetData().GetName() tells them apart
+  GetClassName() { calls++; return { weapon_m4a1_silencer: 'weapon_m4a1', weapon_usp_silencer: 'weapon_hkp2000', weapon_mp5sd: 'weapon_mp7', weapon_cz75a: 'weapon_p250', weapon_revolver: 'weapon_deagle' }[this.cls] || this.cls; }
+  rounds() { return this.reserve * (SHELLS.includes(this.cls) ? 1 : this.data.d[5]); }
   IsSilencerOn() { calls++; return this.sil; }
   SetModel(m) { calls++; stats.knifeModels = (stats.knifeModels || 0) + 1; if (!/^models\/weapons\/cs16\/.+\.vmdl$/.test(m)) throw new Error('bad weapon model ' + m); }
 }
@@ -115,7 +122,7 @@ class Pawn extends Entity {
   Teleport(o) { calls++; stats.teleports++; if (o.position) { const p = o.position; if (![p.x, p.y, p.z].every(Number.isFinite)) throw new Error('bad teleport'); this.pos = { ...p }; } if (o.angles) this.ang = { ...o.angles }; }
   IsInputPressed(b) { calls++; return !!(this.buttons & b); } WasInputJustPressed(b) { calls++; return !!(this.buttons & ~this.prev & b); } WasInputJustReleased() { return false; }
   IsBuyMenuOpen() { calls++; return false; }
-  FindWeapon(cls) { calls++; return this.weapons.find((w) => w.cls === cls); }
+  FindWeapon(cls) { calls++; return this.weapons.find((w) => (OPTS.includes('byclass') ? w.GetClassName() : w.cls) === cls); }      // (whether CS2 looks for the class or the data's name is not known: option byclass)
   FindWeaponBySlot(s) { calls++; return this.weapons.find((w) => w.data.d[2] === s); }
   GetActiveWeapon() { calls++; return this.active; }
   GetC4() { calls++; return this.weapons.find((w) => w.cls === 'weapon_c4'); }
@@ -217,6 +224,55 @@ fn(Instance, GameRules, Console, Entities, { NONE: 0, FORWARD: 1, BACK: 2, LEFT:
   { NONE: 0, IGNORE_ARMOR: 64 }, { GENERIC: 0, BULLET: 2, SLASH: 4, FALL: 32, BLAST: 64, HEADSHOT: 8192 });
 hooks.OnActivate();
 for (const c of players) { hooks.OnPlayerConnect && hooks.OnPlayerConnect({ player: c }); hooks.OnPlayerActivate({ player: c }); c.spawn(); }
+
+// ---------------------------------------------------------------- spare ammo (27 Dec 2026)
+const AMMO16 = { glock18: ['9mm', 20, 30, 120], usp: ['45acp', 25, 12, 100], p228: ['357sig', 50, 13, 52], deagle: ['50ae', 40, 7, 35], elite: ['9mm', 20, 30, 120], fiveseven: ['57mm', 50, 50, 100], m3: ['buckshot', 65, 8, 32], xm1014: ['buckshot', 65, 8, 32],
+  mac10: ['45acp', 25, 12, 100], tmp: ['9mm', 20, 30, 120], mp5navy: ['9mm', 20, 30, 120], ump45: ['45acp', 25, 12, 100], p90: ['57mm', 50, 50, 100], galil: ['556nato', 60, 30, 90], famas: ['556nato', 60, 30, 90], ak47: ['762nato', 80, 30, 90], m4a1: ['556nato', 60, 30, 90],
+  sg552: ['556nato', 60, 30, 90], aug: ['556nato', 60, 30, 90], scout: ['762nato', 80, 30, 90], awp: ['338magnum', 125, 10, 30], g3sg1: ['762nato', 80, 30, 90], sg550: ['556nato', 60, 30, 90], m249: ['556natobox', 60, 30, 200] };      // type, price, pack, limit (1.6)
+const AS16 = { weapon_glock: 'glock18', weapon_tec9: 'glock18', weapon_usp_silencer: 'usp', weapon_hkp2000: 'usp', weapon_p250: 'p228', weapon_cz75a: 'p228', weapon_deagle: 'deagle', weapon_revolver: 'deagle', weapon_elite: 'elite', weapon_fiveseven: 'fiveseven', weapon_nova: 'm3', weapon_xm1014: 'xm1014',
+  weapon_mac10: 'mac10', weapon_mp9: 'tmp', weapon_mp5sd: 'mp5navy', weapon_mp7: 'mp5navy', weapon_ump45: 'ump45', weapon_p90: 'p90', weapon_galilar: 'galil', weapon_famas: 'famas', weapon_ak47: 'ak47', weapon_m4a1: 'm4a1', weapon_m4a1_silencer: 'm4a1', weapon_sg556: 'sg552', weapon_aug: 'aug',
+  weapon_ssg08: 'scout', weapon_awp: 'awp', weapon_g3sg1: 'g3sg1', weapon_scar20: 'sg550', weapon_m249: 'm249' };
+stats.ammo = { guns: 0, bought: 0, spent: 0, spawn: 0 };
+// every gun in the hand of a man in his buy zone, empty, part full and full: he pays for what was added, no more and no less; full is refused and free; not enough money fills what he can pay
+function ammoTest(c) {
+  const p = c.pawn, r = globalThis.__cs16.recs.get(c.slot), bad = (t) => { if (stats.errors.length < 30) stats.errors.push('spare ammo: ' + t); }; if (!p || !p.alive || !r || !r.inBuy) return;
+  const keep = { w: p.weapons, a: p.active, m: c.money, fix: r.ammoFix, bought: r.bought.slice() }; r.ammoFix = [];
+  for (const cls in AS16) { const A = AMMO16[AS16[cls]], mag = SHELLS.includes(cls) ? 1 : WDATA[cls][5], most = WDATA[cls][6], full = Math.min(Math.ceil(A[3] / mag), most), word = WDATA[cls][2] === 1 ? '!secammo' : '!primammo';
+    for (const have of [...new Set([0, 1, full])]) for (const money of [16000, A[1] - 1, A[1] * 2]) {
+      p.weapons = keep.w.filter((w) => w.data.d[2] !== WDATA[cls][2]); const w = p.give(cls); w.reserve = have; c.money = money; r.money = money; r.msg = '';
+      hooks.OnPlayerChat({ player: c, text: word, team: 0 }); const added = (w.reserve - have) * mag, paid = money - c.money, cost = Math.ceil(added / A[2]) * A[1], t = cls + ' with ' + have + ' of ' + full + ', $' + money + ': '; stats.ammo.guns++; stats.ammo.bought += added; stats.ammo.spent += paid;
+      if (paid !== cost) bad(t + added + ' rounds for $' + paid + ', they cost $' + cost); if (w.reserve > full || w.reserve < have) bad(t + 'has ' + w.reserve);
+      const room = full - have, next = Math.ceil((added + mag) / A[2]) * A[1]; if (w.reserve < full && next <= money) bad(t + 'not filled up although he could pay: ' + w.reserve);
+      if (!added && room && !/insufficient/.test(r.msg)) bad(t + 'nothing sold, and he is told "' + r.msg + '"'); if (!room && (!(OPTS.includes('nodata') ? /cannot carry|insufficient/ : /cannot carry/).test(r.msg) || paid)) bad(t + 'full, and he is told "' + r.msg + '" for $' + paid);
+      const before = [w.reserve, c.money]; if (w.reserve === full) { hooks.OnPlayerChat({ player: c, text: word, team: 0 }); if (w.reserve !== before[0] || c.money !== before[1]) bad(t + 'a second time: ' + before + ' -> ' + [w.reserve, c.money]); } } }
+  p.weapons = keep.w; p.active = keep.a; c.money = keep.m; r.money = keep.m; r.ammoFix = keep.fix; r.bought = keep.bought; r.msg = '';
+}
+// a gun and its ammo in one breath (a bot, !rebuy): the ammo is there and paid once CS2 has handed the gun over, also with option defer and swap
+function ammoWithGun() {
+  for (const c of players.slice(0, 16)) {
+    const p = c.pawn, r = globalThis.__cs16.recs.get(c.slot); if (!p || !p.alive || !r || !r.inBuy) continue;
+    const id = c.team === 2 ? 'ak47' : 'famas', G = c.team === 2 ? 2500 : 2250; if (p.weapons.some((w) => AS16[w.cls] === id)) continue;
+    c.money = 9000; r.money = 9000; hooks.OnPlayerChat({ player: c, text: '!' + id, team: 0 }); hooks.OnPlayerChat({ player: c, text: '!primammo', team: 0 });
+    after(0.4, () => {
+      if (c.pawn !== p || !p.alive || !c.connected) return;
+      const w = p.weapons.find((x) => x.data.d[2] === 0), A = AMMO16[id]; if (!w || AS16[w.cls] !== id) return;
+      const mag = w.data.d[5], full = Math.min(Math.ceil(A[3] / mag), w.data.d[6]); if (9000 - c.money > G + Math.ceil(full * mag / A[2]) * A[1]) return;      // (he bought more in between, perhaps another gun)
+      stats.ammo.gun = (stats.ammo.gun || 0) + 1;
+      if (w.reserve !== full) stats.errors.push(`spare ammo: ${id} and !primammo together: ${w.reserve} magazines of ${full}, paid $${9000 - c.money}, the gun is $${G}`);
+      if (9000 - c.money < G + Math.ceil(full * mag / A[2]) * A[1]) stats.errors.push(`spare ammo: ${id} and !primammo together cost only $${9000 - c.money}`);
+    });
+  }
+}
+// a second into the round: who starts afresh has two magazines for his pistol, and the 1.6 HUD (option hudon) shows rounds
+function ammoSpawnCheck() {
+  for (const c of players) { const p = c.pawn, r = globalThis.__cs16.recs.get(c.slot); if (!c.connected || !p || !p.alive || !r) continue; const w = p.weapons.find((x) => x.data.d[2] === 1);
+    if (r.fresh && w && !r.bought.includes('ammo_secondary') && !r.bought.some((x) => WPISTOL.includes(x))) { stats.ammo.spawn++; const want = Math.ceil((AS16[w.cls] === 'glock18' ? 40 : 24) / w.data.d[5]); if (w.reserve !== want) stats.errors.push('spare ammo at the round start: ' + w.cls + ' has ' + w.reserve + ' magazines, 1.6 gives ' + want + ', slot ' + c.slot); } }
+}
+const WPISTOL = ['glock18', 'usp', 'p228', 'deagle', 'elite', 'fiveseven'];
+function ammoHudCheck() {
+  for (const c of players) { const w = c.pawn && c.pawn.alive && c.pawn.active; if (!c.connected || !w || !AS16[w.cls] || !screen.on.has(c.slot + '|cs_root|stOn') || !screen.on.has(c.slot + '|cs_amb|on')) continue;
+    let t = ''; for (let k = 0; k < 3; k++) for (let d = 0; d < 10; d++) if (screen.on.has(c.slot + '|cs_ar_' + k + '|d' + d)) t += d; if (w.hudAt === undefined || w.hudR !== w.reserve) { w.hudR = w.reserve; w.hudAt = time; } else if (time - w.hudAt > 0.5 && c.hudW === w && +t !== w.rounds()) { if (stats.errors.length < 30) stats.errors.push('the 1.6 HUD shows ' + t + ' spare rounds, ' + w.cls + ' has ' + w.rounds()); } c.hudW = w; }
+}
 
 // ---------------------------------------------------------------- what players do each tick
 function mapOf(p) { for (const m of MAPS) { const [lo, hi] = m.bounds; if (p.x >= lo[0] - 64 && p.x <= hi[0] + 64 && p.y >= lo[1] - 64 && p.y <= hi[1] + 64) return m; } return null; }
@@ -328,7 +384,9 @@ while (time < SECONDS) {
   if (!warmup && Math.abs(time - 40) < TICK / 2) for (const n of Object.keys(inputs)) if (/^cs16_cmd_(shop|skins?|models?|smoke)$/.test(n)) stats.errors.push('an input for a word of the server: ' + n);
   calls = 0;
   const t0 = process.hrtime.bigint();
-  thinkFn && thinkFn(); if (Math.round(time / TICK) % 4 === 0) screenCheck();
+  thinkFn && thinkFn(); if (Math.round(time / TICK) % 4 === 0) { screenCheck(); ammoHudCheck(); }
+  if (!warmup && Math.abs(time - roundAt - 1) < TICK / 2) ammoSpawnCheck(); if (!warmup && Math.abs(time - roundAt - 1.2) < TICK / 2) for (const c of players.slice(0, 12)) ammoTest(c);
+  if (!warmup && Math.abs(time - roundAt - 2) < TICK / 2) ammoWithGun();
   stats.tickMs.push(Number(process.hrtime.bigint() - t0) / 1e6);
   stats.callsPerTick.push(calls);
   if (time - lastPrint > 60) { lastPrint = time; stats.money.push(players.slice(0, 4).map((c) => c.money)); }
@@ -345,6 +403,7 @@ console.log(`damage: ${stats.dmg.n} hits, CS2 avg ${(stats.dmg.cs2 / Math.max(1,
 // the hello for the server's plugin: at the map's start and at every round start, with the script's version and nothing behind it
 { const h = stats.cvars.filter((c) => /cs16 hello/.test(c)), v = (/const VERSION = '([^' ]+)/.exec(src) || [])[1]; if (h.length !== 1 + roundStarts || roundStarts < 1 || h.some((x) => x !== 'echo cs16 hello ' + v)) stats.errors.push('hello for the plugin: ' + h.length + ' for ' + roundStarts + ' round starts, first ' + h[0] + ', the version is ' + v); }
 console.log(`screens: ${screen.menus} looks at a menu with the cursor, ${screen.blank} with a line missing; ${screen.bars} at a message bar, ${screen.empty} without text`);
+console.log(`spare ammo: ${stats.ammo.guns} purchases tried, ${stats.ammo.bought} rounds for $${stats.ammo.spent}; ${stats.ammo.spawn} pistols at a round start, ${stats.ammo.gun || 0} guns bought together with ammo`);
 if (stats.swaps) console.log('guns swapped by the loadout: ' + stats.swaps);
 const msgs = stats.msgs.filter((m) => !/script time/.test(m));
 console.log('script log (last 12):\n  ' + msgs.slice(-12).join('\n  '));

@@ -217,7 +217,7 @@ function spawnFix(rec, pawn) {
     if (p2k && !pawn.FindWeapon('weapon_usp_silencer')) {
       let isP2k = true;
       try { isP2k = p2k.GetData().GetName() === 'weapon_hkp2000'; } catch (err) { /* ignore */ }
-      if (isP2k) { spare = p2k.GetReserveAmmo(); pawn.DestroyWeapon(p2k); pawn.GiveNamedItem('weapon_usp_silencer', false); given = true; }
+      if (isP2k) { spare = getSpare(p2k); pawn.DestroyWeapon(p2k); pawn.GiveNamedItem('weapon_usp_silencer', false); given = true; }
     }
   }
   if (!rec.fresh) { if (given) rec.ammoFix.push({ id: 'usp', slot: 'secondary', reserve: Math.max(0, spare), until: now() + 1 }); return; }
