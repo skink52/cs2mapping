@@ -1,5 +1,7 @@
 # Custom weapons for CS2 (vdata + cs_script, no plugins)
 
+Looking for servers or gun skins? [On a dedicated server, and gun skins](#on-a-dedicated-server-and-gun-skins).
+
 How mg_trenchwarfare's WW1 weapons were made: stock weapon entries overridden in `weapons.vdata`, new models rigged onto the stock weapon skeletons so the
 stock animations drive them, and a cs_script that hands out the loadout. Builder: [`tools/weapons/`](../../tools/weapons) (python3 + numpy + Pillow).
 Engine facts (viewmodel unreachable from script, Source 2 Viewer dev build for `vdata_c`, server vdata priority):
@@ -67,10 +69,73 @@ Modules: `fbxparse.py`/`fbxmesh.py` (binary FBX 7.4), `glbmesh.py`, `dmx.py` (bi
   the uploader made it ("I did not do the modelling for this item"), nor that it isn't a copy of a game's design. Fit, compare and
   scale-check with `tools/weapons/compare.py` (mg_trenchwarfare `docs/ASSETS.md` "Weapon replacements (step 11)").
 
+## On a dedicated server, and gun skins
+
+**Tested on 26 Dec 2026** (mg_monsoon, unlisted Workshop item, CS2 1.42.0.2, local dedicated server, two PCs; the second player had only the map, no other files). Both players saw everything below in their own hands.
+
+| Way | Result |
+|---|---|
+| **The map's own `scripts/weapons.vdata`**, packed in its Workshop file, no plugin for the guns | works: each player's game reads it from the map. Own models in first person, third person and reload |
+| **A server plugin sets the model**: `SetModel` on the weapon in the same tick in which it is given to the player | works, also where the vdata names another model: a rifle whose vdata says M14 was an M16A1 in the player's hands. The model must be loaded when the map starts (precache) and be in a file the player has, for example the map |
+| `SetModel` on a gun that is already held | changes it in the world, not in its owner's hands. Give a fresh gun |
+| Setting one of **CS2's own** weapon models that way | no gun visible at all (tried with the SG 553). So a server can't hand back the stock look of a gun this way |
+| A model made for **another gun's skeleton** | shows, but its parts don't move (the magazine stayed in during the reload). Keep model and weapon class on the same skeleton |
+
+Which one to use: the vdata alone is enough when the map is all that changes guns. Another addon on the server with its own `weapons.vdata` can take priority over the map's; one server showed CS2's stock guns on mg_trenchwarfare (cause not
+confirmed). There the plugin way is the safe one, and it can be used together with the vdata. The gun's numbers (damage, magazine, rate of fire) are in the vdata too, or the plugin sets them.
+
+**Skins are material groups in the gun's own model**, not CS2 paint kits:
+
+```
+{
+	_class = "MaterialGroupList"
+	children =
+	[
+		{
+			_class = "DefaultMaterialGroup"
+			remaps = [  ]
+			use_global_default = false
+			global_default_material = ""
+		},
+		{
+			_class = "MaterialGroup"
+			name = "camo"
+			remaps =
+			[
+				{
+					from = "materials/models/weapons/my/rifle.vmat"
+					to = "materials/models/weapons/my/rifle_camo.vmat"
+				},
+			]
+		},
+		{
+			_class = "MaterialGroup"
+			name = "gold"
+			remaps =
+			[
+				{
+					from = "materials/models/weapons/my/rifle.vmat"
+					to = "materials/models/weapons/my/rifle_gold.vmat"
+				},
+			]
+		},
+	]
+},
+```
+
+- **Switch:** the entity input `Skin` with the group's number (0 = as issued, 1 = `camo`, 2 = `gold`) on the weapon, from cs_script or from a server plugin. It works on a gun that is held: first person, third person and the magazine change at once.
+- **Order:** new groups go at the end, so that saved numbers keep their meaning. Give the magazine's model (`_mag.vmdl`) the same groups.
+- **Size:** colour, roughness and metalness per skin; normal map and occlusion are shared. About 7 MB a skin with 2048 px textures.
+- **Who owns a skin** is the server's business: [map hooks](map-server-hooks.md#one-shop-on-the-server) shows how a map and a server plugin talk to each other.
+- **Valve's rules:** use your own models and your own textures only. Never copy or imitate CS2's paint kits, knives or gloves, and don't give players items they don't own: the penalty is a ban of the server's login token
+  ([Steam Support](https://help.steampowered.com/faqs/view/07AF-502E-A104-BD4B)).
+
+Worked example: [mg_monsoon's guns](../../projects/monsoon-cs2/docs/WEAPONS.md).
+
 ## Also learned (from the weapons chats)
 
 - cs_script can't reach the viewmodel (no `*viewmodel*` class exists at runtime); `CSWeaponBase.SetModel` on a held gun only changes the third-person/dropped model and fails
-  silently on a model that isn't loaded. In the very tick of `GiveNamedItem` it shows in the hand as well (in-game verified 26 Dec 2026, listen server): one class, a gun for each side.
+  silently on a model that isn't loaded. In the very tick of `GiveNamedItem` it shows in the hand as well (in-game verified 26 Dec 2026, listen server and dedicated server): one class, a gun for each side.
 - Decompiling `scripts/weapons.vdata_c` needs the Source 2 Viewer **dev build** (release builds throw "Unknown KVType … 26"); use Decompile & Export.
 - One entity class = one model: vdata has no per-team model key and scripts can't hand out vdata subclasses, so per-team rifles use two classes, or one class and `SetModel` in the tick of the hand-out
   (`weapon_ssg08` → Lee-Enfield, `weapon_awp` → Gewehr 98 with every SSG08 gameplay stat copied into the AWP entry: damage, armour ratio, penetration,
