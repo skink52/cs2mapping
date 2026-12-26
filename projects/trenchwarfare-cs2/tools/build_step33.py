@@ -37,7 +37,7 @@ def block(head):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument('--guns', required=True); ap.add_argument('--vdata', default=os.path.join(CG.CONTENT, *CG.VDATA.split('/')))
-    ap.add_argument('--necks', choices=('installed', 'thick', 'original'), default='installed', help='the four rifles\' stocks: installed = slim and bent, as in the build of 25 Dec 2026; thick = bent with the real thickness; original = as first made (CS2\'s hand sinks in: it can\'t be moved by a map)')
+    ap.add_argument('--necks', choices=('installed', 'thick', 'original'), default='thick', help='the four rifles\' stocks: installed = slim and bent, as in the build of 25 Dec 2026; thick = bent with the real thickness, skink52\'s choice of 26 Dec 2026; original = as first made (CS2\'s hand sinks in: it can\'t be moved by a map)')
     a = ap.parse_args(); sha = lambda b: hashlib.sha256(b.replace(b'\r\n', b'\n')).hexdigest(); credits, desc = block('CREDITS.txt'), block('Description (BBCode)')
     live, before = os.path.join(CG.CONTENT, CG.DESC), os.path.join(OUT, 'step10', 'addon', CG.DESC)
     if os.path.isfile(live) and os.path.isfile(before) and sha(CG.raw(live)) not in (sha(CG.raw(before)), sha(desc.encode('utf-8'))):
