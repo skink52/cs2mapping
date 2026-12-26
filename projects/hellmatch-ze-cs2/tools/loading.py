@@ -163,11 +163,26 @@ def radar():
             else: continue
             d.line([to_px(x1, y1), to_px(x2, y2)], fill=col, width=2 * S if bs < 0 else S)
     img = img.resize((R, R), Image.LANCZOS).convert('RGBA')
-    for L in levels:
+    # names: one or two words a line, under each other in the middle of the level, moved off names already there and off the edge (27 Dec 2026: long names ran into each other)
+    taken = []
+    for L in sorted(levels, key=lambda q: (q['off'][1], q['off'][0])):
         bb, off = L['bb'], L['off']
         px, py = to_px(off[0] + (bb[0] + bb[2]) / 2, off[1] + (bb[1] + bb[3]) / 2)
-        t = text_image(L['title'] + (' (T)' if L.get('side') == 't' else ' (CT)' if L.get('side') == 'c' else ' (FINALE)' if L.get('finale') else ''), 2, (255, 255, 255))
-        img.alpha_composite(t, (int(px / S - t.width / 2), int(py / S - t.height / 2)))
+        name = L['title'] + (' (T)' if L.get('side') == 't' else ' (CT)' if L.get('side') == 'c' else ' (FINALE)' if L.get('finale') else '')
+        rows, cur = [], ''
+        for w in name.split():
+            if cur and len(cur) + len(w) + 1 > 10: rows.append(cur); cur = w
+            else: cur = (cur + ' ' + w).strip()
+        ims = [text_image(q, 1, (255, 255, 255)) for q in rows + [cur]]
+        w, h = max(i.width for i in ims), 10 * len(ims)
+        x = min(max(2, px / S - w / 2), R - w - 2); y = min(max(2, py / S - h / 2), R - h - 2)
+        for _ in range(40):
+            hit = [t for t in taken if x < t[2] + 3 and x + w > t[0] - 3 and y < t[3] + 2 and y + h > t[1] - 2]
+            if not hit: break
+            y = max(t[3] for t in hit) + 3
+        taken.append((x, y, x + w, y + h))
+        img.alpha_composite(Image.new('RGBA', (int(w) + 4, h + 2), (0, 0, 0, 150)), (max(0, int(x) - 2), max(0, int(y) - 2)))
+        for k, i in enumerate(ims): img.alpha_composite(i, (int(x + (w - i.width) / 2), int(y) + 10 * k))
     radarvtex.save(OUT, MAP, img)      # <map>_radar_psd.png + .vtex, lossless
     img.convert('RGB').save(os.path.join(OUT, '_gen', 'radar_preview.png'))
     overview_screen(img)

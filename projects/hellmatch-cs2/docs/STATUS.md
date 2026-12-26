@@ -2,7 +2,10 @@
 
 > **Committed untested, 14 Dec 2026** (skink52: commit now, test the next time this project is worked on). Check in game before building on it: v0.2.3, 64 players (HUD layout copies fdm_hud..fdm_hud5 via `create/hud_copies.py`, renderer and input savings): a full or bot-filled server, whole HUD on every player, no hitching.
 
-**v0.2.6, 27 Dec 2026: 64 players (simulated, not installed yet).** 8 HUD copies instead of 5, all `observable 0`, and a slot keeps its copy (slot % 8). 64 connected for 10 minutes: nothing left out, 6.6 KB. In with
+**v0.2.7, 27 Dec 2026 (skink52: "!watch instead of afk" everywhere): installed; script and pictures compiled.** Who typed `!watch` reads "WATCHING - TYPE !BACK TO PLAY", an idle player still "AFK - ...". Loading screen redrawn
+(`FREEDOOM_DIR=C:/source1/freedoom python tools/loading.py <out> <game out>`; the pictures compile through `freedm.css`), README, TESTING and the Steam text in the addon renewed. Hellescape the same as v0.2.2-ze.
+
+**v0.2.6, 27 Dec 2026: 64 players (installed 27 Dec; a round with bots seen in CS2, HUD complete).** 8 HUD copies instead of 5, all `observable 0`, and a slot keeps its copy (slot % 8). 64 connected for 10 minutes: nothing left out, 6.6 KB. In with
 `python D:/work/hudfix/hud64.py go mg_hellmatch` (script, copies, entities-only compile). Test: `node ../../create/test/hud64.mjs .`
 
 **v0.2.5, 27 Dec 2026 (simulated, not seen in the game, not installed yet).** (1) The script sends `mp_respawnwavetime_t 0` and `_ct 0` itself; a server's common.cfg may set waves of 10 s. (2) Late respawns no longer

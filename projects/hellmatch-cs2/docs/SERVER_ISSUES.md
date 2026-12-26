@@ -53,7 +53,7 @@ and the likely workaround.
     viewmodel and ammo HUD over Doom. Script strips weapons from parked pawns, but a plugin giving weapons every
     round would fight it. Fix: disable on this map.
 18. **Center-text / hint / advert / HUD plugins** draw over the Doom HUD. Cosmetic; maybe disable adverts on this map.
-19. **Chat command clashes**: !spec, !afk, !stats may already belong to plugins. Rename if needed.
+19. **Chat command clashes**: the map has no !spec and no !afk (SlimeMG owns both); it answers !watch, !back, !help, !hud, !doom and the vote words.
 20. **Spectator rules** (mp_forcecamera, plugin spec restrictions) only affect the brief CS2-dead window in
     respawn modes.
 

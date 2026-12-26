@@ -2,6 +2,12 @@
 
 Newest first. Each entry is the text pasted into the Workshop item's change notes when that build is uploaded.
 
+## 27 Dec 2026 (0.2.2-ze)
+- The HUD works with 64 players: no missing lines, and nothing of another player's HUD stays on your screen.
+- !watch replaces !afk (step out and watch the others). !back brings you back in. Servers often have an !afk of their own.
+- Fixed: after a few late respawns kills no longer counted in the killfeed.
+- The loading screens show the new command, and the level names on the overview no longer run into each other.
+
 ## 16 Dec 2026 (not yet uploaded)
 - Demons: you rise as a random demon each life (imp, flesh worm or deadflare), never the same one twice in a row; no more
   class choice while dead.

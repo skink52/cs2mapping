@@ -488,10 +488,10 @@ function infoFor(pe, now) {
   if (spectating) {
     const t = a.players.get(pe.spec.target);
     spec2 = t ? "SPECTATING " + hudName(t.name) : "SPECTATING";
-    if (pe.afk) spec = "AFK - TYPE !BACK TO PLAY";
+    if (pe.afk) spec = awayText(pe);
     else if (pe.csTeam !== 2 && pe.csTeam !== 3) spec = "JOIN T OR CT TO PLAY";
     else spec = rm.canJoin(pe) ? "TYPE !BACK TO PLAY" : "YOU PLAY NEXT ROUND";
-  } else if (pe.afk) spec = "AFK - TYPE !BACK TO PLAY";
+  } else if (pe.afk) spec = awayText(pe);
   else if (pe.player && pe.player.playerstate === "dead" && a.mode.respawn) spec = pe.player.lives !== undefined && pe.player.lives <= 0 ? "OUT OF LIVES" : "RESPAWNING...";
   else if (a.countdown > 0 && a.loadout) spec = LOADOUTS[a.loadout].name;
   // !help: controls on the message line and chat commands at the bottom, over whatever was there
@@ -504,6 +504,8 @@ function infoFor(pe, now) {
   return { line1, line2, center, spec, spec2, msg, sbar: pe.hudPos, text: pe.textSize };
 }
 
+// who stepped out by !watch is no idle player: the line says so (skink52, 27 Dec 2026). pe.watching: set by !watch, taken back when the idle check marks him (70_round)
+function awayText(pe) { return (pe.watching ? "WATCHING" : "AFK") + " - TYPE !BACK TO PLAY"; }
 let lobbyNext = 0, lobbyCycle = 0, lobbyWaiting = 0;   // lobbyCycle: which arena the lobby status shows (changes every 3 s)
 function lobbyInfo(pe, now) {
   const info = { line1: "", line2: "", center: "", spec: "", text: pe.textSize };
@@ -520,7 +522,7 @@ function lobbyInfo(pe, now) {
       else s = `${Array.from(a.players.values()).filter((p) => !p.spectating).length} PLAYING`;
       info.line2 = `${a.mapTitle}: ${s}`.slice(0, 32);
     }
-    if (pe.afk) info.spec = "AFK - TYPE !BACK TO PLAY";
+    if (pe.afk) info.spec = awayText(pe);
     else if (pe.csTeam !== 2 && pe.csTeam !== 3) info.spec = "JOIN T OR CT TO PLAY";
     else info.spec = open.some((x) => x.mode.respawn) ? "JOINING..." : "YOU PLAY NEXT ROUND";
   } else if (phase === "ending") {
@@ -535,7 +537,7 @@ function lobbyInfo(pe, now) {
       const t = Math.max(0, Math.ceil(startAt - now));
       info.line1 = Instance.IsFreezePeriod() ? "ROUND STARTS AFTER FREEZE TIME" : t > 0 ? `ROUND STARTS IN ${t}` : "ROUND STARTING...";
     }
-    if (pe.afk) info.spec = "AFK - TYPE !BACK TO PLAY";
+    if (pe.afk) info.spec = awayText(pe);
     else if (pe.csTeam !== 2 && pe.csTeam !== 3) info.spec = "JOIN T OR CT TO PLAY";
   }
   if (pe.helpUntil > now) { info.center = "R NEXT  F PREV  E USE"; info.spec = "SHIFT WALK  !WATCH !BACK !HUD"; info.line2 = "MUSIC: MAIN MENU MUSIC SLIDER"; }
@@ -807,7 +809,7 @@ Instance.OnPlayerChat(({ player, text }) => guard("chat", () => {
   // !watch: watch (spectate inside the game) until !back. No !spec (16 Dec 2026) and no !afk (27 Dec 2026): a server's plugin often owns
   // them and moves the player to CS2's spectator team (SlimeMG does); with !afk here too he stayed AFK on the map after the server's !join
   if (t === "!watch") {
-    if (pe) { pe.afk = true; if (pe.status === "playing") { const a = pe.arena; rm.leaveArena(pe, "afk"); rm.spectate(pe, a); } }
+    if (pe) { pe.afk = true; pe.watching = true; if (pe.status === "playing") { const a = pe.arena; rm.leaveArena(pe, "afk"); rm.spectate(pe, a); } }
   } else if (t === "!back") {
     // back into a game only when there is a place now; someone knocked out of a one-life round waits for the next
     if (pe) {

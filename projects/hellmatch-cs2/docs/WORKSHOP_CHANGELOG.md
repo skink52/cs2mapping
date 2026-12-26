@@ -1,5 +1,11 @@
 # Workshop change notes (as posted on Steam)
 
+## Update - 27 Dec 2026 (0.2.7)
+- The HUD works with 64 players: no missing lines, and nothing of another player's HUD stays on your screen.
+- !watch replaces !afk (step out and watch the others). !back brings you back in. Servers often have an !afk of their own.
+- Fixed: after a few late respawns kills no longer counted in the killfeed.
+- The loading screen shows the new command.
+
 ## Update - NOT POSTED YET: full servers
 - Lighter on full servers: around 40% less script time per tick at 64 players.
 - Fixed: on a full server parts of the HUD were missing.

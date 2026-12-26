@@ -589,7 +589,7 @@ class RoundManager {
       const idle = this.time - pe.lastActive;
       if (idle === this.cfg.afkWarnTics) this.events.push({ type: 'afkWarn', person: pe });
       if (idle >= this.cfg.afkKickTics) {
-        pe.afk = true;
+        pe.afk = true; pe.watching = false;
         const a = pe.arena;
         this.leaveArena(pe, 'afk');
         this.events.push({ type: 'afk', person: pe });
