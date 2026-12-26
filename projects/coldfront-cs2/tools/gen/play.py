@@ -243,6 +243,11 @@ def uniforms():
     return sorted(p for p in own_addon.staged() if re.fullmatch(r'models/player/gmod/(cf_(?:west|east)_\w+)/\1\.vmdl', p))
 
 
+def own_looks():
+    """models one side's gun gets by script (src/09_cfg_own_guns.js LOOK): no entry of weapons.vdata names them, so the map has to load them"""
+    return set(re.findall(r'"(models/weapons/cf/[^"]+\.vmdl)"', open(own_addon.ROOT + '/src/09_cfg_own_guns.js', encoding='utf8').read()))
+
+
 FLAT = ('prep', 'go', 'last', 'cap_e', 'cap_w', 'win_e', 'win_w', 'draw')
 
 
@@ -265,6 +270,7 @@ def pools(C, store):
     # cf_cache_<n>: one hidden prop for each model the script puts on later (uniforms, the other side's tubes). It believes only in what hangs here (20_players.js loadModels)
     keep = uniforms() if C.own else []
     if 'rack' in C.ours: keep += [X.MODELS['tube_%s_%s' % (k, s)][0] for k in ('at', 'aa') for s in 'we']
+    if C.own: keep += sorted(own_looks() & set(own_addon.staged()))
     for i, m in enumerate(keep, 1): C.dyn('cf_cache_%d' % i, m, store())
     for ev, k in sound_pools().items():
         C.snd('cf_snd_' + ev, 'cf.' + ev + '.flat', store())

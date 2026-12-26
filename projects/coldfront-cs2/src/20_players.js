@@ -115,7 +115,9 @@ function stepClass(p, dir) {
 // ------------------------------------------------------------------ equipment
 // CS2 calls a weapon_mp5sd in the hand "weapon_mp7" (seen 26 Dec): so ask for guns here and by classNameOf, never the engine alone
 function findGun(pawn, c) { const w = pawn.FindWeapon(c); if (w || c !== "weapon_mp5sd") return w; const m = pawn.FindWeapon("weapon_mp7"); return m && classNameOf(m) === c ? m : undefined; }
-function give(pawn, cls, deployIt) { try { if (!findGun(pawn, cls)) pawn.GiveNamedItem(cls, !!deployIt); } catch (e) {} }
+function give(pawn, cls, deployIt) {
+  try { if (findGun(pawn, cls)) return; pawn.GiveNamedItem(cls, !!deployIt); const L = CONFIG.OWN_GUNS.ON && ownLook[cls], m = L && L[pawn.GetTeamNumber()]; if (m) findGun(pawn, cls).SetModel(m); } catch (e) {}
+}
 const NADES = ["weapon_hegrenade", "weapon_smokegrenade", "weapon_molotov", "weapon_incgrenade", CONFIG.AID.ITEM];      // the server's shop sells fire too
 function gunsOf(p, team) { const K = CONFIG.KITS[p.kit] || CONFIG.KITS.rifle; return [K.weapon[team], CONFIG.PISTOL[team]]; }
 // a new issue: armour, full weapons, the medi-shot, the frag pouch
@@ -171,6 +173,7 @@ function loadModels() {                          // once a map: the cache props 
   for (let i = 1; i <= CONFIG.SKINS.CACHE; i++) { const e = /** @type {any} */ (ent("cf_cache_" + i)); if (!e) break; try { const m = e.GetModelName(); if (m) cachedModels.add(m); } catch (err) {} }
   const add = (v) => { if (typeof v === "string") { if (/\.vmdl$/.test(v)) cachedModels.add(v); } else if (v && typeof v === "object") Object.values(v).forEach(add); };
   add(LAYOUT.precache); add(LAYOUT.skins); mapModels.clear(); for (const m of cachedModels) mapModels.add(m);
+  ownLooksRead((m) => mapModels.has(m));
 }
 const inHull = (p) => !!(p.seat && p.seat.v);
 const skinsOf = (team, key) => (CONFIG.SKINS[team][key] || []).filter((m) => cachedModels.has(m));

@@ -10,8 +10,8 @@ AI-generated (Claude) for skink52. **Compiled and in the addon; all nine seen in
 | INFANTRY, reward | East | `weapon_ak47` | CS2's AK-47 until the MPi-KM is modelled | none |
 | SUPPORT | West | `weapon_m249` | MG3 | same |
 | SUPPORT | East | `weapon_negev` | RPD | same (arctic painted 26 Dec with weapon_skins/skin.py) |
-| SNIPER | both | `weapon_ssg08` | SSG 69 | same |
-| SNIPER, reward | both | `weapon_awp` | L96A1 | same |
+| SNIPER | West / East | `weapon_ssg08` | SSG 69 / Mosin PU (by script) | same |
+| SNIPER, reward | both | `weapon_awp` | L96A1 (East: SSG 82 to come) | same |
 | pistol | West / East | `weapon_hkp2000` / `weapon_glock` | Walther P1 / Makarov | same |
 
 - **Numbers are those of before**: damage, magazine, rate, spread, speed. `weapon_mp5sd` gets every number of the FAMAS, no silencer, tracers, and the shot of CS2's G3SG1. The time a reload blocks the trigger stays the MP5-SD's (2.97 s instead of 3.3), because it belongs to the hands' clip.
@@ -35,12 +35,13 @@ right in sun and in shade.
 - CS2's weapon list still shows CS2's icon and name; a player who owns a skin for that class reads its name there ("AWP | Atheris"), while the gun itself stays ours.
 - `cf_gun_skin` in the installed script does the own side's pistol only; the source does both, from the next build.
 
-## Next step, not started (installed only after skink52 has tested)
-- **Sniper rifles per side**, decided by skink52 on 26 Dec ("if period appropriate yes"): West starts with the SSG 69, reward L96A1; East starts with the Mosin PU (Monsoon's), reward SSG 82 (still to be modelled).
-  One class has one look, so either an own numeric entry in `weapons.vdata` with ChangeSubclass, or SetModel in the tick of the hand-out.
-- **G3A3 muzzle flash**: it belongs in the gun's model, not in the vdata. Monsoon did this for the Swedish K on the same class (its built `swedish_k` .vmdl); the G3A3 takes the G3SG1's or the AK's flash.
-  Shot sound: Monsoon's `tools/mv_weapons.py`.
-- **Second camouflage `autumn`** beside arctic and gold.
+## In the source since then (26 Dec, afternoon), simulated only, not compiled
+- **A sniper rifle for each side** (skink52: "if period appropriate yes"). West: SSG 69, reward L96A1. East: **Mosin PU**, reward SSG 82; that one is being modelled (`cloud/snipers-2`), the L96A1 stands in.
+  Both rifles are `weapon_ssg08` with the same numbers and hands. `give()` in `src/20_players.js` puts the other model on in the tick of the hand-out (`CONFIG.OWN_GUNS.LOOK`), every time: new issue, back from a seat, back after a tube.
+  ChangeSubclass was not taken: it changes hands and numbers, not the model. The map must hold the model by a `cf_cache_` prop (`tools/gen/play.py own_looks`); without it the class's gun and name stay.
+  For another one: a line in `GUNS` with `side=` and a line in `LOOK`, then generate the map again. A server plugin that hands out this class itself has to do the same; `weapons.json` has the model under `sides`.
+- **G3A3 muzzle flash**: the event in the model started our flash with the config of the old one (`thirdperson`); that particle only knows `game`, so nothing showed. `cf_guns.py check` now compares every pair with CS2's own guns.
+- **Second camouflage** `camo2` = 3 (`autumn`): `cf_guns.py` takes it by itself as soon as all ten guns have their pictures in `D:/work/coldguns/skins`. The Mosin's three are painted.
 
 ## Still to look at
 Sound of each gun, tracers, third person and on the ground, through the telescopes, on a dedicated server.

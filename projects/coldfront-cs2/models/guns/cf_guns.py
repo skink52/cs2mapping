@@ -3,8 +3,8 @@
   python models/guns/cf_guns.py               all steps          lab | in | vdata | check = one step          --only g3a3,mg3
 
 lab    the clouds' .glb files -> CS2 weapon source (gun_build.py of the gun lab, used as it is) in <LAB>; about 20 s a gun
-in     lab -> <OUT>/models/weapons/cf/<gun> and materials/..., the eject point and particles of our gun, the skins: material groups `camo` = 1 and `gold` = 2
-       (the server plugin counts on that order; `Skin` input). The RPD comes from Monsoon's tree
+in     lab -> <OUT>/models/weapons/cf/<gun> and materials/..., the eject point and particles of our gun, the skins: material groups `camo` = 1 (arctic), `gold` = 2, `camo2` = 3 (autumn,
+       as soon as every gun has its pictures). The server plugin counts on that order (`Skin` input). RPD and Mosin come from Monsoon's tree
 vdata  the weapons.vdata of models/torch/build_torch.py with our classes changed key by key -> <OUT>/scripts/weapons.vdata, table -> <WORK>/own/guns/weapons.json
 check  every file the models and materials name is there, groups, LODs, numbers: exit 1 on a fault
 After the torch or the launchers were built again: `vdata` again (tools/own_addon.py says so). The switch in the script is src/09_cfg_own_guns.js.
@@ -13,16 +13,17 @@ AI-generated (Claude) for skink52."""
 import io, json, os, re, shutil, sys
 sys.dont_write_bytecode = True
 WORK = os.environ.get('COLDFRONT_WORK', 'D:/work/warfare3'); SRC = os.environ.get('CF_GUNS_SRC', 'D:/work/coldguns'); LAB = SRC + '/lab'; OUT = WORK + '/own/guns/out'; TORCH = WORK + '/repair/addon/scripts/weapons.vdata'
-GUNLAB = 'D:/work/gunlab/tools'; MONSOON = 'D:/work/monsoon_g11/projects/monsoon-cs2/out/addon'; SKINS = (('camo', 'arctic'), ('gold', 'gold'))
+GUNLAB = 'D:/work/gunlab/tools'; MONSOON = 'D:/work/monsoon_g11/projects/monsoon-cs2/out/addon'; SKINS = [('camo', 'arctic'), ('gold', 'gold')]
 RIFLE_CASE = ('particles/weapons/cs_weapon_fx/weapon_shell_casing_9mm.vpcf', 'particles/weapons/cs_weapon_fx/weapon_shell_casing_rifle.vpcf')
-# gun: class, name; swap = particles of the class's model that do not fit ours; eject = direction of the case (pitch, yaw, roll; -90 = right, 90 = left), None = CS2's
+# gun: class, name; swap = particles of the class's model that do not fit ours (old, new, the new one's config: a config the particle does not know shows nothing at all, G3A3, 26 Dec); eject = direction of the case (pitch, yaw, roll; -90 = right, 90 = left), None = CS2's
 GUNS = {
     'mpi_ak74n': dict(cls='weapon_galilar', name='MPi-AK-74N'),
-    'g3a3': dict(cls='weapon_mp5sd', name='G3A3', swap=[('particles/unified_weapon_fx/uweapon_muzsilenced_subm.vpcf', 'particles/unified_weapon_fx/uweapon_muzflsh_riffle_lrg.vpcf'), RIFLE_CASE]),
+    'g3a3': dict(cls='weapon_mp5sd', name='G3A3', swap=[('particles/unified_weapon_fx/uweapon_muzsilenced_subm.vpcf', 'particles/unified_weapon_fx/uweapon_muzflsh_riffle_lrg.vpcf', 'game'), RIFLE_CASE]),
     'g41': dict(cls='weapon_m4a1', name='G41'),
     'mg3': dict(cls='weapon_m249', name='MG3', eject=(60, -90, 0)),                 # its cases fall out below
     'rpd': dict(cls='weapon_negev', name='RPD'),                                    # its arctic: weapon_skins/skin.py on the lab's rpd, 26 Dec
     'ssg69': dict(cls='weapon_ssg08', name='SSG 69'),
+    'mosin_pu': dict(cls='weapon_ssg08', name='MOSIN PU', side=2),                  # side: no entry in weapons.vdata, the script puts it on for that side alone (src/09_cfg_own_guns.js LOOK)
     'l96a1': dict(cls='weapon_awp', name='L96A1'),
     'p1': dict(cls='weapon_hkp2000', name='P1', eject=(-23.728098, 90.30484, -.07214)),      # to the left
     'makarov': dict(cls='weapon_glock', name='MAKAROV'),
@@ -32,6 +33,8 @@ GUNS = {
 AS = {'weapon_mp5sd': ('weapon_famas', {'m_eSilencerType': '"WEAPONSILENCER_NONE"', 'WEAPON_SOUND_SINGLE': 'soundevent:"Weapon_G3SG1.Single"', 'WEAPON_SOUND_SPECIAL1': 'soundevent:"Weapon_G3SG1.Single"'})}
 NOT = set('_base _class m_DefaultLoadoutPosition m_szAnimClass m_szAnimSkeleton m_szName m_szWorldModel m_vecMuzzlePos0 m_bHasBurstMode m_flCycleTimeWhenInBurstMode m_flTimeBetweenBurstShots '
           'm_nPrimaryAmmoType m_nSecondaryAmmoType m_flDisallowAttackAfterReloadStartDuration m_WeaponType m_eSilencerType'.split())
+FROM_MONSOON = ('rpd', 'mosin_pu')
+if all(os.path.isfile('%s/skins/%s/%s_autumn_%s.png' % (SRC, k, k, c)) for k in GUNS for c in ('color', 'rough', 'metal')): SKINS.append(('camo2', 'autumn'))
 rd = lambda p: open(p, 'rb').read()
 
 
@@ -48,7 +51,7 @@ def lab(names):
     os.environ['MV_GUNLAB'] = LAB; sys.path.insert(0, GUNLAB); import gun_build as G
     G.R = SRC; G.BW.STOCK = SRC + '/stock'; G.SPEC = spec(); G.DARK_ALREADY = tuple(GUNS); G.FLASH = {}
     for k in names:
-        if k != 'rpd': G.one(k)
+        if k not in FROM_MONSOON: G.one(k)
 
 
 def groups(d, key):
@@ -62,14 +65,16 @@ def groups(d, key):
 def bring(names):
     from PIL import Image
     for k in names:
-        W = GUNS[k]; root, old = (MONSOON, b'models/weapons/mv/rpd/') if k == 'rpd' else (LAB, b'models/weapons/vn/%s/' % k.encode()); new = b'models/weapons/cf/%s/' % k.encode(); want = {}
+        W = GUNS[k]; root, old = (MONSOON, b'models/weapons/mv/%s/' % k.encode()) if k in FROM_MONSOON else (LAB, b'models/weapons/vn/%s/' % k.encode()); new = b'models/weapons/cf/%s/' % k.encode(); want = {}
         for top in ('models', 'materials/models'):
             s = '%s/%s' % (root, (top[:-6] + old.decode()).strip('/'))
             for f in os.listdir(s):
                 if any(f.startswith('%s_%s' % (k, x)) for x in ('camo', 'gold')) or f.endswith('.txt'): continue
                 d = rd(s + '/' + f); d = d if f.endswith('.png') else d.replace(old, new)
                 if f == k + '.vmdl':
-                    for a, b in W.get('swap', ()): assert d.count(a.encode()) == 1, (k, a, d.count(a.encode())); d = d.replace(a.encode(), b.encode())
+                    for a, b, *cfg in W.get('swap', ()):
+                        assert d.count(a.encode()) == 1, (k, a, d.count(a.encode())); d = d.replace(a.encode(), b.encode())
+                        if cfg: d, n = re.subn(rb'(name = "%s".*?config = )"\w+"' % re.escape(b.encode()), lambda m: m[1] + b'"%s"' % cfg[0].encode(), d, count=1, flags=re.S); assert n == 1, (k, b)
                     if 'eject' in W: d, n = re.subn(rb'(name = "shell_eject".*?relative_angles = )\[[^\]]*\]', lambda m: m[1] + b'[ %f, %f, %f ]' % W['eject'], d, count=1, flags=re.S); assert n == 1, k
                 if f in (k + '.vmdl', k + '_mag.vmdl'): d = groups(d, k)
                 want[top[:-6] + new.decode() + f] = d
@@ -95,6 +100,7 @@ def attach(text, name='muzzle_flash'): return [float(x) for x in re.search(r'nam
 def vdata(_=None):
     t = open(TORCH, encoding='utf-8').read(); S = spec(); log = {}
     for k, W in GUNS.items():
+        if 'side' in W: continue
         c = W['cls']; a, b = block(t, c); B = t[a:b]; base = S['bases'][S['guns'][k]['base']]['model']; ch = {}
         if c in AS:
             like, more = AS[c]; F, M = flat(t[slice(*block(t, like))]), flat(B)
@@ -110,11 +116,17 @@ def vdata(_=None):
         for q, v in ch.items():
             m = re.findall(r'(\n\t\t\t?%s = )([^\n]*)' % q, B); assert len(m) == 1, (c, q, len(m)); log[c]['keys'][q] = [m[0][1], v]; B = B.replace(m[0][0] + m[0][1] + '\n', m[0][0] + v + '\n', 1)
         t = t[:a] + B + t[b:]
+    for k, W in GUNS.items():      # for the server's table: who gets another gun in that class (2 = East, 3 = West)
+        if 'side' in W: log[W['cls']].setdefault('sides', {})[str(W['side'])] = dict(gun=k, name=W['name'], model='models/weapons/cf/%s/%s.vmdl' % (k, k))
     put(OUT + '/scripts/weapons.vdata', t.encode('utf-8')); json.dump(log, open(WORK + '/own/guns/weapons.json', 'w', newline='\n'), indent=1)
     for c, w in log.items(): print('%-15s %-11s muzzle %s, %d keys' % (c, w['name'], w['keys']['m_vecMuzzlePos0'][1], len(w['keys'])))
 
 
+def effects(t): return set(re.findall(r'event_keys = \s*\{\s*name = "(particles/[^"]+)"[^{}]*?config = "(\w+)"', t))
+
+
 def check(names):
+    known = set().union(*(effects(open(SRC + '/stock/' + f, encoding='utf-8').read()) for f in os.listdir(SRC + '/stock') if f.endswith('.vmdl')))
     bad = []; new, old = (open(p, encoding='utf-8').read() for p in (OUT + '/scripts/weapons.vdata', TORCH))
     for k in names:
         c = GUNS[k]['cls']; md, mt = ('%s/%smodels/weapons/cf/%s/' % (OUT, x, k) for x in ('', 'materials/')); n = 0
@@ -126,7 +138,8 @@ def check(names):
                     n += 1
                     if not os.path.isfile(OUT + '/' + p.decode()): bad.append('%s/%s names %s, which is not there' % (k, f, p.decode()))
         v = rd(md + k + '.vmdl'); G = re.findall(rb'_class = "MaterialGroup"\s+name = "(\w+)"', v); L = v.count(b'_class = "LODGroup"\n')
-        if G != [b'camo', b'gold']: bad.append('%s: groups %s' % (k, G))
+        bad += ['%s: %s with config %s: no gun of CS2 does that' % (k, *e) for e in effects(v.decode()) - known]
+        if G != [s.encode() for s, _ in SKINS]: bad.append('%s: groups %s' % (k, G))
         if L != 4: bad.append('%s: %d LOD groups' % (k, L))
         F, M = flat(old[slice(*block(old, AS.get(c, (c,))[0]))]), flat(new[slice(*block(new, c))]); look = {'m_szWorldModel', 'm_vecMuzzlePos0'}
         for q in F:

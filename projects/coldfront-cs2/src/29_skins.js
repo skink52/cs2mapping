@@ -58,12 +58,12 @@ function tickWear() {
 mod({ name: "skins", order: 41, tick: tickWear });
 
 // ------------------------------------------------------------------ the guns' skins: a look for the listen server
-// console, sv_cheats 1: `cf_gun_skin <0|1|2>` = as issued, camo, gold on the gun the first living human holds (the material groups of our models, models/guns/cf_guns.py).
+// console, sv_cheats 1: `cf_gun_skin <0|1|2|3>` = as issued, camo, gold, second camo on the gun the first living human holds (the material groups of our models, models/guns/cf_guns.py).
 // A test only: with the server plugin present it does nothing. Who owns and wears a skin is the plugin's business
 function gunSkinTest(args) {
-  const say1 = (t) => log("cf_gun_skin: " + t), n = /(?:^|[\s"])([012])"?\s*$/.exec(String(args || ""));
+  const say1 = (t) => log("cf_gun_skin: " + t), n = /(?:^|[\s"])([0-3])"?\s*$/.exec(String(args || ""));
   if (srv.on || !CONFIG.OWN_GUNS.ON) { say1(srv.on ? "the server plugin gives the skins here" : "this map load runs with CS2's own guns"); return; }
-  if (!n) { say1("0 = as issued, 1 = camo, 2 = gold"); return; }
+  if (!n) { say1("0 = as issued, 1 = arctic, 2 = gold, 3 = autumn"); return; }
   const p = [...players.values()].find((q) => !q.bot && isAlive(pawnOf(q.slot))), pawn = p && pawnOf(p.slot), w = pawn && pawn.GetActiveWeapon(), c = classNameOf(w);
   if (!w || !p || !(laMains.includes(c) || c === CONFIG.PISTOL[T] || c === CONFIG.PISTOL[CT])) { say1((c || "nothing") + " in the hand: only our own guns have skins"); return; }
   w.FireInput({ input: "Skin", value: +n[1] }); say1(c + " skin " + n[1]);

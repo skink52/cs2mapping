@@ -127,9 +127,10 @@ export async function makeSim(o = {}) {
   if (fs.existsSync(cf)) { const t = fs.readFileSync(cf, "utf8"), a = t.indexOf("HUD-CONTRACT-BEGIN"), b = t.indexOf("HUD-CONTRACT-END"); if (a >= 0 && b > a) sim.contract = new Set(t.slice(a, b).match(/cf_[a-z0-9_]+/g)); }
   // one that was dropped stays a valid thing on the ground until something removes it (inferred)
   class Weapon {
-    constructor(n, owner) { this.n = n; this.owner = owner; this.clip = n === "weapon_negev" || n === "weapon_m249" ? 100 : 30; this.max = 90; this.reserve = 90; }
+    constructor(n, owner) { this.n = n; this.owner = owner; this.clip = n === "weapon_negev" || n === "weapon_m249" ? 100 : 30; this.max = 90; this.reserve = 90; this.born = sim.time; }
+    /* seen in CS2: in the hand only in the tick of the hand-out */ SetModel(m) { C("set"); if (!sim.models.has(m)) fail("SetModel to a model that is not loaded: " + m); if (sim.time !== this.born) fail("a gun's model after the hand-out: nobody sees it in the hand"); this.model = m; }
     /* as CS2: an MP5-SD in the hand is a "weapon_mp7" */ GetClassName() { C("get"); return this.n === "weapon_mp5sd" ? "weapon_mp7" : this.n; } GetOwner() { C("chk"); return this.owner; } IsValid() { C("chk"); return !this.gone; } GetData() { return { GetMaxReserveAmmo: () => this.max, GetName: () => this.n }; }
-    FireInput(o) { C("set"); if (o.input !== "Skin" || ![0, 1, 2].includes(o.value)) bad("weapon input " + o.input + " " + o.value); this.skin = o.value; }
+    FireInput(o) { C("set"); if (o.input !== "Skin" || ![0, 1, 2, 3].includes(o.value)) bad("weapon input " + o.input + " " + o.value); this.skin = o.value; }
     GetClipAmmo() { C("get"); return this.clip; } GetReserveAmmo() { C("get"); return this.reserve; }
     SetClipAmmo(v) { C("set"); if (!Number.isInteger(v) || v < 0) bad("bad clip " + v); this.clip = v; } SetReserveAmmo(v) { C("set"); if (!Number.isInteger(v) || v < 0) bad("bad reserve " + v); this.reserve = v; }
     Remove() { C("set"); this.gone = true; const o = this.owner; o.weapons = o.weapons.filter((x) => x !== this); if (o.active === this) o.active = null; }

@@ -340,12 +340,12 @@ def customs(R):
     R.line('e_blue', 54, 'w_white', 'sill'); R.lay('lino_g'); many(R, 'customs_counter', 'files', 'customs_counter', 'desk', 'pew', 'chairs3', 'crates', 'pew', 'filecab', 'lockers', 'lowbooks', 'bench', 'onecrate', 'stool'); R.curtains()
     hangs(R, 'customs', ('clock', 98), 'border', 'plan', 'cork', 'evacuate'); R.radiators()
 def barracks(R):
-    R.line('e_olive', 54, 'w_cream', 'sill'); R.lay('lino_g'); many(R, 'bunk', 'bunk', 'lockers', 'bunk', 'messtable', 'bunk', 'lockers', 'bunk', 'lockers', 'bunk', 'radio', 'chairs3', 'broom', 'lockers', 'trunk', 'trunk', 'bench', 'trunk')
+    R.line('e_olive', 54, 'inside', 'sill'); R.lay('lino_g'); many(R, 'bunk', 'bunk', 'lockers', 'bunk', 'messtable', 'bunk', 'lockers', 'bunk', 'lockers', 'bunk', 'radio', 'chairs3', 'broom', 'lockers', 'trunk', 'trunk', 'bench', 'trunk')
     hangs(R, 'roster', 'border', 'coathooks', 'evacuate'); R.radiators()
 def garage(R):
     R.line('e_olive', 56, 'w_warm', None, 'sill'); many(R, 'workbench', 'toolshelf', 'drums', 'tyres', 'stores', 'tyres', 'toolshelf', 'crates', 'lockers', 'drums', 'ladder', 'boiler', *WORK); [wheel(R) for _ in range(3)]; hangs(R, 'tools', 'smoking', 'customs', 'tools', 'timeclock', 'fusebox')
 def guard(R):
-    R.line('e_olive', 54, 'w_cream', 'sill'); R.lay('lino_g'); [cell_door(R) for _ in range(2)]; many(R, 'desk', 'cot', 'lockers', 'files', 'pew', 'radio', 'filecab', 'stool', 'bench', 'broom'); hangs(R, 'border', 'roster', 'plan', ('clock', 98, .7)); R.radiators()
+    R.line('e_olive', 54, 'inside', 'sill'); R.lay('lino_g'); [cell_door(R) for _ in range(2)]; many(R, 'desk', 'cot', 'lockers', 'files', 'pew', 'radio', 'filecab', 'stool', 'bench', 'broom'); hangs(R, 'border', 'roster', 'plan', ('clock', 98, .7)); R.radiators()
 def manor(R):
     R.line('sh_brown', 48, 'wp_crown'); many(R, ('dining', 'bigtable', 'table2', 'table_side', 'table_wall'), 'tilestove', 'cooker', 'sink', 'tallclock', 'armchair', 'console', 'buffet', 'tins', 'milk', *HOME); R.curtains('190 170 130'); R.rug(); wallshelf(R, ('pot', 'mug', 'mug', 'kettle')); hangs(R, 'painting_a', 'farm', 'painting_b', 'calendar')
 def manor_up(R):
@@ -362,7 +362,7 @@ def roundhouse(R):
     hangs(R, 'tools', 'trains', 'smoking', 'timeclock', 'roster', 'fusebox')
 def goods(R): many(R, 'crates', 'desk', 'crates_mid', 'crates', 'barrels', 'flour', 'archive', 'cement', 'crates_s', 'drums', 'fruit', 'barrow', 'onecrate', 'sacks', 'broom', 'lowtins'); hangs(R, 'trains', 'customs', ('clock', 98), 'smoking')
 def gate_low(R): R.line('w_white', 60, None, None, None); many(R, 'crates_s', 'pew', 'keg', 'broom', 'bench', 'onecrate'); hangs(R, 'evacuate', 'plan')
-def gate_up(R): R.line('planks_d', 46, 'w_cream'); many(R, 'cot', 'crates_s', 'radio', 'trunk', 'bench', 'stool', 'broom'); hangs(R, 'roster', 'coathooks')
+def gate_up(R): R.line('planks_d', 46, 'inside'); many(R, 'cot', 'crates_s', 'radio', 'trunk', 'bench', 'stool', 'broom'); hangs(R, 'roster', 'coathooks')
 def gate_watch(R): R.line('planks_d', 38, 'w_white'); many(R, ('desk', 'console'), 'crates_s', 'radio', 'chairs3', 'trunk', 'bench', 'stool', 'onecrate', 'broom'); hangs(R, 'plan', 'border')
 def vault(R): many(R, 'flour_mid', 'flour', 'barrels', 'crates', 'flour', 'barrow', 'flour_mid', 'shovels', 'sacks', 'workbench', 'crates_s', 'sacks', 'keg', 'onecrate', 'sacks', 'ladder')      # the salt cellar: sacks of salt give cover
 def porch(R): many(R, 'pew', 'crates_s', 'broom', 'bench', 'lampstand'); hangs(R, 'evacuate', 'cork')

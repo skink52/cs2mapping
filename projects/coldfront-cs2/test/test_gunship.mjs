@@ -194,8 +194,12 @@ const S = {
   },
   // bots: only on a side with no human, the body stays on the ground; how well the crew shoots
   async crew() {
-    const s = await sim(16, { humans: 1 }), D = s.D; field(s); ok(X.gsSortie(token(s, 2)) === "WAIT", "a bot takes none from a human"); ok(X.gsSortie(token(s, 1)) === "", "on the side with no human it may"); const S0 = X.GS; ok(S0.bot === 1 && S0.want === -1, "in its name"); s.run(14); ok(!D.P(1).seat && D.P(1).deployed, "it stays on the ground"); D.mounts.length = 0; station(s); let near0 = 0;
-    let low = 100; for (let k = 0; k < 55; k++) { for (const c of s.men()) if (c.team === T && D.P(c.slot).deployed) { s.put(c.slot, c.slot * 180 - 1200 + 60 * Math.sin(k * 0.7 + c.slot), 1110 + 60 * Math.cos(k * 0.7 + c.slot)); D.P(c.slot).safe.until = -1; low = Math.min(low, c.pawn.hp || 100); } s.run(1); near0++; } ok(S0.shots > 60, "it shoots", S0.shots); ok(S0.kills <= 12, "worse than a man", S0.kills); ok(low < 100 || S0.kills > 0, "but it hits somebody", low); note("crew alone against 8 men in the open: " + S0.shots + " rounds, " + S0.kills + " kills in " + near0 + " s"); end(s);
+    const s = await sim(16, { humans: 1 }), D = s.D; field(s); ok(X.gsSortie(token(s, 2)) === "WAIT", "a bot takes none from a human"); ok(X.gsSortie(token(s, 1)) === "", "on the side with no human it may"); const S0 = X.GS; ok(S0.bot === 1 && S0.want === -1, "in its name"); s.run(14); ok(!D.P(1).seat && D.P(1).deployed, "it stays on the ground"); D.mounts.length = 0; station(s);
+    // one burst in nine can hit (aim error 60 u, a shell reaches 30): one sortie of 16 bursts may well hit nobody, so eight of them with different luck are counted together
+    let hurt = 0, kills = 0, most = 0, shots = 0, few = 1e9, secs = 0;
+    const fly = (s, S0) => { let k = 0; for (; k < 55; k++) { for (const c of s.men()) if (c.team === T && s.D.P(c.slot).deployed) { s.put(c.slot, c.slot * 180 - 1200 + 60 * Math.sin(k * 0.7 + c.slot), 1110 + 60 * Math.cos(k * 0.7 + c.slot)); s.D.P(c.slot).safe.until = -1; if ((c.pawn.hp || 100) < 100) hurt++; } s.run(1); } secs += k; shots += S0.shots; few = Math.min(few, S0.shots); kills += S0.kills; most = Math.max(most, S0.kills); end(s); };
+    fly(s, S0); for (let seed = 6; seed < 13; seed++) { const r = await sim(16, { humans: 1, seed }); field(r); X.gsSortie(token(r, 1)); r.run(14); r.D.mounts.length = 0; station(r); fly(r, X.GS); }
+    ok(few > 60, "it shoots", few); ok(most <= 12, "worse than a man", most); ok(hurt + kills > 0, "but it hits somebody", [hurt, kills]); note("crew alone against 8 men in the open, 8 sorties: " + shots + " rounds, " + kills + " kills, " + hurt + " times somebody seen hurt in " + secs + " s");
   },
   // a script reload in the sky: the side's count is kept, nobody is left up there
   async reload() {
