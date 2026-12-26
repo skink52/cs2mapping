@@ -1,5 +1,6 @@
 # Changelog
 
+- 2026-12-26 [trenchwarfare] `tools/prune_game.py`: lists the compiled files nothing uses, moves them out of the game folder to a store and puts them back (computed; move and restore tried on a copy). Steam description written anew, credits completed.
 - 2026-12-26 [trenchwarfare] Next full build prepared (computed and rendered, not compiled): thick, dropped stocks for the four rifles (seen in CS2 before the Winchester's tang was mended), three skins a gun, lamps in the mines that light their own floor (`patch_mine.py`) and a lit listening gallery.
 - 2026-12-26 [trenchwarfare][docs] In-game verified in a scratch addon: a map can't replace CS2's first-person hand clips (loaded at the main menu, before the addon); the clip set follows the `weapons.vdata` entry ([gotchas](docs/reference/cs2-gotchas.md)). `build_step33.py --necks installed|thick|original` chooses the rifles' stocks; default is the installed ones.
 - 2026-12-26 [trenchwarfare] Next build prepared (computed and simulated, not compiled, not seen in CS2): the four rifles get their first, history-accurate stocks back and CS2's right hand is moved onto them (`tools/hand_pose.py`, `tools/hand_clips.py`), two skins a gun as material groups (`tools/gun_skins.py`), and the server switch for CS2's own guns (`g1.0`).
