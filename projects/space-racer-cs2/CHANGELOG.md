@@ -8,7 +8,7 @@
 - **Same look.** Static texts, the stats on the cards and the coloured tabs in the lists are single pictures; texts known ahead (track names, places 1 to 64, abilities, votes, warnings) are one picture each; the four lines with names and
   numbers in them have 10 to 22 cells, each a letter or a known piece of text. Pictures and pieces come from the tables and the messages in `src/` (`tools/hud.py`, LINES and PHRASES), so a new message needs no list.
   `data/hud_lines.json` and `tools/hud_lines_pick.py` are not used any more. (They had given Depth Racer Neon Racer's lines.)
-- **Fewer bytes a player:** 8.4 KB on the fullest copy with 64 players for an hour, 6 on a copy, nothing left out (0.7.7: 11.5 KB with 3 on a copy). The standings are emptied while the results cover them, a row's own colour is not
+- **Fewer bytes a player:** 8.5 KB on the fullest copy with 64 players for an hour (9.5 with Chinese names), 6 on a copy, nothing left out (0.7.7: 11.5 KB with 3 on a copy). The standings are emptied while the results cover them, a row's own colour is not
   sent, names count as the bytes they are.
 - Minimap: 12 dots for the 12 nearest cars (32 panels before, never more than 12 shown); a car keeps its dot while it is near.
 - Tests: `node test/hud_text_test.mjs` (every text fits its row, with the longest names), `node ../../create/test/hud64.mjs . seconds=3600`, `node ../../create/test/hudstuck.mjs suite=test/hudstuck.json`.

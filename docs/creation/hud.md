@@ -89,7 +89,7 @@ An entry (player, panel, class) stays until the map changes, also when it is off
 Count **every** sender: `create/hudguard.js` sends entries for people who watch others, 7 KB nobody had counted in one test (give the guard wrapped layouts that count, projects/cs21.6 `guardEnt`).
 Measure with `node create/test/hudsize.mjs` (any mock engine; it counts itself; its head has the options). It gives two counts. "ever" takes every entry that was ever set, because CS2's files say none is freed: a ceiling to
 aim under. "now" takes what is on: it matched the three crashes we know. "ever" can't be the whole truth: Space Racer passes 33 KB of it with 4 people in 10 minutes, and its crashes came with 12 and 14. A HUD whose letters are
-classes (Hellmatch, the racers) can only be held by "now". **Open:** which count is right. Bots and GOTV never overflowed a layout (20,480 entries, Nov 2026), so it takes a real client: a flood of the local player's own slot, with letters as the control.
+classes (Hellmatch, the racers) can only be held by "now". **Open:** which count is right. Bots and GOTV never overflowed a layout (20,480 entries, Nov 2026), so it takes a real client; the game's own client, on a map it hosts itself, showed no limit either (60,000 letters in one layout, 27 Dec 2026). Next: a dedicated server and a client that joins it, letters as the control (`D:/work/hudflood/server_flood.py`).
 
 ### 64 players
 
@@ -101,7 +101,7 @@ Every map with a HUD has to hold 64 connected players with **nothing left out** 
 | TTT | 16 | 4 | 5,200 | 9.4 KB ever (Chinese names 9.1 in 10 min) | 1 h |
 | Hellmatch | 8 | 8 | 2,800 | 6.6 KB now | 10 min |
 | Hellmatch ZE | 8 | 8 | 3,000 | 7.5 KB now | 10 min |
-| Racers 0.8.0 | 12 | 6 | 3,800 | 8.4 KB now | 1 h |
+| Racers 0.8.0 | 12 | 6 | 3,800 | 8.5 KB now (Chinese names 9.5) | 1 h |
 
 - **A slot keeps its copy** (`slot % copies`), also for whoever comes after him: what a slot was sent stays, so a copy never pays for more than its share. "The emptiest copy" fills all of them in an hour of coming and going.
 - **`observable 0`** on every copy (`create/hud_copies.py --observable 0`): with 1 the guard's entries for watchers land on the copies of all they watched, and fill them.
