@@ -83,10 +83,12 @@ function scanPeople(force) {
     if (bot && !CONFIG.CS2_BOTS_PLAY) continue;
     const name = c.GetPlayerName();
     // the slot now holds someone else (a bot kicked for a joining player, a quick leave + join): start them fresh,
-    // so the newcomer never inherits the old car, kill credit, HUD state or options
+    // so the newcomer never inherits the old car, kill credit, HUD state or options. Another name alone is no other player: he may have
+    // changed it (27 Dec 2026: that threw him out of the race). Somebody else has another controller; for bots the name decides, as before
     const old = rm.person(slot);
-    if (old && (old.bot !== bot || old.name !== name)) { log(`slot ${slot}: ${old.name} -> ${name}`); dropPerson(slot); }
-    rm.addPerson(slot, name, c.GetTeamNumber(), bot);
+    if (old && (old.bot !== bot || (old.name !== name && (bot || old.ctrl !== c)))) { log(`slot ${slot}: ${old.name} -> ${name}`); dropPerson(slot); }
+    else if (old && old.name !== name) { log(`slot ${slot}: ${old.name} is now ${name}`); if (old.car) old.car.name = name; }
+    rm.addPerson(slot, name, c.GetTeamNumber(), bot).ctrl = c;
   }
   for (const slot of Array.from(rm.people.keys())) if (!seen.has(slot)) dropPerson(slot);
   autoTeam(unassigned, now);
@@ -239,16 +241,26 @@ function processKills(now) {
   // knock-out kills during a race need CS2 to respawn the pawn (the player keeps watching through it);
   // if it doesn't, stop killing mid-race and credit knock-outs at the end of the race instead
   for (const [slot, w] of awaitRespawn) {
-    if (now - w.at < 8) continue;
-    awaitRespawn.delete(slot);
+    if (w.counted || now - w.at < 8) continue;
     const c = controllerOf(slot);
-    if (rm.person(slot) !== w.pe || !c || !c.IsConnected()) continue;
-    respawnFailures++;
-    log(`CS2 did not respawn ${w.pe.name} within 8 s after a scripted kill (${respawnFailures} in a row)`);
-    if (respawnFailures >= 2 && !koDeferred) { koDeferred = true; log('WARNING: CS2 is not respawning killed players (mp_respawn_on_death_t/ct?) - knock-out kills now wait for the end of each race'); }
+    if (rm.person(slot) !== w.pe || !c || !c.IsConnected() || c.GetTeamNumber() < 2) { awaitRespawn.delete(slot); continue; }      // (gone, or he watches now: nobody respawns him)
+    const pawn = pawnOf(slot);
+    if (pawn && guard('alive', () => pawn.IsAlive())) { respawnSeen(slot); continue; }      // (the spawn event was missed)
+    if (now - w.at < RESPAWN_LATE) continue;
+    w.counted = true; respawnFailures++;      // (he stays on the list: a respawn after this takes it back)
+    log(`CS2 did not respawn ${w.pe.name} within ${RESPAWN_LATE} s after a scripted kill (${respawnFailures} in a row)`);
+    if (respawnFailures >= 2 && !koDeferred) { koDeferred = true; log('WARNING: CS2 is not respawning killed players (mp_respawn_on_death_t/ct?) - knock-out kills wait for the end of the race until it does, or until the next round'); }
   }
 }
-const awaitRespawn = new Map();   // slot -> { at, pe }: killed mid-race, waiting for CS2's respawn
+// CS2 gave a knocked out player a new pawn, however late: it does respawn, so the kills go on (27 Dec 2026: two late ones, with a server's wave of 10 s, used to put them off for the whole map)
+function respawnSeen(slot) {
+  const w = awaitRespawn.get(slot); if (!w) return;
+  awaitRespawn.delete(slot); respawnFailures = 0;
+  const s = gameTime() - w.at; if (s > 8) warnOnce('laterespawn', `CS2 took ${s.toFixed(0)} s to respawn ${w.pe.name} after a scripted kill - check mp_respawnwavetime_t/ct`);
+  if (koDeferred) { koDeferred = false; log('CS2 respawns players again: knock-out kills are sent during the race again'); }
+}
+const RESPAWN_LATE = 25;          // s without a new pawn until it counts as a failure (a wave of 10 s is only late)
+const awaitRespawn = new Map();   // slot -> { at, pe, counted }: killed mid-race, waiting for CS2's respawn
 let respawnFailures = 0, koDeferred = false;
 
 // ---------------------------------------------------------------- events from the race
@@ -845,7 +857,9 @@ Instance.OnRoundStart(() => guard('roundstart', () => {
   hudGuard.soon(gameTime());
   if (phase !== 'lobby') cleanupRound(true);
   startAt = gameTime() + CONFIG.START_DELAY;
-  cvars(['mp_ignore_round_win_conditions 1']);
+  cvars(['mp_ignore_round_win_conditions 1', 'mp_respawnwavetime_t 0', 'mp_respawnwavetime_ct 0']);
+  respawnFailures = 0;                        // a new round gives everybody a pawn: try the kills during the race again
+  if (koDeferred) { koDeferred = false; log('new round: knock-out kills are tried during the race again'); }
 }));
 Instance.OnRoundEnd((ev) => guard('roundend', () => {
   if (phase === 'running') endRace();
@@ -872,7 +886,7 @@ Instance.OnPlayerReset(({ player }) => guard('reset', () => {
   hudGuard.soon(gameTime());      // he may have watched somebody until now
   const slot = slotOfEntity(player);
   if (slot === undefined) return;
-  if (awaitRespawn.delete(slot)) respawnFailures = 0;
+  respawnSeen(slot);
   const pe = rm.person(slot);
   if (!pe) return;
   // a fresh pawn (spawn, or the respawn after a scripted kill): park it again and keep the camera

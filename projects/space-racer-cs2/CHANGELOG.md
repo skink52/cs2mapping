@@ -1,8 +1,15 @@
 # Space Racer changelog
 
-## Not released: the HUD of a watched player (26 Dec 2026; all three titles)
+## v0.7.5: a changed name, late respawns (27 Dec 2026; all three titles; simulated, not on the Workshop yet)
 
-**HUD of a watched player (26 Dec 2026; simulated, not seen in the game, not deployed yet).** With `observable 1` the panels of a player somebody watched stayed on that somebody's screen until he joined again
+- **A player who changes his name stays in the race**, under the new name. The slot counts as somebody else's only with another controller (for bots the name still decides).
+- **Late respawns no longer end the kills during a race for the whole map.** The script sends `mp_respawnwavetime_t 0` and `_ct 0` itself (a server's common.cfg may set waves of 10 s); a missing respawn counts after 25 s
+  instead of 8, and any later respawn or a new round takes it back.
+- Tests: `node test/mock_cs2.mjs 12 12 240 held,seed=7,wave` (also `late`, `stall=100`, `rename`).
+
+## The HUD of a watched player (26 Dec 2026; all three titles)
+
+**HUD of a watched player (26 Dec 2026; simulated, on the Workshop since 26 Dec, not checked in the game).** With `observable 1` the panels of a player somebody watched stayed on that somebody's screen until he joined again
 (seen on mg_monsoon with two players). Cure in the script: `src/cs2/25_hudguard.js` (a copy of `create/hudguard.js`), switch `CONFIG.HUD_GUARD`. The generator (`tools/vmap.py`) sets `observable 0`
 for the next map compile: the script draws a watcher's race HUD itself. Test: `node ../../create/test/hudstuck.mjs suite=test/hudstuck.json`.
 

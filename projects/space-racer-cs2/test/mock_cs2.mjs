@@ -207,7 +207,7 @@ class Pawn extends Entity {
     }
     hooks.OnPlayerKill && hooks.OnPlayerKill({ player: this, attacker });
     const respawn = !OPTS.includes('norespawn') && cvar(this.ctrl.team === 2 ? 'mp_respawn_on_death_t' : 'mp_respawn_on_death_ct') === '1';
-    if (respawn) later(1.5, () => this.ctrl.respawn());
+    if (respawn) later(respawnDelay(this.ctrl.team), () => this.ctrl.respawn());
   }
 }
 class Controller {
@@ -224,6 +224,10 @@ class Controller {
   } IsValid() { return this.connected; }
   respawn() { if (!this.connected) return; this.pawn = new Pawn(this); hooks.OnPlayerReset && hooks.OnPlayerReset({ player: this.pawn }); }
 }
+// how long CS2 takes to respawn a killed player. Option wave: a server's common.cfg with waves of 12 s, unless the script sets mp_respawnwavetime_t/ct 0; late: 12 s whatever it sets;
+// stall=<s>: nobody respawns before that second (then everybody does): the kills during the race must come back (27 Dec 2026)
+const STALL = +((OPTS.match(/stall=(\d+)/) || [])[1] || 0);
+function respawnDelay(team) { const w = OPTS.includes('late') || (OPTS.includes('wave') && cvar(team === 2 ? 'mp_respawnwavetime_t' : 'mp_respawnwavetime_ct') !== '0') ? 12 : 1.5; return Math.max(w, STALL - time); }
 const players = [];
 // unassigned: every other human starts on no team, with no pawn (CS2's team menu at map load)
 for (let i = 0; i < HUMANS + BOTS; i++) {
@@ -395,7 +399,7 @@ const t0 = Date.now();
 let thinkMs = 0, maxThink = 0;
 const CHATS = { 5: '!shade', 6: '!shade 4', 7: '!shade rose', 8: '!vote', 135: '!vote 2', 136: '!vote helix', 12: '!car 3', 16: '!car', 18: '!cam', 20: '!cam near', 22: '!tilt', 23: '!tilt', 25: '!race', 28: '!crt', 29: '!crt', 32: '!music',
   40: '!car meteor', 70: '!spec', 90: '!back', 100: '!cars', 130: '!afk', 150: '!back', 170: '!pick', 175: '!car 2', 230: '!pick', 290: '!car' };
-const phases = {};
+const phases = {}, renames = { n: 0, out: 0, old: 0 };
 // the car picker must never sit over the results board unless that player asked for it (!car / !cars / !pick) since
 // the board came up
 const asked = new Map(), picker = { overResults: 0, askedOverResults: 0, ticks: new Map() };
@@ -461,6 +465,12 @@ while (time < SECONDS) {
     const d = performance.now() - s; (stats.thinkTimes ||= []).push(d); if (process.env.SPR_TICKLOG) (stats.tickLog ||= []).push(time.toFixed(3) + ' ' + d.toFixed(3) + ' ' + ctx.__dbg().phase); thinkMs += d; maxThink = Math.max(maxThink, d);
     if (d > 16) (stats.slow ||= []).push(`${time.toFixed(1)}s:${d.toFixed(0)}ms`);
   }
+  // option rename: every 7 s a human who races changes his name; he must still be in the same car a second and a half later, under the new name (27 Dec 2026)
+  if (OPTS.includes('rename') && time > 20 && Math.floor(time / 7) !== Math.floor((time - TICK) / 7)) {
+    const rm = ctx.__dbg().rm, c = players.find((x) => { const pe = !x.bot && x.connected && rm.person(x.slot); return pe && pe.status === 'racing' && pe.car && pe.car.racing && !x.renamed; });
+    if (c) { const pe = rm.person(c.slot), car = pe.car, name = 'renamed_' + renames.n++; c.renamed = true; c.name = name;
+      later(1.5, () => { c.renamed = false; if (!c.connected) return; const now = rm.person(c.slot); if (now !== pe || (now.car !== car && car.racing)) renames.out++; else if (now.name !== name || car.name !== name) renames.old++; }); }
+  }
   if (SHOP && time > 2) shopCheck(ctx.__dbg());
   if (SHOP && Math.floor(time / 3) !== Math.floor((time - TICK) / 3) && hooks.OnPlayerChat) {
     // everyone types !shade all the time (locked: it must change nothing); the shop equips now and then; a plugin fires bad activators too
@@ -472,6 +482,13 @@ while (time < SECONDS) {
   if (OPTS.includes('churn') && time > 15 && Math.floor(time / 5) !== Math.floor((time - TICK) / 5)) churn();
   if (TRACE) traceTick();
 }
+if (OPTS.includes('wave') || OPTS.includes('late') || STALL) {
+  const off = stats.msgs.filter((m) => /is not respawning killed players/.test(m)).length, on = stats.msgs.filter((m) => /respawns players again|tried during the race again/.test(m)).length;
+  console.log(`respawn test: knock-out kills put off ${off} times, sent during the race again ${on} times`);
+  if (!STALL && off) stats.errors.push('respawn test: late respawns put the knock-out kills off');
+  if (STALL && (!off || on < off)) stats.errors.push('respawn test: the knock-out kills ' + (off ? 'never came back' : 'were never put off (longer run?)'));
+}
+if (OPTS.includes('rename')) { console.log(`rename test: ${renames.n} names changed during a race, ${renames.out} players thrown out of it, ${renames.old} still under the old name`); if (!renames.n || renames.out || renames.old) stats.errors.push('rename test failed'); }
 if (TRACE) fs.writeFileSync(TRACE, traceOut.join('\n') + '\n');
 if (process.env.SPR_TICKLOG) fs.writeFileSync(process.env.SPR_TICKLOG, stats.tickLog.join('\n') + '\n');
 function disconnect(c) { c.connected = false; if (c.pawn) c.pawn.valid = false; if (!OPTS.includes('silent')) hooks.OnPlayerDisconnect && hooks.OnPlayerDisconnect({ playerSlot: c.slot }); }

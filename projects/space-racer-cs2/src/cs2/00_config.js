@@ -47,6 +47,7 @@ const CONFIG = {
   CVARS_ALWAYS: [
     'mp_respawn_immunitytime 0', 'mp_death_drop_gun 0', 'mp_buy_anywhere 0', 'mp_buytime 0', 'sv_disable_radar 1',
     'mp_respawn_on_death_t 1', 'mp_respawn_on_death_ct 1', 'mp_teammates_are_enemies 1', 'mp_freezetime 0',
+    'mp_respawnwavetime_t 0', 'mp_respawnwavetime_ct 0',   // a server's common.cfg may make everybody wait for a wave of 10 s (27 Dec 2026)
     // no money at all: no kill / round rewards, nothing to start with (the race credit is kills, not cash)
     'mp_playercashawards 0', 'mp_teamcashawards 0', 'mp_startmoney 0', 'mp_maxmoney 0', 'mp_afterroundmoney 0',
   ],
@@ -136,4 +137,4 @@ const CONFIG = {
   DEBUG: false,
 };
 
-const VERSION = '0.7.4';
+const VERSION = '0.7.5';
