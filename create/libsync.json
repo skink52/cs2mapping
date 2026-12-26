@@ -63,6 +63,14 @@
    "monsoon-cs2": "tools/hud_check.py",
    "trenchwarfare-cs2": "tools/hud_check.py"
   },
+  "create/hudguard.js": {
+   "cs2-roguelike": "src/cs2/74_hudguard.js",
+   "cs21.6": "src/cs2/15_hudguard.js",
+   "hellmatch-cs2": "src/cs2/25_hudguard.js",
+   "hellmatch-ze-cs2": "src/cs2/25_hudguard.js",
+   "ironframe-cs2": "src/cs2/49_hudguard.js",
+   "space-racer-cs2": "src/cs2/25_hudguard.js"
+  },
   "create/loading.py": {
    "monsoon-cs2": "tools/loading.py",
    "trenchwarfare-cs2": "tools/loading.py"
