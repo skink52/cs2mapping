@@ -28,4 +28,7 @@ const CONFIG = {
   CHRONO_T: 5, CHRONO_CD: 20, CHRONO_SPEED: 1.4, CHRONO_SAVE_HP: 50,
   PVP_DAMAGE_SCALE: 1.0,
   HUD_BUDGET: 600,
+  // nothing of a watched player's HUD stays on a screen (cs2/74_hudguard.js; 26 Dec 2026, seen on mg_monsoon with two players: the map's layout is `observable 1`). A precaution
+  // here: every player has a value of his own for every class of this HUD. EVERY: s for a round; AGAIN: s after a spawn / join for the second; POLL: s between looks at who watches whom
+  HUD_GUARD: { ON: true, EVERY: 2, AGAIN: 0.6, POLL: 0.0625, CALLS: 200 },
 };

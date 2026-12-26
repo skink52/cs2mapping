@@ -1,0 +1,35 @@
+{
+ "about": "Nothing of a watched player's HUD stays on a screen (create/hudguard.js): node ../../create/test/hudstuck.mjs suite=test/hudstuck.json. Simulated. AI-generated (Claude). A precaution here: every player has a value of his own for every class, so the fault shows only if the client looks nothing up when somebody stops watching (the control).",
+ "script": "out/addon/maps/scripts/nanite.js",
+ "options": [
+  "root=^Nt#stOn$"
+ ],
+ "vis": "^Nt#",
+ "control": [
+  "guardoff",
+  "none",
+  "vis=^Nt#"
+ ],
+ "small": [
+  "node",
+  "../../create/test/mock_point_script.mjs",
+  "{script}",
+  "out/addon/_gen/entities.json",
+  "players=12",
+  "seconds=150",
+  "held",
+  "churn",
+  "unassigned"
+ ],
+ "large": [
+  "node",
+  "../../create/test/mock_point_script.mjs",
+  "{script}",
+  "out/addon/_gen/entities.json",
+  "players=32",
+  "seconds=200",
+  "held",
+  "churn",
+  "unassigned"
+ ]
+}

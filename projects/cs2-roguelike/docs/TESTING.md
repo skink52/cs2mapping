@@ -23,3 +23,7 @@ one squad, the showdown runs down its clock. Chat `!skip` kills every guardian i
 8. **Performance.** Note FPS in a vault (12 rooms x ~180 props) and in the arena; any hitch when a wave spawns.
 
 Known gaps in this build: no sounds or music, no loading screens or radar, no Tripo boss model yet.
+
+**HUD of a watched player (26 Dec 2026; simulated, not seen in the game, not deployed yet).** With `observable 1` the panels of a player somebody watched stayed on that somebody's screen until he joined again
+(seen on mg_monsoon with two players). Cure in the script: `src/cs2/74_hudguard.js` (a copy of `create/hudguard.js`), switch `CONFIG.HUD_GUARD`. A precaution here: every player has a value of his own
+for every class of this HUD. The map keeps `observable 1`. Test: `node ../../create/test/hudstuck.mjs suite=test/hudstuck.json`.

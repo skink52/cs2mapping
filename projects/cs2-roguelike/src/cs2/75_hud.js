@@ -104,3 +104,10 @@ function hudTick() {
     try { drawHud(p); } catch (e) { HUD.fails++; }
   }
 }
+
+// ---------------------------------------------------------------- nothing of a watched player's HUD stays on a screen (74_hudguard.js)
+const hudGuard = new HudGuard(CONFIG.HUD_GUARD, ['stOn', 'stTop', 'stRun', 'stMsg', 'stPick', 'stVig', 'stStage', 'stBreach'].map((c) => ['Nt', c]), {
+  copies: () => { const h = findHud(); return h ? [h] : []; },
+  copyOf: () => 0,
+  shown: (slot) => { const p = PL.get(slot), o = []; if (p) for (const [k, on] of p.hud) if (on === true) { const i = k.indexOf('#'); o.push([k.slice(0, i), k.slice(i + 1)]); } return o; },
+});

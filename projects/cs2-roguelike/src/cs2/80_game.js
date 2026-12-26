@@ -147,6 +147,7 @@ function think() {
     G.fx.tick();
     sndTick();
     hudTick();
+    hudGuard.tick(E.now, Instance.GetAllPlayerControllers());
     flushMsgs();
   } catch (e) {
     Instance.Msg(`[${CONFIG.TAG}] think error: ${e && e.stack ? e.stack : e}`);
@@ -223,10 +224,11 @@ function init() {
 }
 
 Instance.OnPlayerConnect(({ player }) => { if (player) playerFor(player); });
-Instance.OnPlayerActivate(({ player }) => { if (player) { const p = playerFor(player); hudReset(p.slot); } });
-Instance.OnPlayerTeamChanged(({ player }) => { const slot = slotOf(player); if (slot >= 0) hudReset(slot); });
+Instance.OnPlayerActivate(({ player }) => { if (player) { const p = playerFor(player); hudReset(p.slot); hudGuard.soon(Instance.GetGameTime()); } });
+Instance.OnPlayerTeamChanged(({ player }) => { const slot = slotOf(player); if (slot >= 0) hudReset(slot); hudGuard.soon(Instance.GetGameTime()); });
 Instance.OnPlayerDisconnect(({ playerSlot }) => { if (G.match) G.match.playerLeft(playerSlot); PL.delete(playerSlot); });
 Instance.OnPlayerReset(({ player }) => {
+  hudGuard.soon(Instance.GetGameTime());      // he may have watched somebody until now
   const slot = slotOf(player); const p = PL.get(slot); if (!p) return;
   p.cdUntil = 0; p.chrono = null; p.pendingSave = false; p.exitSince = 0;
   if (!G.match || G.match.phase === PHASE.END) return;
@@ -261,7 +263,7 @@ Instance.OnPlayerChat(({ player, text }) => {
   if (!key) { msgTo([p.slot], `YOU ARE ${CLASSES[p.cls].name}`, 'chat !vector !warden !echo, or press E at a lobby kiosk', 6); return; }
   if (setClass(p, key)) msgTo([p.slot], CLASSES[key].name, CLASSES[key].blurb, 5);
 });
-Instance.OnRoundStart(() => { resetAll(); poolRebuild(256); anchorsInit(48); sndInit(); E.mapParams = Instance.FindEntityByName('nt_map_params') || null; E.now = Instance.GetGameTime(); G.roundStart = E.now; if (CONFIG.APPLY_CVARS) { Instance.ServerCommand('mp_ignore_round_win_conditions 1'); Instance.ServerCommand('mp_respawn_on_death_t 1'); Instance.ServerCommand('mp_respawn_on_death_ct 1'); } });
+Instance.OnRoundStart(() => { hudGuard.soon(Instance.GetGameTime()); resetAll(); poolRebuild(256); anchorsInit(48); sndInit(); E.mapParams = Instance.FindEntityByName('nt_map_params') || null; E.now = Instance.GetGameTime(); G.roundStart = E.now; if (CONFIG.APPLY_CVARS) { Instance.ServerCommand('mp_ignore_round_win_conditions 1'); Instance.ServerCommand('mp_respawn_on_death_t 1'); Instance.ServerCommand('mp_respawn_on_death_ct 1'); } });
 Instance.OnBeginRoundRestart(() => { resetAll(); });
 Instance.OnScriptReload({ before: () => null, after: () => init() });
 installDamageGate(G);
