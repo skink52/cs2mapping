@@ -16,7 +16,7 @@ AI-generated (Claude) for skink52. **Compiled and in the addon; all nine seen in
 
 - **Numbers are those of before**: damage, magazine, rate, spread, speed. `weapon_mp5sd` gets every number of the FAMAS, no silencer, tracers, and the shot of CS2's G3SG1. The time a reload blocks the trigger stays the MP5-SD's (2.97 s instead of 3.3), because it belongs to the hands' clip.
 - **CS2 calls a `weapon_mp5sd` in the hand `weapon_mp7`** (seen on Monsoon). In the script ask with `findGun` and `classNameOf`, never the engine alone: else a stored G3 comes back as a real MP7.
-- Material groups in every model: `camo` = 1, `gold` = 2 (input `Skin`). Look at them on a listen server: `sv_cheats 1`, `cf_gun_skin 1`.
+- Material groups in every model: `camo` = 1 (arctic), `gold` = 2, `camo2` = 3 (autumn) (input `Skin`). Look at them on a listen server: `sv_cheats 1`, `cf_gun_skin 1`.
 - P1: cases fly to the left. MG3: they fall out below. G3A3: rifle cases and flash. Makarov: the eject point of its own slide (it stands 0.56 u behind the Glock's; the hand-over's "3.9 u" left the slide bone's place out).
 - MG3 belt rounds 1 to 5 while the drum is away: not touched. On the M60, same class, CS2 hides them itself (gun lab); look at it once.
 
@@ -41,7 +41,7 @@ right in sun and in shade.
   ChangeSubclass was not taken: it changes hands and numbers, not the model. The map must hold the model by a `cf_cache_` prop (`tools/gen/play.py own_looks`); without it the class's gun and name stay.
   For another one: a line in `GUNS` with `side=` and a line in `LOOK`, then generate the map again. A server plugin that hands out this class itself has to do the same; `weapons.json` has the model under `sides`.
 - **G3A3 muzzle flash**: the event in the model started our flash with the config of the old one (`thirdperson`); that particle only knows `game`, so nothing showed. `cf_guns.py check` now compares every pair with CS2's own guns.
-- **Second camouflage** `camo2` = 3 (`autumn`): `cf_guns.py` takes it by itself as soon as all ten guns have their pictures in `D:/work/coldguns/skins`. The Mosin's three are painted.
+- **Second camouflage** `camo2` = 3: `autumn`, painted in the cloud (`cloud/weapon-skins`), the Mosin's here with the same tool. In all ten models.
 
 ## Still to look at
 Sound of each gun, tracers, third person and on the ground, through the telescopes, on a dedicated server.

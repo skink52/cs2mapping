@@ -2,17 +2,18 @@
 
 AI-generated (Claude) for skink52. Third warfare map: 64 players, five flags, 1-2 tanks a side, a gunship with a gunner that can be shot down.
 
-## Resume here (26 Dec 2026, 02:50)
+## Resume here (26 Dec 2026, 14:30)
 **v15 (furnished rooms, mended) is built with baked light and cubemaps, was looked at in a hidden CS2 and stands in the addon. Ready for skink52's play test.** Second build 00:52 to 02:37: exit 0, map 90 min, main nav island 11,312 areas, 40 cubemaps, 141 pictures, none dark, not one missing texture in the console.
 - Seen: radiators, TV set, hay bales, papers, all rooms from inside, Pez, HUD on a fresh load. Sheets `D:/work/warfare3/look/v15_00.jpg` to `v15_09.jpg`, copy of the map in `F:/CS2Offload/coldfront_v15_20261225`. v14 whole: `F:/CS2Offload/coldfront_v14_20261225`, back with `python -X cfkeep D:/work/warfare3/ready/night_v15.py restore`.
 - **Frame rate, one player, no bots, read 3 s after each jump:** lowest 165 (gate tower), gunship 186, whole town 171 to 180, streets 258 to 394. Many real players: not measured.
-- **Known fault: the back corner of the pharmacy (S1, by the sink) is dim.** The lamp that burnt out its wall in the first v15 went to the front room. Mended in `town_lamps.py` (wide spots first, then a lamp for each dark corner of 4 test points: 63 lamps instead of 52), tried on the houses alone, **not generated, not tested in the town tests, not built**.
-- Plaster walls are still creamy in lamp light (gate towers, guard room, barracks): the paint `w_cream`, no longer the bulb. Take a greyer paint if skink52 minds.
+- **v16 is generated and staged, not compiled, not seen (26 Dec, 14:20):** `D:/work/warfare3/gen/v16/out`, vmap e3d72696, 0 red, paths `cut off: none`, about 11,800 nav areas, town, props, loose and play tests green. New in it: 63 lamps instead of 52 (the dim back corner
+  of the pharmacy S1), greyer plaster in guard room, barracks and gate towers (`inside` for `w_cream`), the Mosin's cache prop. With it go ten guns with three skins, the G3A3's flash and script 0.2.0 with the East's Mosin.
+  In a slot, after the coordinator's word (about 95 min build + 6 min look, card reserved): `python -X cfkeep D:/work/warfare3/ready/night_v16.py check`, then `go`; `restore` puts v15 back. It keeps v15 with the guns on F: first and sets Pez in again by itself. No start after `NIGHT_LAST` (27 Dec 04:00).
+  Changed something? `ready/gen16.sh` (15 min), `ready/restage16.sh`. When the SSG 82 comes: models/guns/README.md, then both.
+- Look at in v16: the Mosin in the East's hands (idle, reload, skins 1 to 3, after a seat and after a tube, on the ground), the G3A3's flash, `autumn` in daylight, the pharmacy, guard room and gate towers.
 - The addon's map is ours + Pez (CRC fe8fd152, sky aef5728d): the next build needs that as `--vmap-base` and in the check of its go script.
-- **Own guns are compiled and in the addon, all nine seen in CS2 and good (26 Dec, 11:15):** models with arctic and gold, `weapons.vdata`, script 0.2.0 with the server's line `g1`. All in [models/guns/README.md](models/guns/README.md). Undo: `bash /d/work/coldguns/install_guns.sh back`. Pictures: `D:/work/warfare3/look/guns_in_cs2_20261226.jpg`. Open: G3A3 has no muzzle flash, sound not heard, icons and names in CS2's list. Next step (sniper rifles per side, G3A3 flash, camo `autumn`): the README, "Next step"; nothing installed before skink52 has tested.
-- `weapon.SetModel()` in the same tick as `GiveNamedItem` does show in first person (seen by the management session), later it does not. So each side could have a sniper rifle of its own in one class: skink52 decides.
-- Old fault in a test, there before the guns: `test_gunship.mjs` "but it hits somebody" (1 of 246).
-- **`make_addon.py --apply` with the stage of v15 would take Pez out of the map and the sound file**: his part is added after it, outside the repo.
+- **Own guns are compiled and in the addon, all nine seen in CS2 and good (26 Dec, 11:15):** models with arctic and gold, `weapons.vdata`, script 0.2.0 with the server's line `g1`. All in [models/guns/README.md](models/guns/README.md). Undo: `bash /d/work/coldguns/install_guns.sh back`. Pictures: `D:/work/warfare3/look/guns_in_cs2_20261226.jpg`. Open: sound not heard, icons and names in CS2's list.
+- **`make_addon.py --apply` alone would take Pez out of the map and the sound file**: his part is added after it, outside the repo (`ready/go_v16.sh` does both).
 
 ### The night's history
 - First v15: second start exit 0 in 102 min (map 89 min), 11,342 nav areas, 40 cubemaps, 143 + 78 pictures. All rooms read as what they are, papers readable, coals dark, Pez there. Kept: `F:/CS2Offload/coldfront_v15_first_20261225` (maps, sheets), `D:/work/warfare3/look/first`.
