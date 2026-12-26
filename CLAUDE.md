@@ -85,6 +85,9 @@ in the last column: `ci/docs_index.py` copies them into `docs/index.json`, and `
 - **No map content in git.** That means BSPs, VMFs, `.vmap`/`.vpk` files, and materials, models or sounds from the original maps. It also
   means no Valve scripts (`import_map_community.py`, `utils/`). `.gitignore` blocks the usual extensions. The two small template
   `.vmap` files in `tools/` (`box_template.vmap`, `laser_template.vmap`) are our own and are allowed. `tools/addon_template/` is Valve's and stays out of git.
+- **Every map with a HUD holds 64 players** (skink52, 27 Dec 2026): 64 connected, watchers included, the longest names and texts, for an hour, and the script leaves out not one HUD write. Check:
+  `node create/test/hud64.mjs projects/<project> seconds=3600` (its `test/hud64.json`). Usually that means copies of the `custom_hud_layout`; spawn points and tables below 64 count too. How:
+  [hud.md](docs/creation/hud.md#64-players).
 - **Radars are lossless** (skink52, 24 Dec 2026). `tools/radarvtex.py` (or a project's copy of it) writes a radar `.vtex`: `BGRA8888`, one mip, no LOD, size
   limit never under the picture's own size. Never BC7 or DXT, never a radar picture without a `.vtex`. Checked by `python ci/check_repo.py radar` (our tools),
   `python tools/radarvtex.py <content addon>` (an addon) and `tools/release.py` (before an upload). Why: [pipeline.md](docs/porting/pipeline.md#radar-pictures-lossless).

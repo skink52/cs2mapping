@@ -78,15 +78,37 @@ CS2 packs a `custom_hud_layout` with everything it holds for every player into a
 An entry (player, panel, class) stays until the map changes, also when it is off again. Two maps without a count were far over it in the mock: CS 1.6 15 / 32 / 58 KB and TTT 15 / 86 / 170 KB with
 12 / 32 / 64 players. What brought them down, in this order (27 Dec 2026, simulated):
 
-1. **What is the same for everybody goes out once** (`SetHasClass`, `SetDialogVariableString`), and only what differs is sent to a player. TTT's scoreboard and the innocents' HUD: 170 KB -> 13 KB, one entity for 64 players.
+1. **What is the same for everybody goes out once** (`SetHasClass`, `SetDialogVariableString`), and only what differs is sent to a player. TTT's scoreboard and the innocents' HUD: 170 KB -> 13 KB on one entity.
    Give the exceptions first, in the same tick, and keep room for them: an exception that is refused leaves the shared text standing, so the shared text must never be a lie that matters (no "You are INNOCENT" for everybody).
-   Not together with copies of the layout: a shared value stands on every copy.
+   With copies of the layout a shared value stands on every copy: give each player the class that shows his copy as a value of his own, last, when the rest of his HUD is out.
 2. **What is not shown holds no text**; "off" is not sent for a class the player never had.
 3. **A count and a limit** (`create/hudpack.js`, class `HudPack`): pictures and descriptions stop first, a menu whose lines do not fit does not open.
 4. **Copies of the layout in the map** (`create/hud_copies.py`, an entities-only compile), the players shared out over them; a script cannot make them itself.
 
 Count **every** sender: `create/hudguard.js` sends entries for people who watch others, 7 KB nobody had counted in one test (give the guard wrapped layouts that count, projects/cs21.6 `guardEnt`).
-Measure with `node create/test/hudsize.mjs` (any mock engine; it counts itself): 12, 32 and 64 players, `humans`, `watch` (the dead watch the living), `names=31`, a button held with `press=`, and a long game: entries are never freed.
+Measure with `node create/test/hudsize.mjs` (any mock engine; it counts itself; its head has the options). It gives two counts. "ever" takes every entry that was ever set, because CS2's files say none is freed: a ceiling to
+aim under. "now" takes what is on: it matched the three crashes we know. "ever" can't be the whole truth: Space Racer passes 33 KB of it with 4 people in 10 minutes, and its crashes came with 12 and 14. A HUD whose letters are
+classes (Hellmatch, the racers) can only be held by "now". **Open:** which count is right; only a flood test with real players on a server can say.
+
+### 64 players
+
+Every map with a HUD has to hold 64 connected players with **nothing left out** (skink52, 27 Dec 2026). The limits above are the net under that, not the way to do it.
+
+| Map | Copies | Players on one | Panels a client builds | Fullest copy, 64 players | Simulated for |
+|---|---|---|---|---|---|
+| CS 1.6 | 32 | 2 | 4,400 | 7.3 KB ever | 1 h |
+| TTT | 16 | 4 | 5,200 | 9.4 KB ever | 1 h |
+| Hellmatch | 8 | 8 | 2,800 | 6.6 KB now | 10 min |
+| Hellmatch ZE | 8 | 8 | 3,000 | 7.5 KB now | 10 min |
+| Racers | 22 | 3 | 32,000 | 11.5 KB now | 10 min |
+
+- **A slot keeps its copy** (`slot % copies`), also for whoever comes after him: what a slot was sent stays, so a copy never pays for more than its share. "The emptiest copy" fills all of them in an hour of coming and going.
+- **`observable 0`** on every copy (`create/hud_copies.py --observable 0`): with 1 the guard's entries for watchers land on the copies of all they watched, and fill them.
+- **What belongs together goes out whole or not at all** (`HudPack.book`): a box and its text, a menu with all its lines. **Nothing takes the player's control or money before its picture is there**: the cursor, the freeze and the
+  sale come after the last line. TTT's shop once held a player in front of nothing and took his credits.
+- **A default must not look real**: "INNOCENT" or "Karma 1000" for everybody is what a player reads when his own value had no room. Leave it empty.
+- **Test:** `node create/test/hud64.mjs projects/<project> seconds=3600`; the project's `test/hud64.json` says how to run it. Then the map: an entities-only compile, unless its `.vmap` has edits that are not built yet.
+- The price of many copies (load time, memory, frames) has not been measured in CS2; IRONFRAME runs 24 copies with 46,000 panels.
 
 ## Generating a game HUD
 
