@@ -49,7 +49,8 @@ for i in range(32):
     ent('info_player_counterterrorist', (x, y + 900, LZ + 8), (0, 270, 0), enabled='1', priority='0')
 ent('info_target', (0, 2600, LZ), targetname='fdm_booth')
 ent('point_script', (0, 0, LZ + 64), targetname='fdm_script', cs_script=SCRIPT_PATH)
-ent('custom_hud_layout', (32, 0, LZ + 64), targetname='fdm_hud', layout=HUD_PATH, observable='1')
+for k in range(1, 9):   # 8 copies for 64 players: each is packed into its own ~16 KB, slot % 8 is whose (30_hud.js); observable 0: nobody is shown another player's panels
+    ent('custom_hud_layout', (32, -32 * (k - 1), LZ + 64), targetname='fdm_hud' + (str(k) if k > 1 else ''), layout=HUD_PATH, observable='0')
 ent('env_sky', (64, 0, LZ + 64), targetname='fdm_sky', skyname='materials/fdm/sky/sky.vmat', tint_color='255 255 255',
     brightnessscale='1.0', StartDisabled='0')
 ent('env_gradient_fog', (96, 0, LZ + 64), targetname='fdm_fog', fogcolor='0 0 0', fogstrength='1.0', fogmaxopacity='0.85',

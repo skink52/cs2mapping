@@ -125,6 +125,7 @@ const CONFIG = {
   SPAWN_BUDGET: 20,             // new props created per server tick at most (round start creates hundreds)
   HIDE_HUD_ON_SCOREBOARD: false,  // default for everyone; each player can switch it with !hud scores
   HUD_BUDGET: 600,               // HUD changes sent per server tick at most (the first draw for many players is spread out)
+  HUD_COPIES: 32,                // look for at most this many copies of the layout (fdm_hud2, fdm_hud3 ...)
   HUD_PACK_BUDGET: 12500,        // bytes the HUD may fill in its layout entity, all players together (24 Nov 2026: the live server crashed
                                  // when such an entity's packed size passed ~16 KB; 30_hud.js "Packed-size budget" is an estimate, so a margin)
   HUD: "fdm_hud",
@@ -143,4 +144,4 @@ const CONFIG = {
 };
 
 const ZSCALE = 1.2;
-const VERSION = "0.2.0-ze";
+const VERSION = "0.2.1-ze";

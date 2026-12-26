@@ -1,0 +1,22 @@
+{
+ "about": "The HUD for 64 players: node ../../create/test/hud64.mjs .  Its letters are classes, so \"now\" is counted",
+ "runs": [
+  {
+   "name": "mg_hellescape, 8 copies",
+   "script": "out/addon/maps/scripts/hellescape.js",
+   "env": "FDM_SCRIPT",
+   "count": "now",
+   "limit": 12500,
+   "copies": 8,
+   "refused": "hudCapRefused",
+   "cmd": [
+    "node",
+    "test/mock_cs2.mjs",
+    "64",
+    "0",
+    "{seconds}",
+    "churn,novote,nomodels"
+   ]
+  }
+ ]
+}

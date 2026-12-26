@@ -87,6 +87,7 @@ function dropPerson(slot) {
   rm.removePerson(slot);
   parked.delete(slot);
   hudReset(slot);
+  hudRelease(slot);
   specEdges.delete(slot);
   forgetKills(slot);
 }
@@ -184,7 +185,7 @@ function cleanupRound(entitiesGone) {
   }
   views.clear();
   for (const slot of Array.from(parked.keys())) unpark(slot);
-  if (entitiesGone) { freeProps.length = 0; propTemplate = undefined; hudEnt = undefined; boothEnt = undefined; soundEnts.clear(); }
+  if (entitiesGone) { freeProps.length = 0; propTemplate = undefined; hudCopiesValid = false; boothEnt = undefined; soundEnts.clear(); }
   rm.endRoundCleanup();
   rm.state = "idle";
   pendingKills.length = 0;
@@ -797,7 +798,7 @@ Instance.SetThink(think);
 Instance.OnActivate(() => { guard("init", init); Instance.SetNextThink(Instance.GetGameTime()); });
 Instance.OnScriptReload({
   before: () => { guard("reload", () => cleanupRound(false)); return null; },
-  after: () => { guard("init", init); Instance.SetNextThink(Instance.GetGameTime()); },
+  after: () => { guard("hudwipe", hudWipe); guard("init", init); Instance.SetNextThink(Instance.GetGameTime()); },
 });
 Instance.OnRoundStart(() => guard("roundstart", () => {
   lateRespawns.clear(); respawnFailures = 0;                                  // a new round gives everybody a pawn: try the kills again
