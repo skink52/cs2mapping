@@ -72,6 +72,22 @@ has no value for stays on his screen until he joins again (seen on mg_monsoon wi
 
 Status: simulated against a client written after the files; the cure is not seen in the game yet.
 
+### How much fits: about 16 KB for all players on one layout
+
+CS2 packs a `custom_hud_layout` with everything it holds for every player into about 16 KB; past that the server crashes ([gotchas](../reference/cs2-gotchas.md#hud-radar-loading-screens-and-workshop)).
+An entry (player, panel, class) stays until the map changes, also when it is off again. Two maps without a count were far over it in the mock: CS 1.6 15 / 32 / 58 KB and TTT 15 / 86 / 170 KB with
+12 / 32 / 64 players. What brought them down, in this order (27 Dec 2026, simulated):
+
+1. **What is the same for everybody goes out once** (`SetHasClass`, `SetDialogVariableString`), and only what differs is sent to a player. TTT's scoreboard and the innocents' HUD: 170 KB -> 13 KB, one entity for 64 players.
+   Give the exceptions first, in the same tick, and keep room for them: an exception that is refused leaves the shared text standing, so the shared text must never be a lie that matters (no "You are INNOCENT" for everybody).
+   Not together with copies of the layout: a shared value stands on every copy.
+2. **What is not shown holds no text**; "off" is not sent for a class the player never had.
+3. **A count and a limit** (`create/hudpack.js`, class `HudPack`): pictures and descriptions stop first, a menu whose lines do not fit does not open.
+4. **Copies of the layout in the map** (`create/hud_copies.py`, an entities-only compile), the players shared out over them; a script cannot make them itself.
+
+Count **every** sender: `create/hudguard.js` sends entries for people who watch others, 7 KB nobody had counted in one test (give the guard wrapped layouts that count, projects/cs21.6 `guardEnt`).
+Measure with `node create/test/hudsize.mjs` (any mock engine; it counts itself): 12, 32 and 64 players, `humans`, `watch` (the dead watch the living), `names=31`, a button held with `press=`, and a long game: entries are never freed.
+
 ## Generating a game HUD
 
 Original addons write the xml/css from Python. [`create/panorama.py`](../../create/panorama.py) holds the helpers (`Hud.rule`, `P`, `place`, `show_when`,

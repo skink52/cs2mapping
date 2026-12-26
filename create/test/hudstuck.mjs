@@ -15,7 +15,9 @@
 //          stand=2.6      s a leftover may stand
 //          vis=<regex>    look only at these "panel#class" (what makes a panel visible); without it at every class, letters and colours too
 //          root=<regex>   with several layout copies: a copy on whose root none of these is on shows nothing and is left out
+//          sharedon       the script shows things to everybody on purpose (a value for everybody may switch something on)
 //          blind          the script is not told who watches whom (GetObserverPawn gives nothing): use with vis=
+//          press=2048     everybody holds these buttons (2048 = Tab, the scoreboard)
 //          none           the client looks nothing up when somebody stops watching (whether CS2 always does was not seen)
 //          observable=0   the map with the keyvalue off
 //          xml=<file>     the layout file: classes its panels have from the start
@@ -52,10 +54,11 @@ function inside(OPT) {
     wrap('ResetForPlayer', (l, s) => { for (const k of [...sub(l.by, s).keys()]) put(l, s, k, NOT); for (const k of sub(l.vby, s).keys()) sub(l.vby, s).set(k, ''); });
     wrap('Reset', (l) => { for (const k of [...l.all.keys()]) put(l, undefined, k, NOT); for (const [s, m] of l.by) for (const k of [...m.keys()]) put(l, s, k, NOT); });
   }
-  const find = (o) => { for (const f of ['FindEntityByName', 'FindEntitiesByName', 'FindEntitiesByClass', 'FindByName', 'FindByClass']) if (o && typeof o[f] === 'function') {
+  const find = (o, names) => { for (const f of names) if (o && typeof o[f] === 'function') {
     const g = o[f]; o[f] = function (...a) { const r = g.apply(this, a); for (const e of Array.isArray(r) ? r : [r]) if (e && typeof e.SetHasClassForPlayer === 'function') layout(e); return r; }; } };
   // @ts-ignore
-  find(Instance); if (typeof Entities !== 'undefined') find(Entities);
+  find(Instance, ['FindEntityByName', 'FindEntitiesByName', 'FindEntitiesByClass']); if (typeof Entities !== 'undefined') find(Entities, ['FindByName', 'FindByClass']);
+  const held = new Set(); function press(c) { const w = c.GetPlayerPawn(), Q = w && Object.getPrototypeOf(w); if (!Q || held.has(Q)) return; held.add(Q); const o = Q.IsInputPressed; Q.IsInputPressed = function (b) { return !!(b & OPT.press) || o.call(this, b); }; }
   const alive = (c) => { const p = c.GetPlayerPawn(); return !!p && p.IsValid() && p.IsAlive(); };
   const ctrlDone = new Set();
   function observer(c) {
@@ -75,7 +78,7 @@ function inside(OPT) {
     tick++; const T = tick / 64, all = controllers(), humans = all.filter((c) => !c.IsBot()), here = new Set();
     for (const e of [...lay.keys()]) if (e.IsValid && !e.IsValid()) { const l = lay.get(e); lay.delete(e); for (const c of cl.values()) { c.lay.delete(l); c.txt.delete(l); } }
     for (const h of humans) {
-      observer(h); const s = h.GetPlayerSlot(); here.add(s); let c = cl.get(s);
+      observer(h); if (OPT.press) press(h); const s = h.GetPlayerSlot(); here.add(s); let c = cl.get(s);
       if (!c || c.ctl !== h) { cl.set(s, c = { slot: s, ctl: h, shown: s, target: -1, lay: new Map(), txt: new Map(), out: 0, hold: 0, lived: false, bad: new Map() }); for (const l of lay.values()) again(c, l); }
       if (alive(h)) { c.out = 0; c.lived = true; watch(c, -1); continue; }
       c.out++; const t = all.find((x) => x.GetPlayerSlot() === c.target);
@@ -111,7 +114,7 @@ if (/^suite=/.test(A[0] || '')) {
   const script = path.resolve(arg('script') || path.join(dir, S.script)), O = [...(S.env ? ['env=' + S.env] : []), ...(S.options || [])], vis = 'vis=' + S.vis, off = S.control || ['guardoff'];
   const runs = [['control, the guard off', [...off, 'expect=fail'], S.small], ['small game', [], S.small], ['larger game', [], S.large], ['the script is not told who watches whom', ['blind', vis], S.small], ['the client looks nothing up', ['none', vis], S.small]];
   let bad = 0; console.log(path.basename(dir) + ': ' + script);
-  for (const [name, o, cmd] of runs) if (!arg('only') || name.includes(arg('only'))) {
+  for (const [name, o, cmd] of runs) if (arg('only') ? name.includes(arg('only')) : !S.only || S.only.includes(name)) {
     const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), script, ...O, ...o, '--', ...cmd], { cwd: dir, encoding: 'utf8', maxBuffer: 1 << 28, env: { ...(S.set || {}), ...process.env } });
     if (r.status) bad++; console.log('- ' + name + ': ' + (r.stdout || r.stderr).trim());
   }
@@ -125,7 +128,7 @@ if (O.guardoff) O.replace = 'HUD_GUARD: { ON: true=>HUD_GUARD: { ON: false' + (O
 for (const r of (O.replace || '').split(';;').filter(Boolean)) { const [a, b] = r.split('=>'); if (!src.includes(a)) { console.log('FAIL replace: the script has no "' + a + '"'); process.exit(1); } src = src.replace(a, b); }
 const init = [];
 if (O.xml) for (const m of fs.readFileSync(O.xml, 'utf8').matchAll(/<\w+\s([^>]*)>/g)) { const id = /\bid="([^"]+)"/.exec(m[1]), c = /\bclass="([^"]+)"/.exec(m[1]); if (id && c) for (const k of c[1].split(/\s+/)) init.push(id[1] + '#' + k); }
-const conf = { stand: +(O.stand || 2.6), vis: O.vis || '', root: O.root || '', blind: !!O.blind, none: !!O.none, observable: O.observable !== '0', init };
+const conf = { stand: +(O.stand || 2.6), vis: O.vis || '', root: O.root || '', blind: !!O.blind, none: !!O.none, press: +(O.press || 0), observable: O.observable !== '0', init };
 const im = /^import [^\n]*from "cs_script\/point_script";?[^\n]*\n/m.exec(src);
 if (!im) { console.log('FAIL no import line of cs_script/point_script in ' + file); process.exit(1); }
 const at = im.index + im[0].length;
@@ -140,7 +143,7 @@ if (!j) { console.log('FAIL the mock gave no result:\n' + out.slice(-1500)); pro
 const n = JSON.parse(j[1]), bad = [];
 if (!n.watched) bad.push('nobody watched anybody');
 if (n.lateN) bad.push(n.lateN + ' players had something of another player on their screen for more than ' + conf.stand + ' s: ' + n.late.join('; '));
-if (n.lit.length && !conf.none) bad.push('a value for everybody switched something on: ' + n.lit.join(' '));
+if (n.lit.length && !conf.none && !O.sharedon) bad.push('a value for everybody switched something on: ' + n.lit.join(' '));
 if (n.missing) bad.push('a player\'s own HUD was not all there: ' + n.missingSample.join(' '));
 const left = n.lateN > 0, ok = O.expect === 'fail' ? left && bad.length === 1 : !bad.length;
 console.log((ok ? 'pass' : 'FAIL') + (O.expect === 'fail' ? ' (control: leftovers ' + (left ? 'found' : 'NOT found') + ')' : '') + ': ' + n.watched + ' times somebody watched another; most left at the moment he stopped ' + n.atStop + ' classes; longest a leftover stood '

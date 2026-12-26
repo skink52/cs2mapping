@@ -147,7 +147,7 @@ whose own stand-in engines do not all model the new globals yet). CI fails on a 
 | `Instance.EntFireAtName(name, input, data, delay)` (positional) | `Entities.FireInput({ name, input, value, delay })`; by hand: the third argument was a value or an object |
 
 Import the new tops alongside `Instance`: `import { Instance, Entities, Console, GameRules } from "cs_script/point_script"`.
-Also new on 5 Nov: `Entities.Spawn([{ classname, origin, angles, ...keyvalues }])` (experimental: spawn entities without a point_template),
+Also new on 5 Nov: `Entities.Spawn([{ classname, origin, angles, ...keyvalues }])` (experimental: spawn entities without a point_template; only `prop_*`, `func_*`, `light_*`, `trigger_*`, `weapon_*`, `snd_*`, `cable_*`, `info_target*` and a few more, never a `custom_hud_layout`: [gotchas](cs2-gotchas.md#hud-radar-loading-screens-and-workshop)),
 `Instance.Precache({ entities: [...] })`, `Instance.OnBotControl`, `CSPlayerController.IsControllingBot` / `GetControlledBotPawn`, `CSPlayerPawn.Reset`.
 Behaviour changes on 5 Nov: calling a method on a removed entity now logs `Method X.Y invoked on an invalid entity.` (check `IsValid()` first on
 anything held across a round restart), and `ConnectOutput` logs `Couldn't find output named ...` for a misspelt output. `Instance.GetTraceHit`
