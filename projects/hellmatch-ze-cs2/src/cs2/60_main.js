@@ -755,6 +755,7 @@ function think() {
     lastTime = now;
     if (!(dt > 0) || dt > 0.25) dt = 1 / 64;
     if (ready) guard("frame", () => frame(dt, now));
+    if (ready) guard("hudguard", () => hudGuardTick(now));
     if (ready) guard("music", () => musicTick(now));
     if (ready) guard("stats", () => statTick(now));
   } finally { inThink = false; hudValidThink = false; }
@@ -778,6 +779,7 @@ Instance.OnScriptReload({
   after: () => { guard("init", init); Instance.SetNextThink(Instance.GetGameTime()); },
 });
 Instance.OnRoundStart(() => guard("roundstart", () => {
+  hudGuard.soon(Instance.GetGameTime());
   if (phase !== "lobby") cleanupRound(true);
   startAt = Instance.GetGameTime() + 0.5;
   cvars(["mp_ignore_round_win_conditions 1"]);
@@ -806,7 +808,7 @@ function placeLateJoiner(pe, needAlive) {
 }
 
 // joining or switching team can clear the player's HUD on their screen: draw all of it again
-Instance.OnPlayerActivate(({ player }) => guard("activate", () => { scanPeople(true); const s = slotOfEntity(player); if (s !== undefined) hudReset(s); }));
+Instance.OnPlayerActivate(({ player }) => guard("activate", () => { scanPeople(true); const s = slotOfEntity(player); if (s !== undefined) hudReset(s); hudGuard.soon(Instance.GetGameTime()); }));
 // CS2 sends OnPlayerReset (spawn) and OnPlayerTeamChanged for one team change in either order, so both use the
 // team the player has now and only undo a place that no longer fits
 Instance.OnPlayerTeamChanged(({ player }) => guard("team", () => {
@@ -814,6 +816,7 @@ Instance.OnPlayerTeamChanged(({ player }) => guard("team", () => {
   if (slot === undefined) return;
   scanPeople(true);
   hudReset(slot);
+  hudGuard.soon(Instance.GetGameTime());
   forgetKills(slot);
   const pe = rm.person(slot);
   if (!pe) return;
@@ -827,6 +830,7 @@ Instance.OnPlayerTeamChanged(({ player }) => guard("team", () => {
   placeLateJoiner(pe, false);
 }));
 Instance.OnPlayerReset(({ player }) => guard("reset", () => {
+  hudGuard.soon(Instance.GetGameTime());      // he may have watched somebody until now
   const slot = slotOfEntity(player);
   if (slot === undefined || phase !== "running") return;
   scanPeople(true);

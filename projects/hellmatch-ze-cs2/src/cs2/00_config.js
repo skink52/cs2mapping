@@ -127,6 +127,10 @@ const CONFIG = {
   HUD_PACK_BUDGET: 12500,        // bytes the HUD may fill in its layout entity, all players together (24 Nov 2026: the live server crashed
                                  // when such an entity's packed size passed ~16 KB; 30_hud.js "Packed-size budget" is an estimate, so a margin)
   HUD: "fdm_hud",
+  // nothing of a watched player's HUD stays on a screen (25_hudguard.js; 26 Dec 2026, seen on mg_monsoon with two players: the map's layouts are `observable 1`). ON false: as before.
+  // EVERY: s for a round over all layout copies; AGAIN: s after a spawn / join for the second quick round; POLL: s between looks at who watches whom;
+  // CALLS: letters, bars and colours of a watched player cleared per tick at most (one player's whole set is never split)
+  HUD_GUARD: { ON: true, EVERY: 2, AGAIN: 0.6, POLL: 0.0625, CALLS: 200 },
   PROP_TEMPLATE: "fdm_tpl_prop",
   BOOTH: "fdm_booth",
   SOUND_PREFIX: "fdm_snd_",

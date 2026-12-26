@@ -96,6 +96,8 @@ function hudOnNote() {
 }
 const loadingSlots = new Set();   // 'hudwipe': slots whose client drops HUD messages until they pick a team
 class CustomHudLayout extends Entity {
+  // the value for everybody (on left out: as the layout file has it); it must never switch something on (create/hudguard.js, test: create/test/hudstuck.mjs)
+  SetHasClass(panel, cls, on) { stats.hudAll = (stats.hudAll || 0) + 1; if (!hudIds.has(panel)) throw new Error('unknown HUD panel ' + panel); if (on) throw new Error('on for everybody: ' + panel + ' ' + cls); }
   SetHasClassForPlayer(slot, panel, cls, on) {
     stats.hudCalls++; TRACE && th('H' + slot + panel + cls + on); const k = panel.replace(/\d+$/, "#"); (stats.hudBy ||= {})[k] = ((stats.hudBy[k]) || 0) + 1; if (!hudIds.has(panel)) throw new Error("unknown HUD panel " + panel);
     if (OPTS.includes('hudwipe') && loadingSlots.has(slot)) return;   // client not ready: the change never arrives
