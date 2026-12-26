@@ -530,6 +530,7 @@ if (OPTS.includes('wave') || OPTS.includes('late') || STALL) {
   const rm = ctx.__dbg && ctx.__dbg().rm, mode = rm ? rm.modeKey : '';
   if (/^(elim|lms)$/.test(mode)) console.log('respawn test: says nothing, the mode is ' + mode + ' (one life)');
   else if (off > on) stats.errors.push('respawn test: the real kills stayed off');
+  else if (STALL && !off) stats.errors.push('respawn test: says nothing, the kills were never switched off (a longer stall, or run it again: the mode is drawn)');
   else if (!n) console.log('respawn test: nobody died after ' + from + ' s, the real kills are on: run it again');
   if (!STALL && off) stats.errors.push('respawn test: late respawns switched the real kills off');
 }

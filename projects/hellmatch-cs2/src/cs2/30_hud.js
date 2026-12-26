@@ -10,8 +10,7 @@ let hudGen = 0;               // goes up whenever the HUD entities are found aga
 
 // ---- layout copies (30 Nov 2026). Each custom_hud_layout entity is packed into a buffer of its own (~16 KB), so the map carries
 // several copies of the same layout (fdm_hud, fdm_hud2, fdm_hud3...) and the players are spread over them: one copy holds
-// about 16 full HUDs, so at 64 players a single one left half of every HUD out. The first HUD_PER_COPY players are on fdm_hud,
-// the next on fdm_hud2 and so on; a player stays on one copy. A copy shows nothing to a player it does not serve (the root is
+// about 16 full HUDs, so at 64 players a single one left half of every HUD out. A player's slot decides his copy (slot % copies). A copy shows nothing to a player it does not serve (the root is
 // hidden until it gets the class On or Lobby). A map with only fdm_hud works as before.
 const hudCopies = [];         // see hudNewCopy
 let hudCopiesValid = false;   // every copy has been found
@@ -25,14 +24,9 @@ function hudRec(slot) {
   let r = hudRecs[slot];
   if (!r) { r = { copy: null, on: 0, lines: new Map(), held: new Map() }; hudRecs[slot] = r; }
   if (!r.copy && hudCopies.length) {
-    let best = null;
-    for (let i = 0; i < hudCopies.length; i++) {
-      const c = hudCopies[hudFlipped ? hudCopies.length - 1 - i : i];
-      if (!c.ent) continue;
-      if (c.players < CONFIG.HUD_PER_COPY) { best = c; break; }
-      if (!best || c.players < best.players) best = c;
-    }
-    if (best) { r.copy = best; best.players++; }
+    // his slot's copy, always the same: no copy ever serves more than its share of the 64 slots, however people come and go (27 Dec 2026; before that the first 13 were on the first copy ...)
+    const n = hudCopies.length, at = slot % n, best = hudCopies[hudFlipped ? n - 1 - at : at];
+    if (best && best.ent) { r.copy = best; best.players++; }
   }
   return r;
 }
@@ -460,4 +454,6 @@ const hudGuard = new HudGuard(CONFIG.HUD_GUARD, [["fdm_root", "On"], ["fdm_root"
   shown: (slot) => { const c = hudCache.get(slot), o = []; if (c) for (const [panel, cls] of c) if (cls) o.push([panel, cls]); return o; },
   note: (i, panel, cls) => { const k = hudCopies[i]; hudNoteTables(k, panel, cls); k.bytes += HUD_ENTRY_BYTES; },
 });
-function hudGuardTick(now) { hudGuard.tick(now, Instance.GetAllPlayerControllers()); }
+// a map made for 64 players: many copies, all with observable 0 (create/hud_copies.py --observable 0): nobody is shown another player's panels, so there is nothing to guard
+function hudWide() { return hudCopies.length >= 8 && !!hudCopies[7].ent; }
+function hudGuardTick(now) { if (hud() && !hudWide()) hudGuard.tick(now, Instance.GetAllPlayerControllers()); }

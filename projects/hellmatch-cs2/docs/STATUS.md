@@ -2,9 +2,12 @@
 
 > **Committed untested, 14 Dec 2026** (skink52: commit now, test the next time this project is worked on). Check in game before building on it: v0.2.3, 64 players (HUD layout copies fdm_hud..fdm_hud5 via `create/hud_copies.py`, renderer and input savings): a full or bot-filled server, whole HUD on every player, no hitching.
 
+**v0.2.6, 27 Dec 2026: 64 players (simulated, not installed yet).** 8 HUD copies instead of 5, all `observable 0`, and a slot keeps its copy (slot % 8). 64 connected for 10 minutes: nothing left out, 6.6 KB. In with
+`python D:/work/hudfix/hud64.py go mg_hellmatch` (script, copies, entities-only compile). Test: `node ../../create/test/hud64.mjs .`
+
 **v0.2.5, 27 Dec 2026 (simulated, not seen in the game, not installed yet).** (1) The script sends `mp_respawnwavetime_t 0` and `_ct 0` itself; a server's common.cfg may set waves of 10 s. (2) Late respawns no longer
 switch the real CS2 kills off for the rest of the map: a missing respawn counts after 25 s, any later respawn or a new round puts them on again. (3) `!afk` is `!watch` now: the server's plugin has `!afk` too, and the player stayed
-AFK on the map after its `!join`. Choosing a side also ends the AFK mark. Tests: `node test/mock_cs2.mjs 8 6 120 wave`, `late`, `stall=50`, `spec`.
+AFK on the map after its `!join`. Choosing a side also ends the AFK mark. Tests: `node test/mock_cs2.mjs 8 6 120 wave`, `late`, `stall=100` (with 180 s), `spec`.
 
 **HUD of a watched player (26 Dec 2026; simulated, installed 26 Dec, not seen in the game).** With `observable 1` the panels of a player somebody watched stayed on that somebody's screen until he joined again
 (seen on mg_monsoon with two players). Cure in the script: `src/cs2/25_hudguard.js` (a copy of `create/hudguard.js`), switch `CONFIG.HUD_GUARD`. The map keeps `observable 1`: a player on CS2's

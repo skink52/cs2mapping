@@ -114,10 +114,10 @@ def existing_names(classname, prefix):
 # copies of the HUD layout (30 Nov 2026): CS2 packs each custom_hud_layout into ~16 KB, the script spreads the players over the
 # copies (30_hud.js). Maps that got theirs from create/hud_copies.py keep them
 have_hud = existing_names('custom_hud_layout', 'fdm_hud')
-for k in range(2, 6):
+for k in range(2, 9):
     if 'fdm_hud%d' % k not in have_hud:
         ent('custom_hud_layout', (32, -32 * (k - 1), LZ + 64), group=GROUP, targetname='fdm_hud%d' % k,
-            layout='panorama/layout/custom_game/freedm.vxml', observable='1')
+            layout='panorama/layout/custom_game/freedm.vxml', observable='0')
 
 sprites = json.load(open(os.path.join(OUT, '_gen/sprite_models.json')))
 have_cache = existing_names('prop_dynamic', 'fdm_cache_')
