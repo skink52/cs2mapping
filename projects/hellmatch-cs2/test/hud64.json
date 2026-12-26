@@ -15,7 +15,9 @@
     "0",
     "{seconds}",
     "churn,novote,nomodels,hudcopies=8"
-   ]
+   ],
+   "xml": "out/addon/panorama/layout/custom_game/freedm.xml",
+   "css": "out/addon/panorama/styles/custom_game/freedm.css"
   }
  ]
 }

@@ -80,7 +80,8 @@ An entry (player, panel, class) stays until the map changes, also when it is off
 
 1. **What is the same for everybody goes out once** (`SetHasClass`, `SetDialogVariableString`), and only what differs is sent to a player. TTT's scoreboard and the innocents' HUD: 170 KB -> 13 KB on one entity.
    Give the exceptions first, in the same tick, and keep room for them: an exception that is refused leaves the shared text standing, so the shared text must never be a lie that matters (no "You are INNOCENT" for everybody).
-   With copies of the layout a shared value stands on every copy: give each player the class that shows his copy as a value of his own, last, when the rest of his HUD is out.
+   With copies of the layout a shared value stands on **every** copy, and every client draws all of them: each top panel needs a class that shows it, given to each player as a value of his own on his own copy, last, when the
+   rest is out. One forgotten panel is there 16 times (TTT's scoreboard lay outside the panel that carried the switch; a test that merges the copies did not see it).
 2. **What is not shown holds no text**; "off" is not sent for a class the player never had.
 3. **A count and a limit** (`create/hudpack.js`, class `HudPack`): pictures and descriptions stop first, a menu whose lines do not fit does not open.
 4. **Copies of the layout in the map** (`create/hud_copies.py`, an entities-only compile), the players shared out over them; a script cannot make them itself.
@@ -88,7 +89,7 @@ An entry (player, panel, class) stays until the map changes, also when it is off
 Count **every** sender: `create/hudguard.js` sends entries for people who watch others, 7 KB nobody had counted in one test (give the guard wrapped layouts that count, projects/cs21.6 `guardEnt`).
 Measure with `node create/test/hudsize.mjs` (any mock engine; it counts itself; its head has the options). It gives two counts. "ever" takes every entry that was ever set, because CS2's files say none is freed: a ceiling to
 aim under. "now" takes what is on: it matched the three crashes we know. "ever" can't be the whole truth: Space Racer passes 33 KB of it with 4 people in 10 minutes, and its crashes came with 12 and 14. A HUD whose letters are
-classes (Hellmatch, the racers) can only be held by "now". **Open:** which count is right; only a flood test with real players on a server can say.
+classes (Hellmatch, the racers) can only be held by "now". **Open:** which count is right. Bots and GOTV never overflowed a layout (20,480 entries, Nov 2026), so it takes a real client: a flood of the local player's own slot, with letters as the control.
 
 ### 64 players
 
@@ -97,7 +98,7 @@ Every map with a HUD has to hold 64 connected players with **nothing left out** 
 | Map | Copies | Players on one | Panels a client builds | Fullest copy, 64 players | Simulated for |
 |---|---|---|---|---|---|
 | CS 1.6 | 32 | 2 | 4,400 | 7.3 KB ever | 1 h |
-| TTT | 16 | 4 | 5,200 | 9.4 KB ever | 1 h |
+| TTT | 16 | 4 | 5,200 | 9.4 KB ever (Chinese names 9.1 in 10 min) | 1 h |
 | Hellmatch | 8 | 8 | 2,800 | 6.6 KB now | 10 min |
 | Hellmatch ZE | 8 | 8 | 3,000 | 7.5 KB now | 10 min |
 | Racers | 22 | 3 | 32,000 | 11.5 KB now | 10 min |
@@ -107,7 +108,9 @@ Every map with a HUD has to hold 64 connected players with **nothing left out** 
 - **What belongs together goes out whole or not at all** (`HudPack.book`): a box and its text, a menu with all its lines. **Nothing takes the player's control or money before its picture is there**: the cursor, the freeze and the
   sale come after the last line. TTT's shop once held a player in front of nothing and took his credits.
 - **A default must not look real**: "INNOCENT" or "Karma 1000" for everybody is what a player reads when his own value had no room. Leave it empty.
-- **Test:** `node create/test/hud64.mjs projects/<project> seconds=3600`; the project's `test/hud64.json` says how to run it. Then the map: an entities-only compile, unless its `.vmap` has edits that are not built yet.
+- **Names are bytes**: a Cyrillic letter is two, a Chinese one three. Cut names that go to everybody by bytes (TTT `cutBytes`, 40 on the scoreboard).
+- **Test:** `node create/test/hud64.mjs projects/<project> seconds=3600`; the project's `test/hud64.json` says how to run it. It runs with Latin, Cyrillic and Chinese names, and with `xml` and `css` in the json it
+  also works out what ONE client draws, all copies on top of each other (`create/test/hudclient.mjs`): his own copy and nothing of the others. Then the map: an entities-only compile, unless its `.vmap` has edits that are not built yet.
 - The price of many copies (load time, memory, frames) has not been measured in CS2; IRONFRAME runs 24 copies with 46,000 panels.
 
 ## Generating a game HUD

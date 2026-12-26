@@ -8,6 +8,7 @@
 // options: env=NAME      the environment variable the mock reads the script's path from (otherwise {script} in the command)
 //          humans        nobody is a bot (IsBot is false for all)
 //          names=31      every player's name filled up to so many letters
+//          letters=cyr   filled with Cyrillic letters (2 bytes each), cjk: Chinese (3 bytes): CS2 packs bytes
 //          press=2048    everybody holds these buttons (2048 = Tab, the scoreboard)
 //          watch         who has no living pawn watches a living player (the script is told so: create/hudguard.js then sends more)
 //          copies=16     the map has so many copies of the layout (<name>2 ...)
@@ -48,7 +49,7 @@ function inside(OPT) {
       if (OPT.humans) P.IsBot = () => false;
       if (OPT.watch) P.GetObserverPawn = function () { const p = this.GetPlayerPawn(); if (p && p.IsValid() && p.IsAlive()) return undefined; const l = G.call(Instance).filter((x) => { if (!x || x === this || x.IsConnected && !x.IsConnected()) return false; const q = x.GetPlayerPawn(); return q && q.IsValid() && q.IsAlive(); });
         const t = l.length ? l[(this.GetPlayerSlot() * 7 + Math.floor(tick / 512)) % l.length] : undefined; return t ? { IsValid: () => true, GetObserverMode: () => 2, GetObserverTarget: () => ({ IsValid: () => true, GetPlayerController: () => t }) } : undefined; };
-      if (OPT.names) { const o = P.GetPlayerName; P.GetPlayerName = function () { const n = String(o.call(this)); return (n + ' the Longest Name on this Server').slice(0, Math.max(n.length, OPT.names)); }; } }
+      if (OPT.names) { const o = P.GetPlayerName; P.GetPlayerName = function () { const n = String(o.call(this)); return (n + (OPT.letters === 'cyr' ? ' ЖдиМеняПожалуйстаИгрокСервераЖдиМеня' : OPT.letters === 'cjk' ? ' 漢字名前服務器最長的玩家名稱漢字名前服務器最長的玩家名稱漢字名前' : ' the Longest Name on this Server')).slice(0, Math.max(n.length, OPT.names)); }; } }
     if (OPT.press) { const w = c.GetPlayerPawn(), Q = w && Object.getPrototypeOf(w); if (Q && !seen.has(Q)) { seen.add(Q); const o = Q.IsInputPressed; Q.IsInputPressed = function (b) { return !!(b & OPT.press) || o.call(this, b); }; } }
   }
   const G = Instance.GetAllPlayerControllers; Instance.GetAllPlayerControllers = function () { const r = G.call(this); for (const c of r) if (c) player(c); return r; };
@@ -63,7 +64,7 @@ const A = process.argv.slice(2), cut = A.indexOf('--'); if (cut < 1) { console.l
 const file = path.resolve(A[0]), O = {}, cmd = A.slice(cut + 1); for (const a of A.slice(1, cut)) { const i = a.indexOf('='); if (i < 0) O[a] = '1'; else O[a.slice(0, i)] = a.slice(i + 1); }
 let src = fs.readFileSync(file, 'utf8'); for (const r of (O.replace || '').split(';;').filter(Boolean)) { const [a, b] = r.split('=>'); if (!src.includes(a)) { console.log('FAIL replace: the script has no "' + a + '"'); process.exit(1); } src = src.replace(a, b); }
 const im = /^import [^;]*from "cs_script\/point_script";?[^\n]*\n/m.exec(src); if (!im) { console.log('FAIL no import line of cs_script/point_script in ' + file); process.exit(1); }
-const at = im.index + im[0].length; src = src.slice(0, at) + ';(' + inside.toString() + ')(' + JSON.stringify({ humans: !!O.humans, watch: !!O.watch, names: +(O.names || 0), press: +(O.press || 0), copies: +(O.copies || 1) }) + ');\n' + src.slice(at);
+const at = im.index + im[0].length; src = src.slice(0, at) + ';(' + inside.toString() + ')(' + JSON.stringify({ humans: !!O.humans, watch: !!O.watch, names: +(O.names || 0), letters: O.letters || '', press: +(O.press || 0), copies: +(O.copies || 1) }) + ');\n' + src.slice(at);
 if (O.refused) src += '\n;globalThis.__hudRefused = () => (' + O.refused + ');\n';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hudsize')), tmp = path.join(dir, path.basename(file)); fs.writeFileSync(tmp, src);
 const r = spawnSync(cmd[0] === 'node' ? process.execPath : cmd[0], cmd.slice(1).map((a) => a.replace('{script}', tmp)), { encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, ...(O.env ? { [O.env]: tmp } : {}) } });

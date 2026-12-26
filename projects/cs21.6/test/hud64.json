@@ -16,7 +16,9 @@
     "64",
     "{seconds}",
     "churn,rush,hudon"
-   ]
+   ],
+   "xml": "out/dust2/addon/panorama/layout/custom_game/cs16.xml",
+   "css": "out/dust2/addon/panorama/styles/custom_game/cs16.css"
   }
  ]
 }
