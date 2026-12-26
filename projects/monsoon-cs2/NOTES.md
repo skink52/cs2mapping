@@ -2,6 +2,14 @@
 
 Read this first when resuming. Newest state at the top. Design: [docs/DESIGN.md](docs/DESIGN.md).
 
+## Playtest 13, map round (26 Dec 2026; compiled, looked at in CS2 by us)
+
+`tools/mv_seat.py` is the last pass over the placed props: Valve's wall-end piece (`collapsed_edge_01`) stood alone and hung in the air, now the stock pile of fallen stones; the flat wall stone (`loose_rock_11`) lies on its broad face;
+stones tipped off a slope and rubble sets with floating stones are seated on the ground; the big fallen stones beside the ruin walls are solid; the lit lantern and every lit candle cluster without a light got one (`MV_SEAT=0`, `MV_SMALL_LIGHTS=0`: off).
+The central terrace's stair cheeks end in capped posts (`MV_C1_NEWEL=0`: off). `weapons.vdata` holds a test entry `"9155"`, a copy of the M14 (`MV_SUBCLASS_TEST=0` leaves it out). Build: `D:/work/monsoon_pt13/build/day.sh`.
+Before an upload the game folder was pruned: 694 compiled files (361 MB) nothing uses went to `F:\CS2Offload\monsoon_game_pruned_20261226` (put back: `prune.py back` there in `D:/work/monsoon_pt13`). The radar is asked for by the map name
+only, so a reference search calls it unused: always keep `panorama/images/overheadmaps/`.
+
 ## Playtest 11, lane script (25 Dec 2026, script mv-2.2; simulated, not seen in CS2)
 
 The recon run is a killstreak (5 kills as a SNIPER), the enemy can destroy both boxes and the ammunition crate explodes, the period guns' names and the M14 in the FAMAS's slot behind `CONFIG.OWN_GUNS`

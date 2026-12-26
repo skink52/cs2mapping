@@ -199,7 +199,9 @@ def facts():
     # (25 Dec) the period guns: src/09_cfg_own_guns.js renames kits and the PAVN pistol after CONFIG was read; the slides print those names
     og = re.search(r'CONFIG\.OWN_GUNS = \{ ON: (true|false), RPD: (true|false), BOLT: (true|false), SMG: (true|false) \}', s)
     if og and og.group(1) == 'true':
-        o = s[og.end():]; new = re.findall(r'K\.(\w+)\.name = \{ 2: "([^"]+)", 3: "([^"]+)" \}', o); p2 = re.search(r'PISTOL_NAME\[2\] = "([^"]+)"', o); rpd = re.search(r'K\.mg\.name\[2\] = "([^"]+)"', o)
+        o = s[og.end():]; rp = og.group(2) == 'true'      # (mv-2.5) every change goes through ownSet(K.<kit>, { ... name: { 2: .., 3: .. } })
+        pick = lambda t: re.sub(r'O\.RPD \? ("[^"]+") : ("[^"]+")', r'\1' if rp else r'\2', t)
+        new = re.findall(r'ownSet\(K\.(\w+), \{[^;]*?name: \{ 2: "([^"]+)", 3: "([^"]+)" \}', pick(o)); p2 = re.search(r'ownSet\(CONFIG\.PISTOL_NAME, \{ 2: "([^"]+)"', o); rpd = re.search(r'"(RPD)"', o)
         assert len(new) >= 4 and p2 and rpd, 'render_board: 09_cfg_own_guns.js changed shape'
         for k, n2, n3 in new:
             if (og.group(3) == 'true' or k not in ('scout', 'awp')) and (og.group(4) == 'true' or k != 'smg'): kits[k] = (n2, n3)

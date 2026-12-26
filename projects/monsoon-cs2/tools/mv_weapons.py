@@ -58,6 +58,7 @@ for _on, _cls in ((_sw[1] == _sw[2] == 'true', BOLT_CLASSES), (SMG, SMG_CLASSES)
 # the speed, the magazine and the price are copied from the FAMAS entry of the same file. Not copied: names, model, skeleton, sounds, tracer,
 # loadout place, and the time a reload blocks the trigger, which belongs to the SG 553's reload clip. The same for the RPD on the Negev's hands: it
 # shoots as the M60 (weapon_m249 below), so both sides' machine gunners stay alike and the Negev's warm-up spread is gone
+SUBCLASS_TEST = os.environ.get('MV_SUBCLASS_TEST', '9155') if os.environ.get('MV_SUBCLASS_TEST', '9155') != '0' else ''      # playtest 13: MV_SUBCLASS_TEST=0 leaves the test entry out
 AS = {'weapon_sg556': ('weapon_famas', 'M14', 'US start rifle, as the FAMAS'), 'weapon_negev': ('weapon_m249', 'RPD', 'PAVN machine gunner, as the M60')}
 # and the PAVN MEDIC's Thompson on the UMP-45's hands: the MAC-10's numbers; the trigger is free after the UMP's own reload, 3.47 s instead of 2.57
 if SMG: AS['weapon_ump45'] = ('weapon_mac10', 'Thompson', 'PAVN medic, as the MAC-10')
@@ -181,6 +182,10 @@ def main(argv):
     for b in bad: print('PROBLEM:', b)
     if bad: sys.exit(1)
     if '--check' in argv: return
+    if SUBCLASS_TEST:                                   # playtest 13: one more entry under a number, for the server test of weapon subclasses: our M14 whole, nothing else changes
+        head = '\n\tweapon_sg556 = '; a = out.index(head) + len(head); b = out.index('\n\t}', a) + 3; key = '"%s"' % SUBCLASS_TEST
+        if out.count(head) != 1 or key + ' =' in out: raise SystemExit('mv_weapons: the entry %s cannot be made' % key)
+        out = out[:b] + '\n\t' + key + ' = ' + out[a:b] + out[b:]; print('one more entry %s: a copy of weapon_sg556 (%d bytes)' % (key, b - a))
     dst = os.path.join(addon, 'scripts', 'weapons.vdata'); os.makedirs(os.path.dirname(dst), exist_ok=True)
     open(dst, 'w', encoding='utf-8', newline='\n').write(out)
     json.dump(rows, open(os.path.join(HERE, '..', 'out', 'weapons.json'), 'w'), indent=1)

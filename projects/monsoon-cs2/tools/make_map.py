@@ -181,6 +181,7 @@ def main(src, out_vmap, out_addon, prev=None):
     room_probes(clone, PL.W)
     import mv_ours; mv_ours.build(PL.W)              # MV_OURS=m113_hulk,truck_wreck: our wrecks where the converted ones stand (nothing by default); before mv_entities, which saves W.exc for the checks
     import mv_karst; mv_karst.dress(PL.W)            # round 7 A: greenery on the karst ledges, after every pass that reads the placed props (MV_KARST_GREEN=0 off)
+    import mv_seat; mv_seat.build(PL.W)              # playtest 13: loose stones lie as stones can lie, big ones are solid, lit lanterns and candles give light (MV_SEAT=0, MV_SMALL_LIGHTS=0 off); before mv_entities (exceptions, spawns)
     import mv_entities as EN
     stamp('entities')
     EN.build(d, GROUP, OUT, T, clone)

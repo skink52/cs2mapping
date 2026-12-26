@@ -1,5 +1,47 @@
 [
 {
+"name": "mv_water_probe",
+"cls": "env_combined_light_probe_volume",
+"origin": [
+-6436.885742622591,
+-157.5260385754682,
+-12.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_water_probe",
+"cls": "env_combined_light_probe_volume",
+"origin": [
+6080.0,
+-66.48614864658941,
+-122.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_water_probe",
+"cls": "env_combined_light_probe_volume",
+"origin": [
+-6252.0,
+3456.25,
+429.8884026311067
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
 "name": "mv_sun",
 "cls": "light_environment",
 "origin": [
@@ -28,8 +70,8 @@
 ]
 },
 {
-"name": "mv_vfog",
-"cls": "env_volumetric_fog_controller",
+"name": "mv_haze",
+"cls": "env_gradient_fog",
 "origin": [
 192.0,
 0.0,
@@ -47,7 +89,7 @@
 "origin": [
 0.0,
 0.0,
-300.0
+840.0
 ],
 "angles": [
 0.0,
@@ -88,7 +130,7 @@
 "cls": "env_combined_light_probe_volume",
 "origin": [
 0.0,
-4800.0,
+4900.0,
 900.0
 ],
 "angles": [
@@ -102,7 +144,7 @@
 "cls": "env_combined_light_probe_volume",
 "origin": [
 0.0,
--4800.0,
+-4900.0,
 900.0
 ],
 "angles": [
@@ -115,7 +157,7 @@
 "name": "far_probe_2",
 "cls": "env_combined_light_probe_volume",
 "origin": [
--6850.0,
+-6962.0,
 0.0,
 900.0
 ],
@@ -129,7 +171,7 @@
 "name": "far_probe_3",
 "cls": "env_combined_light_probe_volume",
 "origin": [
-6850.0,
+6962.0,
 0.0,
 900.0
 ],
@@ -145,7 +187,7 @@
 "origin": [
 -5000.0,
 3700.0,
-1409.6062397316355
+1311.8529884895586
 ],
 "angles": [
 0.0,
@@ -159,7 +201,7 @@
 "origin": [
 -4300.0,
 4500.0,
-1361.9983853424503
+1222.0803942826294
 ],
 "angles": [
 0.0,
@@ -173,7 +215,7 @@
 "origin": [
 -3000.0,
 4350.0,
-1254.6165916256355
+1099.8711888109838
 ],
 "angles": [
 0.0,
@@ -187,21 +229,7 @@
 "origin": [
 1400.0,
 3900.0,
-1323.533971238464
-],
-"angles": [
-0.0,
-0.0,
-0.0
-]
-},
-{
-"name": "karst_probe_4900",
-"cls": "env_combined_light_probe_volume",
-"origin": [
-4900.0,
-3200.0,
-1111.977781053751
+1223.6518847479922
 ],
 "angles": [
 0.0,
@@ -215,35 +243,7 @@
 "origin": [
 -1500.0,
 -4100.0,
-1315.1513033696453
-],
-"angles": [
-0.0,
-0.0,
-0.0
-]
-},
-{
-"name": "karst_probe_-5300",
-"cls": "env_combined_light_probe_volume",
-"origin": [
--5300.0,
--2200.0,
-947.9775919555068
-],
-"angles": [
-0.0,
-0.0,
-0.0
-]
-},
-{
-"name": "karst_probe_5700",
-"cls": "env_combined_light_probe_volume",
-"origin": [
-5700.0,
--1300.0,
-747.3858165478929
+1206.9727708347114
 ],
 "angles": [
 0.0,
@@ -269,8 +269,8 @@
 "name": "",
 "cls": "info_player_terrorist",
 "origin": [
--600.0,
--420.0,
+-560.0,
+-720.0,
 -3392.0
 ],
 "angles": [
@@ -281,10 +281,38 @@
 },
 {
 "name": "",
-"cls": "info_player_counterterrorist",
+"cls": "info_player_terrorist",
 "origin": [
--520.0,
+-400.0,
+-720.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_terrorist",
+"origin": [
+-240.0,
+-720.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_terrorist",
+"origin": [
 -80.0,
+-720.0,
 -3392.0
 ],
 "angles": [
@@ -297,8 +325,8 @@
 "name": "",
 "cls": "info_player_terrorist",
 "origin": [
--440.0,
--420.0,
+80.0,
+-720.0,
 -3392.0
 ],
 "angles": [
@@ -309,10 +337,94 @@
 },
 {
 "name": "",
-"cls": "info_player_counterterrorist",
+"cls": "info_player_terrorist",
 "origin": [
--360.0,
+240.0,
+-720.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_terrorist",
+"origin": [
+400.0,
+-720.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_terrorist",
+"origin": [
+560.0,
+-720.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_terrorist",
+"origin": [
+-560.0,
+-632.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_terrorist",
+"origin": [
+-400.0,
+-632.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_terrorist",
+"origin": [
+-240.0,
+-632.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_terrorist",
+"origin": [
 -80.0,
+-632.0,
 -3392.0
 ],
 "angles": [
@@ -325,8 +437,8 @@
 "name": "",
 "cls": "info_player_terrorist",
 "origin": [
--280.0,
--420.0,
+80.0,
+-632.0,
 -3392.0
 ],
 "angles": [
@@ -337,10 +449,94 @@
 },
 {
 "name": "",
-"cls": "info_player_counterterrorist",
+"cls": "info_player_terrorist",
 "origin": [
--200.0,
+240.0,
+-632.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_terrorist",
+"origin": [
+400.0,
+-632.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_terrorist",
+"origin": [
+560.0,
+-632.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_terrorist",
+"origin": [
+-560.0,
+-544.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_terrorist",
+"origin": [
+-400.0,
+-544.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_terrorist",
+"origin": [
+-240.0,
+-544.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_terrorist",
+"origin": [
 -80.0,
+-544.0,
 -3392.0
 ],
 "angles": [
@@ -353,8 +549,8 @@
 "name": "",
 "cls": "info_player_terrorist",
 "origin": [
--120.0,
--420.0,
+80.0,
+-544.0,
 -3392.0
 ],
 "angles": [
@@ -365,10 +561,94 @@
 },
 {
 "name": "",
-"cls": "info_player_counterterrorist",
+"cls": "info_player_terrorist",
 "origin": [
--40.0,
+240.0,
+-544.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_terrorist",
+"origin": [
+400.0,
+-544.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_terrorist",
+"origin": [
+560.0,
+-544.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_terrorist",
+"origin": [
+-560.0,
+-456.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_terrorist",
+"origin": [
+-400.0,
+-456.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_terrorist",
+"origin": [
+-240.0,
+-456.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_terrorist",
+"origin": [
 -80.0,
+-456.0,
 -3392.0
 ],
 "angles": [
@@ -381,358 +661,8 @@
 "name": "",
 "cls": "info_player_terrorist",
 "origin": [
-40.0,
--420.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_counterterrorist",
-"origin": [
-120.0,
--80.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_terrorist",
-"origin": [
-200.0,
--420.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_counterterrorist",
-"origin": [
-280.0,
--80.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_terrorist",
-"origin": [
-360.0,
--420.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_counterterrorist",
-"origin": [
-440.0,
--80.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_terrorist",
-"origin": [
-520.0,
--420.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_counterterrorist",
-"origin": [
-600.0,
--80.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_terrorist",
-"origin": [
--600.0,
--340.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_counterterrorist",
-"origin": [
--520.0,
-0.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_terrorist",
-"origin": [
--440.0,
--340.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_counterterrorist",
-"origin": [
--360.0,
-0.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_terrorist",
-"origin": [
--280.0,
--340.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_counterterrorist",
-"origin": [
--200.0,
-0.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_terrorist",
-"origin": [
--120.0,
--340.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_counterterrorist",
-"origin": [
--40.0,
-0.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_terrorist",
-"origin": [
-40.0,
--340.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_counterterrorist",
-"origin": [
-120.0,
-0.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_terrorist",
-"origin": [
-200.0,
--340.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_counterterrorist",
-"origin": [
-280.0,
-0.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_terrorist",
-"origin": [
-360.0,
--340.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_counterterrorist",
-"origin": [
-440.0,
-0.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_terrorist",
-"origin": [
-520.0,
--340.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_counterterrorist",
-"origin": [
-600.0,
-0.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_terrorist",
-"origin": [
--600.0,
--260.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_counterterrorist",
-"origin": [
--520.0,
 80.0,
+-456.0,
 -3392.0
 ],
 "angles": [
@@ -745,22 +675,8 @@
 "name": "",
 "cls": "info_player_terrorist",
 "origin": [
--440.0,
--260.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_counterterrorist",
-"origin": [
--360.0,
-80.0,
+240.0,
+-456.0,
 -3392.0
 ],
 "angles": [
@@ -773,22 +689,8 @@
 "name": "",
 "cls": "info_player_terrorist",
 "origin": [
--280.0,
--260.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_counterterrorist",
-"origin": [
--200.0,
-80.0,
+400.0,
+-456.0,
 -3392.0
 ],
 "angles": [
@@ -801,8 +703,8 @@
 "name": "",
 "cls": "info_player_terrorist",
 "origin": [
--120.0,
--260.0,
+560.0,
+-456.0,
 -3392.0
 ],
 "angles": [
@@ -812,361 +714,473 @@
 ]
 },
 {
-"name": "",
-"cls": "info_player_counterterrorist",
-"origin": [
--40.0,
-80.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_terrorist",
-"origin": [
-40.0,
--260.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_counterterrorist",
-"origin": [
-120.0,
-80.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_terrorist",
-"origin": [
-200.0,
--260.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_counterterrorist",
-"origin": [
-280.0,
-80.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_terrorist",
-"origin": [
-360.0,
--260.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_counterterrorist",
-"origin": [
-440.0,
-80.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_terrorist",
-"origin": [
-520.0,
--260.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_counterterrorist",
-"origin": [
-600.0,
-80.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_terrorist",
-"origin": [
--600.0,
--180.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_counterterrorist",
-"origin": [
--520.0,
-160.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_terrorist",
-"origin": [
--440.0,
--180.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_counterterrorist",
-"origin": [
--360.0,
-160.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_terrorist",
-"origin": [
--280.0,
--180.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_counterterrorist",
-"origin": [
--200.0,
-160.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_terrorist",
-"origin": [
--120.0,
--180.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_counterterrorist",
-"origin": [
--40.0,
-160.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_terrorist",
-"origin": [
-40.0,
--180.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_counterterrorist",
-"origin": [
-120.0,
-160.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_terrorist",
-"origin": [
-200.0,
--180.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_counterterrorist",
-"origin": [
-280.0,
-160.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_terrorist",
-"origin": [
-360.0,
--180.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_counterterrorist",
-"origin": [
-440.0,
-160.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_terrorist",
-"origin": [
-520.0,
--180.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "",
-"cls": "info_player_counterterrorist",
-"origin": [
-600.0,
-160.0,
--3392.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-]
-},
-{
-"name": "lobby_probe",
+"name": "lobby_probe_t",
 "cls": "env_combined_light_probe_volume",
 "origin": [
 0.0,
+-480.0,
+-3224.0
+],
+"angles": [
 0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_counterterrorist",
+"origin": [
+-560.0,
+240.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_counterterrorist",
+"origin": [
+-400.0,
+240.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_counterterrorist",
+"origin": [
+-240.0,
+240.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_counterterrorist",
+"origin": [
+-80.0,
+240.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_counterterrorist",
+"origin": [
+80.0,
+240.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_counterterrorist",
+"origin": [
+240.0,
+240.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_counterterrorist",
+"origin": [
+400.0,
+240.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_counterterrorist",
+"origin": [
+560.0,
+240.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_counterterrorist",
+"origin": [
+-560.0,
+328.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_counterterrorist",
+"origin": [
+-400.0,
+328.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_counterterrorist",
+"origin": [
+-240.0,
+328.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_counterterrorist",
+"origin": [
+-80.0,
+328.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_counterterrorist",
+"origin": [
+80.0,
+328.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_counterterrorist",
+"origin": [
+240.0,
+328.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_counterterrorist",
+"origin": [
+400.0,
+328.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_counterterrorist",
+"origin": [
+560.0,
+328.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_counterterrorist",
+"origin": [
+-560.0,
+416.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_counterterrorist",
+"origin": [
+-400.0,
+416.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_counterterrorist",
+"origin": [
+-240.0,
+416.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_counterterrorist",
+"origin": [
+-80.0,
+416.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_counterterrorist",
+"origin": [
+80.0,
+416.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_counterterrorist",
+"origin": [
+240.0,
+416.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_counterterrorist",
+"origin": [
+400.0,
+416.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_counterterrorist",
+"origin": [
+560.0,
+416.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_counterterrorist",
+"origin": [
+-560.0,
+504.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_counterterrorist",
+"origin": [
+-400.0,
+504.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_counterterrorist",
+"origin": [
+-240.0,
+504.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_counterterrorist",
+"origin": [
+-80.0,
+504.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_counterterrorist",
+"origin": [
+80.0,
+504.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_counterterrorist",
+"origin": [
+240.0,
+504.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_counterterrorist",
+"origin": [
+400.0,
+504.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "",
+"cls": "info_player_counterterrorist",
+"origin": [
+560.0,
+504.0,
+-3392.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "lobby_probe_ct",
+"cls": "env_combined_light_probe_volume",
+"origin": [
+0.0,
+480.0,
 -3224.0
 ],
 "angles": [
@@ -1180,8 +1194,8 @@
 "cls": "point_script",
 "origin": [
 0.0,
-0.0,
--3300.0
+164.0,
+-3100.0
 ],
 "angles": [
 0.0,
@@ -1194,8 +1208,106 @@
 "cls": "custom_hud_layout",
 "origin": [
 32.0,
+164.0,
+-3100.0
+],
+"angles": [
 0.0,
--3300.0
+0.0,
+0.0
+]
+},
+{
+"name": "mv_hud_2",
+"cls": "custom_hud_layout",
+"origin": [
+64.0,
+164.0,
+-3100.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_hud_3",
+"cls": "custom_hud_layout",
+"origin": [
+80.0,
+164.0,
+-3100.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_hud_4",
+"cls": "custom_hud_layout",
+"origin": [
+96.0,
+164.0,
+-3100.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_hud_5",
+"cls": "custom_hud_layout",
+"origin": [
+112.0,
+164.0,
+-3100.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_hud_6",
+"cls": "custom_hud_layout",
+"origin": [
+128.0,
+164.0,
+-3100.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_hud_7",
+"cls": "custom_hud_layout",
+"origin": [
+144.0,
+164.0,
+-3100.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_hud_8",
+"cls": "custom_hud_layout",
+"origin": [
+160.0,
+164.0,
+-3100.0
 ],
 "angles": [
 0.0,
@@ -1208,8 +1320,8 @@
 "cls": "info_map_parameters",
 "origin": [
 -32.0,
-0.0,
--3300.0
+164.0,
+-3100.0
 ],
 "angles": [
 0.0,
@@ -1221,9 +1333,1143 @@
 "name": "tunnel_probe",
 "cls": "env_combined_light_probe_volume",
 "origin": [
--2832.0,
-2288.0,
-270.0
+-2172.6803531154023,
+2286.120010874489,
+174.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "tunnel_probe_ct",
+"cls": "env_combined_light_probe_volume",
+"origin": [
+1742.192537794395,
+-2603.1528447333676,
+282.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_falls_fx_foot_0",
+"cls": "info_particle_system",
+"origin": [
+-5424.161357512714,
+-397.9754398254388,
+-28.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "mv_falls_fx_foot_1",
+"cls": "info_particle_system",
+"origin": [
+-5413.5709632886,
+-313.8744003263756,
+-28.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "mv_falls_fx_foot_2",
+"cls": "info_particle_system",
+"origin": [
+-5414.728617500903,
+-229.7733608273124,
+-28.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "mv_falls_fx_foot_3",
+"cls": "info_particle_system",
+"origin": [
+-5418.14876932883,
+-145.67232132824918,
+-28.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "mv_falls_fx_foot_4",
+"cls": "info_particle_system",
+"origin": [
+-5422.681978969381,
+-61.57128182918596,
+-28.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "mv_falls_fx_splash_5",
+"cls": "info_particle_system",
+"origin": [
+-5408.728617500903,
+-229.7733608273124,
+-29.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_falls_fx_sheet_6",
+"cls": "info_particle_system",
+"origin": [
+-5375.110964518792,
+-485.7733608273124,
+74.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "mv_falls_fx_mist_7",
+"cls": "info_particle_system",
+"origin": [
+-5363.758407457032,
+-299.7733608273124,
+60.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_falls_fx_mist_8",
+"cls": "info_particle_system",
+"origin": [
+-5363.758407457032,
+-159.7733608273124,
+60.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_falls_fx_fog_9",
+"cls": "info_particle_system",
+"origin": [
+-5300.0,
+-299.7733608273124,
+-26.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_falls_fx_fog_10",
+"cls": "info_particle_system",
+"origin": [
+-5270.0,
+-139.7733608273124,
+-26.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_falls_fx_drips_11",
+"cls": "info_particle_system",
+"origin": [
+-5506.0,
+-379.7733608273124,
+59.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_falls_fx_drips_12",
+"cls": "info_particle_system",
+"origin": [
+-5506.0,
+-279.7733608273124,
+59.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_falls_fx_drips_13",
+"cls": "info_particle_system",
+"origin": [
+-5506.0,
+-179.7733608273124,
+59.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_falls_fx_drips_14",
+"cls": "info_particle_system",
+"origin": [
+-5506.0,
+-79.77336082731239,
+59.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_falls_fx_trickle_15",
+"cls": "info_particle_system",
+"origin": [
+-5470.380974357135,
+-443.7733608273124,
+83.6242
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_falls_fx_trickle_16",
+"cls": "info_particle_system",
+"origin": [
+-5459.015990130165,
+-15.773360827312388,
+86.02875
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_falls_fx_side_17",
+"cls": "info_particle_system",
+"origin": [
+-5602.0,
+-461.7733608273124,
+82.16767211217824
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_falls_fx_side_18",
+"cls": "info_particle_system",
+"origin": [
+-5602.0,
+2.2266391726876122,
+82.72300561367858
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_falls_fx_ripples_19",
+"cls": "info_particle_system",
+"origin": [
+-5340.0,
+-379.7733608273124,
+-29.5
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_falls_fx_ripples_20",
+"cls": "info_particle_system",
+"origin": [
+-5220.0,
+-189.7733608273124,
+-29.5
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_falls_fx_ripples_21",
+"cls": "info_particle_system",
+"origin": [
+-5130.0,
+-289.7733608273124,
+-29.5
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_falls_fx_ripples_22",
+"cls": "info_particle_system",
+"origin": [
+-5350.0,
+-69.77336082731239,
+-29.5
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_waterfall_snd",
+"cls": "point_soundevent",
+"origin": [
+-5393.758407457032,
+-229.7733608273124,
+10.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_snd_river_0",
+"cls": "point_soundevent",
+"origin": [
+-4900.0,
+-21.50409859208287,
+-2.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_snd_river_1",
+"cls": "point_soundevent",
+"origin": [
+-4100.0,
+-434.94675879708797,
+-2.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_snd_river_2",
+"cls": "point_soundevent",
+"origin": [
+-3300.0,
+-208.54974348922246,
+-2.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_snd_river_3",
+"cls": "point_soundevent",
+"origin": [
+-1700.0,
+-111.83376579731686,
+-2.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_snd_river_4",
+"cls": "point_soundevent",
+"origin": [
+-900.0,
+-180.43142610988764,
+-2.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_snd_river_5",
+"cls": "point_soundevent",
+"origin": [
+1500.0,
+419.2950227896063,
+-2.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_snd_river_6",
+"cls": "point_soundevent",
+"origin": [
+3100.0,
+163.72477377391954,
+-2.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_snd_river_7",
+"cls": "point_soundevent",
+"origin": [
+3900.0,
+232.5763248523533,
+-2.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_snd_river_8",
+"cls": "point_soundevent",
+"origin": [
+4700.0,
+477.9647024914769,
+-2.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_snd_drone_0",
+"cls": "point_soundevent",
+"origin": [
+3052.0,
+750.0,
+278.5188827058449
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_snd_drone_1",
+"cls": "point_soundevent",
+"origin": [
+2148.0,
+1250.0,
+278.5188827058449
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_snd_drone_2",
+"cls": "point_soundevent",
+"origin": [
+2900.0,
+1392.0,
+278.5188827058449
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_snd_drone_3",
+"cls": "point_soundevent",
+"origin": [
+-1400.0,
+-399.35179900987475,
+76.68169642459553
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_snd_drone_4",
+"cls": "point_soundevent",
+"origin": [
+1400.0,
+455.5819144998116,
+76.93774088758119
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_snd_drone_5",
+"cls": "point_soundevent",
+"origin": [
+-300.0,
+-682.7586206896551,
+82.61559494020739
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_snd_palms_0",
+"cls": "point_soundevent",
+"origin": [
+356.52094200474755,
+723.6175962405845,
+150.85145821195596
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_snd_palms_1",
+"cls": "point_soundevent",
+"origin": [
+2155.474770564201,
+-179.30193720904563,
+134.7354009225135
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_snd_palms_2",
+"cls": "point_soundevent",
+"origin": [
+4645.907386386679,
+-185.79688200951568,
+145.8478267812483
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_snd_swamp_0",
+"cls": "point_soundevent",
+"origin": [
+-1920.0,
+-1013.9229905892911,
+63.5
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_snd_swamp_1",
+"cls": "point_soundevent",
+"origin": [
+-1180.0,
+819.3380864336458,
+69.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_snd_swamp_2",
+"cls": "point_soundevent",
+"origin": [
+700.2,
+-1049.8,
+75.9545901753834
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_snd_swamp_3",
+"cls": "point_soundevent",
+"origin": [
+5200.0,
+541.7799122157585,
+54.048145858586196
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_wind",
+"cls": "env_wind",
+"origin": [
+-299.9999999999999,
+519.6152422706632,
+907.9184395429663
+],
+"angles": [
+0.0,
+200.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_motes_0",
+"cls": "info_particle_system",
+"origin": [
+3052.0,
+750.0,
+278.5188827058449
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_motes_1",
+"cls": "info_particle_system",
+"origin": [
+3052.0,
+1250.0,
+278.5188827058449
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_motes_2",
+"cls": "info_particle_system",
+"origin": [
+2148.0,
+1250.0,
+278.5188827058449
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_motes_3",
+"cls": "info_particle_system",
+"origin": [
+2600.0,
+1420.0,
+302.5188827058449
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_motes_4",
+"cls": "info_particle_system",
+"origin": [
+-1400.0,
+-399.35179900987475,
+76.68169642459553
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_motes_5",
+"cls": "info_particle_system",
+"origin": [
+1400.0,
+455.5819144998116,
+76.93774088758119
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_motes_6",
+"cls": "info_particle_system",
+"origin": [
+-2780.0,
+-2283.3380298446136,
+192.89757606071169
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_motes_7",
+"cls": "info_particle_system",
+"origin": [
+-2440.0,
+-2263.3380298446136,
+195.05555386941728
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_motes_8",
+"cls": "info_particle_system",
+"origin": [
+-2590.0,
+-2573.3380298446136,
+195.08333552388345
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_leaves_0",
+"cls": "info_particle_system",
+"origin": [
+-511.9427623507986,
+-2259.339289553806,
+637.8241930368439
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_leaves_1",
+"cls": "info_particle_system",
+"origin": [
+-2399.8920306290174,
+220.62060473183826,
+505.3390488102253
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_leaves_2",
+"cls": "info_particle_system",
+"origin": [
+1155.2233350204497,
+827.9196586635345,
+385.0858383256991
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_leaves_3",
+"cls": "info_particle_system",
+"origin": [
+676.7020026339646,
+2389.453918689949,
+560.3679945592816
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_leaves_4",
+"cls": "info_particle_system",
+"origin": [
+-2324.0802917077854,
+2520.4849609230187,
+743.2311249243269
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_leaves_5",
+"cls": "info_particle_system",
+"origin": [
+-2564.947265649138,
+1124.6176568781643,
+456.52096485427126
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_blow_0",
+"cls": "info_particle_system",
+"origin": [
+-1200.0,
+-4200.0,
+637.9815822417036
+],
+"angles": [
+0.0,
+205.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_blow_1",
+"cls": "info_particle_system",
+"origin": [
+1680.0,
+4120.0,
+615.272594037899
+],
+"angles": [
+0.0,
+205.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_fog_drips_0",
+"cls": "info_particle_system",
+"origin": [
+-1294.7832880191254,
+-154.70000000000005,
+110.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_fog_drips_1",
+"cls": "info_particle_system",
+"origin": [
+5473.216711980875,
+21.299999999999955,
+110.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_fog_drips_2",
+"cls": "info_particle_system",
+"origin": [
+1505.2167119808746,
+245.29999999999995,
+110.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_fog_drips_3",
+"cls": "info_particle_system",
+"origin": [
+-1502.7832880191254,
+-410.70000000000005,
+110.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_fog_drips_4",
+"cls": "info_particle_system",
+"origin": [
+3153.2167119808746,
+501.29999999999995,
+351.0188827058449
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_fog_drips_5",
+"cls": "info_particle_system",
+"origin": [
+1297.2167119808746,
+501.29999999999995,
+110.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_fog_mist_0",
+"cls": "info_particle_system",
+"origin": [
+3840.0,
+202.58038122403383,
+-2.7347483260578223
+],
+"angles": [
+0.0,
+215.63917690646738,
+0.0
+]
+},
+{
+"name": "mv_atmos_fog_mist_1",
+"cls": "info_particle_system",
+"origin": [
+-1600.0,
+-49.57296967592265,
+-3.3685772666007843
+],
+"angles": [
+0.0,
+207.9670917035768,
+0.0
+]
+},
+{
+"name": "mv_atmos_fog_eaves_0",
+"cls": "info_particle_system",
+"origin": [
+-77.396514355412,
+233.62161012715882,
+57.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_fog_eaves_1",
+"cls": "info_particle_system",
+"origin": [
+-73.4179717313269,
+119.69105584698193,
+57.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_fog_eaves_2",
+"cls": "info_particle_system",
+"origin": [
+-653.6395380484827,
+2400.5093248125763,
+120.99999999999999
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_fog_eaves_3",
+"cls": "info_particle_system",
+"origin": [
+-679.8333855524066,
+2295.7339347968805,
+121.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_fog_eaves_4",
+"cls": "info_particle_system",
+"origin": [
+3771.7,
+-2969.5,
+621.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_fog_eaves_5",
+"cls": "info_particle_system",
+"origin": [
+3771.7,
+-2656.8,
+621.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_fog_eaves_6",
+"cls": "info_particle_system",
+"origin": [
+-4282.896819568596,
+3033.3800949676447,
+301.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_atmos_fog_eaves_7",
+"cls": "info_particle_system",
+"origin": [
+-4152.796819568595,
+3258.7199050323557,
+301.0
 ],
 "angles": [
 0.0,
@@ -1237,7 +2483,7 @@
 "origin": [
 -3050.0,
 -2013.3380298446139,
-467.0
+473.0
 ],
 "angles": [
 0.0,
@@ -1251,7 +2497,7 @@
 "origin": [
 -2650.0,
 -1613.3380298446139,
-467.0
+473.0
 ],
 "angles": [
 0.0,
@@ -1264,7 +2510,7 @@
 "cls": "logic_relay",
 "origin": [
 -400.0,
--148.86924800534536,
+-332.7586206896552,
 476.0
 ],
 "angles": [
@@ -1278,7 +2524,7 @@
 "cls": "info_particle_system",
 "origin": [
 0.0,
-251.13075199465464,
+67.24137931034483,
 476.0
 ],
 "angles": [
@@ -1319,9 +2565,9 @@
 "name": "mv_rain_4",
 "cls": "logic_relay",
 "origin": [
-2200.0,
-500.0,
-657.3839875773199
+1910.0,
+350.0,
+626.5188827058448
 ],
 "angles": [
 0.0,
@@ -1333,9 +2579,9 @@
 "name": "mv_rain_4_0_0",
 "cls": "info_particle_system",
 "origin": [
-2600.0,
-900.0,
-657.3839875773199
+2310.0,
+750.0,
+626.5188827058448
 ],
 "angles": [
 0.0,
@@ -1456,11 +2702,375 @@
 ]
 },
 {
+"name": "mv_storm_1",
+"cls": "info_particle_system",
+"origin": [
+-5261.19323534114,
+3756.4507910081365,
+3000.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_storm_1",
+"cls": "info_particle_system",
+"origin": [
+-5261.19323534114,
+3756.4507910081365,
+3000.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_storm_2",
+"cls": "info_particle_system",
+"origin": [
+-6224.521881367713,
+-2469.7811216126465,
+3000.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_storm_3",
+"cls": "info_particle_system",
+"origin": [
+-1.2616311324816033e-12,
+-5844.0,
+3000.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "room_probe_0",
+"cls": "env_combined_light_probe_volume",
+"origin": [
+3546.0091516579328,
+-1927.4181374865848,
+670.15
+],
+"angles": [
+0.0,
+110.0,
+0.0
+]
+},
+{
+"name": "room_probe_1",
+"cls": "env_combined_light_probe_volume",
+"origin": [
+3041.946112405532,
+-2321.235344907777,
+670.15
+],
+"angles": [
+0.0,
+146.0,
+0.0
+]
+},
+{
+"name": "room_probe_2",
+"cls": "env_combined_light_probe_volume",
+"origin": [
+3052.1776341608934,
+-3493.651611623333,
+667.15
+],
+"angles": [
+0.0,
+215.0,
+0.0
+]
+},
+{
+"name": "room_probe_3",
+"cls": "env_combined_light_probe_volume",
+"origin": [
+4008.186959482021,
+-3929.3301617061634,
+667.15
+],
+"angles": [
+0.0,
+276.0,
+0.0
+]
+},
+{
+"name": "room_probe_4",
+"cls": "env_combined_light_probe_volume",
+"origin": [
+4931.061512524957,
+-2990.2061937438266,
+667.15
+],
+"angles": [
+0.0,
+355.0,
+0.0
+]
+},
+{
+"name": "room_probe_5",
+"cls": "env_combined_light_probe_volume",
+"origin": [
+4530.068079024026,
+-2078.8792927985714,
+670.15
+],
+"angles": [
+0.0,
+52.5,
+0.0
+]
+},
+{
+"name": "room_probe_6",
+"cls": "env_combined_light_probe_volume",
+"origin": [
+-4677.041310442983,
+2382.1910683660803,
+375.25
+],
+"angles": [
+0.0,
+24.4,
+0.0
+]
+},
+{
+"name": "room_probe_7",
+"cls": "env_combined_light_probe_volume",
+"origin": [
+-3989.95,
+3500.05,
+371.0
+],
+"angles": [
+0.0,
+270.0,
+0.0
+]
+},
+{
+"name": "room_probe_8",
+"cls": "env_combined_light_probe_volume",
+"origin": [
+-2780.0061628416715,
+-2283.2675882419735,
+195.89757606071169
+],
+"angles": [
+0.0,
+320.0,
+0.0
+]
+},
+{
+"name": "room_probe_9",
+"cls": "env_combined_light_probe_volume",
+"origin": [
+-2440.0409576022143,
+-2263.3667086664314,
+193.80555386941728
+],
+"angles": [
+0.0,
+215.0,
+0.0
+]
+},
+{
+"name": "room_probe_10",
+"cls": "env_combined_light_probe_volume",
+"origin": [
+-2590.099619469809,
+-2573.3467454188885,
+202.33333552388342
+],
+"angles": [
+0.0,
+95.0,
+0.0
+]
+},
+{
+"name": "room_probe_11",
+"cls": "env_combined_light_probe_volume",
+"origin": [
+-284.6,
+-697.0586206896551,
+93.61559494020739
+],
+"angles": [
+0.0,
+90.0,
+0.0
+]
+},
+{
+"name": "room_probe_12",
+"cls": "env_combined_light_probe_volume",
+"origin": [
+117.29663854505385,
+2568.542696918856,
+191.0
+],
+"angles": [
+0.0,
+199.65,
+0.0
+]
+},
+{
+"name": "room_probe_13",
+"cls": "env_combined_light_probe_volume",
+"origin": [
+-785.0078812414306,
+2768.685525064834,
+193.26477281782172
+],
+"angles": [
+0.0,
+251.34,
+0.0
+]
+},
+{
+"name": "room_probe_14",
+"cls": "env_combined_light_probe_volume",
+"origin": [
+-697.7510107886329,
+2045.9474346772731,
+185.78596190240597
+],
+"angles": [
+0.0,
+81.47,
+0.0
+]
+},
+{
+"name": "room_probe_15",
+"cls": "env_combined_light_probe_volume",
+"origin": [
+-484.2624449793433,
+2899.65207479954,
+191.0
+],
+"angles": [
+0.0,
+248.93,
+0.0
+]
+},
+{
+"name": "room_probe_16",
+"cls": "env_combined_light_probe_volume",
+"origin": [
+235.55719307804102,
+1945.721875384728,
+184.63104430739907
+],
+"angles": [
+0.0,
+230.0,
+0.0
+]
+},
+{
+"name": "room_probe_17",
+"cls": "env_combined_light_probe_volume",
+"origin": [
+1915.0,
+1450.0,
+291.477315928396
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "room_probe_18",
+"cls": "env_combined_light_probe_volume",
+"origin": [
+2900.0,
+1635.0,
+306.515835911568
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "site_probe_temple_court",
+"cls": "env_combined_light_probe_volume",
+"origin": [
+2600.0,
+1000.0,
+352.5188827058449
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "site_probe_village_square",
+"cls": "env_combined_light_probe_volume",
+"origin": [
+-300.0,
+2400.0,
+255.62784998018623
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "site_probe_bridge",
+"cls": "env_combined_light_probe_volume",
+"origin": [
+0.0,
+67.24137931034483,
+126.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
 "name": "mv_spawn_ct_1",
 "cls": "info_teleport_destination",
 "origin": [
-4004.1937435863288,
--3091.582373134026,
+3824.1937435863288,
+-3041.582373134026,
 628.0000000000001
 ],
 "angles": [
@@ -1473,8 +3083,8 @@
 "name": "mv_spawn_ct_2",
 "cls": "info_teleport_destination",
 "origin": [
-3980.038268452972,
--3046.9798527769844,
+3800.038268452972,
+-2996.9798527769844,
 628.0
 ],
 "angles": [
@@ -1487,9 +3097,9 @@
 "name": "mv_spawn_ct_3",
 "cls": "info_teleport_destination",
 "origin": [
-3940.6528737968115,
--3015.0163972551386,
-628.0000000000001
+3760.6528737968115,
+-2965.0163972551386,
+628.0
 ],
 "angles": [
 0.0,
@@ -1501,8 +3111,8 @@
 "name": "mv_spawn_ct_4",
 "cls": "info_teleport_destination",
 "origin": [
-3892.033628924757,
--3000.5581529222436,
+3712.033628924757,
+-2950.5581529222436,
 628.0
 ],
 "angles": [
@@ -1515,8 +3125,8 @@
 "name": "mv_spawn_ct_5",
 "cls": "info_teleport_destination",
 "origin": [
-3841.582373134026,
--3005.8062564136712,
+3661.582373134026,
+-2955.8062564136712,
 628.0000000000001
 ],
 "angles": [
@@ -1529,9 +3139,9 @@
 "name": "mv_spawn_ct_6",
 "cls": "info_teleport_destination",
 "origin": [
-3796.9798527769844,
--3029.961731547028,
-628.0000000000001
+3616.9798527769844,
+-2979.961731547028,
+628.0
 ],
 "angles": [
 0.0,
@@ -1543,8 +3153,8 @@
 "name": "mv_spawn_ct_7",
 "cls": "info_teleport_destination",
 "origin": [
-3765.016397255139,
--3069.3471262031885,
+3585.016397255139,
+-3019.3471262031885,
 628.0
 ],
 "angles": [
@@ -1557,8 +3167,8 @@
 "name": "mv_spawn_ct_8",
 "cls": "info_teleport_destination",
 "origin": [
-3750.5581529222436,
--3117.966371075243,
+3570.5581529222436,
+-3067.966371075243,
 628.0
 ],
 "angles": [
@@ -1571,8 +3181,8 @@
 "name": "mv_spawn_ct_9",
 "cls": "info_teleport_destination",
 "origin": [
-3755.8062564136712,
--3168.417626865974,
+3575.8062564136712,
+-3118.417626865974,
 628.0
 ],
 "angles": [
@@ -1585,9 +3195,9 @@
 "name": "mv_spawn_ct_10",
 "cls": "info_teleport_destination",
 "origin": [
-3779.961731547028,
--3173.0201472230156,
-628.0
+3599.961731547028,
+-3163.0201472230156,
+628.0000000000001
 ],
 "angles": [
 0.0,
@@ -1599,8 +3209,8 @@
 "name": "mv_spawn_ct_11",
 "cls": "info_teleport_destination",
 "origin": [
-3819.3471262031885,
--3204.983602744861,
+3639.3471262031885,
+-3194.983602744861,
 628.0
 ],
 "angles": [
@@ -1613,8 +3223,8 @@
 "name": "mv_spawn_ct_12",
 "cls": "info_teleport_destination",
 "origin": [
-3907.966371075243,
--3259.4418470777564,
+3687.966371075243,
+-3209.4418470777564,
 628.0
 ],
 "angles": [
@@ -1627,8 +3237,8 @@
 "name": "mv_spawn_ct_13",
 "cls": "info_teleport_destination",
 "origin": [
-3918.417626865974,
--3254.1937435863288,
+3738.417626865974,
+-3204.1937435863288,
 628.0
 ],
 "angles": [
@@ -1641,8 +3251,8 @@
 "name": "mv_spawn_ct_14",
 "cls": "info_teleport_destination",
 "origin": [
-3963.0201472230156,
--3230.038268452972,
+3783.0201472230156,
+-3180.038268452972,
 628.0
 ],
 "angles": [
@@ -1655,8 +3265,8 @@
 "name": "mv_spawn_ct_15",
 "cls": "info_teleport_destination",
 "origin": [
-3994.983602744861,
--3190.6528737968115,
+3814.983602744861,
+-3140.6528737968115,
 628.0
 ],
 "angles": [
@@ -1669,8 +3279,8 @@
 "name": "mv_spawn_ct_16",
 "cls": "info_teleport_destination",
 "origin": [
-4009.4418470777564,
--3142.033628924757,
+3829.4418470777564,
+-3092.033628924757,
 628.0
 ],
 "angles": [
@@ -1683,8 +3293,8 @@
 "name": "mv_kit_ct",
 "cls": "info_target",
 "origin": [
-3880.0,
--3130.0,
+3700.0,
+-3080.0,
 650.0
 ],
 "angles": [
@@ -1783,7 +3393,7 @@
 "origin": [
 -3934.580916122837,
 2829.8088562254375,
-308.0
+308.00000000000006
 ],
 "angles": [
 0.0,
@@ -1797,7 +3407,7 @@
 "origin": [
 -3929.612649990208,
 2785.2139832386038,
-308.0
+308.00000000000006
 ],
 "angles": [
 0.0,
@@ -1937,7 +3547,7 @@
 "origin": [
 -2650.0,
 -1613.3380298446139,
-47.0
+53.0
 ],
 "angles": [
 0.0,
@@ -1951,7 +3561,7 @@
 "origin": [
 -2650.0,
 -1613.3380298446139,
-47.0
+53.0
 ],
 "angles": [
 0.0,
@@ -1961,12 +3571,26 @@
 "model": "models/mv/flag_pole/flag_pole.vmdl"
 },
 {
+"name": "mv_flag_snd_a",
+"cls": "point_soundevent",
+"origin": [
+-2650.0,
+-1613.3380298446139,
+173.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
 "name": "mv_flagspawn_a_1",
 "cls": "info_teleport_destination",
 "origin": [
 -2438.1559713793363,
 -1523.7718111136242,
-30.33702214138254
+28.91405080651577
 ],
 "angles": [
 0.0,
@@ -1980,7 +3604,7 @@
 "origin": [
 -2563.536531438372,
 -1400.2088000231452,
-33.2070871043231
+28.516951841214425
 ],
 "angles": [
 0.0,
@@ -1994,7 +3618,7 @@
 "origin": [
 -2739.5662187309895,
 -1401.4940012239504,
-26.5
+26.692925608253635
 ],
 "angles": [
 0.0,
@@ -2008,7 +3632,7 @@
 "origin": [
 -2863.1292298214685,
 -1526.874561282986,
-28.104255316884206
+27.882477980287497
 ],
 "angles": [
 0.0,
@@ -2022,7 +3646,7 @@
 "origin": [
 -2861.8440286206637,
 -1702.9042485756033,
-34.54055878676503
+35.40053472452754
 ],
 "angles": [
 0.0,
@@ -2036,7 +3660,7 @@
 "origin": [
 -2736.463468561628,
 -1826.4672596660826,
-83.52206937020895
+34.5
 ],
 "angles": [
 0.0,
@@ -2050,7 +3674,7 @@
 "origin": [
 -2560.4337812690105,
 -1825.1820584652774,
-89.55040332070237
+36.02304771623636
 ],
 "angles": [
 0.0,
@@ -2064,7 +3688,7 @@
 "origin": [
 -2436.8707701785315,
 -1699.8014984062418,
-36.505591999537224
+36.52894960305924
 ],
 "angles": [
 0.0,
@@ -2076,9 +3700,9 @@
 "name": "mv_kit_a",
 "cls": "info_target",
 "origin": [
--2616.0,
--1613.3380298446139,
-79.0
+-2710.0,
+-1523.3380298446139,
+77.0
 ],
 "angles": [
 0.0,
@@ -2090,8 +3714,8 @@
 "name": "mv_flag_b",
 "cls": "info_target",
 "origin": [
-56.0,
-251.13075199465464,
+50.0,
+67.24137931034483,
 56.0
 ],
 "angles": [
@@ -2104,24 +3728,38 @@
 "name": "mv_flagpole_b",
 "cls": "prop_dynamic",
 "origin": [
-56.0,
-251.13075199465464,
+50.0,
+67.24137931034483,
 56.0
+],
+"angles": [
+0.0,
+90.0,
+0.0
+],
+"model": "models/mv/flag_pole/flag_pole.vmdl"
+},
+{
+"name": "mv_flag_snd_b",
+"cls": "point_soundevent",
+"origin": [
+50.0,
+67.24137931034483,
+176.0
 ],
 "angles": [
 0.0,
 0.0,
 0.0
-],
-"model": "models/mv/flag_pole/flag_pole.vmdl"
+]
 },
 {
 "name": "mv_flagspawn_b_1",
 "cls": "info_teleport_destination",
 "origin": [
 -150.0,
--638.8692480053453,
-38.180343456390084
+-822.7586206896551,
+49.393461789822624
 ],
 "angles": [
 0.0,
@@ -2133,13 +3771,13 @@
 "name": "mv_flagspawn_b_2",
 "cls": "info_teleport_destination",
 "origin": [
-150.0,
--638.8692480053453,
-41.00662974505276
+120.0,
+-822.7586206896551,
+54.85950499409949
 ],
 "angles": [
 0.0,
-279.5666859897144,
+277.6789638073687,
 0.0
 ]
 },
@@ -2148,8 +3786,8 @@
 "cls": "info_teleport_destination",
 "origin": [
 -150.0,
--748.8692480053453,
-46.17112207193306
+-932.7586206896551,
+55.70401441642973
 ],
 "angles": [
 0.0,
@@ -2161,13 +3799,13 @@
 "name": "mv_flagspawn_b_4",
 "cls": "info_teleport_destination",
 "origin": [
-150.0,
--748.8692480053453,
-50.79481813445444
+60.0,
+-932.7586206896551,
+56.824594761109886
 ],
 "angles": [
 0.0,
-278.53076560994816,
+273.4336303624505,
 0.0
 ]
 },
@@ -2175,9 +3813,9 @@
 "name": "mv_flagspawn_b_5",
 "cls": "info_teleport_destination",
 "origin": [
--150.0,
-1141.1307519946547,
-38.704207520903694
+-184.64101615137756,
+977.2413793103449,
+28.24347335229087
 ],
 "angles": [
 0.0,
@@ -2189,9 +3827,9 @@
 "name": "mv_flagspawn_b_6",
 "cls": "info_teleport_destination",
 "origin": [
-150.0,
-1141.1307519946547,
-36.39191477848915
+174.0,
+957.2413793103449,
+27.752574769647747
 ],
 "angles": [
 0.0,
@@ -2203,9 +3841,9 @@
 "name": "mv_flagspawn_b_7",
 "cls": "info_teleport_destination",
 "origin": [
--150.0,
-1251.1307519946547,
-44.64032236443143
+-184.64101615137756,
+1087.2413793103449,
+32.374876365576625
 ],
 "angles": [
 0.0,
@@ -2217,9 +3855,9 @@
 "name": "mv_flagspawn_b_8",
 "cls": "info_teleport_destination",
 "origin": [
-150.0,
-1251.1307519946547,
-44.546502019285874
+174.0,
+1067.2413793103449,
+27.85919950053665
 ],
 "angles": [
 0.0,
@@ -2231,8 +3869,8 @@
 "name": "mv_kit_b",
 "cls": "info_target",
 "origin": [
--46.0,
-191.13075199465464,
+-34.0,
+-62.758620689655174,
 80.0
 ],
 "angles": [
@@ -2245,8 +3883,8 @@
 "name": "mv_flag_c",
 "cls": "info_target",
 "origin": [
--214.0,
-2470.0,
+-200.0,
+2480.0,
 120.0
 ],
 "angles": [
@@ -2259,8 +3897,8 @@
 "name": "mv_flagpole_c",
 "cls": "prop_dynamic",
 "origin": [
--214.0,
-2470.0,
+-200.0,
+2480.0,
 120.0
 ],
 "angles": [
@@ -2269,6 +3907,20 @@
 0.0
 ],
 "model": "models/mv/flag_pole/flag_pole.vmdl"
+},
+{
+"name": "mv_flag_snd_c",
+"cls": "point_soundevent",
+"origin": [
+-200.0,
+2480.0,
+240.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
 },
 {
 "name": "mv_flagspawn_c_1",
@@ -2288,7 +3940,7 @@
 "name": "mv_flagspawn_c_2",
 "cls": "info_teleport_destination",
 "origin": [
--253.53653143837204,
+-189.53653143837204,
 2613.1292298214685,
 128.0
 ],
@@ -2374,7 +4026,7 @@
 "origin": [
 -86.87077017853139,
 2313.536531438372,
-128.0
+127.99999999999997
 ],
 "angles": [
 0.0,
@@ -2386,8 +4038,8 @@
 "name": "mv_kit_c",
 "cls": "info_target",
 "origin": [
--180.0,
-2496.0,
+-260.0,
+2590.0,
 144.0
 ],
 "angles": [
@@ -2400,9 +4052,9 @@
 "name": "mv_flag_d",
 "cls": "info_target",
 "origin": [
-2470.0,
-730.0,
-201.38398757731983
+2310.0,
+750.0,
+206.51888270584487
 ],
 "angles": [
 0.0,
@@ -2414,9 +4066,9 @@
 "name": "mv_flagpole_d",
 "cls": "prop_dynamic",
 "origin": [
-2470.0,
-730.0,
-201.38398757731983
+2310.0,
+750.0,
+206.51888270584487
 ],
 "angles": [
 0.0,
@@ -2426,16 +4078,30 @@
 "model": "models/mv/flag_pole/flag_pole.vmdl"
 },
 {
-"name": "mv_flagspawn_d_1",
-"cls": "info_teleport_destination",
+"name": "mv_flag_snd_d",
+"cls": "point_soundevent",
 "origin": [
-2811.8440286206637,
-989.5662187309896,
-209.38398757731983
+2310.0,
+750.0,
+326.5188827058449
 ],
 "angles": [
 0.0,
-22.91831180523289,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_flagspawn_d_1",
+"cls": "info_teleport_destination",
+"origin": [
+2420.0,
+720.0,
+214.51888270584487
+],
+"angles": [
+0.0,
+344.74488129694225,
 0.0
 ]
 },
@@ -2443,13 +4109,13 @@
 "name": "mv_flagspawn_d_2",
 "cls": "info_teleport_destination",
 "origin": [
-2746.463468561628,
-1053.1292298214685,
-245.38398757731983
+2520.7846096908265,
+732.0,
+214.51888270584487
 ],
 "angles": [
 0.0,
-67.91831180523292,
+351.0273733851036,
 0.0
 ]
 },
@@ -2457,13 +4123,13 @@
 "name": "mv_flagspawn_d_3",
 "cls": "info_teleport_destination",
 "origin": [
-2410.4337812690105,
-1111.8440286206635,
-209.38398757731983
+2678.0,
+728.7846096908265,
+214.51888270584487
 ],
 "angles": [
 0.0,
-112.9183118052329,
+353.2714879062313,
 0.0
 ]
 },
@@ -2471,13 +4137,13 @@
 "name": "mv_flagspawn_d_4",
 "cls": "info_teleport_destination",
 "origin": [
-2386.8707701785315,
-986.463468561628,
-209.38398757731983
+2730.717967697245,
+1250.0,
+214.51888270584487
 ],
 "angles": [
 0.0,
-157.9183118052329,
+47.77916686407207,
 0.0
 ]
 },
@@ -2485,13 +4151,13 @@
 "name": "mv_flagspawn_d_5",
 "cls": "info_teleport_destination",
 "origin": [
-2388.1559713793363,
-850.4337812690104,
-209.38398757731983
+2920.0,
+914.6410161513776,
+214.51888270584487
 ],
 "angles": [
 0.0,
-202.91831180523292,
+12.425942865427487,
 0.0
 ]
 },
@@ -2499,13 +4165,13 @@
 "name": "mv_flagspawn_d_6",
 "cls": "info_teleport_destination",
 "origin": [
-2473.536531438372,
-686.8707701785314,
-209.38398757731983
+2880.0,
+1095.3589838486225,
+214.51888270584487
 ],
 "angles": [
 0.0,
-247.91831180523292,
+32.784280865869135,
 0.0
 ]
 },
@@ -2513,13 +4179,13 @@
 "name": "mv_flagspawn_d_7",
 "cls": "info_teleport_destination",
 "origin": [
-2689.5662187309895,
-688.1559713793365,
-209.38398757731983
+2429.2153903091735,
+1278.0,
+214.51888270584487
 ],
 "angles": [
 0.0,
-292.9183118052329,
+75.46554491945987,
 0.0
 ]
 },
@@ -2527,13 +4193,13 @@
 "name": "mv_flagspawn_d_8",
 "cls": "info_teleport_destination",
 "origin": [
-2813.1292298214685,
-813.5365314383721,
-209.38398757731983
+2688.0,
+1269.2153903091735,
+214.51888270584487
 ],
 "angles": [
 0.0,
-337.9183118052329,
+54.1623470457217,
 0.0
 ]
 },
@@ -2541,9 +4207,9 @@
 "name": "mv_kit_d",
 "cls": "info_target",
 "origin": [
-2420.0,
-780.0,
-225.38398757731983
+2290.0,
+860.0,
+230.51888270584487
 ],
 "angles": [
 0.0,
@@ -2556,7 +4222,7 @@
 "cls": "info_target",
 "origin": [
 360.0,
--2520.0,
+-2530.0,
 110.0
 ],
 "angles": [
@@ -2570,7 +4236,7 @@
 "cls": "prop_dynamic",
 "origin": [
 360.0,
--2520.0,
+-2530.0,
 110.0
 ],
 "angles": [
@@ -2581,12 +4247,26 @@
 "model": "models/mv/flag_pole/flag_pole.vmdl"
 },
 {
+"name": "mv_flag_snd_e",
+"cls": "point_soundevent",
+"origin": [
+360.0,
+-2530.0,
+230.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
 "name": "mv_flagspawn_e_1",
 "cls": "info_teleport_destination",
 "origin": [
 511.8440286206636,
 -2310.4337812690105,
-120.63436698549208
+128.95118859810137
 ],
 "angles": [
 0.0,
@@ -2599,8 +4279,8 @@
 "cls": "info_teleport_destination",
 "origin": [
 386.46346856162796,
--2226.8707701785315,
-118.0
+-2186.8707701785315,
+119.4305603180573
 ],
 "angles": [
 0.0,
@@ -2613,7 +4293,7 @@
 "cls": "info_teleport_destination",
 "origin": [
 210.4337812690104,
--2288.1559713793363,
+-2188.1559713793363,
 118.0
 ],
 "angles": [
@@ -2626,7 +4306,7 @@
 "name": "mv_flagspawn_e_4",
 "cls": "info_teleport_destination",
 "origin": [
-126.87077017853144,
+86.87077017853144,
 -2313.536531438372,
 118.0
 ],
@@ -2668,7 +4348,7 @@
 "name": "mv_flagspawn_e_7",
 "cls": "info_teleport_destination",
 "origin": [
-349.56621873098965,
+389.56621873098965,
 -2611.8440286206637,
 118.0
 ],
@@ -2684,7 +4364,7 @@
 "origin": [
 513.1292298214686,
 -2486.463468561628,
-118.0
+130.0446120612009
 ],
 "angles": [
 0.0,
@@ -2696,8 +4376,8 @@
 "name": "mv_kit_e",
 "cls": "info_target",
 "origin": [
-400.0,
--2550.0,
+490.0,
+-2630.0,
 134.0
 ],
 "angles": [
@@ -2710,8 +4390,8 @@
 "name": "mv_pad_ct_1",
 "cls": "info_target",
 "origin": [
-4417.770876399966,
--3276.182561467183,
+4463.745549337428,
+-3280.251174360108,
 622.0
 ],
 "angles": [
@@ -2724,8 +4404,8 @@
 "name": "mv_heli_ct_1",
 "cls": "prop_dynamic",
 "origin": [
-4417.770876399966,
--3276.182561467183,
+4463.745549337428,
+-3280.251174360108,
 622.0
 ],
 "angles": [
@@ -2745,17 +4425,17 @@
 ],
 "angles": [
 0.0,
-0.0,
+90.0,
 0.0
 ],
-"model": "models/mv/wreck_huey/wreck_huey.vmdl"
+"model": "models/mv/ext/heli_wreck/heli_wreck_dyn.vmdl"
 },
 {
 "name": "mv_heli_eng_ct_1",
 "cls": "point_soundevent",
 "origin": [
-4417.770876399966,
--3276.182561467183,
+4463.745549337428,
+-3280.251174360108,
 742.0
 ],
 "angles": [
@@ -2768,8 +4448,8 @@
 "name": "mv_heli_gun_ct_1",
 "cls": "point_soundevent",
 "origin": [
-4417.770876399966,
--3276.182561467183,
+4463.745549337428,
+-3280.251174360108,
 742.0
 ],
 "angles": [
@@ -2782,8 +4462,8 @@
 "name": "mv_heli_gun2_ct_1",
 "cls": "point_soundevent",
 "origin": [
-4417.770876399966,
--3276.182561467183,
+4463.745549337428,
+-3280.251174360108,
 742.0
 ],
 "angles": [
@@ -2796,8 +4476,274 @@
 "name": "mv_heli_rkt_ct_1",
 "cls": "point_soundevent",
 "origin": [
-4417.770876399966,
--3276.182561467183,
+4463.745549337428,
+-3280.251174360108,
+742.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_ct_snd_rotor",
+"cls": "point_soundevent",
+"origin": [
+4463.745549337428,
+-3280.251174360108,
+742.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_ct_snd_cockpit",
+"cls": "point_soundevent",
+"origin": [
+4463.745549337428,
+-3280.251174360108,
+742.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_ct_snd_start",
+"cls": "point_soundevent",
+"origin": [
+4463.745549337428,
+-3280.251174360108,
+742.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_ct_snd_spool",
+"cls": "point_soundevent",
+"origin": [
+4463.745549337428,
+-3280.251174360108,
+742.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_ct_snd_lowrpm",
+"cls": "point_soundevent",
+"origin": [
+4463.745549337428,
+-3280.251174360108,
+742.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_ct_snd_overtq",
+"cls": "point_soundevent",
+"origin": [
+4463.745549337428,
+-3280.251174360108,
+742.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_ct_snd_gun_a",
+"cls": "point_soundevent",
+"origin": [
+4463.745549337428,
+-3280.251174360108,
+742.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_ct_snd_gun_b",
+"cls": "point_soundevent",
+"origin": [
+4463.745549337428,
+-3280.251174360108,
+742.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_ct_snd_gun_c",
+"cls": "point_soundevent",
+"origin": [
+4463.745549337428,
+-3280.251174360108,
+742.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_ct_snd_door_a",
+"cls": "point_soundevent",
+"origin": [
+4463.745549337428,
+-3280.251174360108,
+742.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_ct_snd_door_b",
+"cls": "point_soundevent",
+"origin": [
+4463.745549337428,
+-3280.251174360108,
+742.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_ct_snd_door_c",
+"cls": "point_soundevent",
+"origin": [
+4463.745549337428,
+-3280.251174360108,
+742.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_ct_snd_rkt_a",
+"cls": "point_soundevent",
+"origin": [
+4463.745549337428,
+-3280.251174360108,
+742.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_ct_snd_rkt_b",
+"cls": "point_soundevent",
+"origin": [
+4463.745549337428,
+-3280.251174360108,
+742.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_ct_snd_msl",
+"cls": "point_soundevent",
+"origin": [
+4463.745549337428,
+-3280.251174360108,
+742.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_ct_snd_lock",
+"cls": "point_soundevent",
+"origin": [
+4463.745549337428,
+-3280.251174360108,
+742.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_ct_snd_msl_b",
+"cls": "point_soundevent",
+"origin": [
+4463.745549337428,
+-3280.251174360108,
+742.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_ct_snd_seek",
+"cls": "point_soundevent",
+"origin": [
+4463.745549337428,
+-3280.251174360108,
+742.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_ct_snd_stop",
+"cls": "point_soundevent",
+"origin": [
+4463.745549337428,
+-3280.251174360108,
 742.0
 ],
 "angles": [
@@ -2810,8 +4756,8 @@
 "name": "mv_heli_smoke_ct_1",
 "cls": "info_particle_system",
 "origin": [
-4417.770876399966,
--3276.182561467183,
+4463.745549337428,
+-3280.251174360108,
 772.0
 ],
 "angles": [
@@ -2824,8 +4770,8 @@
 "name": "mv_heli_dust_ct_1",
 "cls": "info_particle_system",
 "origin": [
-4417.770876399966,
--3276.182561467183,
+4463.745549337428,
+-3280.251174360108,
 626.0
 ],
 "angles": [
@@ -2838,8 +4784,8 @@
 "name": "mv_pad_ct_2",
 "cls": "info_target",
 "origin": [
-4493.397666922744,
--2660.2517802138163,
+4523.6008505818845,
+-2628.8506331308326,
 622.0
 ],
 "angles": [
@@ -2852,8 +4798,8 @@
 "name": "mv_heli_ct_2",
 "cls": "prop_dynamic",
 "origin": [
-4493.397666922744,
--2660.2517802138163,
+4523.6008505818845,
+-2628.8506331308326,
 622.0
 ],
 "angles": [
@@ -2867,23 +4813,23 @@
 "name": "mv_wreck_ct_2",
 "cls": "prop_dynamic",
 "origin": [
--300.0,
+100.0,
 600.0,
 -4200.0
 ],
 "angles": [
 0.0,
-0.0,
+90.0,
 0.0
 ],
-"model": "models/mv/wreck_huey/wreck_huey.vmdl"
+"model": "models/mv/ext/heli_wreck/heli_wreck_dyn.vmdl"
 },
 {
 "name": "mv_heli_eng_ct_2",
 "cls": "point_soundevent",
 "origin": [
-4493.397666922744,
--2660.2517802138163,
+4523.6008505818845,
+-2628.8506331308326,
 742.0
 ],
 "angles": [
@@ -2896,8 +4842,8 @@
 "name": "mv_heli_gun_ct_2",
 "cls": "point_soundevent",
 "origin": [
-4493.397666922744,
--2660.2517802138163,
+4523.6008505818845,
+-2628.8506331308326,
 742.0
 ],
 "angles": [
@@ -2910,8 +4856,8 @@
 "name": "mv_heli_gun2_ct_2",
 "cls": "point_soundevent",
 "origin": [
-4493.397666922744,
--2660.2517802138163,
+4523.6008505818845,
+-2628.8506331308326,
 742.0
 ],
 "angles": [
@@ -2924,8 +4870,274 @@
 "name": "mv_heli_rkt_ct_2",
 "cls": "point_soundevent",
 "origin": [
-4493.397666922744,
--2660.2517802138163,
+4523.6008505818845,
+-2628.8506331308326,
+742.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_ct_2_snd_rotor",
+"cls": "point_soundevent",
+"origin": [
+4523.6008505818845,
+-2628.8506331308326,
+742.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_ct_2_snd_cockpit",
+"cls": "point_soundevent",
+"origin": [
+4523.6008505818845,
+-2628.8506331308326,
+742.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_ct_2_snd_start",
+"cls": "point_soundevent",
+"origin": [
+4523.6008505818845,
+-2628.8506331308326,
+742.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_ct_2_snd_spool",
+"cls": "point_soundevent",
+"origin": [
+4523.6008505818845,
+-2628.8506331308326,
+742.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_ct_2_snd_lowrpm",
+"cls": "point_soundevent",
+"origin": [
+4523.6008505818845,
+-2628.8506331308326,
+742.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_ct_2_snd_overtq",
+"cls": "point_soundevent",
+"origin": [
+4523.6008505818845,
+-2628.8506331308326,
+742.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_ct_2_snd_gun_a",
+"cls": "point_soundevent",
+"origin": [
+4523.6008505818845,
+-2628.8506331308326,
+742.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_ct_2_snd_gun_b",
+"cls": "point_soundevent",
+"origin": [
+4523.6008505818845,
+-2628.8506331308326,
+742.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_ct_2_snd_gun_c",
+"cls": "point_soundevent",
+"origin": [
+4523.6008505818845,
+-2628.8506331308326,
+742.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_ct_2_snd_door_a",
+"cls": "point_soundevent",
+"origin": [
+4523.6008505818845,
+-2628.8506331308326,
+742.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_ct_2_snd_door_b",
+"cls": "point_soundevent",
+"origin": [
+4523.6008505818845,
+-2628.8506331308326,
+742.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_ct_2_snd_door_c",
+"cls": "point_soundevent",
+"origin": [
+4523.6008505818845,
+-2628.8506331308326,
+742.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_ct_2_snd_rkt_a",
+"cls": "point_soundevent",
+"origin": [
+4523.6008505818845,
+-2628.8506331308326,
+742.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_ct_2_snd_rkt_b",
+"cls": "point_soundevent",
+"origin": [
+4523.6008505818845,
+-2628.8506331308326,
+742.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_ct_2_snd_msl",
+"cls": "point_soundevent",
+"origin": [
+4523.6008505818845,
+-2628.8506331308326,
+742.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_ct_2_snd_lock",
+"cls": "point_soundevent",
+"origin": [
+4523.6008505818845,
+-2628.8506331308326,
+742.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_ct_2_snd_msl_b",
+"cls": "point_soundevent",
+"origin": [
+4523.6008505818845,
+-2628.8506331308326,
+742.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_ct_2_snd_seek",
+"cls": "point_soundevent",
+"origin": [
+4523.6008505818845,
+-2628.8506331308326,
+742.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_ct_2_snd_stop",
+"cls": "point_soundevent",
+"origin": [
+4523.6008505818845,
+-2628.8506331308326,
 742.0
 ],
 "angles": [
@@ -2938,8 +5150,8 @@
 "name": "mv_heli_smoke_ct_2",
 "cls": "info_particle_system",
 "origin": [
-4493.397666922744,
--2660.2517802138163,
+4523.6008505818845,
+-2628.8506331308326,
 772.0
 ],
 "angles": [
@@ -2952,136 +5164,8 @@
 "name": "mv_heli_dust_ct_2",
 "cls": "info_particle_system",
 "origin": [
-4493.397666922744,
--2660.2517802138163,
-626.0
-],
-"angles": [
-0.0,
-0.0,
-0.0
-]
-},
-{
-"name": "mv_pad_ct_3",
-"cls": "info_target",
-"origin": [
-4011.1348337068353,
--2269.7230380721867,
-622.0
-],
-"angles": [
-0.0,
-180.0,
-0.0
-]
-},
-{
-"name": "mv_heli_ct_3",
-"cls": "prop_dynamic",
-"origin": [
-4011.1348337068353,
--2269.7230380721867,
-622.0
-],
-"angles": [
-0.0,
-90.0,
-0.0
-],
-"model": "models/vehicles/apache/apache.vmdl"
-},
-{
-"name": "mv_wreck_ct_3",
-"cls": "prop_dynamic",
-"origin": [
-0.0,
-600.0,
--4200.0
-],
-"angles": [
-0.0,
-0.0,
-0.0
-],
-"model": "models/mv/wreck_huey/wreck_huey.vmdl"
-},
-{
-"name": "mv_heli_eng_ct_3",
-"cls": "point_soundevent",
-"origin": [
-4011.1348337068353,
--2269.7230380721867,
-742.0
-],
-"angles": [
-0.0,
-0.0,
-0.0
-]
-},
-{
-"name": "mv_heli_gun_ct_3",
-"cls": "point_soundevent",
-"origin": [
-4011.1348337068353,
--2269.7230380721867,
-742.0
-],
-"angles": [
-0.0,
-0.0,
-0.0
-]
-},
-{
-"name": "mv_heli_gun2_ct_3",
-"cls": "point_soundevent",
-"origin": [
-4011.1348337068353,
--2269.7230380721867,
-742.0
-],
-"angles": [
-0.0,
-0.0,
-0.0
-]
-},
-{
-"name": "mv_heli_rkt_ct_3",
-"cls": "point_soundevent",
-"origin": [
-4011.1348337068353,
--2269.7230380721867,
-742.0
-],
-"angles": [
-0.0,
-0.0,
-0.0
-]
-},
-{
-"name": "mv_heli_smoke_ct_3",
-"cls": "info_particle_system",
-"origin": [
-4011.1348337068353,
--2269.7230380721867,
-772.0
-],
-"angles": [
-0.0,
-0.0,
-0.0
-]
-},
-{
-"name": "mv_heli_dust_ct_3",
-"cls": "info_particle_system",
-"origin": [
-4011.1348337068353,
--2269.7230380721867,
+4523.6008505818845,
+-2628.8506331308326,
 626.0
 ],
 "angles": [
@@ -3094,13 +5178,13 @@
 "name": "mv_pad_t_1",
 "cls": "info_target",
 "origin": [
--4600.0,
-2960.0,
+-2915.0,
+3074.0,
 301.0
 ],
 "angles": [
 0.0,
-0.0,
+180.0,
 0.0
 ]
 },
@@ -3108,68 +5192,68 @@
 "name": "mv_heli_t_1",
 "cls": "prop_dynamic",
 "origin": [
--4600.0,
-2960.0,
+-2915.0,
+3074.0,
 301.0
 ],
 "angles": [
 0.0,
-0.0,
+180.0,
 0.0
 ],
-"model": "models/mv/heli_hip/heli_hip.vmdl"
+"model": "models/mv/ext/hip/hip_upper.vmdl"
 },
 {
 "name": "mv_rotor_t_1",
 "cls": "prop_dynamic",
 "origin": [
--4630.0,
-2960.0,
-474.84000000000003
+-2915.0,
+3074.0,
+450.46000000000004
 ],
 "angles": [
 0.0,
-0.0,
+180.0,
 0.0
 ],
-"model": "models/mv/rotor_hip/rotor_hip.vmdl"
+"model": "models/mv/ext/hip/hip_rotor.vmdl"
 },
 {
 "name": "mv_tail_t_1",
 "cls": "prop_dynamic",
 "origin": [
--5141.2,
-2976.0,
-461.72
+-2401.8,
+3051.79,
+458.27
 ],
 "angles": [
 0.0,
-0.0,
+180.0,
 0.0
 ],
-"model": "models/mv/tailrotor_hip/tailrotor_hip.vmdl"
+"model": "models/mv/ext/hip/hip_tail.vmdl"
 },
 {
 "name": "mv_wreck_t_1",
 "cls": "prop_dynamic",
 "origin": [
 -600.0,
-1000.0,
+1400.0,
 -4200.0
 ],
 "angles": [
 0.0,
-0.0,
+90.0,
 0.0
 ],
-"model": "models/mv/wreck_hip/wreck_hip.vmdl"
+"model": "models/mv/ext/heli_wreck/heli_wreck_dyn.vmdl"
 },
 {
 "name": "mv_heli_eng_t_1",
 "cls": "point_soundevent",
 "origin": [
--4600.0,
-2960.0,
+-2915.0,
+3074.0,
 421.0
 ],
 "angles": [
@@ -3182,8 +5266,8 @@
 "name": "mv_heli_gun_t_1",
 "cls": "point_soundevent",
 "origin": [
--4600.0,
-2960.0,
+-2915.0,
+3074.0,
 421.0
 ],
 "angles": [
@@ -3196,8 +5280,8 @@
 "name": "mv_heli_gun2_t_1",
 "cls": "point_soundevent",
 "origin": [
--4600.0,
-2960.0,
+-2915.0,
+3074.0,
 421.0
 ],
 "angles": [
@@ -3210,8 +5294,274 @@
 "name": "mv_heli_rkt_t_1",
 "cls": "point_soundevent",
 "origin": [
--4600.0,
-2960.0,
+-2915.0,
+3074.0,
+421.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_t_snd_rotor",
+"cls": "point_soundevent",
+"origin": [
+-2915.0,
+3074.0,
+421.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_t_snd_cockpit",
+"cls": "point_soundevent",
+"origin": [
+-2915.0,
+3074.0,
+421.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_t_snd_start",
+"cls": "point_soundevent",
+"origin": [
+-2915.0,
+3074.0,
+421.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_t_snd_spool",
+"cls": "point_soundevent",
+"origin": [
+-2915.0,
+3074.0,
+421.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_t_snd_lowrpm",
+"cls": "point_soundevent",
+"origin": [
+-2915.0,
+3074.0,
+421.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_t_snd_overtq",
+"cls": "point_soundevent",
+"origin": [
+-2915.0,
+3074.0,
+421.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_t_snd_gun_a",
+"cls": "point_soundevent",
+"origin": [
+-2915.0,
+3074.0,
+421.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_t_snd_gun_b",
+"cls": "point_soundevent",
+"origin": [
+-2915.0,
+3074.0,
+421.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_t_snd_gun_c",
+"cls": "point_soundevent",
+"origin": [
+-2915.0,
+3074.0,
+421.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_t_snd_door_a",
+"cls": "point_soundevent",
+"origin": [
+-2915.0,
+3074.0,
+421.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_t_snd_door_b",
+"cls": "point_soundevent",
+"origin": [
+-2915.0,
+3074.0,
+421.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_t_snd_door_c",
+"cls": "point_soundevent",
+"origin": [
+-2915.0,
+3074.0,
+421.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_t_snd_rkt_a",
+"cls": "point_soundevent",
+"origin": [
+-2915.0,
+3074.0,
+421.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_t_snd_rkt_b",
+"cls": "point_soundevent",
+"origin": [
+-2915.0,
+3074.0,
+421.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_t_snd_msl",
+"cls": "point_soundevent",
+"origin": [
+-2915.0,
+3074.0,
+421.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_t_snd_lock",
+"cls": "point_soundevent",
+"origin": [
+-2915.0,
+3074.0,
+421.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_t_snd_msl_b",
+"cls": "point_soundevent",
+"origin": [
+-2915.0,
+3074.0,
+421.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_t_snd_seek",
+"cls": "point_soundevent",
+"origin": [
+-2915.0,
+3074.0,
+421.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_t_snd_stop",
+"cls": "point_soundevent",
+"origin": [
+-2915.0,
+3074.0,
 421.0
 ],
 "angles": [
@@ -3224,8 +5574,8 @@
 "name": "mv_heli_smoke_t_1",
 "cls": "info_particle_system",
 "origin": [
--4600.0,
-2960.0,
+-2915.0,
+3074.0,
 451.0
 ],
 "angles": [
@@ -3238,8 +5588,8 @@
 "name": "mv_heli_dust_t_1",
 "cls": "info_particle_system",
 "origin": [
--4600.0,
-2960.0,
+-2915.0,
+3074.0,
 305.0
 ],
 "angles": [
@@ -3252,13 +5602,13 @@
 "name": "mv_pad_t_2",
 "cls": "info_target",
 "origin": [
--4500.0,
-2260.0,
+-3750.0,
+1950.0,
 301.0
 ],
 "angles": [
 0.0,
-0.0,
+180.0,
 0.0
 ]
 },
@@ -3266,68 +5616,68 @@
 "name": "mv_heli_t_2",
 "cls": "prop_dynamic",
 "origin": [
--4500.0,
-2260.0,
+-3750.0,
+1950.0,
 301.0
 ],
 "angles": [
 0.0,
-0.0,
+180.0,
 0.0
 ],
-"model": "models/mv/heli_hip/heli_hip.vmdl"
+"model": "models/mv/ext/hip/hip_upper.vmdl"
 },
 {
 "name": "mv_rotor_t_2",
 "cls": "prop_dynamic",
 "origin": [
--4530.0,
-2260.0,
-474.84000000000003
+-3750.0,
+1950.0,
+450.46000000000004
 ],
 "angles": [
 0.0,
-25.0,
+205.0,
 0.0
 ],
-"model": "models/mv/rotor_hip/rotor_hip.vmdl"
+"model": "models/mv/ext/hip/hip_rotor.vmdl"
 },
 {
 "name": "mv_tail_t_2",
 "cls": "prop_dynamic",
 "origin": [
--5041.2,
-2276.0,
-461.72
+-3236.8,
+1927.79,
+458.27
 ],
 "angles": [
 0.0,
-0.0,
+180.0,
 0.0
 ],
-"model": "models/mv/tailrotor_hip/tailrotor_hip.vmdl"
+"model": "models/mv/ext/hip/hip_tail.vmdl"
 },
 {
 "name": "mv_wreck_t_2",
 "cls": "prop_dynamic",
 "origin": [
--300.0,
-1000.0,
+100.0,
+1400.0,
 -4200.0
 ],
 "angles": [
 0.0,
-0.0,
+90.0,
 0.0
 ],
-"model": "models/mv/wreck_hip/wreck_hip.vmdl"
+"model": "models/mv/ext/heli_wreck/heli_wreck_dyn.vmdl"
 },
 {
 "name": "mv_heli_eng_t_2",
 "cls": "point_soundevent",
 "origin": [
--4500.0,
-2260.0,
+-3750.0,
+1950.0,
 421.0
 ],
 "angles": [
@@ -3340,8 +5690,8 @@
 "name": "mv_heli_gun_t_2",
 "cls": "point_soundevent",
 "origin": [
--4500.0,
-2260.0,
+-3750.0,
+1950.0,
 421.0
 ],
 "angles": [
@@ -3354,8 +5704,8 @@
 "name": "mv_heli_gun2_t_2",
 "cls": "point_soundevent",
 "origin": [
--4500.0,
-2260.0,
+-3750.0,
+1950.0,
 421.0
 ],
 "angles": [
@@ -3368,8 +5718,274 @@
 "name": "mv_heli_rkt_t_2",
 "cls": "point_soundevent",
 "origin": [
--4500.0,
-2260.0,
+-3750.0,
+1950.0,
+421.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_t_2_snd_rotor",
+"cls": "point_soundevent",
+"origin": [
+-3750.0,
+1950.0,
+421.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_t_2_snd_cockpit",
+"cls": "point_soundevent",
+"origin": [
+-3750.0,
+1950.0,
+421.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_t_2_snd_start",
+"cls": "point_soundevent",
+"origin": [
+-3750.0,
+1950.0,
+421.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_t_2_snd_spool",
+"cls": "point_soundevent",
+"origin": [
+-3750.0,
+1950.0,
+421.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_t_2_snd_lowrpm",
+"cls": "point_soundevent",
+"origin": [
+-3750.0,
+1950.0,
+421.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_t_2_snd_overtq",
+"cls": "point_soundevent",
+"origin": [
+-3750.0,
+1950.0,
+421.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_t_2_snd_gun_a",
+"cls": "point_soundevent",
+"origin": [
+-3750.0,
+1950.0,
+421.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_t_2_snd_gun_b",
+"cls": "point_soundevent",
+"origin": [
+-3750.0,
+1950.0,
+421.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_t_2_snd_gun_c",
+"cls": "point_soundevent",
+"origin": [
+-3750.0,
+1950.0,
+421.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_t_2_snd_door_a",
+"cls": "point_soundevent",
+"origin": [
+-3750.0,
+1950.0,
+421.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_t_2_snd_door_b",
+"cls": "point_soundevent",
+"origin": [
+-3750.0,
+1950.0,
+421.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_t_2_snd_door_c",
+"cls": "point_soundevent",
+"origin": [
+-3750.0,
+1950.0,
+421.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_t_2_snd_rkt_a",
+"cls": "point_soundevent",
+"origin": [
+-3750.0,
+1950.0,
+421.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_t_2_snd_rkt_b",
+"cls": "point_soundevent",
+"origin": [
+-3750.0,
+1950.0,
+421.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_t_2_snd_msl",
+"cls": "point_soundevent",
+"origin": [
+-3750.0,
+1950.0,
+421.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_t_2_snd_lock",
+"cls": "point_soundevent",
+"origin": [
+-3750.0,
+1950.0,
+421.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_t_2_snd_msl_b",
+"cls": "point_soundevent",
+"origin": [
+-3750.0,
+1950.0,
+421.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_t_2_snd_seek",
+"cls": "point_soundevent",
+"origin": [
+-3750.0,
+1950.0,
+421.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_heli_t_2_snd_stop",
+"cls": "point_soundevent",
+"origin": [
+-3750.0,
+1950.0,
 421.0
 ],
 "angles": [
@@ -3382,8 +5998,8 @@
 "name": "mv_heli_smoke_t_2",
 "cls": "info_particle_system",
 "origin": [
--4500.0,
-2260.0,
+-3750.0,
+1950.0,
 451.0
 ],
 "angles": [
@@ -3396,166 +6012,8 @@
 "name": "mv_heli_dust_t_2",
 "cls": "info_particle_system",
 "origin": [
--4500.0,
-2260.0,
-305.0
-],
-"angles": [
-0.0,
-0.0,
-0.0
-]
-},
-{
-"name": "mv_pad_t_3",
-"cls": "info_target",
-"origin": [
--3820.0,
-2060.0,
-301.0
-],
-"angles": [
-0.0,
-0.0,
-0.0
-]
-},
-{
-"name": "mv_heli_t_3",
-"cls": "prop_dynamic",
-"origin": [
--3820.0,
-2060.0,
-301.0
-],
-"angles": [
-0.0,
-0.0,
-0.0
-],
-"model": "models/mv/heli_hip_gun/heli_hip_gun.vmdl"
-},
-{
-"name": "mv_rotor_t_3",
-"cls": "prop_dynamic",
-"origin": [
--3850.0,
-2060.0,
-474.84000000000003
-],
-"angles": [
-0.0,
-50.0,
-0.0
-],
-"model": "models/mv/rotor_hip/rotor_hip.vmdl"
-},
-{
-"name": "mv_tail_t_3",
-"cls": "prop_dynamic",
-"origin": [
--4361.2,
-2076.0,
-461.72
-],
-"angles": [
-0.0,
-0.0,
-0.0
-],
-"model": "models/mv/tailrotor_hip/tailrotor_hip.vmdl"
-},
-{
-"name": "mv_wreck_t_3",
-"cls": "prop_dynamic",
-"origin": [
-0.0,
-1000.0,
--4200.0
-],
-"angles": [
-0.0,
-0.0,
-0.0
-],
-"model": "models/mv/wreck_hip/wreck_hip.vmdl"
-},
-{
-"name": "mv_heli_eng_t_3",
-"cls": "point_soundevent",
-"origin": [
--3820.0,
-2060.0,
-421.0
-],
-"angles": [
-0.0,
-0.0,
-0.0
-]
-},
-{
-"name": "mv_heli_gun_t_3",
-"cls": "point_soundevent",
-"origin": [
--3820.0,
-2060.0,
-421.0
-],
-"angles": [
-0.0,
-0.0,
-0.0
-]
-},
-{
-"name": "mv_heli_gun2_t_3",
-"cls": "point_soundevent",
-"origin": [
--3820.0,
-2060.0,
-421.0
-],
-"angles": [
-0.0,
-0.0,
-0.0
-]
-},
-{
-"name": "mv_heli_rkt_t_3",
-"cls": "point_soundevent",
-"origin": [
--3820.0,
-2060.0,
-421.0
-],
-"angles": [
-0.0,
-0.0,
-0.0
-]
-},
-{
-"name": "mv_heli_smoke_t_3",
-"cls": "info_particle_system",
-"origin": [
--3820.0,
-2060.0,
-451.0
-],
-"angles": [
-0.0,
-0.0,
-0.0
-]
-},
-{
-"name": "mv_heli_dust_t_3",
-"cls": "info_particle_system",
-"origin": [
--3820.0,
-2060.0,
+-3750.0,
+1950.0,
 305.0
 ],
 "angles": [
@@ -3568,38 +6026,38 @@
 "name": "mv_gun_ct_1",
 "cls": "prop_dynamic",
 "origin": [
-3301.4615698441057,
--2858.1461157535246,
+3300.822279147256,
+-2868.598426254234,
 620.0
 ],
 "angles": [
 0.0,
-139.11655824777105,
+139.00754066220924,
 0.0
 ],
-"model": "models/mv/howitzer_m102/howitzer_m102.vmdl"
+"model": "models/mv/ext/m101/m101.vmdl"
 },
 {
 "name": "mv_tube_ct_1",
 "cls": "prop_dynamic",
 "origin": [
-3301.4615698441057,
--2858.1461157535246,
-664.0
+3314.95960667661,
+-2880.8845513686774,
+660.22
 ],
 "angles": [
 -8.0,
-139.11655824777105,
+139.00754066220924,
 0.0
 ],
-"model": "models/mv/howitzer_m102_gun/howitzer_m102_gun.vmdl"
+"model": "models/mv/ext/m101_gun/m101_gun.vmdl"
 },
 {
 "name": "mv_gun_snd_ct_1",
 "cls": "point_soundevent",
 "origin": [
-3301.4615698441057,
--2858.1461157535246,
+3300.822279147256,
+-2868.598426254234,
 680.0
 ],
 "angles": [
@@ -3612,9 +6070,9 @@
 "name": "mv_gun_fx_ct_1",
 "cls": "info_particle_system",
 "origin": [
-3210.7364512393924,
--2779.6034340183005,
-690.0
+3240.2348108727624,
+-2815.94454142047,
+674.22
 ],
 "angles": [
 0.0,
@@ -3626,8 +6084,8 @@
 "name": "mv_rack_ct_1",
 "cls": "info_target",
 "origin": [
-3552.225108761573,
--2735.840565799372,
+3421.860111130554,
+-2775.0578295660425,
 650.0
 ],
 "angles": [
@@ -3637,41 +6095,55 @@
 ]
 },
 {
+"name": "mv_gunseat_ct_1",
+"cls": "info_teleport_destination",
+"origin": [
+3268.697944673258,
+-2966.542426247101,
+628.0000000000001
+],
+"angles": [
+0.0,
+139.00754066220924,
+0.0
+]
+},
+{
 "name": "mv_gun_ct_2",
 "cls": "prop_dynamic",
 "origin": [
-3498.521636184685,
--3345.886895286437,
+3803.0106316750566,
+-3512.3667711689855,
 620.0
 ],
 "angles": [
 0.0,
-136.27752122249046,
+137.27519535322222,
 0.0
 ],
-"model": "models/mv/howitzer_m102/howitzer_m102.vmdl"
+"model": "models/mv/ext/m101/m101.vmdl"
 },
 {
 "name": "mv_tube_ct_2",
 "cls": "prop_dynamic",
 "origin": [
-3498.521636184685,
--3345.886895286437,
-664.0
+3816.7700817976493,
+-3525.074659755367,
+660.22
 ],
 "angles": [
 -8.0,
-136.27752122249046,
+137.27519535322222,
 0.0
 ],
-"model": "models/mv/howitzer_m102_gun/howitzer_m102_gun.vmdl"
+"model": "models/mv/ext/m101_gun/m101_gun.vmdl"
 },
 {
 "name": "mv_gun_snd_ct_2",
 "cls": "point_soundevent",
 "origin": [
-3498.521636184685,
--3345.886895286437,
+3803.0106316750566,
+-3512.3667711689855,
 680.0
 ],
 "angles": [
@@ -3684,9 +6156,9 @@
 "name": "mv_gun_fx_ct_2",
 "cls": "info_particle_system",
 "origin": [
-3411.7981117095983,
--3262.9469754491292,
-690.0
+3744.0426091795675,
+-3457.905360767018,
+674.22
 ],
 "angles": [
 0.0,
@@ -3698,8 +6170,8 @@
 "name": "mv_rack_ct_2",
 "cls": "info_target",
 "origin": [
-3556.5289979228396,
--3072.983714681705,
+3926.820924875004,
+-3422.5279638653315,
 650.0
 ],
 "angles": [
@@ -3709,74 +6181,16 @@
 ]
 },
 {
-"name": "mv_gun_ct_3",
-"cls": "prop_dynamic",
+"name": "mv_gunseat_ct_2",
+"cls": "info_teleport_destination",
 "origin": [
-4004.188906600158,
--3490.884651807325,
-620.0
+3767.940081178391,
+-3609.2948707472856,
+628.0
 ],
 "angles": [
 0.0,
-138.91781556121217,
-0.0
-],
-"model": "models/mv/howitzer_m102/howitzer_m102.vmdl"
-},
-{
-"name": "mv_tube_ct_3",
-"cls": "prop_dynamic",
-"origin": [
-4004.188906600158,
--3490.884651807325,
-664.0
-],
-"angles": [
--8.0,
-138.91781556121217,
-0.0
-],
-"model": "models/mv/howitzer_m102_gun/howitzer_m102_gun.vmdl"
-},
-{
-"name": "mv_gun_snd_ct_3",
-"cls": "point_soundevent",
-"origin": [
-4004.188906600158,
--3490.884651807325,
-680.0
-],
-"angles": [
-0.0,
-0.0,
-0.0
-]
-},
-{
-"name": "mv_gun_fx_ct_3",
-"cls": "info_particle_system",
-"origin": [
-3913.736775368853,
--3412.027743703375,
-690.0
-],
-"angles": [
-0.0,
-0.0,
-0.0
-]
-},
-{
-"name": "mv_rack_ct_3",
-"cls": "info_target",
-"origin": [
-3824.8511634976135,
--3277.15825217713,
-650.0
-],
-"angles": [
-0.0,
-0.0,
+137.27519535322222,
 0.0
 ]
 },
@@ -3785,7 +6199,7 @@
 "cls": "info_target",
 "origin": [
 3860.0,
--2734.0,
+-2749.0,
 660.0
 ],
 "angles": [
@@ -3798,13 +6212,13 @@
 "name": "mv_boardseat_ct_1",
 "cls": "info_teleport_destination",
 "origin": [
-3880.0,
+3920.0,
 -2625.0,
 628.0
 ],
 "angles": [
 0.0,
--118.8309683123904,
+-115.82099197418928,
 0.0
 ]
 },
@@ -3823,30 +6237,16 @@
 ]
 },
 {
-"name": "mv_boardseat_ct_3",
-"cls": "info_teleport_destination",
-"origin": [
-3800.0,
--2625.0,
-628.0
-],
-"angles": [
-0.0,
--61.169031687609625,
-0.0
-]
-},
-{
 "name": "mv_gun_t_1",
 "cls": "prop_dynamic",
 "origin": [
--3501.3109425362813,
-3061.080835168842,
+-4020.0,
+2570.0,
 300.0
 ],
 "angles": [
 0.0,
--41.162132208352446,
+-32.59092288873771,
 0.0
 ],
 "model": "models/mv/rocket_tripod/rocket_tripod.vmdl"
@@ -3855,13 +6255,13 @@
 "name": "mv_tube_t_1",
 "cls": "prop_dynamic",
 "origin": [
--3501.3109425362813,
-3061.080835168842,
+-4020.0,
+2570.0,
 346.0
 ],
 "angles": [
 -20.0,
--41.162132208352446,
+-32.59092288873771,
 0.0
 ],
 "model": "models/mv/rocket_rail/rocket_rail.vmdl"
@@ -3870,13 +6270,13 @@
 "name": "mv_round_t_1",
 "cls": "prop_dynamic",
 "origin": [
--3501.3109425362813,
-3061.080835168842,
+-4020.0,
+2570.0,
 354.0
 ],
 "angles": [
 -20.0,
--41.162132208352446,
+-32.59092288873771,
 0.0
 ],
 "model": "models/mv/rocket_122/rocket_122.vmdl"
@@ -3885,8 +6285,8 @@
 "name": "mv_gun_snd_t_1",
 "cls": "point_soundevent",
 "origin": [
--3501.3109425362813,
-3061.080835168842,
+-4020.0,
+2570.0,
 360.0
 ],
 "angles": [
@@ -3899,9 +6299,9 @@
 "name": "mv_gun_fx_t_1",
 "cls": "info_particle_system",
 "origin": [
--3410.9689324540454,
-2982.0977913284,
-370.0
+-3969.447735512773,
+2537.6817612606533,
+360.0
 ],
 "angles": [
 0.0,
@@ -3913,9 +6313,9 @@
 "name": "mv_rack_t_1",
 "cls": "info_target",
 "origin": [
--3570.8629085022435,
-2904.8645619119575,
-329.99999999999994
+-4051.240964114702,
+2521.1328109956803,
+330.0
 ],
 "angles": [
 0.0,
@@ -3924,16 +6324,30 @@
 ]
 },
 {
+"name": "mv_gunseat_t_1",
+"cls": "info_teleport_destination",
+"origin": [
+-4067.9887719986436,
+2620.770234450191,
+308.0
+],
+"angles": [
+0.0,
+-32.59092288873771,
+0.0
+]
+},
+{
 "name": "mv_gun_t_2",
 "cls": "prop_dynamic",
 "origin": [
--3672.134716379722,
-3264.660681347263,
+-3660.0,
+3110.0,
 300.0
 ],
 "angles": [
 0.0,
--41.63825380919534,
+-40.3554470547294,
 0.0
 ],
 "model": "models/mv/rocket_tripod/rocket_tripod.vmdl"
@@ -3942,13 +6356,13 @@
 "name": "mv_tube_t_2",
 "cls": "prop_dynamic",
 "origin": [
--3672.134716379722,
-3264.660681347263,
+-3660.0,
+3110.0,
 346.0
 ],
 "angles": [
 -20.0,
--41.63825380919534,
+-40.3554470547294,
 0.0
 ],
 "model": "models/mv/rocket_rail/rocket_rail.vmdl"
@@ -3957,13 +6371,13 @@
 "name": "mv_round_t_2",
 "cls": "prop_dynamic",
 "origin": [
--3672.134716379722,
-3264.660681347263,
+-3660.0,
+3110.0,
 354.0
 ],
 "angles": [
 -20.0,
--41.63825380919534,
+-40.3554470547294,
 0.0
 ],
 "model": "models/mv/rocket_122/rocket_122.vmdl"
@@ -3972,8 +6386,8 @@
 "name": "mv_gun_snd_t_2",
 "cls": "point_soundevent",
 "origin": [
--3672.134716379722,
-3264.660681347263,
+-3660.0,
+3110.0,
 360.0
 ],
 "angles": [
@@ -3986,9 +6400,9 @@
 "name": "mv_gun_fx_t_2",
 "cls": "info_particle_system",
 "origin": [
--3582.4521583488304,
-3184.929641061589,
-370.0
+-3614.2774768544054,
+3071.1483478189075,
+360.0
 ],
 "angles": [
 0.0,
@@ -4000,8 +6414,8 @@
 "name": "mv_rack_t_2",
 "cls": "info_target",
 "origin": [
--3636.581817249885,
-3097.3974416217825,
+-3697.5565971083893,
+3065.801560959259,
 330.0
 ],
 "angles": [
@@ -4011,16 +6425,30 @@
 ]
 },
 {
+"name": "mv_gunseat_t_2",
+"cls": "info_teleport_destination",
+"origin": [
+-3700.4695904681325,
+3170.0305914086416,
+308.0
+],
+"angles": [
+0.0,
+-40.3554470547294,
+0.0
+]
+},
+{
 "name": "mv_gun_t_3",
 "cls": "prop_dynamic",
 "origin": [
--3543.513843801332,
-2659.547051507579,
+-3450.0,
+3530.0,
 300.0
 ],
 "angles": [
 0.0,
--36.88967501991717,
+-45.65665639982816,
 0.0
 ],
 "model": "models/mv/rocket_tripod/rocket_tripod.vmdl"
@@ -4029,13 +6457,13 @@
 "name": "mv_tube_t_3",
 "cls": "prop_dynamic",
 "origin": [
--3543.513843801332,
-2659.547051507579,
+-3450.0,
+3530.0,
 346.0
 ],
 "angles": [
 -20.0,
--36.88967501991717,
+-45.65665639982816,
 0.0
 ],
 "model": "models/mv/rocket_rail/rocket_rail.vmdl"
@@ -4044,13 +6472,13 @@
 "name": "mv_round_t_3",
 "cls": "prop_dynamic",
 "origin": [
--3543.513843801332,
-2659.547051507579,
+-3450.0,
+3530.0,
 354.0
 ],
 "angles": [
 -20.0,
--36.88967501991717,
+-45.65665639982816,
 0.0
 ],
 "model": "models/mv/rocket_122/rocket_122.vmdl"
@@ -4059,8 +6487,8 @@
 "name": "mv_gun_snd_t_3",
 "cls": "point_soundevent",
 "origin": [
--3543.513843801332,
-2659.547051507579,
+-3450.0,
+3530.0,
 360.0
 ],
 "angles": [
@@ -4073,9 +6501,9 @@
 "name": "mv_gun_fx_t_3",
 "cls": "info_particle_system",
 "origin": [
--3447.538702501249,
-2587.513918489299,
-370.0
+-3408.062610067046,
+3487.0901488512095,
+360.0
 ],
 "angles": [
 0.0,
@@ -4087,95 +6515,8 @@
 "name": "mv_rack_t_3",
 "cls": "info_target",
 "origin": [
--3711.9159695664193,
-2629.853213126534,
-329.99999999999994
-],
-"angles": [
-0.0,
-0.0,
-0.0
-]
-},
-{
-"name": "mv_gun_t_4",
-"cls": "prop_dynamic",
-"origin": [
--4020.0,
-2620.0,
-300.0
-],
-"angles": [
-0.0,
--33.09394797805481,
-0.0
-],
-"model": "models/mv/rocket_tripod/rocket_tripod.vmdl"
-},
-{
-"name": "mv_tube_t_4",
-"cls": "prop_dynamic",
-"origin": [
--4020.0,
-2620.0,
-346.0
-],
-"angles": [
--20.0,
--33.09394797805481,
-0.0
-],
-"model": "models/mv/rocket_rail/rocket_rail.vmdl"
-},
-{
-"name": "mv_round_t_4",
-"cls": "prop_dynamic",
-"origin": [
--4020.0,
-2620.0,
-354.0
-],
-"angles": [
--20.0,
--33.09394797805481,
-0.0
-],
-"model": "models/mv/rocket_122/rocket_122.vmdl"
-},
-{
-"name": "mv_gun_snd_t_4",
-"cls": "point_soundevent",
-"origin": [
--4020.0,
-2620.0,
-360.0
-],
-"angles": [
-0.0,
-0.0,
-0.0
-]
-},
-{
-"name": "mv_gun_fx_t_4",
-"cls": "info_particle_system",
-"origin": [
--3919.4668325464513,
-2554.478383400921,
-370.0
-],
-"angles": [
-0.0,
-0.0,
-0.0
-]
-},
-{
-"name": "mv_rack_t_4",
-"cls": "info_target",
-"origin": [
--4080.727223019498,
-2779.8536968116164,
+-3491.479522777164,
+3489.4605230648112,
 330.0
 ],
 "angles": [
@@ -4185,11 +6526,25 @@
 ]
 },
 {
+"name": "mv_gunseat_t_3",
+"cls": "info_teleport_destination",
+"origin": [
+-3484.647515158413,
+3595.73027434709,
+308.0
+],
+"angles": [
+0.0,
+-45.65665639982816,
+0.0
+]
+},
+{
 "name": "mv_board_t",
 "cls": "info_target",
 "origin": [
--4094.6410161513777,
-3080.0,
+-4108.641016151378,
+3083.0,
 340.0
 ],
 "angles": [
@@ -4202,9 +6557,9 @@
 "name": "mv_boardseat_t_1",
 "cls": "info_teleport_destination",
 "origin": [
--3935.25902085825,
-2884.0577136594006,
-307.99999999999994
+-3949.25902085825,
+2887.0577136594006,
+308.0
 ],
 "angles": [
 0.0,
@@ -4216,8 +6571,8 @@
 "name": "mv_boardseat_t_2",
 "cls": "info_teleport_destination",
 "origin": [
--3905.25902085825,
-2936.0192378864667,
+-3919.25902085825,
+2939.0192378864667,
 307.99999999999994
 ],
 "angles": [
@@ -4230,8 +6585,8 @@
 "name": "mv_boardseat_t_3",
 "cls": "info_teleport_destination",
 "origin": [
--3875.25902085825,
-2987.9807621135333,
+-3909.25902085825,
+2956.3397459621556,
 308.0
 ],
 "angles": [
@@ -4241,45 +6596,31 @@
 ]
 },
 {
-"name": "mv_boardseat_t_4",
-"cls": "info_teleport_destination",
-"origin": [
--3845.25902085825,
-3039.9422863405994,
-308.0
-],
-"angles": [
-0.0,
-170.87464682645,
-0.0
-]
-},
-{
 "name": "mv_mount_1",
 "cls": "prop_dynamic",
 "origin": [
-3538.153364590592,
--1878.1766236560788,
-650.0
+3301.700307921729,
+-1996.0677688791898,
+682.9
 ],
 "angles": [
 0.0,
-109.5,
+123.5,
 0.0
 ],
-"model": "models/mv/m2_gun/m2_gun.vmdl"
+"model": "models/mv/ext/m2_gun/m2_gun.vmdl"
 },
 {
 "name": "mv_mountseat_1",
 "cls": "info_teleport_destination",
 "origin": [
-3596.8465487076833,
--1930.9645471572408,
+3334.8165270404525,
+-2046.1009182032199,
 628.0000000000001
 ],
 "angles": [
 0.0,
-109.5,
+123.5,
 0.0
 ]
 },
@@ -4287,9 +6628,9 @@
 "name": "mv_mount_snd_1",
 "cls": "point_soundevent",
 "origin": [
-3538.153364590592,
--1878.1766236560788,
-660.0
+3301.700307921729,
+-1996.0677688791898,
+692.9
 ],
 "angles": [
 0.0,
@@ -4301,13 +6642,13 @@
 "name": "mv_mountinfo_1",
 "cls": "info_target",
 "origin": [
-3538.153364590592,
--1878.1766236560788,
-670.0
+3301.700307921729,
+-1996.0677688791898,
+702.9
 ],
 "angles": [
 0.0,
-109.5,
+123.5,
 0.0
 ]
 },
@@ -4315,28 +6656,28 @@
 "name": "mv_mount_2",
 "cls": "prop_dynamic",
 "origin": [
-2905.9068793665256,
--2467.756009285033,
-650.0
+3167.6602149446244,
+-2100.7913668978254,
+682.9
 ],
 "angles": [
 0.0,
-156.5,
+132.5,
 0.0
 ],
-"model": "models/mv/m2_gun/m2_gun.vmdl"
+"model": "models/mv/ext/m2_gun/m2_gun.vmdl"
 },
 {
 "name": "mv_mountseat_2",
 "cls": "info_teleport_destination",
 "origin": [
-2957.2622435320927,
--2530.085957144847,
+3208.195627401564,
+-2145.0280071064326,
 628.0
 ],
 "angles": [
 0.0,
-156.5,
+132.5,
 0.0
 ]
 },
@@ -4344,9 +6685,9 @@
 "name": "mv_mount_snd_2",
 "cls": "point_soundevent",
 "origin": [
-2905.9068793665256,
--2467.756009285033,
-660.0
+3167.6602149446244,
+-2100.7913668978254,
+692.9
 ],
 "angles": [
 0.0,
@@ -4358,13 +6699,13 @@
 "name": "mv_mountinfo_2",
 "cls": "info_target",
 "origin": [
-2905.9068793665256,
--2467.756009285033,
-670.0
+3167.6602149446244,
+-2100.7913668978254,
+702.9
 ],
 "angles": [
 0.0,
-156.5,
+132.5,
 0.0
 ]
 },
@@ -4372,28 +6713,28 @@
 "name": "mv_mount_3",
 "cls": "prop_dynamic",
 "origin": [
-4544.787900838454,
--2028.6191630909366,
-650.0
+4340.902521094167,
+-1909.7167239154205,
+682.9
 ],
 "angles": [
 0.0,
-53.5,
+66.0,
 0.0
 ],
-"model": "models/mv/m2_gun/m2_gun.vmdl"
+"model": "models/mv/ext/m2_gun/m2_gun.vmdl"
 },
 {
 "name": "mv_mountseat_3",
 "cls": "info_teleport_destination",
 "origin": [
-4471.477824780379,
--2073.6351472855004,
+4316.498322509619,
+-1964.5294513739766,
 628.0
 ],
 "angles": [
 0.0,
-53.5,
+66.0,
 0.0
 ]
 },
@@ -4401,9 +6742,9 @@
 "name": "mv_mount_snd_3",
 "cls": "point_soundevent",
 "origin": [
-4544.787900838454,
--2028.6191630909366,
-660.0
+4340.902521094167,
+-1909.7167239154205,
+692.9
 ],
 "angles": [
 0.0,
@@ -4415,13 +6756,13 @@
 "name": "mv_mountinfo_3",
 "cls": "info_target",
 "origin": [
-4544.787900838454,
--2028.6191630909366,
-670.0
+4340.902521094167,
+-1909.7167239154205,
+702.9
 ],
 "angles": [
 0.0,
-53.5,
+66.0,
 0.0
 ]
 },
@@ -4429,13 +6770,13 @@
 "name": "mv_mount_4",
 "cls": "prop_dynamic",
 "origin": [
-2945.258980446458,
--3000.3473247369475,
+2940.2454861865435,
+-3121.576788528707,
 686.0
 ],
 "angles": [
 0.0,
--174.0,
+-167.00000000000003,
 0.0
 ],
 "model": "models/mv/quad50_gun/quad50_gun.vmdl"
@@ -4444,13 +6785,13 @@
 "name": "mv_mountseat_4",
 "cls": "info_teleport_destination",
 "origin": [
-3054.437264751699,
--2984.668055246799,
+3086.4009959043287,
+-3087.834130377127,
 628.0
 ],
 "angles": [
 0.0,
--174.0,
+-167.00000000000003,
 0.0
 ]
 },
@@ -4458,8 +6799,8 @@
 "name": "mv_mount_snd_4",
 "cls": "point_soundevent",
 "origin": [
-2945.258980446458,
--3000.3473247369475,
+2940.2454861865435,
+-3121.576788528707,
 696.0
 ],
 "angles": [
@@ -4472,13 +6813,13 @@
 "name": "mv_mountinfo_4",
 "cls": "info_target",
 "origin": [
-2945.258980446458,
--3000.3473247369475,
+2940.2454861865435,
+-3121.576788528707,
 706.0
 ],
 "angles": [
 0.0,
--174.0,
+-167.00000000000003,
 0.0
 ]
 },
@@ -4486,28 +6827,28 @@
 "name": "mv_mount_5",
 "cls": "prop_dynamic",
 "origin": [
--3650.0,
-3500.0,
-358.0
+-3700.880737658744,
+3796.036680535653,
+348.77
 ],
 "angles": [
 0.0,
-67.38013505195957,
+77.47119229084849,
 0.0
 ],
-"model": "models/mv/dshk_gun/dshk_gun.vmdl"
+"model": "models/mv/ext/dshk_gun/dshk_gun.vmdl"
 },
 {
 "name": "mv_mountseat_5",
 "cls": "info_teleport_destination",
 "origin": [
--3714.6153846153848,
-3440.923076923077,
+-3713.0158274691194,
+3741.428776388963,
 308.0
 ],
 "angles": [
 0.0,
-67.38013505195957,
+77.47119229084849,
 0.0
 ]
 },
@@ -4515,9 +6856,9 @@
 "name": "mv_mount_snd_5",
 "cls": "point_soundevent",
 "origin": [
--3650.0,
-3500.0,
-368.0
+-3700.880737658744,
+3796.036680535653,
+358.77
 ],
 "angles": [
 0.0,
@@ -4529,13 +6870,13 @@
 "name": "mv_mountinfo_5",
 "cls": "info_target",
 "origin": [
--3650.0,
-3500.0,
-378.0
+-3700.880737658744,
+3796.036680535653,
+368.77
 ],
 "angles": [
 0.0,
-67.38013505195957,
+77.47119229084849,
 0.0
 ]
 },
@@ -4543,28 +6884,28 @@
 "name": "mv_mount_6",
 "cls": "prop_dynamic",
 "origin": [
--3180.0,
-2540.0,
-358.0
+-3143.3301935560203,
+2372.3223718219615,
+348.77
 ],
 "angles": [
 0.0,
-333.434948822922,
+325.1092984924952,
 0.0
 ],
-"model": "models/mv/dshk_gun/dshk_gun.vmdl"
+"model": "models/mv/ext/dshk_gun/dshk_gun.vmdl"
 },
 {
 "name": "mv_mountseat_6",
 "cls": "info_teleport_destination",
 "origin": [
--3277.2433402239944,
-2568.6216701119974,
+-3189.214683093896,
+2404.320765841796,
 308.0
 ],
 "angles": [
 0.0,
-333.434948822922,
+325.1092984924952,
 0.0
 ]
 },
@@ -4572,9 +6913,9 @@
 "name": "mv_mount_snd_6",
 "cls": "point_soundevent",
 "origin": [
--3180.0,
-2540.0,
-368.0
+-3143.3301935560203,
+2372.3223718219615,
+358.77
 ],
 "angles": [
 0.0,
@@ -4586,13 +6927,13 @@
 "name": "mv_mountinfo_6",
 "cls": "info_target",
 "origin": [
--3180.0,
-2540.0,
-378.0
+-3143.3301935560203,
+2372.3223718219615,
+368.77
 ],
 "angles": [
 0.0,
-333.434948822922,
+325.1092984924952,
 0.0
 ]
 },
@@ -4600,28 +6941,28 @@
 "name": "mv_mount_7",
 "cls": "prop_dynamic",
 "origin": [
-2660.0,
-860.0,
-259.38398757731983
+2709.390282304673,
+893.110140439063,
+399.28888270584486
 ],
 "angles": [
 0.0,
--90.0,
+-50.0,
 0.0
 ],
-"model": "models/mv/dshk_gun/dshk_gun.vmdl"
+"model": "models/mv/ext/dshk_gun/dshk_gun.vmdl"
 },
 {
 "name": "mv_mountseat_7",
 "cls": "info_teleport_destination",
 "origin": [
-2760.0,
-924.0,
-245.38398757731983
+2708.0737595701853,
+955.9626665871386,
+358.5188827058449
 ],
 "angles": [
 0.0,
--90.0,
+-50.0,
 0.0
 ]
 },
@@ -4629,9 +6970,9 @@
 "name": "mv_mount_snd_7",
 "cls": "point_soundevent",
 "origin": [
-2660.0,
-860.0,
-269.38398757731983
+2709.390282304673,
+893.110140439063,
+409.28888270584486
 ],
 "angles": [
 0.0,
@@ -4643,13 +6984,13 @@
 "name": "mv_mountinfo_7",
 "cls": "info_target",
 "origin": [
-2660.0,
-860.0,
-279.38398757731983
+2709.390282304673,
+893.110140439063,
+419.28888270584486
 ],
 "angles": [
 0.0,
--90.0,
+-50.0,
 0.0
 ]
 },
@@ -4658,23 +6999,23 @@
 "cls": "prop_dynamic",
 "origin": [
 150.0,
--498.86924800534536,
-51.105905544162624
+-682.7586206896551,
+97.54688182546442
 ],
 "angles": [
 0.0,
 90.0,
 0.0
 ],
-"model": "models/mv/m2_gun/m2_gun.vmdl"
+"model": "models/mv/ext/m2_gun/m2_gun.vmdl"
 },
 {
 "name": "mv_mountseat_8",
 "cls": "info_teleport_destination",
 "origin": [
 150.0,
--556.8692480053453,
-34.22122936806524
+-742.7586206896551,
+50.429947880502816
 ],
 "angles": [
 0.0,
@@ -4687,8 +7028,8 @@
 "cls": "point_soundevent",
 "origin": [
 150.0,
--498.86924800534536,
-61.105905544162624
+-682.7586206896551,
+107.54688182546442
 ],
 "angles": [
 0.0,
@@ -4701,12 +7042,126 @@
 "cls": "info_target",
 "origin": [
 150.0,
--498.86924800534536,
-71.10590554416262
+-682.7586206896551,
+117.54688182546442
 ],
 "angles": [
 0.0,
 90.0,
+0.0
+]
+},
+{
+"name": "mv_mount_9",
+"cls": "prop_dynamic",
+"origin": [
+-210.00000000000006,
+713.3183308562121,
+71.94627457020732
+],
+"angles": [
+0.0,
+270.0,
+0.0
+],
+"model": "models/mv/ext/m2_gun/m2_gun.vmdl"
+},
+{
+"name": "mv_mountseat_9",
+"cls": "info_teleport_destination",
+"origin": [
+-210.00000000000006,
+773.3183308562121,
+19.349921178987795
+],
+"angles": [
+0.0,
+270.0,
+0.0
+]
+},
+{
+"name": "mv_mount_snd_9",
+"cls": "point_soundevent",
+"origin": [
+-210.00000000000006,
+713.3183308562121,
+81.94627457020732
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_mountinfo_9",
+"cls": "info_target",
+"origin": [
+-210.00000000000006,
+713.3183308562121,
+91.94627457020732
+],
+"angles": [
+0.0,
+270.0,
+0.0
+]
+},
+{
+"name": "mv_mount_10",
+"cls": "prop_dynamic",
+"origin": [
+-2640.108250001918,
+-853.110140439063,
+58.574861209983766
+],
+"angles": [
+0.0,
+130.0,
+0.0
+],
+"model": "models/mv/ext/dshk_gun/dshk_gun.vmdl"
+},
+{
+"name": "mv_mountseat_10",
+"cls": "info_teleport_destination",
+"origin": [
+-2604.1507111160527,
+-895.9626665871386,
+18.308738621699003
+],
+"angles": [
+0.0,
+130.0,
+0.0
+]
+},
+{
+"name": "mv_mount_snd_10",
+"cls": "point_soundevent",
+"origin": [
+-2640.108250001918,
+-853.110140439063,
+68.57486120998377
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_mountinfo_10",
+"cls": "info_target",
+"origin": [
+-2640.108250001918,
+-853.110140439063,
+78.57486120998377
+],
+"angles": [
+0.0,
+130.0,
 0.0
 ]
 },
@@ -4796,6 +7251,20 @@
 "model": "models/mv/fx/mv_rocket/mv_rocket.vmdl"
 },
 {
+"name": "mv_rocket_fx_1",
+"cls": "info_particle_system",
+"origin": [
+-726.0,
+-200.0,
+-4200.0
+],
+"angles": [
+0.0,
+180.0,
+0.0
+]
+},
+{
 "name": "mv_boom_fx_2",
 "cls": "info_particle_system",
 "origin": [
@@ -4879,6 +7348,20 @@
 0.0
 ],
 "model": "models/mv/fx/mv_rocket/mv_rocket.vmdl"
+},
+{
+"name": "mv_rocket_fx_2",
+"cls": "info_particle_system",
+"origin": [
+-636.0,
+-200.0,
+-4200.0
+],
+"angles": [
+0.0,
+180.0,
+0.0
+]
 },
 {
 "name": "mv_boom_fx_3",
@@ -4966,6 +7449,20 @@
 "model": "models/mv/fx/mv_rocket/mv_rocket.vmdl"
 },
 {
+"name": "mv_rocket_fx_3",
+"cls": "info_particle_system",
+"origin": [
+-546.0,
+-200.0,
+-4200.0
+],
+"angles": [
+0.0,
+180.0,
+0.0
+]
+},
+{
 "name": "mv_boom_fx_4",
 "cls": "info_particle_system",
 "origin": [
@@ -5049,6 +7546,20 @@
 0.0
 ],
 "model": "models/mv/fx/mv_rocket/mv_rocket.vmdl"
+},
+{
+"name": "mv_rocket_fx_4",
+"cls": "info_particle_system",
+"origin": [
+-456.0,
+-200.0,
+-4200.0
+],
+"angles": [
+0.0,
+180.0,
+0.0
+]
 },
 {
 "name": "mv_boom_fx_5",
@@ -5136,6 +7647,20 @@
 "model": "models/mv/fx/mv_rocket/mv_rocket.vmdl"
 },
 {
+"name": "mv_rocket_fx_5",
+"cls": "info_particle_system",
+"origin": [
+-366.0,
+-200.0,
+-4200.0
+],
+"angles": [
+0.0,
+180.0,
+0.0
+]
+},
+{
 "name": "mv_boom_fx_6",
 "cls": "info_particle_system",
 "origin": [
@@ -5219,6 +7744,20 @@
 0.0
 ],
 "model": "models/mv/fx/mv_rocket/mv_rocket.vmdl"
+},
+{
+"name": "mv_rocket_fx_6",
+"cls": "info_particle_system",
+"origin": [
+-276.0,
+-200.0,
+-4200.0
+],
+"angles": [
+0.0,
+180.0,
+0.0
+]
 },
 {
 "name": "mv_boom_fx_7",
@@ -5306,6 +7845,20 @@
 "model": "models/mv/fx/mv_rocket/mv_rocket.vmdl"
 },
 {
+"name": "mv_rocket_fx_7",
+"cls": "info_particle_system",
+"origin": [
+-186.0,
+-200.0,
+-4200.0
+],
+"angles": [
+0.0,
+180.0,
+0.0
+]
+},
+{
 "name": "mv_boom_fx_8",
 "cls": "info_particle_system",
 "origin": [
@@ -5389,6 +7942,20 @@
 0.0
 ],
 "model": "models/mv/fx/mv_rocket/mv_rocket.vmdl"
+},
+{
+"name": "mv_rocket_fx_8",
+"cls": "info_particle_system",
+"origin": [
+-96.0,
+-200.0,
+-4200.0
+],
+"angles": [
+0.0,
+180.0,
+0.0
+]
 },
 {
 "name": "mv_boom_fx_9",
@@ -5476,6 +8043,20 @@
 "model": "models/mv/fx/mv_rocket/mv_rocket.vmdl"
 },
 {
+"name": "mv_rocket_fx_9",
+"cls": "info_particle_system",
+"origin": [
+-6.0,
+-200.0,
+-4200.0
+],
+"angles": [
+0.0,
+180.0,
+0.0
+]
+},
+{
 "name": "mv_boom_fx_10",
 "cls": "info_particle_system",
 "origin": [
@@ -5559,6 +8140,20 @@
 0.0
 ],
 "model": "models/mv/fx/mv_rocket/mv_rocket.vmdl"
+},
+{
+"name": "mv_rocket_fx_10",
+"cls": "info_particle_system",
+"origin": [
+84.0,
+-200.0,
+-4200.0
+],
+"angles": [
+0.0,
+180.0,
+0.0
+]
 },
 {
 "name": "mv_boom_fx_11",
@@ -5646,6 +8241,20 @@
 "model": "models/mv/fx/mv_rocket/mv_rocket.vmdl"
 },
 {
+"name": "mv_rocket_fx_11",
+"cls": "info_particle_system",
+"origin": [
+174.0,
+-200.0,
+-4200.0
+],
+"angles": [
+0.0,
+180.0,
+0.0
+]
+},
+{
 "name": "mv_boom_fx_12",
 "cls": "info_particle_system",
 "origin": [
@@ -5731,6 +8340,20 @@
 "model": "models/mv/fx/mv_rocket/mv_rocket.vmdl"
 },
 {
+"name": "mv_rocket_fx_12",
+"cls": "info_particle_system",
+"origin": [
+264.0,
+-200.0,
+-4200.0
+],
+"angles": [
+0.0,
+180.0,
+0.0
+]
+},
+{
 "name": "mv_boom_fx_13",
 "cls": "info_particle_system",
 "origin": [
@@ -5813,7 +8436,21 @@
 0.0,
 0.0
 ],
-"model": "models/mv/fx/mv_rocket/mv_rocket.vmdl"
+"model": "models/mv/fx/mv_missile/mv_missile.vmdl"
+},
+{
+"name": "mv_rocket_fx_13",
+"cls": "info_particle_system",
+"origin": [
+354.0,
+-200.0,
+-4200.0
+],
+"angles": [
+0.0,
+180.0,
+0.0
+]
 },
 {
 "name": "mv_boom_fx_14",
@@ -5898,7 +8535,21 @@
 0.0,
 0.0
 ],
-"model": "models/mv/fx/mv_rocket/mv_rocket.vmdl"
+"model": "models/mv/fx/mv_missile/mv_missile.vmdl"
+},
+{
+"name": "mv_rocket_fx_14",
+"cls": "info_particle_system",
+"origin": [
+444.0,
+-200.0,
+-4200.0
+],
+"angles": [
+0.0,
+180.0,
+0.0
+]
 },
 {
 "name": "mv_boom_fx_15",
@@ -5983,7 +8634,21 @@
 0.0,
 0.0
 ],
-"model": "models/mv/fx/mv_rocket/mv_rocket.vmdl"
+"model": "models/mv/fx/mv_missile/mv_missile.vmdl"
+},
+{
+"name": "mv_rocket_fx_15",
+"cls": "info_particle_system",
+"origin": [
+534.0,
+-200.0,
+-4200.0
+],
+"angles": [
+0.0,
+180.0,
+0.0
+]
 },
 {
 "name": "mv_boom_fx_16",
@@ -6068,7 +8733,21 @@
 0.0,
 0.0
 ],
-"model": "models/mv/fx/mv_rocket/mv_rocket.vmdl"
+"model": "models/mv/fx/mv_missile/mv_missile.vmdl"
+},
+{
+"name": "mv_rocket_fx_16",
+"cls": "info_particle_system",
+"origin": [
+624.0,
+-200.0,
+-4200.0
+],
+"angles": [
+0.0,
+180.0,
+0.0
+]
 },
 {
 "name": "mv_tracer_1",
@@ -6857,7 +9536,7 @@
 0.0,
 0.0
 ],
-"model": "models/mv/shell_105/shell_105.vmdl"
+"model": "models/mv/shell_105_dyn/shell_105_dyn.vmdl"
 },
 {
 "name": "mv_shell_2",
@@ -6872,7 +9551,7 @@
 0.0,
 0.0
 ],
-"model": "models/mv/shell_105/shell_105.vmdl"
+"model": "models/mv/shell_105_dyn/shell_105_dyn.vmdl"
 },
 {
 "name": "mv_shell_3",
@@ -6887,7 +9566,7 @@
 0.0,
 0.0
 ],
-"model": "models/mv/shell_105/shell_105.vmdl"
+"model": "models/mv/shell_105_dyn/shell_105_dyn.vmdl"
 },
 {
 "name": "mv_shell_4",
@@ -6902,7 +9581,7 @@
 0.0,
 0.0
 ],
-"model": "models/mv/shell_105/shell_105.vmdl"
+"model": "models/mv/shell_105_dyn/shell_105_dyn.vmdl"
 },
 {
 "name": "mv_shell_5",
@@ -6917,7 +9596,7 @@
 0.0,
 0.0
 ],
-"model": "models/mv/shell_105/shell_105.vmdl"
+"model": "models/mv/shell_105_dyn/shell_105_dyn.vmdl"
 },
 {
 "name": "mv_shell_6",
@@ -6932,7 +9611,7 @@
 0.0,
 0.0
 ],
-"model": "models/mv/shell_105/shell_105.vmdl"
+"model": "models/mv/shell_105_dyn/shell_105_dyn.vmdl"
 },
 {
 "name": "mv_shell_7",
@@ -6947,7 +9626,7 @@
 0.0,
 0.0
 ],
-"model": "models/mv/shell_105/shell_105.vmdl"
+"model": "models/mv/shell_105_dyn/shell_105_dyn.vmdl"
 },
 {
 "name": "mv_shell_8",
@@ -6962,7 +9641,7 @@
 0.0,
 0.0
 ],
-"model": "models/mv/shell_105/shell_105.vmdl"
+"model": "models/mv/shell_105_dyn/shell_105_dyn.vmdl"
 },
 {
 "name": "mv_shell_9",
@@ -6977,7 +9656,7 @@
 0.0,
 0.0
 ],
-"model": "models/mv/shell_105/shell_105.vmdl"
+"model": "models/mv/shell_105_dyn/shell_105_dyn.vmdl"
 },
 {
 "name": "mv_shell_10",
@@ -6992,7 +9671,7 @@
 0.0,
 0.0
 ],
-"model": "models/mv/shell_105/shell_105.vmdl"
+"model": "models/mv/shell_105_dyn/shell_105_dyn.vmdl"
 },
 {
 "name": "mv_shell_11",
@@ -7007,7 +9686,7 @@
 0.0,
 0.0
 ],
-"model": "models/mv/shell_105/shell_105.vmdl"
+"model": "models/mv/shell_105_dyn/shell_105_dyn.vmdl"
 },
 {
 "name": "mv_shell_12",
@@ -7022,10 +9701,10 @@
 0.0,
 0.0
 ],
-"model": "models/mv/shell_105/shell_105.vmdl"
+"model": "models/mv/shell_105_dyn/shell_105_dyn.vmdl"
 },
 {
-"name": "mv_cache_wreck_hip",
+"name": "mv_cache_1",
 "cls": "prop_dynamic",
 "origin": [
 -700.0,
@@ -7037,10 +9716,10 @@
 0.0,
 0.0
 ],
-"model": "models/mv/wreck_hip/wreck_hip.vmdl"
+"model": "models/mv/ext/heli_wreck/heli_wreck_dyn.vmdl"
 },
 {
-"name": "mv_cache_wreck_huey",
+"name": "mv_cache_2",
 "cls": "prop_dynamic",
 "origin": [
 -580.0,
@@ -7052,10 +9731,10 @@
 0.0,
 0.0
 ],
-"model": "models/mv/wreck_huey/wreck_huey.vmdl"
+"model": "models/mv/rocket_122/rocket_122.vmdl"
 },
 {
-"name": "mv_cache_rocket_122",
+"name": "mv_cache_3",
 "cls": "prop_dynamic",
 "origin": [
 -460.0,
@@ -7067,10 +9746,10 @@
 0.0,
 0.0
 ],
-"model": "models/mv/rocket_122/rocket_122.vmdl"
+"model": "models/mv/shell_105_dyn/shell_105_dyn.vmdl"
 },
 {
-"name": "mv_cache_shell_105",
+"name": "mv_cache_4",
 "cls": "prop_dynamic",
 "origin": [
 -340.0,
@@ -7082,7 +9761,392 @@
 0.0,
 0.0
 ],
-"model": "models/mv/shell_105/shell_105.vmdl"
+"model": "models/player/gmod/nva_soldier/nva_soldier.vmdl"
+},
+{
+"name": "mv_cache_5",
+"cls": "prop_dynamic",
+"origin": [
+-220.0,
+-1500.0,
+-4200.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+],
+"model": "models/player/gmod/vietcong_soldier/vietcong_soldier.vmdl"
+},
+{
+"name": "mv_cache_6",
+"cls": "prop_dynamic",
+"origin": [
+-100.0,
+-1500.0,
+-4200.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+],
+"model": "models/player/gmod/soldier2_woodland/soldier2_woodland.vmdl"
+},
+{
+"name": "mv_cache_7",
+"cls": "prop_dynamic",
+"origin": [
+20.0,
+-1500.0,
+-4200.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+],
+"model": "models/player/gmod/us/us.vmdl"
+},
+{
+"name": "mv_cache_8",
+"cls": "prop_dynamic",
+"origin": [
+140.0,
+-1500.0,
+-4200.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+],
+"model": "agents/models/ctm_st6/ctm_st6_variantn.vmdl"
+},
+{
+"name": "mv_cache_9",
+"cls": "prop_dynamic",
+"origin": [
+260.0,
+-1500.0,
+-4200.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+],
+"model": "agents/models/ctm_diver/ctm_diver_variantc.vmdl"
+},
+{
+"name": "mv_cache_10",
+"cls": "prop_dynamic",
+"origin": [
+380.0,
+-1500.0,
+-4200.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+],
+"model": "models/player/gmod/ms_us_army_1/ms_us_army_1.vmdl"
+},
+{
+"name": "mv_cache_11",
+"cls": "prop_dynamic",
+"origin": [
+500.0,
+-1500.0,
+-4200.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+],
+"model": "models/player/gmod/ms_us_army_3/ms_us_army_3.vmdl"
+},
+{
+"name": "mv_cache_12",
+"cls": "prop_dynamic",
+"origin": [
+620.0,
+-1500.0,
+-4200.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+],
+"model": "models/player/gmod/ms_usmc_1/ms_usmc_1.vmdl"
+},
+{
+"name": "mv_cache_13",
+"cls": "prop_dynamic",
+"origin": [
+-700.0,
+-1620.0,
+-4200.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+],
+"model": "models/player/gmod/ms_usmc_2/ms_usmc_2.vmdl"
+},
+{
+"name": "mv_cache_14",
+"cls": "prop_dynamic",
+"origin": [
+-580.0,
+-1620.0,
+-4200.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+],
+"model": "models/player/gmod/ms_us_pilot_1/ms_us_pilot_1.vmdl"
+},
+{
+"name": "mv_cache_15",
+"cls": "prop_dynamic",
+"origin": [
+-460.0,
+-1620.0,
+-4200.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+],
+"model": "models/player/gmod/ms_pavn_infantry/ms_pavn_infantry.vmdl"
+},
+{
+"name": "mv_cache_16",
+"cls": "prop_dynamic",
+"origin": [
+-340.0,
+-1620.0,
+-4200.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+],
+"model": "models/player/gmod/ms_pavn_officer/ms_pavn_officer.vmdl"
+},
+{
+"name": "mv_cache_17",
+"cls": "prop_dynamic",
+"origin": [
+-220.0,
+-1620.0,
+-4200.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+],
+"model": "models/player/gmod/ms_pavn_sf/ms_pavn_sf.vmdl"
+},
+{
+"name": "mv_cache_18",
+"cls": "prop_dynamic",
+"origin": [
+-100.0,
+-1620.0,
+-4200.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+],
+"model": "models/player/gmod/ms_vc_1/ms_vc_1.vmdl"
+},
+{
+"name": "mv_cache_19",
+"cls": "prop_dynamic",
+"origin": [
+20.0,
+-1620.0,
+-4200.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+],
+"model": "models/player/gmod/ms_vc_5/ms_vc_5.vmdl"
+},
+{
+"name": "mv_cache_20",
+"cls": "prop_dynamic",
+"origin": [
+140.0,
+-1620.0,
+-4200.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+],
+"model": "models/player/gmod/ms_pavn_airforce/ms_pavn_airforce.vmdl"
+},
+{
+"name": "mv_aid_a",
+"cls": "prop_dynamic",
+"origin": [
+-2488.697856138488,
+-1386.6981869535632,
+66.5
+],
+"angles": [
+0.0,
+52.499999999999986,
+0.0
+],
+"model": "weapons/models/healthshot/weapon_healthshot.vmdl"
+},
+{
+"name": "mv_aid_a_use",
+"cls": "info_target",
+"origin": [
+-2408.562882351648,
+-1433.062246053069,
+28.0
+],
+"angles": [
+0.0,
+142.5,
+0.0
+]
+},
+{
+"name": "mv_aid_b",
+"cls": "prop_dynamic",
+"origin": [
+227.16921066733667,
+-147.22323500053133,
+58.52208512583791
+],
+"angles": [
+0.0,
+307.5,
+0.0
+],
+"model": "weapons/models/healthshot/weapon_healthshot.vmdl"
+},
+{
+"name": "mv_aid_b_use",
+"cls": "info_target",
+"origin": [
+161.64451117670592,
+-212.62777426702672,
+19.845667129324926
+],
+"angles": [
+0.0,
+37.5,
+0.0
+]
+},
+{
+"name": "mv_aid_c",
+"cls": "prop_dynamic",
+"origin": [
+-160.69216129730353,
+2273.3628934181406,
+166.5
+],
+"angles": [
+0.0,
+187.49999999999997,
+0.0
+],
+"model": "weapons/models/healthshot/weapon_healthshot.vmdl"
+},
+{
+"name": "mv_aid_c_use",
+"cls": "info_target",
+"origin": [
+-184.57180407958995,
+2362.8112173856152,
+127.99999999999997
+],
+"angles": [
+0.0,
+277.5,
+0.0
+]
+},
+{
+"name": "mv_aid_d",
+"cls": "prop_dynamic",
+"origin": [
+2287.7943151824443,
+1239.7478848030992,
+253.01888270584487
+],
+"angles": [
+0.0,
+1.1934894239820295,
+0.0
+],
+"model": "weapons/models/healthshot/weapon_healthshot.vmdl"
+},
+{
+"name": "mv_aid_d_use",
+"cls": "info_target",
+"origin": [
+2301.7037969591743,
+1148.2177459596405,
+214.51888270584487
+],
+"angles": [
+0.0,
+91.19348942398203,
+0.0
+]
+},
+{
+"name": "mv_aid_e",
+"cls": "prop_dynamic",
+"origin": [
+161.39309698424867,
+-2460.7230335934664,
+156.5
+],
+"angles": [
+0.0,
+67.49999999999996,
+0.0
+],
+"model": "weapons/models/healthshot/weapon_healthshot.vmdl"
+},
+{
+"name": "mv_aid_e_use",
+"cls": "info_target",
+"origin": [
+250.79743925716588,
+-2484.7668182944462,
+118.0
+],
+"angles": [
+0.0,
+157.49999999999994,
+0.0
+]
 },
 {
 "name": "mv_ambience",
@@ -7099,12 +10163,138 @@
 ]
 },
 {
+"name": "mv_snd_cap_us",
+"cls": "point_soundevent",
+"origin": [
+-300.0,
+300.0,
+-3200.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_snd_cap_pavn",
+"cls": "point_soundevent",
+"origin": [
+-240.0,
+300.0,
+-3200.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_snd_round_prep",
+"cls": "point_soundevent",
+"origin": [
+-180.0,
+300.0,
+-3200.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_snd_round_go_us",
+"cls": "point_soundevent",
+"origin": [
+-120.0,
+300.0,
+-3200.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_snd_round_go_pavn",
+"cls": "point_soundevent",
+"origin": [
+-60.0,
+300.0,
+-3200.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_snd_last_tickets",
+"cls": "point_soundevent",
+"origin": [
+0.0,
+300.0,
+-3200.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_snd_win_us",
+"cls": "point_soundevent",
+"origin": [
+60.0,
+300.0,
+-3200.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_snd_win_pavn",
+"cls": "point_soundevent",
+"origin": [
+120.0,
+300.0,
+-3200.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_snd_flag_lost",
+"cls": "point_soundevent",
+"origin": [
+180.0,
+300.0,
+-3200.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
 "name": "mv_tunnel_1",
 "cls": "info_teleport_destination",
 "origin": [
 -3362.0,
 2555.0,
-277.22075286582105
+247.83424359355502
 ],
 "angles": [
 0.0,
@@ -7118,7 +10308,7 @@
 "origin": [
 -3126.086956521739,
 1789.1304347826087,
-239.765568129621
+267.2380580217314
 ],
 "angles": [
 0.0,
@@ -7132,7 +10322,49 @@
 "origin": [
 -2345.6521739130435,
 2833.695652173913,
-256.7248738398529
+258.9697613805903
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_tunnel_4",
+"cls": "info_teleport_destination",
+"origin": [
+-1047.7272727272727,
+2286.818181818182,
+99.97274353144961
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_tunnel_5",
+"cls": "info_teleport_destination",
+"origin": [
+2732.9411764705883,
+-2484.1176470588234,
+502.1827078326443
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_tunnel_6",
+"cls": "info_teleport_destination",
+"origin": [
+763.125,
+-2737.5,
+86.74652444653974
 ],
 "angles": [
 0.0,
@@ -7338,6 +10570,20 @@
 },
 {
 "name": "mv_nav_seed_15",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_seed_16",
 "cls": "func_nav_markup",
 "origin": [
 0.0,
@@ -8528,6 +11774,2764 @@
 },
 {
 "name": "mv_nav_no_85",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_86",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_87",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_88",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_89",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_90",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_91",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_92",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_93",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_94",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_95",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_96",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_97",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_98",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_99",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_100",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_101",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_102",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_103",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_104",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_105",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_106",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_107",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_108",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_109",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_110",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_111",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_112",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_113",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_114",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_115",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_116",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_117",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_118",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_119",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_120",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_121",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_122",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_123",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_124",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_125",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_126",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_127",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_128",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_129",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_130",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_131",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_132",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_133",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_134",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_135",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_136",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_137",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_138",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_139",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_140",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_141",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_142",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_143",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_144",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_145",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_146",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_147",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_148",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_149",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_150",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_151",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_152",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_153",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_154",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_155",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_156",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_157",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_158",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_159",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_160",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_161",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_162",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_163",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_164",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_165",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_166",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_167",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_168",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_169",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_170",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_171",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_172",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_173",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_174",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_175",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_176",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_177",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_178",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_179",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_180",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_181",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_182",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_183",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_184",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_185",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_186",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_187",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_188",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_189",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_190",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_191",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_192",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_193",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_194",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_195",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_196",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_197",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_198",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_199",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_200",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_201",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_202",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_203",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_204",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_205",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_206",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_207",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_208",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_209",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_210",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_211",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_212",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_213",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_214",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_215",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_216",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_217",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_218",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_219",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_220",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_221",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_222",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_223",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_224",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_225",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_226",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_227",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_228",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_229",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_230",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_231",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_232",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_233",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_234",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_235",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_236",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_237",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_238",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_239",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_240",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_241",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_242",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_243",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_244",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_245",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_246",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_247",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_248",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_249",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_250",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_251",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_252",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_253",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_254",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_255",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_256",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_257",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_258",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_259",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_260",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_261",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_262",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_263",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_264",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_265",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_266",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_267",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_268",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_269",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_270",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_271",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_272",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_273",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_274",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_275",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_276",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_277",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_278",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_279",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_280",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_281",
+"cls": "func_nav_markup",
+"origin": [
+0.0,
+0.0,
+0.0
+],
+"angles": [
+0.0,
+0.0,
+0.0
+]
+},
+{
+"name": "mv_nav_no_282",
 "cls": "func_nav_markup",
 "origin": [
 0.0,

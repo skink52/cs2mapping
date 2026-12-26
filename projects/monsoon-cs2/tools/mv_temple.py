@@ -1202,6 +1202,11 @@ def c1(c, zc, rng, notes):
         # the sloped stone side rails: world-mesh copings on the nosing line (ov5 fix pass: the stock centerstair_left / _right kinked
         # level halfway down a uniform flight, floating over the steps and cutting into them)
         stair_copings(F, -48.0, 48.0, 160.0, 376.0, zu, zc, zc - 4.0)
+        if os.environ.get('MV_C1_NEWEL', '1') != '0':       # playtest 13 ("the side part of the stairs is sharp and abrupt"): the cheeks' sloped tops ran out in a bare wedge
+            Fw = WN.frame_of(F)                             # at the head and a sawn-off end at the foot: a squared post with a capping stone closes both (the way between them stays 61 u wide)
+            for (sa, sb) in ((-50.0, -34.0), (34.0, 50.0)):
+                for (ua, ub, zb_, zt_) in ((157.0, 180.0, zu - 34.0, zu + 25.0), (358.0, 381.0, zc - 4.0, zc + 35.0)):
+                    _stones([WN.stone(Fw, sa - 1.5, sb + 1.5, ua, ub, zb_, zt_, WALL, r=(2.0,) * 4, rt=1.0), WN.stone(Fw, sa - 3.5, sb + 3.5, ua - 2.0, ub + 2.0, zt_ - 1.0, zt_ + 8.0, STEP, r=(3.5,) * 4, rt=2.5)], 'newel')
         Fn = frame((cx, cy), (0.0, sg * 1.0))
         flight(Fn, -48.0, 48.0, 200.0, 320.0, zl, zc, base=zc - 4.0, name='C1 %s' % ('N' if sg > 0 else 'S'))
     # the prasat (ov5 fix pass, review 5: the six square tiers r 60 -> 18 and two crossed combs read as a thin ziggurat, not Angkor). A

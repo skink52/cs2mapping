@@ -1,75 +1,66 @@
-[h1]mg_monsoon - Conquest in a monsoon valley, 1968[/h1]
+[h1]Monsoon: helicopters and infantry in a Vietnam valley, 1968[/h1]
 
-Five flags, two bases and one helicopter a side: fight on foot through paddies, tunnels and a jungle temple while an Apache and an armed Mi-8 hunt each other overhead with rockets and guided missiles. Waves, classes and a simulated flight model, all in the map's own script: [b]no plugins needed[/b].
+Two armies, five flags, up to 64 players. Fight through rice paddies, tunnels and a jungle temple while helicopters you fly yourself hunt each other overhead. Period weapons made for this map, artillery you aim, and everything runs inside the map: [b]no plugins needed[/b].
 
 [h2]The valley[/h2]
 [list]
-[*][b]A Paddies[/b] - terraced rice fields and dikes
+[*][b]A Paddies[/b] - flooded rice terraces and dikes
 [*][b]B Bridge[/b] - a steel truss bridge over the river
 [*][b]C Village[/b] - huts, a school, narrow alleys
-[*][b]D Temple[/b] - an overgrown stone ruin on a knoll
+[*][b]D Temple[/b] - an overgrown ruin on a knoll
 [*][b]E Crash Site[/b] - a downed transport plane
 [/list]
-US firebase on the hill, PAVN camp under the jungle canopy. PAVN tunnels run from the camp to the village's west yard near C; a covered US timber sap runs from the firebase wire to the crash site near E. Karst towers, a waterfall gorge, a marsh, rain and thunder.
+The US holds a firebase on the hill, the PAVN a camp under the jungle canopy. PAVN tunnels come up beside the village; a covered US trench leads to the crash site. All around: limestone peaks, a waterfall gorge, a marsh, rain and thunder.
 
-[h2]How a round runs[/h2]
+[h2]How to win[/h2]
 [list]
-[*][b]Prep:[/b] 15 seconds in the briefing room, flags locked. Click your class and deploy point (then MOUSE1 / MOUSE2 and R change them).
-[*][b]Battle:[/b] all five flags start neutral. Stand in a flag's circle to take it; up to three men fill the bar faster. With men of both sides in it, the side with more men gets on; with even numbers nobody does: a held flag reads DEFENDING, a neutral one CONTESTED.
-[*][b]Waves:[/b] the dead deploy in waves, at the base or a flag your side holds. A side with three flags waits longer.
-[*][b]Tickets:[/b] 500 a side, a death costs one. Hold three or more flags and the enemy bleeds tickets.
-[*][b]Win:[/b] the enemy at zero tickets, or after 20 minutes the side with more tickets (a tie goes to more flags held).
+[*][b]Take flags:[/b] stand in a flag's circle. Up to three men take it faster. If both sides are in it, the side with more men gains ground; with even numbers it stands still.
+[*][b]Drain tickets:[/b] each side has 500. A death costs one, and a side with three or more flags drains the enemy's.
+[*][b]Deploy in waves:[/b] at your base or at any flag your side holds.
+[*][b]Win:[/b] bring the enemy to zero, or have more tickets left after 20 minutes.
 [/list]
 
 [h2]Classes[/h2]
 [list]
-[*][b]INFANTRY[/b] - Type 56 (PAVN) or M14 (US). Five kills in one life (not by artillery or from a helicopter) earn a [b]fire mission[/b]: your side's battery fires six rounds where you look
-[*][b]SNIPER[/b] - Mosin PU, up to 5 a side. Five kills in one life earn a [b]recon run[/b]: for 20 s an aircraft marks the enemies round the point you look at on your side's radar
-[*][b]SUPPORT[/b] - RPD (PAVN) or M60 (US), up to 4 a side. [b]Ammo crate[/b]: explodes when the enemy destroys it
-[*][b]MEDIC[/b] - Thompson or Swedish K, up to 4 a side. [b]Health box[/b]: the enemy can destroy it
-[*][b]PILOT[/b] - pistol only, up to 3 a side; earned by taking a flag
+[*][b]INFANTRY[/b] - M14 (US) or Type 56 (PAVN). Five kills in one life earn a [b]fire mission[/b]: six rounds of artillery where you look
+[*][b]SNIPER[/b] - Mosin PU, up to 5 a side. Three kills in one life earn a [b]recon run[/b]: a plane marks enemies on your side's radar for 20 seconds
+[*][b]SUPPORT[/b] - M60 (US) or RPD (PAVN), up to 4 a side. Drops an [b]ammo crate[/b] that explodes when it is destroyed
+[*][b]MEDIC[/b] - Swedish K (US) or Thompson (PAVN), up to 4 a side. Drops a [b]health box[/b]
+[*][b]PILOT[/b] - pistol only, up to 3 a side. Take a flag to earn the seat
 [/list]
-[b]Hold E[/b] on foot for your class's ability. Everyone has a pistol and a medi-shot.
-[b]Artillery:[/b] two US howitzers (HE, smoke, beehive) against three PAVN rocket launchers; any class can aim and fire them. [b]Ten emplaced guns[/b] (M2, DShK, quad .50); those beside a flag are for the side that holds it.
+[b]Hold E[/b] on foot to use your class's ability. Everyone also has a pistol and a medi-shot; walk onto the aid crate at one of your flags for a new one.
+
+[b]Heavy weapons for everyone:[/b] two US howitzers (high explosive, smoke, beehive), three PAVN rocket launchers and ten mounted machine guns. Guns beside a flag belong to the side that holds it.
 
 [h2]Helicopters[/h2]
-One a side, back 60 seconds after it is lost; a side under 200 tickets, or more than 100 behind, gets a second. The US [b]AH-64[/b] (chin gun, rockets, four AGM-22) and the PAVN [b]Mi-8TV[/b] (nose gun, rocket pods, four 9M17 Falanga). Both have a door or front gunner seat and room for riders. Land on your own pad to repair and re-arm.
-Simulated flight: the collective stays where you leave it, SAS levels a hover, the rotor can droop. Shot to zero by gunfire, the engine quits and you can [b]autorotate[/b] down. Pilots carry a [b]Five-SeveN[/b] (US) or [b]Tec-9[/b] (PAVN) and a medi-shot. Five kills from your helicopter earn a rocket barrage at the next pad stop. A PILOT who holds E beside a landed, empty enemy helicopter steals it.
+The US flies the [b]AH-64[/b], the PAVN the [b]Mi-8TV[/b]. Both have rockets, homing missiles, a nose gun, a gunner's seat and room for riders. Each side has one, back 60 seconds after it is lost; a side that falls far behind gets a second. Land on your own pad to repair and re-arm.
 [list]
-[*]SPACE / CTRL - collective up / down
-[*]W / S - nose down / up, A / D - bank; the mouse is the pedals
-[*]SHIFT - free look; SHIFT + SPACE / CTRL - fine control
-[*]R - hover hold; F - cockpit / chase view
-[*]MOUSE1 - a rocket (four a pad stop), or a homing missile once LOCKED (target within 35 degrees of your nose)
-[*]MOUSE2 - the nose gun (the Apache's chin gun while its front seat is empty)
-[*]E - get out: pilots after landing; gunner and riders any time (a fast-rope when low and slow; higher up riders have a parachute, W A S D steers it, the gunner has none)
+[*]SPACE / CTRL - climb / sink
+[*]W / S - nose down / up, A / D - bank, mouse - turn
+[*]R - hold a hover, F - cockpit or chase view, SHIFT - look around
+[*]MOUSE1 - rocket, or a homing missile once LOCKED; MOUSE2 - nose gun
+[*]E - get out. Riders can jump at any time: a rope when low and slow, a parachute when high
 [/list]
-
-[h2]Aid stations[/h2]
-Every flag has an aid crate: at a flag your side holds, walk onto it without one for a new [b]medi-shot[/b], once every 60 seconds.
+Shot down but in one piece? The engine is dead, but the rotor still turns: glide down and land. You can also steal an empty enemy helicopter: hold E beside it as a PILOT.
 
 [h2]Commands[/h2]
-[code]!help [page]            every command (HUD popup)
-!class <name>          infantry sniper support medic pilot
-!pilot                 the pilot seat you earned (dead, or at your pad)
-!rifle !mg !smg !sniper   kit at an arms rack
-!spawn a-e | base | heli       where you deploy next
-!swap                  next helicopter seat / next kit
-!controls              keys for your seat or gun
-!roles  !pos  !nohud[/code]
+[code]!help                    all commands
+!class <name>            infantry sniper support medic pilot
+!pilot                   take the pilot seat you earned
+!spawn a-e | base | heli where you deploy next
+!swap                    next helicopter seat
+!controls                keys for your seat or gun[/code]
 
-[h2]Only on servers with the WarfareMode plugin[/h2]
-Deeds earn round points: hold E at a rack (or [b]!armory[/b]) to buy the AK-47, M16A1 or XM177E2, the M40, a pilot seat or single grenades at that server's prices. [b]!looks[/b] opens the server's uniform shop. Without it everyone keeps his class's weapons.
-
-[h2]Server setup[/h2]
+[h2]For server owners[/h2]
 [list]
-[*]Map [b]mg_monsoon[/b], game type Custom, up to 64 players. No plugin needed (WarfareMode, for CounterStrikeSharp, is optional). The map sets its own cvars on load (respawn on death, no freeze time, no money or buying, [b]mp_ignore_round_win_conditions 1[/b]; the script ends the round).
-[*]Bots: the map brings none. A server can: bot_quota_mode normal and any bot_quota but 10 (CS2's own number, taken back at map start). On a side with fewer than four humans, those there as a round starts also fly and man guns, and give the seat up to a human.
-[*]Plugins likely to conflict: position-based AFK managers, noblock / anti-stuck, third-person or FOV changers, loadout givers, spawn protection.
+[*]Map [b]mg_monsoon[/b], game type Custom, up to 64 players. The map sets its own cvars.
+[*]Bots: none by default. To add some, use bot_quota_mode normal and any bot_quota except 10.
+[*]Optional: the WarfareMode plugin (CounterStrikeSharp) adds round points. Players spend them on the AK-47, M16A1, XM177E2, M40, grenades or a pilot seat.
+[*]May conflict: AFK managers that judge by position, noblock / anti-stuck, third-person or FOV changers, loadout givers, spawn protection.
 [/list]
 
 [h2]Credits[/h2]
-Map, script and original assets: skink52. Code written by an AI coding agent (Claude, by Anthropic) under skink52's direction. Second map of the series that began with mg_trenchwarfare. Source: https://github.com/skink52/cs2mapping (projects/monsoon-cs2)
+Map, script and original assets: skink52. Code written by an AI coding agent (Claude, by Anthropic) under skink52's direction. Source: https://github.com/skink52/cs2mapping (projects/monsoon-cs2)
 
 This work is based on "AH-64E Apache "Guardian"" (https://sketchfab.com/3d-models/ah-64e-apache-guardian-9eb641f9179d413e87367ebd9b96347a) by Jeyhun1985 (https://sketchfab.com/Jeyhun1985) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/).
 "Colt M1911" by Ole Gunnar Isager (Sketchfab), CC BY 4.0. "Stone lion" by DailyArt (Sketchfab), CC BY-NC 4.0.
@@ -78,6 +69,6 @@ Private use, credited, no licence granted: Garry's Mod Workshop packs by Gredwit
 Licence: free for non-commercial use, including community servers (donation and VIP servers are fine) as long as the map is not sold or paywalled. Code: PolyForm Noncommercial 1.0.0. Original art, sounds and map: CC BY-NC 4.0, "mg_monsoon by skink52". Not affiliated with or endorsed by Valve or any author named above.
 
 [h2]Status[/h2]
-[i]Version mv-2.2 (25 Dec 2026). Newest changes tested on a simulated server only: please report faults.[/i]
+[i]Version mv-2.5 (26 Dec 2026), still being tested: please report faults.[/i]
 
 [i]Private server build: shared with friends only, not for public release.[/i]
