@@ -275,7 +275,8 @@ def pools(C, store):
     keep = uniforms() if C.own else []
     if 'rack' in C.ours: keep += [X.MODELS['tube_%s_%s' % (k, s)][0] for k in ('at', 'aa') for s in 'we']
     if C.own: keep += sorted(own_looks() & set(own_addon.staged()))
-    for i, m in enumerate(keep, 1): C.dyn('cf_cache_%d' % i, m, store())
+    # a gun's model has propdata: CS2 deletes a plain prop_dynamic with it on load (seen in v16: no Mosin, no SSG 82 for the East), the override class may carry it
+    for i, m in enumerate(keep, 1): C.dyn('cf_cache_%d' % i, m, store(), cls='prop_dynamic_override' if m.startswith('models/weapons/') else 'prop_dynamic')
     for ev, k in sound_pools().items():
         C.snd('cf_snd_' + ev, 'cf.' + ev + '.flat', store())
         for i in range(1, k + 1): C.snd('cf_snd3d_%s_%d' % (ev, i), 'cf.' + ev, store())

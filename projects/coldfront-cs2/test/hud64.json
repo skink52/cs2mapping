@@ -1,0 +1,12 @@
+{
+ "about": "The HUD for 64 players: node ../../create/test/hud64.mjs . seconds=3600. Crews at the tanks, tubes, anti-air guns and in the gunship, a man leaves and another comes every 20 s. The script first: node tools/build_script.mjs --layout out/real/layout.json --out out/real/mg_coldfront.js",
+ "runs": [
+  {
+   "name": "mg_coldfront, 32 copies",
+   "script": "out/real/mg_coldfront.js",
+   "env": "CF_SCRIPT",
+   "refused": "hqStat.dropped",
+   "cmd": ["node", "test/sim_hud_size.mjs", "secs={seconds}", "map=out/real/layout.json"]
+  }
+ ]
+}

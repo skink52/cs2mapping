@@ -1,5 +1,5 @@
 // How full do the HUD's layout copies get in a long game? 64 people for 45 minutes with crews at the tanks, tubes, anti-air guns and in the gunship (test/crews.mjs), men who leave and others on their slots.
-//   node test/sim_hud_size.mjs [mins=45] [players=64] [copies=32] [map=<layout.json>] [seed=7] [churn=20: a man leaves every n s]
+//   node test/sim_hud_size.mjs [mins=45 | secs=2700] [players=64] [copies=32] [map=<layout.json>] [seed=7] [churn=20: a man leaves every n s]
 // Counted by the stand-in as mg_monsoon read it from server.dll (26 Dec 2026): a class entry stays until the map changes. The bytes an entry takes (5) are a guess between 4 and 6; the server
 // crashes near 16 KB a copy (IRONFRAME's box, 24 Nov 2026). AI-generated (Claude) for skink52. "Simulated", never "works in game".
 import path from "node:path";
@@ -7,7 +7,7 @@ import { makeSim } from "./engine.mjs";
 import { makeCrews } from "./crews.mjs";
 import { mapOf } from "./mapfile.mjs";
 const opt = Object.fromEntries(process.argv.slice(2).filter((a) => a.includes("=")).map((a) => [a.slice(0, a.indexOf("=")), a.slice(a.indexOf("=") + 1)]));
-const MINS = +(opt.mins || 45), N = +(opt.players || 64), CH = +(opt.churn || 20), cr = makeCrews();
+const MINS = opt.secs ? +opt.secs / 60 : +(opt.mins || 45), N = +(opt.players || 64), CH = +(opt.churn || 20), cr = makeCrews();
 const s = await makeSim({ ...(opt.map ? mapOf(path.resolve(opt.map), false) : {}), seed: +(opt.seed || 7), onTick: cr.tick, fight: 0.55, hudCopies: +(opt.copies || 32), config: (C) => { C.AFK.TIME = 1e9; } });
 cr.bind(s); s.start(); s.fill(N, N); const D = s.D; let left = 0;
 const weigh = () => { const o = []; for (const [n, L] of s.hudKept) { let b = L.cls.size * 5; for (const x of L.names) b += x.length + 1; for (const v of L.txt.values()) b += v + 6; o.push([b, L.cls.size, n]); } return o.sort((a, b) => b[0] - a[0]); };

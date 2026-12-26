@@ -16,4 +16,4 @@ All eight questions of 22 Dec were answered on 23 Dec at 00:20: see the end of `
 3. **Test tank:** "this evening maybe". Start prepared: `D:\work\warfare3\lab\TRY_THE_TANK.cmd` (double click); it shows what to try.
 4. **Public GitHub:** a, not yet. Coldfront stays on this PC and in the private repo.
 
-Pez must not hold anything up: he comes later by entity compile.
+The guest must not hold anything up: he comes later by entity compile.

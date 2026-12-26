@@ -11,7 +11,8 @@ After the torch or the launchers were built again: `vdata` again (tools/own_addo
 Look, name and shot sound change, every number stays that of the class it was before (weapon_mp5sd: of weapon_famas). Valve's files and what is made from them stay out of git.
 AI-generated (Claude) for skink52."""
 import io, json, os, re, shutil, sys
-sys.dont_write_bytecode = True
+sys.dont_write_bytecode = True; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import flash_fx
 WORK = os.environ.get('COLDFRONT_WORK', 'D:/work/warfare3'); SRC = os.environ.get('CF_GUNS_SRC', 'D:/work/coldguns'); LAB = SRC + '/lab'; OUT = WORK + '/own/guns/out'; TORCH = WORK + '/repair/addon/scripts/weapons.vdata'
 GUNLAB = 'D:/work/gunlab/tools'; MONSOON = 'D:/work/monsoon_g11/projects/monsoon-cs2/out/addon'; SKINS = [('camo', 'arctic'), ('gold', 'gold')]
 RIFLE_CASE = ('particles/weapons/cs_weapon_fx/weapon_shell_casing_9mm.vpcf', 'particles/weapons/cs_weapon_fx/weapon_shell_casing_rifle.vpcf')
@@ -33,6 +34,14 @@ GUNS = {
 # the G3 stands on the MP5-SD's hands and clips and shoots as the FAMAS did: every number of that entry, but for what belongs to the hands, the reload clip, the name and the burst switch.
 # Two values = by weapon mode (burst, silencer): both get the FAMAS's full-auto one. The sound is CS2's own G3 (weapon_g3sg1), a rifle nobody shoots here
 AS = {'weapon_mp5sd': ('weapon_famas', {'m_eSilencerType': '"WEAPONSILENCER_NONE"', 'WEAPON_SOUND_SINGLE': 'soundevent:"Weapon_G3SG1.Single"', 'WEAPON_SOUND_SPECIAL1': 'soundevent:"Weapon_G3SG1.Single"'})}
+# the flash and the case come from the class's firing clip, not from our model; only the MP5-SD's clips have the silenced one (models/guns/flash_fx.py says more, and what `field` and `tracer` are).
+# `probe`: `field` on the G3A3 and, on the Galil's class, the tracer with a green line: one look in CS2 tells both. Never for a build that is played
+RIFLE_FLASH = 'particles/unified_weapon_fx/uweapon_muzflsh_riffle_lrg.vpcf'
+FLASH = {'field': {'m_szMuzzleFlashParticle': 'resource_name:"%s"' % RIFLE_FLASH, 'm_szMuzzleFlashParticleConfig': '"game"', 'm_bGenerateMuzzleLight': 'true'},
+         'tracer': {'m_szTracerParticle': 'resource_name:"particles/coldfront/cf_gun_tracer.vpcf"', 'm_nTracerFrequency': '[ 1, 1 ]'},
+         'probe': {'m_szTracerParticle': 'resource_name:"particles/coldfront/cf_gun_tracer_probe.vpcf"', 'm_nTracerFrequency': '1'}}
+FLASHES = {'field': {'weapon_mp5sd': 'field'}, 'tracer': {'weapon_mp5sd': 'tracer'}, 'probe': {'weapon_mp5sd': 'field', 'weapon_galilar': 'probe'}}
+USE = os.environ.get('CF_FLASH', 'field')                                               # until seen in CS2
 NOT = set('_base _class m_DefaultLoadoutPosition m_szAnimClass m_szAnimSkeleton m_szName m_szWorldModel m_vecMuzzlePos0 m_bHasBurstMode m_flCycleTimeWhenInBurstMode m_flTimeBetweenBurstShots '
           'm_nPrimaryAmmoType m_nSecondaryAmmoType m_flDisallowAttackAfterReloadStartDuration m_WeaponType m_eSilencerType'.split())
 FROM_MONSOON = ('rpd', 'mosin_pu')
@@ -115,15 +124,18 @@ def vdata(_=None):
             lost = [q for q in F if q not in M and q not in NOT]; assert not lost, (c, 'has not', lost); ch.update(more)
         mx = attach(open('%s/models/weapons/cf/%s/%s.vmdl' % (OUT, k, k), encoding='utf-8').read())[0] - attach(open('%s/stock/%s.vmdl' % (SRC, base), encoding='utf-8').read())[0]
         ch['m_szWorldModel'] = 'resource_name:"models/weapons/cf/%s/%s.vmdl"' % (k, k); m0 = [float(x) for x in flat(B)['m_vecMuzzlePos0'].strip('[] ').split(',')]; ch['m_vecMuzzlePos0'] = '[ %.3f, %.3f, %.3f ]' % (m0[0] + mx, m0[1], m0[2])
+        ch.update(FLASH[FLASHES[USE][c]] if c in FLASHES[USE] else {}); B += '\n'                      # the line break: the last key of a block has none, and its new value was lost (every muzzle, until 27 Dec)
         log[c] = dict(gun=k, name=W['name'], numbers_of=AS.get(c, (c,))[0], keys={})
         for q, v in ch.items():
-            m = re.findall(r'(\n\t\t\t?%s = )([^\n]*)' % q, B); assert len(m) == 1, (c, q, len(m)); log[c]['keys'][q] = [m[0][1], v]; B = B.replace(m[0][0] + m[0][1] + '\n', m[0][0] + v + '\n', 1)
-        t = t[:a] + B + t[b:]
+            m = re.findall(r'(\n\t\t\t?%s = )([^\n]*)' % q, B)
+            if not m and q in FLASH['field']: log[c]['keys'][q] = [None, v]; B += '\t\t%s = %s\n' % (q, v); continue      # no gun of CS2 has these
+            assert len(m) == 1, (c, q, len(m)); log[c]['keys'][q] = [m[0][1], v]; B = B.replace(m[0][0] + m[0][1] + '\n', m[0][0] + v + '\n', 1)
+        t = t[:a] + B[:-1] + t[b:]
     for k, W in GUNS.items():      # for the server's table: who gets another gun in that class (2 = East, 3 = West)
         if 'side' not in W: continue
         O = open('%s/stock/%s.vmdl' % (SRC, S['bases'][S['guns'][k]['base']]['model']), encoding='utf-8').read(); N = open('%s/models/weapons/cf/%s/%s.vmdl' % (OUT, k, k), encoding='utf-8').read(); m0 = [float(x) for x in log[W['cls']]['keys']['m_vecMuzzlePos0'][0].strip('[] ').split(',')]
         log[W['cls']].setdefault('sides', {})[str(W['side'])] = dict(gun=k, name=W['name'], model='models/weapons/cf/%s/%s.vmdl' % (k, k), muzzle='[ %.3f, %.3f, %.3f ]' % (m0[0] + attach(N)[0] - attach(O)[0], m0[1], m0[2]))      # its muzzle; the class entry has the other side's
-    put(OUT + '/scripts/weapons.vdata', t.encode('utf-8')); json.dump(log, open(WORK + '/own/guns/weapons.json', 'w', newline='\n'), indent=1)
+    flash_fx.write(OUT); put(OUT + '/scripts/weapons.vdata', t.encode('utf-8')); json.dump(log, open(WORK + '/own/guns/weapons.json', 'w', newline='\n'), indent=1)
     for c, w in log.items(): print('%-15s %-11s muzzle %s, %d keys' % (c, w['name'], w['keys']['m_vecMuzzlePos0'][1], len(w['keys'])))
 
 
@@ -131,7 +143,7 @@ def effects(t): return set(re.findall(r'event_keys = \s*\{\s*name = "(particles/
 
 
 def check(names):
-    known = set().union(*(effects(open(SRC + '/stock/' + f, encoding='utf-8').read()) for f in os.listdir(SRC + '/stock') if f.endswith('.vmdl')))
+    log = json.load(open(WORK + '/own/guns/weapons.json')); known = set().union(*(effects(open(SRC + '/stock/' + f, encoding='utf-8').read()) for f in os.listdir(SRC + '/stock') if f.endswith('.vmdl')))
     bad = []; new, old = (open(p, encoding='utf-8').read() for p in (OUT + '/scripts/weapons.vdata', TORCH))
     for k in names:
         c = GUNS[k]['cls']; md, mt = ('%s/%smodels/weapons/cf/%s/' % (OUT, x, k) for x in ('', 'materials/')); n = 0
@@ -146,7 +158,8 @@ def check(names):
         bad += ['%s: %s with config %s: no gun of CS2 does that' % (k, *e) for e in effects(v.decode()) - known]
         if G != [s.encode() for s, _ in SKINS]: bad.append('%s: groups %s' % (k, G))
         if L != 4: bad.append('%s: %d LOD groups' % (k, L))
-        F, M = flat(old[slice(*block(old, AS.get(c, (c,))[0]))]), flat(new[slice(*block(new, c))]); look = {'m_szWorldModel', 'm_vecMuzzlePos0'}
+        if 'side' not in GUNS[k]: bad += ['%s: %s is %s in the file, %s in the table' % (c, q, now, v[1]) for q, v in log[c]['keys'].items() for now in re.findall(r'\n\t\t\t?%s = ([^\n]*)' % q, new[slice(*block(new, c))]) or ['missing'] if now != v[1]]
+        F, M = flat(old[slice(*block(old, AS.get(c, (c,))[0]))]), flat(new[slice(*block(new, c))]); look = {'m_szWorldModel', 'm_vecMuzzlePos0', *(FLASH[FLASHES[USE][c]] if c in FLASHES[USE] else ())}
         for q in F:
             if q in look or (c in AS and q in NOT): continue
             f, m = F[q], M.get(q)
@@ -155,6 +168,8 @@ def check(names):
         print('%-10s %3d names, %d LODs, %s' % (k, n, L, 'numbers of ' + AS.get(c, (c,))[0]))
     ours = {W['cls'] for W in GUNS.values()}; cut = lambda t: re.sub(r'\n\t(%s) = .*?\n\t\}' % '|'.join(ours), '', t, flags=re.S)
     if cut(new) != cut(old): bad.append('weapons.vdata differs outside our classes: run `vdata` again')
+    if flash_fx.check(OUT): bad.append('the flash particles')
+    if USE == 'probe': bad.append('the test flash is in: run `vdata` again without CF_FLASH=probe')
     [print('PROBLEM', b) for b in bad]; return 1 if bad else 0
 
 

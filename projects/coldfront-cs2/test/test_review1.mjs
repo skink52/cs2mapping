@@ -10,7 +10,7 @@ const argv = process.argv.slice(2), echo = argv.includes("echo"), want = argv.fi
 let checks = 0, cur = ""; const failed = [];
 const ok = (c, name, more) => { checks++; if (!c) { const t = cur + ": " + name + (more !== undefined ? " (" + JSON.stringify(more) + ")" : ""); failed.push(t); console.log("  FAIL " + t); } return !!c; };
 const near = (a, b, e) => Math.abs(a - b) <= e;
-const OPEN = "\nglobalThis.__r = { TC, tkAll, taApply, tkPose, tkRepair, grHeight, grClear, v3, laRacks, laGive, flagSpots, freeSpot, points: () => points, gsWhy, gsNever, gsMissileOk, gsDamage, announce, perfLine, perfPct, perfTick, ignoreFor, hqCopy, bootQ, stkSeat, inZone, get gsSide() { return gsSide; }, get GS() { return GS; }, now: (t) => { TNOW = t; }, rosterRead };\n";
+const OPEN = "\nglobalThis.__r = { TC, tkAll, taApply, tkPose, tkRepair, grHeight, grClear, v3, laRacks, laGive, flagSpots, freeSpot, points: () => points, gsWhy, gsNever, gsMissileOk, gsDamage, announce, perfLine, perfPct, perfTick, ignoreFor, hqCopy, bootQ, stkSeat, inZone, get gsSide() { return gsSide; }, get GS() { return GS; }, now: (t) => { TNOW = t; }, rosterRead, cachedModels, feedLines };\n";
 const LAST = fs.readFileSync(path.join(ROOT, "src", "90_main.js"), "utf8");
 async function stand(n, o = {}) {
   const s = await makeSim({ still: true, seed: 3, echo, ...o, fake: { "90_main.js": LAST + OPEN }, config: (C) => { C.PHASE.PREP_FIRST = 1; C.PHASE.PREP = 1; C.PHASE.END = 2; C.PHASE.ROUND = 9999; C.AFK.TIME = 9999; C.LAUNCHER.BOT.ON = false; if (o.config) o.config(C); } });
@@ -149,6 +149,20 @@ const S = {
   // 37: the performance line without a sort over thousands of samples
   async "37_perf_line"() {
     const s = await stand(2), k = s.k, P = s.D.perf; P.n = 0; P.hist.fill(0); P.hand = 0; for (let i = 0; i < 1000; i++) k.perfTick(i < 985 ? 1.1 : 9.9); ok(near(k.perfPct(0.5), 1.25, 0.26) && near(k.perfPct(0.99), 10, 0.3), "percentiles from the counters", [k.perfPct(0.5), k.perfPct(0.99)]); P.hand = 5; k.perfTick(1); ok(P.max >= 6, "time in events counts to the next tick", P.max); end(s);
+  },
+  // v16: CS2 deletes a cache prop it does not like (prop_dynamic with a model that has propdata). The models of the others still count
+  async "38_cache_hole"() {
+    const s = await stand(2, { cache: ["a/one.vmdl", null, "a/three.vmdl"] }), M = s.k.cachedModels; ok(M.has("a/one.vmdl") && M.has("a/three.vmdl"), "the ones after the hole are known", [...M]); end(s);
+  },
+  // the guest of another addon was knifed: input guest_hurt (src/83_guest.js)
+  async "39_guest_hurt"() {
+    const s = await stand(8), D = s.D, g = D.game, guest = s.newEnt("mittens", "prop_dynamic"), ours = s.newEnt("cf_x", "prop_dynamic"), other = s.newEnt("mittens", "func_button"), hurt = (i, by) => s.inputs.guest_hurt({ activator: i === undefined ? undefined : s.pw(i), caller: by }), up = (i) => { s.run(20, () => s.P(i).deployed && s.pw(i).hp > 0); s.bare(); }, p = s.P(1), foe = [0, 2, 4].find((i) => s.P(i).team !== p.team);
+    const t0 = g.tickets[p.team]; for (const c of [undefined, ours, other]) hurt(1, c); ok(s.pw(1).hp === 100, "nobody, one of ours, another class: nothing happens", s.pw(1).hp); hurt(undefined, guest); hurt(2, guest); up(2);
+    s.pw(1).TakeDamage({ damage: 60, damageTypes: 2, attacker: s.pw(foe), inflictor: s.pw(foe), weapon: s.pw(foe).weapons[0] }); ok(p.dmgBy.size === 1, "(an enemy hurt him before)"); const f = s.P(foe), now = () => JSON.stringify([f.rk, f.streak, s.st("assists")]), was = now(), t1 = g.tickets[p.team];
+    hurt(1, guest); ok(s.pw(1).hp === 0 && !p.deployed, "dead in the same tick"); ok(g.tickets[p.team] === t1, "the first time costs no ticket", [t1, g.tickets[p.team]]); ok(now() === was, "no kill, no assist", [was, now()]);
+    ok(s.k.feedLines.some((q) => q.text === p.name + " hurt Mittens."), "one line for everybody", s.k.feedLines.map((q) => q.text)); hurt(1, guest); ok(s.st("guestKills") === 2, "a dead man is not killed again", s.st("guestKills"));
+    up(1); const t2 = g.tickets[p.team]; hurt(1, guest); ok(s.pw(1).hp === 0 && t2 - g.tickets[p.team] === D.CONFIG.TICKETS.DEATH, "the second time costs the normal ticket", [t2, g.tickets[p.team]]); up(1); const t3 = g.tickets[p.team]; s.die(1, foe); ok(t3 - g.tickets[p.team] === D.CONFIG.TICKETS.DEATH, "and an ordinary death too");
+    s.run(20, () => s.pw(1).hp > 0); p.deployed = false; const hp = s.pw(1).hp; hurt(1, guest); ok(s.pw(1).hp === hp, "in the briefing room: not our matter"); s.newRound(); s.run(12); up(1); const t4 = g.tickets[p.team]; hurt(1, guest); ok(s.pw(1).hp === 0 && g.tickets[p.team] === t4, "free again in the next round", [t4, g.tickets[p.team]]); end(s);
   },
 };
 for (const n of want.length ? Object.keys(S).filter((k) => want.some((w) => k.startsWith(w))) : Object.keys(S)) { cur = n; const t = performance.now(), f0 = failed.length; try { await S[n](); } catch (e) { ok(false, "threw", String(e && e.stack || e).slice(0, 600)); } console.log((failed.length > f0 ? "FAILED " : "ok     ") + n + "  " + ((performance.now() - t) / 1000).toFixed(1) + " s"); }

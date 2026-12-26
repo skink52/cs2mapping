@@ -239,7 +239,7 @@ on("OnPlayerKill", ({ player, attacker, inflictor, weapon }) => {
   if (vr) vr.alive = false;
   dropAll(vp, victim, "death"); if (botCtl.has(vs)) endBotControl(vs); vp.deployed = false; vp.diedAt = TNOW; vp.here = "";
   if (counted) {
-    stats.deaths++; vp.rdeaths++; loseTicket(vp.team, CONFIG.TICKETS.DEATH);
+    stats.deaths++; vp.rdeaths++; if (!vp.noTicket) loseTicket(vp.team, CONFIG.TICKETS.DEATH);
     const k = src || (foe ? (isMg(classNameOf(weapon)) ? "mg" : "rifle") : "other"); stats.kills[k] = (stats.kills[k] || 0) + 1;
     const pays = !foe || killPays(foe, vpos); if (!pays) bump("noPay");
     stkKill(vp, foe, pays, src, weapon, inflictor);

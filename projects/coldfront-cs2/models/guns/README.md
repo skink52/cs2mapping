@@ -23,7 +23,7 @@ AI-generated (Claude) for skink52. **Compiled and in the addon; all nine seen in
 ## Files
 `cf_guns.py` (steps in its head) reads the clouds' models in `D:/work/coldguns` (branches `cloud/coldguns-a`, `-b` of the private repo) and writes `D:/work/warfare3/own/guns/out`; the table the server needs is `D:/work/warfare3/own/guns/weapons.json`.
 Then `tools/own_addon.py` puts them on the stage. Meshes ride on Valve's skeletons and hulls: they stay out of git, like `weapons.vdata`. After a new torch or launcher build: `cf_guns.py vdata`.
-Into the addon, in a slot only: `bash /d/work/coldguns/install_guns.sh` (looks), `go`, `back`. Never `make_addon.py --apply` for that: it would take Pez out of map and sounds.
+Into the addon, in a slot only: `bash /d/work/coldguns/install_guns.sh` (looks), `go`, `back`. Never `make_addon.py --apply` for that: it would take the guest out of map and sounds.
 
 ## The switch
 `src/09_cfg_own_guns.js`: `CONFIG.OWN_GUNS.ON` (names and the G3's class), `G3`. The server's line `g1.0` = CS2's guns, `g1.1` or nothing = ours; the first word holds for the whole map load. Test: `node test/mock.mjs ownguns`.
@@ -31,7 +31,7 @@ Into the addon, in a slot only: `bash /d/work/coldguns/install_guns.sh` (looks),
 ## Seen in CS2, 26 Dec 2026
 Held, fired, reloaded, inspected, arctic and gold on each: all nine stay. MG3: no belt hangs in the air while the drum is away. Makarov and P1 throw their cases from the slide. Brightness is
 right in sun and in shade.
-- The G3A3 showed no muzzle flash in any picture (its class is CS2's silenced MP5-SD). Sound was not judged: a hidden CS2 is mute.
+- The G3A3 showed no muzzle flash in any picture (its class is CS2's silenced MP5-SD; the cause is below). Sound was not judged: a hidden CS2 is mute.
 - CS2's weapon list still shows CS2's icon and name; a player who owns a skin for that class reads its name there ("AWP | Atheris"), while the gun itself stays ours.
 - `cf_gun_skin` in the installed script does the own side's pistol only; the source does both, from the next build.
 
@@ -40,7 +40,10 @@ right in sun and in shade.
   A pair is one class (`weapon_ssg08`, `weapon_awp`) with the same numbers and hands. `give()` in `src/20_players.js` puts the other model on in the tick of the hand-out (`CONFIG.OWN_GUNS.LOOK`), every time: new issue, back from a seat, back after a tube.
   ChangeSubclass was not taken: it changes hands and numbers, not the model. The map must hold the model by a `cf_cache_` prop (`tools/gen/play.py own_looks`); without it the class's gun and name stay.
   For another one: a line in `GUNS` with `side=` and a line in `LOOK`, then generate the map again. A server plugin that hands out this class itself has to do the same; `weapons.json` has the model under `sides`.
-- **G3A3 muzzle flash**: the event in the model started our flash with the config of the old one (`thirdperson`); that particle only knows `game`, so nothing showed. `cf_guns.py check` now compares every pair with CS2's own guns.
+- **G3A3 muzzle flash**: changing the event in the model did nothing (looked at in v16, six pictures, no flash). CS2 takes flash and case from the class's **firing clip** (`rifle_mp5sd/shoot1_mp5sd.vnmclip` in the hand, `shoot_mp5sd.vnmclip` for the others), and of
+  all rifles only the MP5-SD's have the silenced one and a 9 mm case. Clips of an addon are not read (gotcha 153). So, from 27 Dec, not seen in CS2: `weapons.vdata` gets `m_szMuzzleFlashParticle`, the base weapon's own flash, which no gun of CS2 uses; second way if that does nothing: our
+  own tracer that carries the flash (`CF_FLASH=tracer`). Both in `flash_fx.py`. `CF_FLASH=probe python models/guns/cf_guns.py vdata` puts both in for one test. The case stays 9 mm.
+- **Muzzle positions**: `m_vecMuzzlePos0` (where tracers start) was worked out but never written, for any gun, until 27 Dec: it is the last key of its block. `check` compares the file with `weapons.json` now.
 - **MPi-KM** (`cloud/ak-family`, 47,452 triangles): CS2's AK-47 hands fit it, the left hand pulls the real handle on the right. Numbers, sound and flash of the AK-47. Measures in `D:/work/coldguns/src/guns_c.json`.
 - **Second camouflage** `camo2` = 3: `autumn`, painted in the cloud (`cloud/weapon-skins`), the Mosin's here with the same tool. In all twelve models. Final pictures of the cloud taken 26 Dec, 15:00 (all of `autumn`, the RPD's arctic and gold); the Mosin painted again with the final tool.
 

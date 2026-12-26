@@ -94,7 +94,7 @@ breaks(K.probes, 'light probe volumes', swap(C, 'probes', P + [P[1]]))
 breaks(K.probes, 'cubemaps', swap(C, 'probes', [(*P[0][:5], (*S.centre(C.solids[0][0]), (C.solids[0][1] + C.solids[0][2]) / 2))])); breaks(K.probes, 'a cubemap at', swap(C, 'probes', P[:6]))
 breaks(K.fog, 'fog and', swap(d['light']['gradient_fog'], 'max', .6)); breaks(K.fog, 'fog and', keyed('cf_post', 'maxexposure', '4')); breaks(K.sun, 'the sun', swap(light, 'SUN_TO_SOURCE', False))
 breaks(K.sky, '3D sky joins', swap(C, 'sky_rim', (C.sky_rim[0], C.sky_rim[1] + 40))); cam = d['light']['heap']['cameras'][0]['at']
-breaks(K.sky, 'the white mountain', add((S.rect((cam[0] + 300, cam[1]), (40, 3000)), -50, 2500, 'x', 'world'))); breaks(K.store, 'pools wait', moved('cf_shell_1', (0, 0, 900)))
+breaks(K.sky, 'the white mountain', add((S.rect((cam[0] + 300, cam[1]), (40, 3000)), -50, 2500, 'x', 'world'))); breaks(K.store, 'pools wait', moved('cf_shell_1', (0, 0, 900))); breaks(K.store, 'guns hang', keyed('cf_crate_1', 'model', 'models/weapons/cf/any/any.vmdl'))
 
 # helpers
 no = np.zeros((9, 9), bool); no[1:4, 1:7] = no[3:8, 2:4] = True; may = no.copy(); q = play_nav.boxes(no, may); c = np.zeros_like(no)

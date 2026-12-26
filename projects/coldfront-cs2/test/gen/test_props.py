@@ -10,7 +10,7 @@ sys.path[:0] = [ROOT + '/tools', ROOT + '/create', HERE + '/../../tools/gen']
 import vpk
 
 GAME = os.environ.get('CS2_GAME', 'C:/Program Files (x86)/Steam/steamapps/common/Counter-Strike Global Offensive/game')
-OURS = ('models/cf_', 'models/coldfront', 'models/pez')
+OURS = ('models/cf_', 'models/coldfront')
 
 
 def main():

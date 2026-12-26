@@ -16,7 +16,7 @@ function P(slot) {
     seat: null, held: null, torch: null, hold: { kind: "", t: 0, need: 0, pt: null, at: null }, safe: { until: -1, inside: false, enemyT: 0, said: 0 },
     in: inRec(), hudp: hudRec(), pt: null, ptText: "", hidden: false, stowed: null,
     streak: 0, stk: stkRec(), dmgBy: new Map(), rsPaid: 0, rsSeen: new Map(),
-    rk: 0, rdeaths: 0, caps: 0, defs: 0, teamAt: -99, here: "", hereT: 0, afkTry: 0, afkN: 0, crateNext: -99, refillMain: false,
+    rk: 0, rdeaths: 0, noTicket: false, caps: 0, defs: 0, teamAt: -99, here: "", hereT: 0, afkTry: 0, afkN: 0, crateNext: -99, refillMain: false,
     afkAt: 0, afkPos: null, afkYaw: 999, afk: false, aidAt: -99, aidLook: 0,
     skinKey: "", skinBase: "", skinModel: "", skinDone: false, skinPend: "", skinAt: 0, skinAsk: "", skinAskAt: -99, wear: {}, wearGot: false, wearAskAt: -99, wearAsks: 0, paint: "", up: null, upGot: false, upAskAt: -99, upAsks: 0,
     aiRole: "", aiMod: null, aiAt: 0, leashPos: null, leashMoved: 0, fightAt: -99, bipodSince: 0, bipod: false, tkBar: 0, tkLost: 0,
@@ -168,9 +168,9 @@ function setHidden(p, pawn, on) {
 
 // ------------------------------------------------------------------ uniforms: only models the map has loaded, never on a dead or just spawned pawn
 const cachedModels = new Set(), mapModels = new Set(); let modelsRead = false;      // mapModels: what this build of the map loads itself; cachedModels: also what the server's plugin has loaded
-function loadModels() {                          // once a map: the cache props are the same in every round
+function loadModels() {                          // once a map: the cache props are the same in every round. All of them: CS2 may have deleted one (v16: two), the ones after it still count
   if (modelsRead) return; modelsRead = true; cachedModels.clear();
-  for (let i = 1; i <= CONFIG.SKINS.CACHE; i++) { const e = /** @type {any} */ (ent("cf_cache_" + i)); if (!e) break; try { const m = e.GetModelName(); if (m) cachedModels.add(m); } catch (err) {} }
+  for (let i = 1; i <= CONFIG.SKINS.CACHE; i++) { const e = /** @type {any} */ (ent("cf_cache_" + i)); if (!e) continue; try { const m = e.GetModelName(); if (m) cachedModels.add(m); } catch (err) {} }
   const add = (v) => { if (typeof v === "string") { if (/\.vmdl$/.test(v)) cachedModels.add(v); } else if (v && typeof v === "object") Object.values(v).forEach(add); };
   add(LAYOUT.precache); add(LAYOUT.skins); mapModels.clear(); for (const m of cachedModels) mapModels.add(m);
   ownLooksRead((m) => mapModels.has(m));

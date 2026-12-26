@@ -187,7 +187,7 @@ export async function makeSim(o = {}) {
     if (!o.notorch) for (let i = 1; i <= 4; i++) { add("cf_fx_torch_" + i, "info_particle_system", park); add("cf_torch_" + i + "_snd", "point_soundevent", park); }      // notorch: a map from before 24 Dec
     for (const e of ["prep", "go", "last", "cap_e", "cap_w", "win_e", "win_w", "draw"]) add("cf_snd_" + e, "point_soundevent", park);
     for (const [e, q] of Object.entries(SOUNDS)) { add("cf_snd_" + e, "point_soundevent", park); for (let i = 1; i <= q.pool; i++) add("cf_snd3d_" + e + "_" + i, "point_soundevent", park); }
-    (o.cache || []).forEach((m, i) => add("cf_cache_" + (i + 1), "prop_dynamic", park, 0, { model: m }));
+    (o.cache || []).forEach((m, i) => m && add("cf_cache_" + (i + 1), "prop_dynamic", park, 0, { model: m }));
     return out;
   }
   const defs = entities(); sim.entityCount = defs.length;
@@ -216,6 +216,7 @@ export async function makeSim(o = {}) {
   sim.chat = (slot, text) => sim.hooks.OnPlayerChat && sim.hooks.OnPlayerChat({ player: sim.ctls[slot], text, team: 0 });
   sim.men = () => sim.ctls.filter((c) => c && !c.gone && c.pawn.hp > 0);
   sim.key = (slot, bits, secs) => { const c = sim.ctls[slot]; c.drv.hold = bits; c.drv.holdTill = sim.time + secs; };
+  sim.newEnt = (name, cls) => new Ent(name, cls, { x: 0, y: 0, z: 0 });      // a thing of another addon: only an input names it
   sim.put = (slot, x, y, z) => { const p = sim.ctls[slot].pawn; p.pos = { x, y, z: z === undefined ? ground(x, y, 0) + 1 : z }; p.vel = { x: 0, y: 0, z: 0 }; };
 
   // ------------------------------------------------------------ the API object. Deprecated and unknown names are failures
@@ -225,7 +226,7 @@ export async function makeSim(o = {}) {
   const chkTrace = (c, kind) => { for (const k of Object.keys(c)) if (!KEYS[kind].includes(k)) fail("Trace" + kind + " does not know " + k); if (Array.isArray(c.ignoreEntity) && c.ignoreEntity.length > 2) fail("a trace that ignores " + c.ignoreEntity.length + " entities takes the slow way"); if (!fin(c.start) || (c.end && !fin(c.end))) bad("bad trace"); for (const e of [].concat(c.ignoreEntity || [])) if (!(e instanceof Ent)) bad("bad ignoreEntity"); C("trace"); };
   const api = {
     Instance: strict({ ...ev, OnScriptInput: (n, cb) => { sim.inputs[n] = cb; }, OnScriptReload: (c) => { sim.reloadCb = c; }, SetThink: (f) => { if (think) fail("Think registered twice"); think = f; }, SetNextThink: (t) => { C("sys"); if (!Number.isFinite(t)) bad("bad next think"); sim.nextThink = t; }, GetGameTime: () => { C("sys"); return sim.time; },
-      GetPlayerController: (s) => { C("ctl"); if (!(s >= 0 && s < 64)) bad("bad slot " + s); return sim.ctls[s]; }, IsDedicatedServer: () => true,
+      GetPlayerController: (s) => { C("ctl"); if (!(s >= 0 && s < 64)) bad("bad slot " + s); return sim.ctls[s]; }, GetAllPlayerControllers: () => sim.ctls.filter((c) => c && !c.gone), IsDedicatedServer: () => true,
       TraceLine: (c) => { chkTrace(c, "line"); return timed(() => sweep(c, 0, 0)); }, TraceSphere: (c) => { chkTrace(c, "sphere"); if (!(c.radius > 0)) bad("bad radius"); return timed(() => sweep(c, c.radius, c.radius)); }, TraceBox: (c) => { chkTrace(c, "box"); return timed(() => sweep(c, c.maxs.x, c.maxs.z)); },
       TracePlayer: (c) => { chkTrace(c, "player"); if (!(c.player instanceof Pawn)) bad("TracePlayer without a player"); return timed(() => sweep(c, 16, 72, c.player)); } }, "Instance"),
     Entities: strict({ FindByName: (n) => { C("find"); const e = sim.world.get(n); return e ? [e] : []; }, FindByClass: (c) => { C("find"); return [...sim.world.values()].filter((e) => e.cls === c && e.valid).concat(sim.mail.filter((e) => e.valid && c === "info_target")); }, Spawn: (l) => l.map((k) => { C("find"); if (!sim.models.has(k.model)) bad("spawn with a model that is not loaded"); const e = new Ent(k.targetname, k.classname, k.origin, k.angles); e.spawned = true; e.model = k.model; return e; }) }, "Entities"),
@@ -241,7 +242,7 @@ export async function makeSim(o = {}) {
   if (o.plugin) sim.plugin = new MockPlugin({ now: () => sim.time, ctl: (s) => sim.ctls[s] && !sim.ctls[s].gone ? sim.ctls[s] : null, input: (n, d) => sim.inputs[n] && sim.inputs[n](d), makeEnt: (n, hide) => { const e = new Ent(n, "info_target", { x: 0, y: 0, z: 0 }); if (!hide) sim.mail.push(e); return e; }, setModel: (p, m) => { sim.pluginSets = true; sim.models.add(m); p.SetModel(m); sim.pluginSets = false; }, log: () => {} }, o.plugin);
 
   // ------------------------------------------------------------ the script
-  const b = buildScript({ layout: L, hud: {}, replace: o.fake });
+  const b = process.env.CF_SCRIPT ? { text: fs.readFileSync(process.env.CF_SCRIPT, "utf8"), stubbed: [] } : buildScript({ layout: L, hud: {}, replace: o.fake });      // CF_SCRIPT: a finished script of the same layout (create/test/hud64.mjs)
   const id = "s" + (++SEQ) + "_" + process.pid; globalThis.__cfEngines = globalThis.__cfEngines || {}; globalThis.__cfEngines[id] = api;
   const text = b.text.replace(/^import .*$/m, "const { " + IMPORTS.join(", ") + " } = globalThis.__cfEngines[" + JSON.stringify(id) + "];") + "\nexport const __cf = { " + EXPORTS.filter((n) => n !== "x").join(", ") + ", get SHED() { return SHED; }, set SHED(v) { SHED = v; }, get gsNow() { return gsNow; }, get TNOW() { return TNOW; }, get TICK() { return TICK; }, get traceTick() { return traceTick; }" + OPTIONAL.map((n) => ", get " + n + "() { return typeof " + n + " === \"undefined\" ? null : " + n + "; }").join("") + " };\n";
   const dir = path.join(ROOT, "out"); fs.mkdirSync(dir, { recursive: true }); const file = path.join(dir, "_run_" + id + ".mjs"); fs.writeFileSync(file, text);

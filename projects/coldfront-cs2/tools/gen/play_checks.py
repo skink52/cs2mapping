@@ -1,7 +1,7 @@
 """play_checks.py: offline checks of what play.py and light.py write (called by checks.run; one test each in test/gen/test_play.py).
 
 Every check takes C after the build and gives (name, ok, value, detail) like the ones in checks.py. Checked offline only. AI-generated (Claude) for skink52."""
-import json, math, os
+import json, math, os, re
 import numpy as np
 import ctx as X
 import light, play, play_clips, play_nav, play_sky, play_sound
@@ -229,6 +229,9 @@ def store(C):
             n += 1
             if not all(a[k] + 4 < at[k] < a[k + 3] - 4 for k in range(3)): bad.append('%s at %d %d %d' % (name, *at))
     yield 'pools wait in the store room', not bad, '%d things' % n, short(bad)
+    # CS2 deletes a prop_dynamic whose model has propdata, and says so in the log only (v16: both rifles of the East). Every gun has it
+    guns = [(name, cls) for name, cls, _, p in ents(C) if re.match(r'(models/weapons|weapons)/', p.get('model') or '')]
+    yield 'guns hang on a class that keeps them', all(c == 'prop_dynamic_override' for _, c in guns), '%d of them' % len(guns), short('%s is a %s' % g for g in guns if g[1] != 'prop_dynamic_override')
 
 
 ALL = (scenes, zones, parts, lamps, racks, roofs, stairs, throws, nav, sound, probes, fog, sun, sky, store)

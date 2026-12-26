@@ -2,23 +2,22 @@
 
 AI-generated (Claude) for skink52. Third warfare map: 64 players, five flags, 1-2 tanks a side, a gunship with a gunner that can be shot down.
 
-## Resume here (26 Dec 2026, 20:30)
-**v15 (furnished rooms, mended) is built with baked light and cubemaps, was looked at in a hidden CS2 and stands in the addon. Ready for skink52's play test.** Second build 00:52 to 02:37: exit 0, map 90 min, main nav island 11,312 areas, 40 cubemaps, 141 pictures, none dark, not one missing texture in the console.
-- Seen: radiators, TV set, hay bales, papers, all rooms from inside, Pez, HUD on a fresh load. Sheets `D:/work/warfare3/look/v15_00.jpg` to `v15_09.jpg`, copy of the map in `F:/CS2Offload/coldfront_v15_20261225`. v14 whole: `F:/CS2Offload/coldfront_v14_20261225`, back with `python -X cfkeep D:/work/warfare3/ready/night_v15.py restore`.
-- **Frame rate, one player, no bots, read 3 s after each jump:** lowest 165 (gate tower), gunship 186, whole town 171 to 180, streets 258 to 394. Many real players: not measured.
-- **v16 is made and staged, not compiled, not seen (26 Dec, 20:28; staged vmap 2598bdfe):** `D:/work/warfare3/gen/v16/out`, 0 red, paths `cut off: none`.
-  **HUD: 32 layout copies instead of 8, all with `observable 0`** ([docs/SCRIPT_HUD.md](docs/SCRIPT_HUD.md) "How full is a layout copy"): entries of a copy are never freed, so with 8 copies a full server would have reached the limit after 10 minutes (simulated). Look at: the HUD on a fresh load, frame rate against v15.
-  New in it: 63 lamps instead of 52 (the dim back corner
-  of the pharmacy S1), greyer plaster in guard room, barracks and gate towers (`inside` for `w_cream`), the cache props of Mosin and SSG 82. With it go twelve guns with three skins (new: MPi-KM and SSG 82, the East's reward rifles), the G3A3's flash and script 0.2.0 with the East's own sniper rifles.
-  In a slot, after the coordinator's word (about 95 min build + 6 min look, card reserved): `python -X cfkeep D:/work/warfare3/ready/night_v16.py check`, then `go`; `restore` puts v15 back. It keeps v15 with the guns on F: first and sets Pez in again by itself. No start after `NIGHT_LAST` (27 Dec 04:00).
-  Changed something? `ready/gen16.sh` (15 min), `ready/restage16.sh`.
-- Look at in v16: the MPi-KM (idle, shot, reload, on the ground), the Mosin and the SSG 82 in the East's hands (idle, reload, skins 1 to 3, after a seat and after a tube, on the ground), the G3A3's flash, `autumn` in daylight, the pharmacy, guard room and gate towers.
-- The addon's map is ours + Pez (CRC fe8fd152, sky aef5728d): the next build needs that as `--vmap-base` and in the check of its go script.
+## Resume here (27 Dec 2026, 03:00)
+**v16 is built with baked light and cubemaps, was looked at in a hidden CS2 and stands in the addon: ready for skink52's play test.** 26 Dec 23:13 to 01:28 (135 min), look 16 min, exit 0, 141 pictures, none dark. v15 whole: `F:/CS2Offload/coldfront_v15_guns_20261226`, back with `python -X cfkeep D:/work/warfare3/ready/night_v16.py restore`; stays until skink52 has played v16.
+- Seen: HUD on a fresh load (32 copies), all rooms, pharmacy, guard room, gate towers, MPi-KM (idle, shot, reload, inspect, autumn), `autumn` in daylight. Script 0.2 to 0.3 ms.
+- **Wrong in v16:** the East has no sniper rifles of its own (CS2 deletes a `prop_dynamic` whose model has propdata: `cf_cache_21/22`; the men get the West's), and the G3A3 has no muzzle flash (it comes from the firing clip of CS2's MP5-SD, not from our model).
+- **Frame rate not settled:** 105 to 340 without bots while a third of the processor was other work; v15 on a quiet PC 165 to 675. Measure again on a quiet PC, same views (`look/cams15.txt`).
+
+**Next step, in source and tested offline, not compiled:** cache props of guns as `prop_dynamic_override`; `loadModels` goes on after a missing one; G3A3 flash by `weapons.vdata` (`models/guns/flash_fx.py`, two ways); true muzzle positions for tracers (never written before); input `guest_hurt` (`src/83_guest.js`); shop uniforms (outside the repo) when they are done.
+- Only entities, weapons and script change, so walls, light, paths and reflections of v16 stay: generate (`ready/gen17.sh`), stage (`ready/restage17.sh`), then in a slot `python -X cfkeep D:/work/warfare3/ready/night_v17.py check`, `go`, `restore`. The first build has `CF_FLASH=probe`: look at the G3A3 (flash by vdata) and at the Galil's class (green line = where a tracer's flash would sit and point), then `FLASH=field` or `tracer` for the final `weapons.vdata`.
+- Look at: the East's sniper through the class menu (never console `give`, that skips the side's model), log without `DELETED`, reflections still there, guns' tracers, uniforms, frame rate.
+- HUD for 64 players: `node ../../create/test/hud64.mjs . seconds=3600` (`test/hud64.json`).
+- The addon's map is ours + the guest (CRC a4b9831b, sky aef5728d): the next build needs that as `--vmap-base` and in the check of its go script.
 - **Own guns are compiled and in the addon, all nine seen in CS2 and good (26 Dec, 11:15):** models with arctic and gold, `weapons.vdata`, script 0.2.0 with the server's line `g1`. All in [models/guns/README.md](models/guns/README.md). Undo: `bash /d/work/coldguns/install_guns.sh back`. Pictures: `D:/work/warfare3/look/guns_in_cs2_20261226.jpg`. Open: sound not heard, icons and names in CS2's list.
-- **`make_addon.py --apply` alone would take Pez out of the map and the sound file**: his part is added after it, outside the repo (`ready/go_v16.sh` does both).
+- **`make_addon.py --apply` alone would take the guest out of the map and the sound file**: his part is added after it, outside the repo (`ready/go_v16.sh` does both).
 
 ### The night's history
-- First v15: second start exit 0 in 102 min (map 89 min), 11,342 nav areas, 40 cubemaps, 143 + 78 pictures. All rooms read as what they are, papers readable, coals dark, Pez there. Kept: `F:/CS2Offload/coldfront_v15_first_20261225` (maps, sheets), `D:/work/warfare3/look/first`.
+- First v15: second start exit 0 in 102 min (map 89 min), 11,342 nav areas, 40 cubemaps, 143 + 78 pictures. All rooms read as what they are, papers readable, coals dark, the guest there. Kept: `F:/CS2Offload/coldfront_v15_first_20261225` (maps, sheets), `D:/work/warfare3/look/first`.
 - **Frame rate of v15, one player, no bots:** outdoors 151 to 558, gunship 178, rooms 119 to 276 when measured twice for 3 s. The first pass showed 12 to 68 in five rooms; measured again they had 136 to 276 (`look/v15b.log`), so nothing in those rooms is slow. One 31 s hitch in the second pass, at the second view, not explained.
 - **Cause of the pink: CS2 ships models whose textures are gone** (`radiator01a`, `tv_monitor01_static`, `book_shelf_a`). `test/gen/test_props.py [<.vmap> ...]` finds them in seconds, in the rooms' list and in a whole map. Run it after each generation.
 - Mended: cast-iron radiators from the game's parts (`room_sets.radiator`), another TV set, no glass case; hay bales lie on each other (the straws were taken for the bale, 24 instead of 14.6 a layer); lamps keep 46 u from walls where the room allows, weaker when nearer (the pharmacy's back room had a burnt-out wall), bulbs less yellow.
@@ -37,15 +36,15 @@ AI-generated (Claude) for skink52. Third warfare map: 64 players, five flags, 1-
 
 ## Before that (25 Dec 2026, 13:15)
 **v14 is built with baked light and cubemaps and was looked at in a hidden CS2. It is ready for skink52's play test.** v14 = v13 + 52 lamps in 30 rooms, HUD fix, cubemaps.
-- Build 11:25 to 12:57 (map step 77 min), 0 failed. Then `buildcubemaps`: 40 cubemaps, 21 MB, 16 s, written into the map. **Every new compile drops them**: run `D:/work/warfare3/ready/look_final.sh` after each one (HUD on a fresh load, cubemaps, 78 pictures, 6 min; puts the old map back when the cubemaps fail). `look_final2.py --no-cubes` = Pez, bakery, frame times.
-- Seen: HUD on a fresh load; every lit room and drain bright enough to play in; Pez on his blanket. Sheets `D:/work/warfare3/look/v14_r1.jpg`, `v14_r2.jpg`, `v14_o.jpg`, `v14_p.jpg`.
+- Build 11:25 to 12:57 (map step 77 min), 0 failed. Then `buildcubemaps`: 40 cubemaps, 21 MB, 16 s, written into the map. **Every new compile drops them**: run `D:/work/warfare3/ready/look_final.sh` after each one (HUD on a fresh load, cubemaps, 78 pictures, 6 min; puts the old map back when the cubemaps fail). `look_final2.py --no-cubes` = the guest, bakery, frame times.
+- Seen: HUD on a fresh load; every lit room and drain bright enough to play in; the guest on his blanket. Sheets `D:/work/warfare3/look/v14_r1.jpg`, `v14_r2.jpg`, `v14_o.jpg`, `v14_p.jpg`.
 - Frame rate, one player, no bots, 1280x720, HUD and gun hidden: streets 247 to 462, drain 299, church 182, whole map 132 to 135, gunship 139. Not comparable with v13's 50 to 64 for the whole map (other PC load, HUD and gun were on). Many real players: not measured.
 - Not seen yet: the torch's dimmer light (.22), anything in v14 with more than one player.
 - To improve: most rooms are bare and evenly yellow (little furniture, no marks on the walls); the oven's embers look like a lava pattern.
 - Lamps: `tools/gen/town_lamps.py`. Draw the rooms before a bake with `lamps_view.py`: it found a lamp inside a drain rib. In the game the rooms are brighter than in that drawing (no bounce in it).
-- The addon's map is ours + Pez (CRC 87a9ee10): next build needs that as `--vmap-base` and in the check of its go script.
+- The addon's map is ours + the guest (CRC 87a9ee10): next build needs that as `--vmap-base` and in the check of its go script.
 - **HUD: showed nothing on a fresh map load.** `.Root` started at opacity 0 and needed the class `on`; the client lost that first class of the outer panel. Now visible from the start. Seen on a fresh load in v13 and v14. In our panels the prompts, tank panel, gunner's panel and flag bar work.
-- Seen on the real map: three smoke steps, explosion, burnt hull (stops a man, there at 68 s, gone at 80 s), gunner with his knife, torch with its flame (its light whited out the hull: now .22 instead of .9, the new value not seen), Pez on his blanket.
+- Seen on the real map: three smoke steps, explosion, burnt hull (stops a man, there at 68 s, gone at 80 s), gunner with his knife, torch with its flame (its light whited out the hull: now .22 instead of .9, the new value not seen), the guest on his blanket.
 - `bot_path_require_reachable_goal` stays at CS2's 1 (no longer set by the script): with the start in the base 37 to 44 of 47 bots move on a dedicated server, 6.2 % of 12 cores.
 - Hidden look by hand: `ready/scene.sh on`, `ready/live.sh`, then lines into `look/live.txt` (`cfs ...`, `cam x y z pitch yaw`, `shot name`, `quit`); `ready/scene.sh off` puts the real script back.
 
@@ -134,7 +133,7 @@ The house kit (`cloud/coldfront-houses`) gives houses, ruins, garden, yard and f
 - Own programs are kept from the governor with `node --title=cfkeep file`, never with an extra word: some tests take a word as a filter and then run nothing (`test_tank` did, 23 Dec).
 - They could not find the roof gun: the hint "E (HOLD)  ROOF GUN" comes once. Alone, hold E changes seats and the tank stands still meanwhile. No second gun for the driver (skink52, 23 Dec). The roof gun stops 110 degrees to either side (`MG.YAW`).
 
-**Pez (bakery E1, reserved 23 Dec):** corner (967.7, -309.1), yaw -6, 40 x 40 u of floor free; cushion `models/pez/nest_farm.vmdl` on the floor. Six entities by entity compile, names `pez*` and folders `models|materials/models|sounds/pez`, `maps/scripts/pez.js` are his. To do: send him the floor height z from the next generated map; model an oven on the same outer wall 40 to 60 u from him, move `cf.amb.oven` there.
+**The guest (bakery E1, reserved 23 Dec):** corner (967.7, -309.1), yaw -6, 40 x 40 u of floor free; cushion of his kit on the floor. Six entities by entity compile, his names, folders and script are his own. To do: send him the floor height z from the next generated map; model an oven on the same outer wall 40 to 60 u from him, move `cf.amb.oven` there.
 
 **Layout change 2 (in work):** four critics and a sceptic went over the layout (result `D:/work/warfare3/critics/result.json`). `D:/work/warfare3/design/v5/make.py` holds the "now" edits plus the border and rail conflicts; 58 of 58 hard checks; pushed to `warfare-cloud` (`78f9952`), list in `docs/LAYOUT_CHANGE_2.md`. In `data/layout_blockout.json` since 24 Dec, with one deploy point moved off the stairs of the customs hall: (2010, 1532).
 - Script: `FLAG_CLEAR` 350 (done). After the playtest: tank crews in the 6 s rule at the base gate, second tank on pad 1 only when free, changing sides (ask skink52).
