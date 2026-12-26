@@ -1,0 +1,22 @@
+{
+ "about": "The HUD for 64 players: node ../../create/test/hud64.mjs . (rush: everybody buys in the same tick at every round start and goes through all pages; hudon: everybody has the 1.6 HUD on)",
+ "runs": [
+  {
+   "name": "cs16_dust2, 32 copies",
+   "script": "out/dust2/addon/maps/scripts/cs16.js",
+   "env": "CS16_SCRIPT",
+   "environment": {
+    "CS16_OUT": "out/dust2/addon"
+   },
+   "copies": 32,
+   "refused": "hudPack.held+hudPack.refused",
+   "cmd": [
+    "node",
+    "test/mock_cs2.mjs",
+    "64",
+    "{seconds}",
+    "churn,rush,hudon"
+   ]
+  }
+ ]
+}

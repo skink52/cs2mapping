@@ -206,7 +206,12 @@ function runCommand(s, text) {
 }
 
 // ---- events
+// Tells the server's plugin which build this is (it sells the gun skins only on builds that have them): exactly "cs16 hello <version>", at the map's start and at every round start, because the
+// plugin may not listen yet when the script starts; it ignores repeats and answers nothing. Through echo, because a dedicated server drops commands of a Workshop map that are not on Valve's
+// allow list. Without a plugin the line is only printed in the server's console
+function hello() { guard('hello', () => Console.ServerCommand('echo cs16 hello ' + VERSION.split(' ')[0])); }
 Instance.OnActivate(() => {
+  hello();
   if (CONFIG.APPLY_CVARS) {
     const extra = [
       `mp_roundtime ${(CONFIG.ROUND_TIME / 60).toFixed(2)}`, `mp_roundtime_defuse ${(CONFIG.ROUND_TIME / 60).toFixed(2)}`,
@@ -242,7 +247,7 @@ Instance.OnPlayerDisconnect((ev) => guard('disconnect', () => dropPlayer(ev.play
 Instance.OnPlayerReset((ev) => guard('reset', () => { hudGuard.soon(Instance.GetGameTime()); onReset(ev.player); }));      // (he may have watched somebody until now)
 Instance.OnPlayerTeamChanged((ev) => guard('team', () => { hudGuard.soon(Instance.GetGameTime()); onTeamChanged(ev.player); }));
 Instance.OnBeginRoundRestart(() => guard('restart', () => { needPlan = true; }));
-Instance.OnRoundStart(() => guard('roundstart', () => { hudGuard.soon(Instance.GetGameTime()); onRoundStart(); }));
+Instance.OnRoundStart(() => guard('roundstart', () => { hello(); hudGuard.soon(Instance.GetGameTime()); onRoundStart(); }));
 Instance.OnRoundEnd((ev) => guard('roundend', () => {
   // the first test should show whether CS2 read our result the way it was meant (see TESTING.md)
   const want = round.endRes;

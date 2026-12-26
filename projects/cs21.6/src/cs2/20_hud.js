@@ -9,14 +9,17 @@
 
 let hudBudget = Infinity;
 const hudCache = new Map();     // slot -> Map(key -> class or text)
-const HUD_LEVEL = { INFO: 0.55, PIC: 0.5, DIS: 0.7, PRICE: 0.97, FULL_HUD: 0.75 };   // how full the layout may be for them (1 = LIMIT)
+// how full the layout may be for them (1 = LIMIT). With enough copies for 64 (4 players on each at most) nothing has to give way; the low marks are for a map with one layout and many people
+const HUD_LEVEL = { get INFO() { return hudWide() ? 1 : 0.55; }, get PIC() { return hudWide() ? 1 : 0.5; }, get DIS() { return hudWide() ? 1 : 0.7; }, get PRICE() { return hudWide() ? 1 : 0.97; }, get FULL_HUD() { return hudWide() ? 1 : 0.75; } };
+// a map made for 64: many copies, all with observable 0 (create/hud_copies.py --observable 0): nobody is shown another player's panels, so there is nothing to guard either
+function hudWide() { return hudPack.lays.length >= 16; }
 const HUD_FULL_BYTES = 1400;    // what the 1.6 HUD of one player grows to (a digit he had once stays an entry)
 /** @type {[string, string][]} */
 const HUD_INIT = [['cs_hpb#c', 'cO'], ['cs_tmb#c', 'cO'], ['cs_amb#c', 'cO'], ['cs_mdb#c', 'cG']];
 const hudPack = new HudPack(CONFIG.HUD_PACK, CONFIG.HUD, {
   find: (name) => live(Entities.FindByName(name)[0]),
   // a new HUD entity (map reload, a round restart that re-created it): everyone's cache is stale, and cursor mode belonged to the old one
-  fresh: () => { hudCache.clear(); for (const rec of recs.values()) { rec.capture = false; rec.menuDrawn = false; if (rec.menu) setCapture(rec, true); } },
+  fresh: () => { hudCache.clear(); for (const rec of recs.values()) { rec.capture = false; rec.menuDrawn = false; if (rec.menu) rec.menu.drawn = false; } },
   log,
   start: HUD_INIT.map(([key, cls]) => [key.slice(0, key.indexOf('#')), cls]),
 });
@@ -105,7 +108,8 @@ function drawHud(rec, t) {
   // the 1.6 HUD takes HUD_FULL_BYTES a player for good: only while the layout has them left for everybody who has it (the menus need the rest), and off again before a digit could be refused
   if (onTeam && rec.hudMode !== 'off' && (!rec.hudRoom || hudPack.room(s, HUDPACK_MUST) < 100)) {
     let users = rec.hudRoom ? 0 : 1; const k = hudPack.copyOf(s); for (const r of recs.values()) if (r.hudRoom && hudPack.copyOf(r.slot) === k) users++;
-    if (!rec.hudRoom && hudPack.room(s, HUD_LEVEL.FULL_HUD) > users * HUD_FULL_BYTES) rec.hudRoom = true;
+    if (!rec.hudRoom && hudPack.had(s, 'cs_root', 'stOn') && hudPack.room(s, HUDPACK_MUST) >= 100) rec.hudRoom = true;      // (this slot had it on before: its entries are there already)
+    else if (!rec.hudRoom && hudPack.room(s, HUD_LEVEL.FULL_HUD) > users * HUD_FULL_BYTES) rec.hudRoom = true;
     else { rec.hudMode = 'off'; message(rec, 'No room for the 1.6 HUD with so many players', 4, true); }
   }
   hudFlag(s, 'cs_root', 'stOn', onTeam && rec.hudMode !== 'off', HUDPACK_MUST);      // (menus show even with the HUD off)
@@ -172,15 +176,15 @@ function message(rec, text, seconds, must) {
 }
 function drawMessage(rec, t) {
   const show = !!rec.msg && t < rec.msgUntil;
-  if (show) hudVar(rec.slot, 'cs_msg', rec.msg, rec.msgLevel);
-  hudFlag(rec.slot, 'cs_msgb', 'on', show, rec.msgLevel);
+  const there = show && hudVar(rec.slot, 'cs_msg', rec.msg, rec.msgLevel);      // (the bar only with its text)
+  hudFlag(rec.slot, 'cs_msgb', 'on', there, rec.msgLevel);
   if (!show && rec.msg && t > rec.msgUntil + 0.5) { hudVar(rec.slot, 'cs_msg', ''); if (!hcache(rec.slot).get('cs_msg$')) rec.msg = ''; }      // (faded out: its letters go)
 }
 // the small line at the top: which map you play on (a few seconds after spawning), or what you are watching
 function drawTop(rec, t) {
   const show = !!rec.top && t < rec.topUntil;
-  if (show) hudVar(rec.slot, 'cs_top', rec.top);
-  hudFlag(rec.slot, 'cs_topb', 'on', show);
+  const there = show && hudVar(rec.slot, 'cs_top', rec.top);
+  hudFlag(rec.slot, 'cs_topb', 'on', there);
   if (!show && rec.top && t > rec.topUntil + 0.5) { hudVar(rec.slot, 'cs_top', ''); if (!hcache(rec.slot).get('cs_top$')) rec.top = ''; }
 }
 function topLine(rec, text, seconds) { rec.top = text; rec.topUntil = now() + (seconds || 6); }
@@ -207,4 +211,4 @@ const hudGuard = new HudGuard(CONFIG.HUD_GUARD, [
   shown: (slot) => { const c = hudCache.get(slot), o = []; if (c) for (const [key, cls] of c) if (typeof cls === 'string' && cls && !key.endsWith('$')) o.push([key.slice(0, key.indexOf('#')), cls]); return o; },
   note: (k, panel, cls) => hudPack.count(k, panel, cls),
 });
-function hudGuardTick(t) { hudGuard.tick(t, Instance.GetAllPlayerControllers()); }
+function hudGuardTick(t) { if (hud() && !hudWide()) hudGuard.tick(t, Instance.GetAllPlayerControllers()); }

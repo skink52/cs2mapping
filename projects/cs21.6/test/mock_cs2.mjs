@@ -39,12 +39,20 @@ class Entity {
 }
 const world = new Map();
 function addEnt(e) { world.set(e.name, e); return e; }
+// what every player has on his screen, over all layouts (27 Dec 2026): a menu that can be clicked must show every line, a bar must have its text
+const screen = { on: new Set(), txt: new Map(), menus: 0, blank: 0, bars: 0, empty: 0 };
+function screenCheck() {
+  for (const c of players) { if (!c.connected) continue; const r = globalThis.__cs16.recs.get(c.slot), txt = (p) => screen.txt.get(c.slot + '|' + p) || '';
+    if (c.capture && r && r.menu && r.menu.drawn) { screen.menus++; const bad = r.menu.rows.filter((x, i) => txt('cs_ml' + i) !== x.key + '  ' + x.text || (x.price && txt('cs_mp' + i) !== x.price)); if (bad.length || !txt('cs_mtitle') || !screen.on.has(c.slot + '|cs_root|stMenu')) { if (!screen.blank++) stats.errors.push('a menu with the cursor on it lacks ' + bad.length + ' of ' + r.menu.rows.length + ' lines (' + r.menu.page + ', slot ' + c.slot + ')'); } }
+    if (c.capture && r && r.menu && !r.menu.drawn && r.menu.page === 'main') { if (!screen.blank++) stats.errors.push('the cursor before the menu, slot ' + c.slot); }
+    for (const [b, t] of [['cs_msgb', 'cs_msg'], ['cs_topb', 'cs_top']]) if (screen.on.has(c.slot + '|' + b + '|on')) { screen.bars++; if (!txt(t) && !screen.empty++) stats.errors.push('an empty bar ' + b + ', slot ' + c.slot); } }
+}
 class Hud extends Entity {
   // the value for everybody (on left out: as the layout file has it); on only for a class the panel starts with and the menu's first five rows (create/hudguard.js, test: create/test/hudstuck.mjs)
   SetHasClass(panel, cls, on) { calls++; stats.hudAll = (stats.hudAll || 0) + 1; if (!hudIds.has(panel)) throw new Error('unknown HUD panel ' + panel); if (!css.includes('.' + cls)) throw new Error('class without css ' + cls); if (on && !/^c[A-Z]$/.test(cls) && !(cls === 'on' && /^cs_mb[0-4]$/.test(panel))) throw new Error('on for everybody: ' + panel + ' ' + cls); }
-  SetHasClassForPlayer(slot, panel, cls, on) { calls++; stats.hud++; if (!hudIds.has(panel)) throw new Error('unknown HUD panel ' + panel); if (!css.includes('.' + cls)) throw new Error('class without css ' + cls); }
-  SetDialogVariableStringForPlayer(slot, panel, name, v) { calls++; stats.hudVars++; if (/!(shop|skins?|models?|smoke)\b/i.test(v)) throw new Error('a text names a word of the server: ' + v); if (!hudIds.has(panel)) throw new Error('unknown HUD panel ' + panel); if (typeof v !== 'string') throw new Error('non-string'); }
-  ResetForPlayer() { calls++; }
+  SetHasClassForPlayer(slot, panel, cls, on) { calls++; stats.hud++; screen.on[on === true ? 'add' : 'delete'](slot + '|' + panel + '|' + cls); if (!hudIds.has(panel)) throw new Error('unknown HUD panel ' + panel); if (!css.includes('.' + cls)) throw new Error('class without css ' + cls); }
+  SetDialogVariableStringForPlayer(slot, panel, name, v) { calls++; stats.hudVars++; screen.txt.set(slot + '|' + panel, v); if (/!(shop|skins?|models?|smoke)\b/i.test(v)) throw new Error('a text names a word of the server: ' + v); if (!hudIds.has(panel)) throw new Error('unknown HUD panel ' + panel); if (typeof v !== 'string') throw new Error('non-string'); }
+  ResetForPlayer(slot) { calls++; for (const k of [...screen.on]) if (k.startsWith(slot + '|')) screen.on.delete(k); for (const k of [...screen.txt.keys()]) if (k.startsWith(slot + '|')) screen.txt.delete(k); }
   SetInputCaptureEnabled(slot, on) { calls++; const c = players[slot]; if (c) c.capture = on; }
   IsInputCaptureEnabled(slot) { return !!(players[slot] && players[slot].capture); }
 }
@@ -112,7 +120,8 @@ class Pawn extends Entity {
   GetActiveWeapon() { calls++; return this.active; }
   GetC4() { calls++; return this.weapons.find((w) => w.cls === 'weapon_c4'); }
   GiveNamedItem(cls) { calls++; if (/^weapon_knife(_t|_css)?$/.test(cls) && this.ctrl.slot % 8 === 1) cls = 'weapon_knife_karambit';   // CS2 handing the inventory knife back
-    if (OPTS.includes('swap') && this.ctrl.slot % 3 === 0 && SWAP[cls]) { const got = SWAP[cls], sl = WDATA[got][2], at = time; (this.gives ||= []).push([sl, at]); stats.swaps = (stats.swaps || 0) + 1;
+    if (WDATA[cls]) (this.gives ||= []).push([WDATA[cls][2], time]);
+    if (OPTS.includes('swap') && this.ctrl.slot % 3 === 0 && SWAP[cls]) { const got = SWAP[cls], sl = WDATA[got][2], at = time; stats.swaps = (stats.swaps || 0) + 1;
       after(0.05, () => { if (!this.alive) return; const w = this.give(got); after(1.3, () => { if (this.gives.filter((g) => g[0] === sl && Math.abs(g[1] - at) < 0.2).length > 1) return;      // (two guns for one slot in the same moment: which arrives last is the mock's order)
         if (this.alive && this.valid && this.ctrl.connected && this.ctrl.pawn === this && this.weapons.includes(w) && (!w.set || w.clip !== (cls === 'weapon_fiveseven' ? 20 : CLIP16[got]))) stats.errors.push('a swapped gun kept CS2\'s ammo: ' + got + ' ' + w.clip + '/' + w.reserve + (w.set ? '' : ', reserve never set') + (OPTS.includes('dbg') ? ' slot ' + this.ctrl.slot + ' at ' + time.toFixed(2) : '')); }); }); return; }
     if (OPTS.includes('defer')) after(0.02, () => { if (this.alive) this.give(cls); }); else this.give(cls); }
@@ -197,7 +206,7 @@ function startRound() {
   plantedC4s = []; droppedC4.length = 0;
   for (const c of players) c.spawn();
   frozen = true; roundLive = true; roundTime = 115;
-  hooks.OnRoundStart();
+  roundStarts++; hooks.OnRoundStart(); roundAt = time;
   after(6, () => { frozen = false; });
 }
 
@@ -213,6 +222,7 @@ for (const c of players) { hooks.OnPlayerConnect && hooks.OnPlayerConnect({ play
 function mapOf(p) { for (const m of MAPS) { const [lo, hi] = m.bounds; if (p.x >= lo[0] - 64 && p.x <= hi[0] + 64 && p.y >= lo[1] - 64 && p.y <= hi[1] + 64) return m; } return null; }
 const SLASH_INPUTS = ['cs16_cmd_buy_ak47', 'cs16_cmd_m4a1', 'cs16_cmd_vesthelm', 'cs16_cmd_hud_classic', 'cs16_cmd_maps', 'cs16_cmd_rebuy', 'cs16_cmd_buy_primammo', 'cs16_cmd_help'];
 const BUY_CHAT = ['!buy ak47', '!m4a1', '!vesthelm', '!deagle', '!awp', '!buy primammo', '!hegren', '!flash', '!defuser', '!rebuy', '!dust2', '!nuke', '!maps', '!hud', '!class', '!help'];
+let roundAt = -99, roundStarts = 0;
 function act(c) {
   const p = c.pawn;
   if (!p || !p.alive) return;
@@ -221,6 +231,13 @@ function act(c) {
   const m = mapOf(p.pos);
   if (!m) { stats.outside++; if (OPTS.includes('dbg') && !c.reported) { c.reported = true; const r = globalThis.__cs16.recs.get(c.slot); console.log(`t=${time.toFixed(2)} off-map slot ${c.slot} team ${c.team} pos ${JSON.stringify(p.pos)} rec map=${r && r.map} alive=${r && r.alive} warmup=${warmup}`); } }
   if (Math.random() < 0.01) p.buttons |= 4096;                     // inspect = buy menu
+  // option rush: everybody opens the buy menu in the same tick at the start of every round and goes through all its pages; option hudon: and everybody has the 1.6 HUD on (27 Dec 2026)
+  if (OPTS.includes('hudon') && c.hudFor !== globalThis.__cs16.recs.get(c.slot)) { c.hudFor = globalThis.__cs16.recs.get(c.slot); if (c.hudFor) hooks.OnPlayerChat({ player: c, text: '!hud raised', team: 0 }); }
+  if (OPTS.includes('rush') && time - roundAt > 0.5 && time - roundAt < 20) { const r = globalThis.__cs16.recs.get(c.slot), k = Math.floor((time - roundAt - 0.5) * 64 + 0.5);
+    if (r && !r.menu && k % 64 === 0) hooks.OnPlayerChat({ player: c, text: '!buy', team: 0 });
+    else if (r && r.menu && r.menu.kind === 'class' && k % 64 === 32) hooks.OnCustomHudClicked({ player: c, buttonId: 'cs_mb' + c.slot % 5 });
+    else if (r && r.menu && r.menu.page === 'main' && k % 128 === 32) hooks.OnCustomHudClicked({ player: c, buttonId: 'cs_mb' + (Math.floor(k / 128) + c.slot) % 9 });
+    else if (r && r.menu && r.menu.page !== 'main' && k % 128 === 96) { const n = r.menu.rows.length - 1; hooks.OnCustomHudClicked({ player: c, buttonId: 'cs_mb' + (c.slot % 3 ? n : c.slot % n) }); } }
   // option classf: F (inspect) while the class menu is open; half a second later the player must wear a model of their team's class
   if (OPTS.includes('classf') && !c.bot) { const r = globalThis.__cs16.recs.get(c.slot);
     if (r && r.menu && r.menu.kind === 'class' && !c.fPressed) { c.fPressed = true; p.buttons |= 4096; stats.classF = (stats.classF || 0) + 1;
@@ -311,7 +328,7 @@ while (time < SECONDS) {
   if (!warmup && Math.abs(time - 40) < TICK / 2) for (const n of Object.keys(inputs)) if (/^cs16_cmd_(shop|skins?|models?|smoke)$/.test(n)) stats.errors.push('an input for a word of the server: ' + n);
   calls = 0;
   const t0 = process.hrtime.bigint();
-  thinkFn && thinkFn();
+  thinkFn && thinkFn(); if (Math.round(time / TICK) % 4 === 0) screenCheck();
   stats.tickMs.push(Number(process.hrtime.bigint() - t0) / 1e6);
   stats.callsPerTick.push(calls);
   if (time - lastPrint > 60) { lastPrint = time; stats.money.push(players.slice(0, 4).map((c) => c.money)); }
@@ -325,6 +342,9 @@ console.log(`players ${N}, ${SECONDS} s: rounds ${stats.rounds} (end reasons ${J
 console.log(`script per tick: avg ${avg(stats.tickMs).toFixed(3)} ms, 99% ${pct(stats.tickMs, 0.99).toFixed(3)} ms, max ${Math.max(...stats.tickMs).toFixed(2)} ms; engine calls avg ${avg(stats.callsPerTick).toFixed(0)}, 99% ${pct(stats.callsPerTick, 0.99)}`);
 console.log(`hud classes ${stats.hud}, slash inputs ${stats.slash}, hud texts ${stats.hudVars}, sounds ${stats.sounds}, teleports ${stats.teleports}, menu clicks ${stats.clicks}, models ${stats.models}, knife models ${stats.knifeModels || 0}; ticks with a player off every map ${stats.outside}`);
 console.log(`damage: ${stats.dmg.n} hits, CS2 avg ${(stats.dmg.cs2 / Math.max(1, stats.dmg.n)).toFixed(1)} -> 1.6 avg ${(stats.dmg.s16 / Math.max(1, stats.dmg.n)).toFixed(1)}; money samples ${JSON.stringify(stats.money.slice(-3))}`);
+// the hello for the server's plugin: at the map's start and at every round start, with the script's version and nothing behind it
+{ const h = stats.cvars.filter((c) => /cs16 hello/.test(c)), v = (/const VERSION = '([^' ]+)/.exec(src) || [])[1]; if (h.length !== 1 + roundStarts || roundStarts < 1 || h.some((x) => x !== 'echo cs16 hello ' + v)) stats.errors.push('hello for the plugin: ' + h.length + ' for ' + roundStarts + ' round starts, first ' + h[0] + ', the version is ' + v); }
+console.log(`screens: ${screen.menus} looks at a menu with the cursor, ${screen.blank} with a line missing; ${screen.bars} at a message bar, ${screen.empty} without text`);
 if (stats.swaps) console.log('guns swapped by the loadout: ' + stats.swaps);
 const msgs = stats.msgs.filter((m) => !/script time/.test(m));
 console.log('script log (last 12):\n  ' + msgs.slice(-12).join('\n  '));

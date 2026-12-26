@@ -50,7 +50,7 @@ function buildPage(rec) {
     m.title = title('buy', 'Buy Menu');
     BUY_MENU.forEach((c, i) => {
       if (c.action) rows.push({ key: String(i + 1), text: catLabel(c.id), act: () => { buy(rec, c.action); closeMenu(rec); } });
-      else rows.push({ key: String(i + 1), text: catLabel(c.id), act: () => { m.page = c.id; m.sel = 0; buildPage(rec); } });
+      else rows.push({ key: String(i + 1), text: catLabel(c.id), act: () => menuPage(rec, c.id) });
     });
     if (rec.lastBuys.length) rows.push({ key: 'R', text: title('rebuy', 'RE-BUY PREVIOUS'), act: () => { rebuy(rec); closeMenu(rec); } });
     rows.push(cancel);
@@ -72,27 +72,35 @@ function openMenu(rec, kind, page) {
   if (rec.menu && rec.menu.kind === 'class' && kind !== 'class') closeMenu(rec);     // no pick yet: a random model goes on
   rec.menu = { kind, page: page || 'main', sel: 0, opened: now(), rows: [], title: '', team: rec.team };
   buildPage(rec);
-  if (!menuRoom(rec)) {
+  if (!menuBook(rec)) {
     // the layout is full (many players with a menu open at once): no half a menu with the cursor over it
     if (kind === 'class') { chooseClass(rec, null); return; }       // (as AUTO-SELECT)
     rec.menu = null; setCapture(rec, false);      // (a page of the menu may have been open, with the cursor)
-    message(rec, 'No room for the buy menu right now. In chat: !ak47  !m4a1  !vesthelm  !primammo  !rebuy', 6, true);
+    noRoom(rec);
     return;
   }
-  setCapture(rec, true);
+}      // (the cursor comes with the whole page: drawMenu)
+function noRoom(rec) { message(rec, 'No room for the buy menu right now. In chat: !ak47  !m4a1  !vesthelm  !primammo  !rebuy', 6, true); }
+// another page of the open menu; without room for it the player keeps the one he sees
+function menuPage(rec, page) {
+  const m = rec.menu, old = { page: m.page, sel: m.sel, rows: m.rows, title: m.title, drawn: m.drawn };
+  m.page = page; m.sel = 0; m.drawn = false; buildPage(rec);
+  if (menuBook(rec)) return;
+  Object.assign(m, old); noRoom(rec);
 }
-// is there room for this page's title, lines and prices (pictures and descriptions are left out when it gets tight)?
-function menuRoom(rec) {
+// Room for this page's title, lines and prices, booked before the first of them goes out (drawMenu gives the booking back when all are there): several players open a menu in the same tick,
+// and half a menu can be clicked. Pictures and descriptions are left out when it gets tight
+function menuBook(rec) {
   if (!hud()) return true;                        // (no layout at all: as before)
   let need = 40 + hudBytes(rec.menu.title);       // the root's classes, title and foot
   for (const row of rec.menu.rows) need += 22 + hudBytes(row.key + '  ' + row.text) + hudBytes(row.price || '');
-  return hudPack.room(rec.slot, 1) > need;
+  return hudPack.book(rec.slot, need, 1);
 }
 function closeMenu(rec) {
   if (!rec.menu) return;
   const wasClass = rec.menu.kind === 'class';
   if (wasClass) classFallback(rec);
-  rec.menu = null;
+  rec.menu = null; hudPack.unbook(rec.slot);
   setCapture(rec, false);
   if (!wasClass) return;
   if (rec.helpPending) { rec.helpPending = false; message(rec, CONFIG.HELP_LINE, 8); }
@@ -124,7 +132,7 @@ function menuClick(rec, buttonId) {
   const i = /^cs_mb(\d)$/.exec(buttonId);
   if (!i) return;
   const row = m.rows[+i[1]];
-  if (!row || row.disabled) return;
+  if (!row || row.disabled || !m.drawn) return;         // (drawn: every line of this page is on his screen)
   if (now() - m.opened < 0.15) return;          // the click that opened it (cursor mode) is not a pick
   guard('menu', row.act);
 }
@@ -132,37 +140,37 @@ function menuClick(rec, buttonId) {
 // keyboard picking (no cursor mode): W / S move, E picks, R goes back a page (or closes)
 function menuKeys(rec, pawn) {
   const m = rec.menu;
-  if (!m || rec.capture) return;
+  if (!m || rec.capture || !m.drawn) return;
   if (pawn.WasInputJustPressed(CSInputs.FORWARD)) m.sel = (m.sel + m.rows.length - 1) % m.rows.length;
   else if (pawn.WasInputJustPressed(CSInputs.BACK)) m.sel = (m.sel + 1) % m.rows.length;
   else if (pawn.WasInputJustPressed(CSInputs.USE)) { const row = m.rows[m.sel]; if (row && !row.disabled) guard('menu', row.act); }
   else if (pawn.WasInputJustPressed(CSInputs.RELOAD)) {
-    if (m.kind === 'buy' && m.page !== 'main') { m.page = 'main'; m.sel = 0; buildPage(rec); } else if (m.kind === 'buy') closeMenu(rec);
+    if (m.kind === 'buy' && m.page !== 'main') menuPage(rec, 'main'); else if (m.kind === 'buy') closeMenu(rec);
   }
 }
 
 function drawMenu(rec) {
   const s = rec.slot, m = rec.menu;
   hudFlag(s, 'cs_root', 'stMenu', !!m, HUDPACK_MUST);
-  hudFlag(s, 'cs_root', 'stKeys', !!m && !rec.capture, HUDPACK_MUST);
+  hudFlag(s, 'cs_root', 'stKeys', !!m && !CONFIG.MENU_MOUSE, HUDPACK_MUST);
   if (!m) { if (rec.menuDrawn) clearMenu(rec); return; }
   rec.menuDrawn = true;
-  hudVar(s, 'cs_mtitle', m.title);
-  if (m.kind === 'buy') hudVar(s, 'cs_mfoot', '$' + rec.money);
-  else hudVar(s, 'cs_mfoot', '');
+  let all = hudVar(s, 'cs_mtitle', m.title, HUDPACK_MUST);
+  if (!hudVar(s, 'cs_mfoot', m.kind === 'buy' ? '$' + rec.money : '', HUDPACK_MUST)) all = false;
   for (let i = 0; i < MENU_ROWS; i++) {
     const row = m.rows[i];
     const b = 'cs_mb' + i;
-    hudFlag(s, b, 'on', !!row);
+    if (!hudFlag(s, b, 'on', !!row, HUDPACK_MUST)) all = false;
     if (!row) { menuRowClear(s, i); continue; }
     const cantAfford = !!row.item && itemPrice(row.item) > rec.money;
     hudFlag(s, b, 'dis', !!row.disabled || cantAfford, HUD_LEVEL.DIS);
-    hudFlag(s, b, 'sel', !rec.capture && i === m.sel);
-    hudVar(s, 'cs_ml' + i, row.key + '  ' + row.text);
-    hudVar(s, 'cs_mp' + i, row.price || '', HUD_LEVEL.PRICE);
+    hudFlag(s, b, 'sel', !CONFIG.MENU_MOUSE && i === m.sel);
+    if (!hudVar(s, 'cs_ml' + i, row.key + '  ' + row.text, HUDPACK_MUST)) all = false;
+    if (!hudVar(s, 'cs_mp' + i, row.price || '', HUDPACK_MUST)) all = false;
     hudCls(s, 'cs_mpic' + i, 'p', row.pic || null, HUD_LEVEL.PIC);
     hudVar(s, 'cs_mi' + i, row.info || '', HUD_LEVEL.INFO);
   }
+  if (all) { m.drawn = true; hudPack.unbook(s); setCapture(rec, true); }      // (every line is there: now it may take the cursor and be clicked)
 }
 // a line's texts and picture off (true: nothing of it is left)
 function menuRowClear(s, i) {
