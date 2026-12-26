@@ -4,6 +4,17 @@ CS2 has no VScript. Map logic that CS:GO did with VScript, `AddOutput` tricks, o
 (JavaScript, `import { Instance, ... } from "cs_script/point_script"`). These are the patterns every port script in `ports/*/scripts/` uses.
 For the full API see Valve's [Scripting API page](https://developer.valvesoftware.com/wiki/Counter-Strike_2_Workshop_Tools/Scripting_API).
 
+## Spare ammo is counted in magazines
+
+`GetReserveAmmo` and `SetReserveAmmo` count **magazines, not rounds**, for every gun whose `weapons.vdata` has `m_bReserveAmmoAsClips = true`: all but the Nova, XM1014 and Sawed-Off, which count shells. **Seen in game**
+(27 Dec 2026, cs16_dust2): a Glock written with 40 had 3, the most CS2 lets it have, and read back 3; a script that takes that for three rounds sells ammo without end.
+
+- `SetReserveAmmo` cuts to `m_nPrimaryReserveAmmoMax` (2 to 4 magazines, 32 shells).
+- The API has no flag for it. `GetData().GetMaxReserveAmmo()` should tell: 2 to 4 is less than the magazine (`GetMaxClipAmmo()`), 32 shells are more. That it returns the vdata's number is an assumption, so the script also learns
+  from what it reads back after writing. `projects/cs21.6/src/cs2/40_buy.js` (`getSpare`, `setSpare`, `maxSpare`) converts in one place; everything else speaks rounds.
+- **An entity's class is not the weapon's name:** the M4A1-S is an entity of class `weapon_m4a1` (seen in game: `ent_fire` finds it only by that). `GetData().GetName()` tells them apart. By the same rule the USP-S should be
+  `weapon_hkp2000`, the MP5-SD `weapon_mp7`, the CZ75 `weapon_p250` and the R8 `weapon_deagle` (not looked at). Whether `FindWeapon(name)` goes by class or by name is not known.
+
 ## Wiring a script into a map
 
 - Source: `content\csgo_addons\<addon>\maps\scripts\<name>.js` (or `scripts\<name>.js` in the older jail ports). It compiles to `.vjs_c`.
