@@ -1,7 +1,7 @@
 // ttt.js: Trouble in Terrorist Town for any CS2 map, one cs_script. AI-generated (Claude), MIT. github.com/skink52/cs2mapping/tree/main/projects/cs2mapTTT
 import { Instance, Entities, Console, GameRules, CSPlayerPawn, CSPlayerController, CustomHudLayout, PointTemplate, BaseModelEntity, CSGearSlot, CSWeaponType, CSInputs, CSDamageFlags, CSDamageTypes, CSRoundEndReason, CSMoveType } from "cs_script/point_script";
 
-const VERSION = "1.2.1";          // said in the console and in the hello to a server plugin; raise it with every build that is uploaded
+const VERSION = "1.2.2";          // said in the console and in the hello to a server plugin; raise it with every build that is uploaded
 const CONFIG = {
     SERVER_WAIT: 3,               // seconds after the map loads before TTT starts, so a server-side TTT plugin can switch this script off first
                                   // (it sends this point_script RunScriptInput "ttt:server" or "ttt_server"; players can't, ent_fire needs sv_cheats)
@@ -421,6 +421,8 @@ function hudOwn(p, k, panel, what, value, txt, level) {
 let hudShort = false;
 // a map made for 64: many copies, nobody is shown another player's HUD (observable 0). What everybody has stands on every copy, so each player's own copy is switched on for him alone (drawHud)
 function hudWide() { return hudPack.lays.length >= 2; }
+// how full the entity may be for what matters less (1 = LIMIT): only a map with one entity needs such marks
+function less(x) { return hudWide() ? 1 : x; }
 const HUD_TICK = 640;      // calls a tick at most for what everybody has (each value goes to every copy)
 // a text of at most n bytes: CS2 packs bytes, and a Cyrillic letter has two, a Chinese one three
 function cutBytes(t, n) {
@@ -506,9 +508,9 @@ function drawHud(p, c) {
         sub = phase === P_POST ? "Round over" : (p.role === R_TRA || !alive ? "Time " + mmss(left) : "Haste " + mmss(left));
     }
     if (phase >= P_ACTIVE) {
-        if (alive && p.role === R_TRA) info = "Traitors: " + traitorNames(p.slot, hudPack.room(p.slot, 0.75) > 0 ? 150 : hudPack.room(p.slot, 1) > 0 ? 80 : 40) + "\nCredits " + p.credits;
+        if (alive && p.role === R_TRA) info = "Traitors: " + traitorNames(p.slot, hudPack.room(p.slot, less(0.75)) > 0 ? 150 : hudPack.room(p.slot, 1) > 0 ? 80 : 40) + "\nCredits " + p.credits;
         else if (alive && p.role === R_DET) info = "Credits " + p.credits + "   Tap E on a body: inspect / DNA";
-        else if (!alive) info = hudPack.room(p.slot, 0.75) > 0 ? "Traitors: " + traitorNames(-1, 60) : share.get((CONFIG.HUD_IN_KILLFEED ? "K" : "") + "Info.info");
+        else if (!alive) info = hudPack.room(p.slot, less(0.75)) > 0 ? "Traitors: " + traitorNames(-1, 60) : share.get((CONFIG.HUD_IN_KILLFEED ? "K" : "") + "Info.info");
     }
     if (alive) info += (info ? (p.role === R_TRA ? "   " : "\n") : "") + "Karma " + Math.round(p.karmaBase);
     if (alive && p.trackSlot >= 0 && now < p.trackUntil) {
@@ -523,9 +525,9 @@ function drawHud(p, c) {
     const K = CONFIG.HUD_IN_KILLFEED ? "K" : "";
     if (!hudVar(p, K + "Role", "role", role, HUDPACK_LAST)) own = false;
     hudVar(p, K + "Sub", "sub", sub, HUDPACK_MUST);
-    if (!hudVar(p, K + "Info", "info", info, !alive ? 0.8 : p.role === R_TRA ? HUDPACK_LAST : HUDPACK_MUST) && alive) own = false;
+    if (!hudVar(p, K + "Info", "info", info, !alive ? less(0.8) : p.role === R_TRA ? HUDPACK_LAST : HUDPACK_MUST) && alive) own = false;
     hudVar(p, K + "Track", "track", track);
-    hudVar(p, "MsgB", "msgb", now < p.msgUntil ? p.msg : now < dealtUntil ? DEALT_MSG : "", p.msgMust ? HUDPACK_MUST : 0.8);
+    hudVar(p, "MsgB", "msgb", now < p.msgUntil ? p.msg : now < dealtUntil ? DEALT_MSG : "", p.msgMust ? HUDPACK_MUST : less(0.8));
     hudCls(p, "Trap", "show", hudVar(p, "Trap", "trap", now < p.trapUntil ? p.trap : "") && now < p.trapUntil);      // (the box only with its text)
     if (CONFIG.COVER_TOPBAR) hudVar(p, "TopT", "t", phase === P_WAIT ? "WAITING" : phase === P_PREP ? "PREP " + mmss(left) : phase === P_POST ? "ROUND OVER" : (p.role === R_TRA || !alive ? "" : "HASTE ") + mmss(left));
     if (CONFIG.SCOREBOARD) drawMates(p, alive);
@@ -539,7 +541,7 @@ function drawHud(p, c) {
             const it = items[i];
             if (!hudVar(p, "ShopL" + i, "row", it ? it.name + "  [" + it.cost + "]" : "", HUDPACK_MUST)) ok = false;
             if (!hudCls(p, "Shop" + i, "stSel", !!it && i === p.shopSel, HUDPACK_MUST)) ok = false;
-            hudCls(p, "Shop" + i, "stOff", !it || it.cost > p.credits, 0.9);
+            hudCls(p, "Shop" + i, "stOff", !it || it.cost > p.credits, less(0.9));
         }
         p.shopDrawn = true;
         if (ok && hudCls(p, "ShopBox", "stOpen", true, HUDPACK_MUST)) {
@@ -604,7 +606,7 @@ function boardRows(view) {
 function drawBoard() {
     if (now < boardAt) return;
     boardAt = now + 1;
-    const rows = boardRows(phase === P_POST ? 2 : 0), L = hudWide() ? 1 : 0.9;
+    const rows = boardRows(phase === P_POST ? 2 : 0), L = less(0.9);
     const n = Math.min(rows.length, SB_ROWS), todo = []; let moved = false;
     const add = (list, k, panel, what, value, txt) => { const old = share.has(k) ? share.get(k) : txt ? "" : undefined; if (old !== value && !(value === false && old === undefined)) list.push([panel, what, value, txt, k]); };
     const send = (list) => { for (const [panel, what, value, txt, k] of list) if (txt ? hudPack.textAll(panel, what, value, HUDPACK_MUST) : hudPack.clsAll(panel, what, value, HUDPACK_MUST)) { share.set(k, value); shareSent.set(k, value); } };
@@ -639,7 +641,7 @@ function drawMates(p, alive) {
     if (hudWide()) hudCls(p, "Sb", "stOn", true, HUDPACK_LAST);               // (the board of his own copy; it lies outside "Ttt")
     hudCls(p, "Sb", "stSees", alive && p.role === R_TRA && phase === P_ACTIVE, HUDPACK_LAST);
     const row = boardSlots.indexOf(p.slot);
-    for (let d = 0, n = row; d < 4; d++, n = Math.floor(n / 3)) for (let v = 0; v < 3; v++) hudCls(p, "Sb", SB_ME[d] + v, row >= 0 && n % 3 === v, 0.9);
+    for (let d = 0, n = row; d < 4; d++, n = Math.floor(n / 3)) for (let v = 0; v < 3; v++) hudCls(p, "Sb", SB_ME[d] + v, row >= 0 && n % 3 === v, less(0.9));
 }
 // max: letters at most (the HUD entity has room for few): the rest are counted, the scoreboard shows them in red
 function traitorNames(exceptSlot, max) {
