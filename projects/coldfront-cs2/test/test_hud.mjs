@@ -18,10 +18,10 @@ function names(s, what) {
   const two = []; for (const [slot, m] of s.hud) for (const [i, c] of Object.entries(HUD.classes)) for (const g of c.swap) { const on = g.filter((x) => m.get(i + "#" + x)); if (on.length > 1) two.push(slot + " " + i + " " + on.join("+")); }
   ok(!two.length, what + ": one class of a group", two.slice(0, 5));
 }
-// what the stand-in's screens weigh, counted apart from the script. on = classes that are on (what IRONFRAME's box counted); ever = also those that went off again
+// what the stand-in's layout copies weigh, counted apart from the script: names once, 5 B a class entry that ever was (4 to 6 by mg_monsoon's reading), 6 B and its letters a text
 function packed(s) {
-  const out = []; for (let c = 0; c < 8; c++) { const tab = new Set(); let on = 0, ever = 0; for (const [slot, m] of s.hud) if (slot % 8 === c) for (const [k, v] of m) { if (k.endsWith("$")) { tab.add("#" + k.slice(0, -1)); on += v ? v.length + 6 : 0; ever += v ? v.length + 6 : 0; } else { const [i, x] = k.split("#"); tab.add("#" + i); tab.add("." + x); if (v) on += 4; ever += 4; } } let t = 0; for (const x of tab) t += x.length + 1; out.push({ on: on + t, ever: ever + t }); }
-  return { on: Math.max(...out.map((o) => o.on)), ever: Math.max(...out.map((o) => o.ever)) };
+  let bytes = 0, entries = 0; for (const L of s.hudKept.values()) { let n = L.cls.size * 5; for (const x of L.names) n += x.length + 1; for (const v of L.txt.values()) n += v + 6; bytes = Math.max(bytes, n); entries = Math.max(entries, L.cls.size + L.txt.size); }
+  return { ever: bytes, entries };
 }
 const cam = (yaw = 0, focal = 720) => ({ pos: { x: 0, y: 0, z: 0 }, ang: { pitch: 0, yaw, roll: 0 }, focal });
 const screen = (s, slot, id, re) => { for (const [k, v] of s.hud.get(slot) || []) if (v && k.startsWith(id + "#") && re.test(k.split("#")[1])) return k.split("#")[1]; return ""; };
@@ -53,7 +53,7 @@ const screen = (s, slot, id, re) => { for (const [k, v] of s.hud.get(slot) || []
 }
 // ---------------------------------------------------------------- 2. 64 people, each through everything there is, with the longest texts, sights sweeping the whole grid
 {
-  const s = await sim(); s.start(); s.fill(64, 64); const H = s.H, D = s.D; let worst = 0, old = 0; const secs = opt("secs", 60), ms = []; let on = 0, ever = 0, est = 0;
+  const s = await sim(); s.start(); s.fill(64, 64); const H = s.H, D = s.D; let worst = 0, old = 0; const secs = opt("secs", 60), ms = []; let entries = 0, ever = 0, est = 0;
   for (let t = 0; t < secs * 32; t++) {
     const a = performance.now();
     for (const p of D.players.values()) {
@@ -62,11 +62,11 @@ const screen = (s, slot, id, re) => { for (const [k, v] of s.hud.get(slot) || []
       if ((t + k * 9) % 128 === 0) { H.edgeArc(p, (t * 7) % 360, ["shell", "tank", "missile"][q % 3]); H.toast(p, "+ FRAG + SMOKE AS INFANTRY"); H.announce(p, "E TAKEN BY WEST", "EAST 12 : 10 WEST", ["good", "bad", "warn"][q % 3], 2); }
     }
     if (t % 40 === 0) H.feed("EAST: 100 TICKETS LEFT", t % 80 ? "e" : "w"); if (t % 7 === 0) for (const f of D.flags) f.prog = (t % 70) / 70;
-    ms.push(performance.now() - a); s.run(1 / 32); if (t % 32 === 0) { const w = packed(s); on = Math.max(on, w.on); ever = Math.max(ever, w.ever); est = Math.max(est, ...D.hqBytes); }
+    ms.push(performance.now() - a); s.run(1 / 32); if (t % 32 === 0) { const w = packed(s); entries = Math.max(entries, w.entries); ever = Math.max(ever, w.ever); est = Math.max(est, ...D.hqBytes); }
   }
   for (const x of s.perTick) worst = Math.max(worst, x[2]); old = D.hqStat.oldest; const B = D.CONFIG.HUD.BYTES;
-  console.log("64 people, everything at once: fullest copy " + on + " B classes that are on, " + ever + " B with those off again; the script's own count " + est + " (limit " + B + "); HUD calls a tick at most " + worst + ", oldest write " + old + " ticks, refused " + D.hqStat.dropped + ", fresh starts " + (D.stats.hudFresh || 0));
-  ok(worst <= 64, "64 writes a tick", worst); ok(ever <= B && est <= B, "no copy past the limit", { on, ever, est }); ok(est >= ever * 0.98, "the script's count is not below the stand-in's", { est, ever }); names(s, "storm"); const f = s.done(); ok(!f.length, "no engine failures", f.slice(0, 5));
+  console.log("64 people, everything at once: fullest copy " + ever + " B, " + entries + " entries; the script's own count " + est + " (limit " + B + "); HUD calls a tick at most " + worst + ", oldest write " + old + " ticks, refused " + D.hqStat.dropped);
+  ok(worst <= 64, "64 writes a tick", worst); ok(ever <= B && est <= B, "no copy past the limit", { ever, est }); ok(est >= ever * 0.98, "the script's count is not below the stand-in's", { est, ever }); names(s, "storm"); const f = s.done(); ok(!f.length, "no engine failures", f.slice(0, 5));
 }
 // ---------------------------------------------------------------- 3. a normal match: everybody deploys at once, a flag falls, a warning is due, a man joins late, a lost screen
 {

@@ -25,7 +25,7 @@ function sightMark(p, k, pt, cam, B, focal, load) {
   if (edge) { const m = Math.min(S.EDGE_X / Math.max(1e-6, Math.abs(sx)), S.EDGE_Y / Math.max(1e-6, Math.abs(sy))); sx *= m; sy *= m; dir = "d" + (((Math.round(Math.atan2(sy, sx) * R2D / 45) % 8) + 8) % 8); }
   hClass(p, id, "show", true, 1);
   const fine = k === "gun", F = SIGHT_FINE, h = F >> 1, tx = fine ? Math.round(sx / S.FINE) : 0, ty = fine ? Math.round(sy / S.FINE) : 0, ix = fine ? Math.floor((tx + h) / F) : Math.round(sx / S.STEP), iy = fine ? Math.floor((ty + h) / F) : Math.round(sy / S.STEP);
-  hSwap(p, id, "x", SX[clampN(ix + S.NX, 0, 2 * S.NX)], 1); hSwap(p, id + "_y", "y", SY[clampN(iy + S.NY, 0, 2 * S.NY)], 1);
+  hSwap(p, id, "x", SX[hqStep(p, id, "x", SX, clampN(ix + S.NX, 0, 2 * S.NX))], 1); hSwap(p, id + "_y", "y", SY[hqStep(p, id + "_y", "y", SY, clampN(iy + S.NY, 0, 2 * S.NY))], 1);
   if (fine) { hSwap(p, id + "_f", "f", SF[(ty - iy * F + h) * F + tx - ix * F + h], 1); hSwap(p, id + "_f", "ld", load && !dir ? "load" : "", 1); }
   hSwap(p, id + "_y", "d", dir, 1);
 }

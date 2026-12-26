@@ -25,11 +25,27 @@ place, and coarse and fine step glide at the same even speed (0.06 s, sent 16 ti
 
 ## How full is a layout copy
 
-One `custom_hud_layout` is packed into about 16 KB for all its players (IRONFRAME's box, 24 Nov 2026); past that the server crashes. Eight copies, `slot % 8`, so 8 people a copy.
-The estimate: each id and class name once (length + 2), 4 B a class entry, each text (length + 6). Valve's text says a class call overrides until `hasClass` is left out, so a
-class that is off again is counted too. Measured with 64 people (simulated): a match 5.5 KB; everybody through every panel and the whole sight grid 10.5 KB (4.9 KB if only classes
-that are on count); limit 12.5 KB. Past 60 % hidden panels lose their texts and a man in the briefing room starts afresh (`ResetForPlayer`, then what is on his screen); past 80 % anybody
-with more than 120 entries does; at the limit only warnings and shrinking writes go out.
+One `custom_hud_layout` is packed into about 16 KB for all its players (IRONFRAME's box, 24 Nov 2026); past that the server crashes. **32 copies, `slot % 32`, so 2 people a copy at 64** (8 until v15).
+
+**A class entry (slot, panel, class) is never freed** while the map runs: off, `ResetForPlayer` or another man on the slot only changes its value (read from CS2's files for mg_monsoon, 26 Dec 2026).
+Until then the script believed that a reset empties a man's share, and its count was too low. Now `70_hudq.js` counts every entry that ever was (`hqSeen`): id and class names once (length + 2), 5 B a class entry
+(a guess, 4 to 6), 6 B and its letters a text. A man on the slot of one who left costs nothing new.
+
+Simulated with 64 people for 45 minutes, crews in all vehicles, a man leaving every 20 s (`node test/sim_hud_size.mjs map=<layout.json>`):
+
+| Copies | Fullest copy | Writes refused |
+|---|---|---|
+| 8 | at the limit after 10 min, 13.3 KB | 337,000 |
+| 16 | 12.5 KB | 20,000, from minute 15 on |
+| 24 | 10.6 to 10.9 KB | 3,000 to 3,800, from minute 25 on |
+| **32** | **9.3 to 9.9 KB** | 0 and 18 |
+
+The limit is `BYTES` 12.5 KB. Past 60 % hidden panels lose their texts; past 80 % cosmetic texts wait and the sight's marks keep to the nearest step they have used before (`hqStep`), which costs nothing new;
+at the limit only warnings and shrinking writes go out. The layout has 166 panels, so a client holds about 5,300; what that costs was not measured. If it must become smaller: send the strip at the top
+(flags, tickets, clock: about 140 entries a man, the same for everybody) with `SetHasClass` once a copy.
+
+`observable 0` on every copy: with 1 a man who watches another one (dead, spectator, no side yet) keeps that man's class menu and clock on his screen until he reconnects (seen on mg_monsoon by two players). A pure spectator
+does not see the HUD of the man he watches.
 
 ## Look
 

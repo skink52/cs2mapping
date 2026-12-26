@@ -120,7 +120,9 @@ def vdata(_=None):
             m = re.findall(r'(\n\t\t\t?%s = )([^\n]*)' % q, B); assert len(m) == 1, (c, q, len(m)); log[c]['keys'][q] = [m[0][1], v]; B = B.replace(m[0][0] + m[0][1] + '\n', m[0][0] + v + '\n', 1)
         t = t[:a] + B + t[b:]
     for k, W in GUNS.items():      # for the server's table: who gets another gun in that class (2 = East, 3 = West)
-        if 'side' in W: log[W['cls']].setdefault('sides', {})[str(W['side'])] = dict(gun=k, name=W['name'], model='models/weapons/cf/%s/%s.vmdl' % (k, k))
+        if 'side' not in W: continue
+        O = open('%s/stock/%s.vmdl' % (SRC, S['bases'][S['guns'][k]['base']]['model']), encoding='utf-8').read(); N = open('%s/models/weapons/cf/%s/%s.vmdl' % (OUT, k, k), encoding='utf-8').read(); m0 = [float(x) for x in log[W['cls']]['keys']['m_vecMuzzlePos0'][0].strip('[] ').split(',')]
+        log[W['cls']].setdefault('sides', {})[str(W['side'])] = dict(gun=k, name=W['name'], model='models/weapons/cf/%s/%s.vmdl' % (k, k), muzzle='[ %.3f, %.3f, %.3f ]' % (m0[0] + attach(N)[0] - attach(O)[0], m0[1], m0[2]))      # its muzzle; the class entry has the other side's
     put(OUT + '/scripts/weapons.vdata', t.encode('utf-8')); json.dump(log, open(WORK + '/own/guns/weapons.json', 'w', newline='\n'), indent=1)
     for c, w in log.items(): print('%-15s %-11s muzzle %s, %d keys' % (c, w['name'], w['keys']['m_vecMuzzlePos0'][1], len(w['keys'])))
 

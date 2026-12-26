@@ -23,7 +23,7 @@ def short(items, n=8): items = [str(i) for i in items]; return '; '.join(items[:
 # ---------------------------------------------------------------- what the script needs, written out from docs/SCRIPT_PLAN.md section 13
 def wanted(C):
     d = C.d; w = {'cf_script': 'point_script', 'cf_params': 'info_map_parameters', 'cf_hud': 'custom_hud_layout'}
-    w.update({'cf_hud_%d' % k: 'custom_hud_layout' for k in range(2, 9)}); n = play.pool_counts()
+    w.update({'cf_hud_%d' % k: 'custom_hud_layout' for k in range(2, play.HUD_COPIES + 1)}); n = play.pool_counts()
     DYN, FX, SND, TGT = 'prop_dynamic', 'info_particle_system', 'point_soundevent', 'info_target'
     for s, b in (('w', d['bases']['west']), ('e', d['bases']['east'])):
         for i in range(len(b['spawns'])): w['cf_spawn_%s_%d' % (s, i + 1)] = TGT

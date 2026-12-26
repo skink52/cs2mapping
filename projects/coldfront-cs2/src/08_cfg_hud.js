@@ -3,10 +3,9 @@ CONFIG.HUD = {
   BUDGET: 64,                   // calls a tick for the whole server; WARN_MAX of them for warnings
   WARN_MAX: 32, AGE: 16,        // a write that waited AGE ticks moves up one level
   // one layout copy is packed into about 16 KB for all its players; past that the server crashes. BYTES = where the script stops by its own count:
-  // every id and class name once (+ STR each), CLASS a class entry, every text (+ TEXT). Cosmetic texts stop at SOFT x BYTES, hidden panels lose their texts at TRIM x BYTES
-  COPIES: 8, BYTES: 12500, STR: 2, CLASS: 4, TEXT: 6, SOFT: 0.8, TRIM: 0.6,
-  FRESH: 120,                   // past TRIM x BYTES a man with more class entries than this starts afresh when he is in the briefing room; past SOFT x BYTES at once
-  OFF_OMIT: false,              // true = a class is taken off by leaving the last argument out ("revert", frees the entry by Valve's text). Not tried in CS2
+  // every id and class name once (+ STR each), CLASS a class entry, TEXT a text that was ever set, and its letters. A class entry (slot, panel, class) stays until the map changes, whether it is off, reset or its
+  // man has left (read from CS2's files, mg_monsoon 26 Dec 2026). Cosmetic texts stop at SOFT x BYTES, and the sight's marks then keep to steps they have used; hidden panels lose their texts at TRIM x BYTES
+  COPIES: 32, BYTES: 12500, STR: 2, CLASS: 5, TEXT: 6, SOFT: 0.8, TRIM: 0.6,
   READY: 4, BACKOFF: 3, BACKOFF_MAX: 60,
   GUARD: 1.0, ROOT: 10,         // s between guard passes per player; s between repeats of the root state
   // FOCAL px per unit of view tangent at 90 degrees; marks sit on a grid of STEP px, NX columns and NY rows each way; past EDGE they become arrows; STALE s without a redraw = off

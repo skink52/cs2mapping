@@ -42,7 +42,7 @@ export async function makeSim(o = {}) {
   if (!o.cache && L.models && L.models.tubes) o = { ...o, cache: Object.values(L.models.tubes).flatMap((t) => [t.rack, t.ground, t.round]) };      // the map's cf_cache props and pools hold them: make_addon.py checks that
   let seed = (o.seed || 1) >>> 0; const realRandom = Math.random;
   const rnd = () => { seed = (seed + 0x6D2B79F5) >>> 0; let t = seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  const sim = /** @type {any} */ ({ time: 100, tick: 0, fails: [], logs: [], cmds: [], says: [], L, ctls: [], world: new Map(), hud: new Map(), counts: {}, tickCounts: {}, perTick: [], traceMs: 0, engineMs: 0, thinkMs: [], hooks: {}, later: [], fires: {}, panelIds: new Set(), classIds: new Set(), rounds: 0, damageBy: {}, stop: false, resets: 0, loading: new Set(), handMs: 0, handMax: 0, downs: [], hudBytes: {}, hudTop: 0, running: new Set(), deaf: {}, warm: !!o.warmup, frozen: 0, lateSent: 0, hudLost: 0, removed: 0, setModels: 0 });
+  const sim = /** @type {any} */ ({ time: 100, tick: 0, fails: [], logs: [], cmds: [], says: [], L, ctls: [], world: new Map(), hud: new Map(), hudKept: new Map(), counts: {}, tickCounts: {}, perTick: [], traceMs: 0, engineMs: 0, thinkMs: [], hooks: {}, later: [], fires: {}, panelIds: new Set(), classIds: new Set(), rounds: 0, damageBy: {}, stop: false, resets: 0, loading: new Set(), handMs: 0, handMax: 0, downs: [], hudBytes: {}, hudTop: 0, running: new Set(), deaf: {}, warm: !!o.warmup, frozen: 0, lateSent: 0, hudLost: 0, removed: 0, setModels: 0 });
   const fail = (t) => { if (sim.fails.length < 60 && !sim.fails.includes(t)) sim.fails.push(t); };
   const C = (k) => { sim.tickCounts[k] = (sim.tickCounts[k] || 0) + 1; };
   const bad = (t) => { fail(t); throw new Error(t); };
@@ -111,15 +111,17 @@ export async function makeSim(o = {}) {
   class Hud extends Ent {
     go(slot, panel) {
       C("hud"); const c = sim.ctls[slot]; if (c && c.bot) bad("HUD call for a bot, " + panel); if (o.nohud) throw new Error("no HUD here");
-      const N = o.hudCopies || 8, want = slot % N ? "cf_hud_" + (slot % N + 1) : "cf_hud"; if (this.name !== want) fail("slot " + slot + " written on " + this.name);
+      const N = o.hudCopies || 32, want = slot % N ? "cf_hud_" + (slot % N + 1) : "cf_hud"; if (this.name !== want) fail("slot " + slot + " written on " + this.name);
       if (panel) { sim.panelIds.add(panel); if (sim.contract && !sim.contract.has(panel)) fail("HUD panel not in the contract: " + panel); }
       const sec = Math.floor(sim.time), hb = sim.hudBytes[this.name] || (sim.hudBytes[this.name] = { sec, n: 0 }); if (hb.sec !== sec) { hb.sec = sec; hb.n = 0; } hb.n += 1; if (hb.n > sim.hudTop) sim.hudTop = hb.n;
       if (sim.loading.has(slot)) { sim.hudLost++; return null; }
       let m = sim.hud.get(slot); if (!m) sim.hud.set(slot, m = new Map()); return m;
     }
-    SetHasClassForPlayer(slot, panel, cls, on = false) { if (typeof on !== "boolean" || !cls) bad("bad class call " + panel + " " + cls); sim.classIds.add(cls); const m = this.go(slot, panel); if (m) m.set(panel + "#" + cls, on); }
-    SetDialogVariableStringForPlayer(slot, panel, n, v) { if (n !== "t" || typeof v !== "string") bad("bad dialog variable " + panel); if (/undefined|NaN|\[object|null/.test(v)) fail("bad HUD text " + panel + ": " + v); if (v.length > 64) fail("HUD text too long " + panel + ": " + v); const m = this.go(slot, panel); if (m) m.set(panel + "$", v); }
-    ResetForPlayer(slot) { this.go(slot, ""); if (!sim.loading.has(slot)) sim.hud.set(slot, new Map()); }
+    // what the entity holds, as mg_monsoon read it from server.dll (26 Dec 2026): an entry stays until the map changes; a reset or a value of "off" keeps it. A text's letters go with a reset
+    keep(slot, key, len) { let L = sim.hudKept.get(this.name); if (!L) sim.hudKept.set(this.name, L = { names: new Set(), cls: new Set(), txt: new Map() }); const [i, c] = key.split("#"); L.names.add("#" + i); if (c) { L.names.add("." + c); L.cls.add(slot + " " + key); } else L.txt.set(slot + " " + key, len); }
+    SetHasClassForPlayer(slot, panel, cls, on = false) { this.keep(slot, panel + "#" + cls); if (typeof on !== "boolean" || !cls) bad("bad class call " + panel + " " + cls); sim.classIds.add(cls); const m = this.go(slot, panel); if (m) m.set(panel + "#" + cls, on); }
+    SetDialogVariableStringForPlayer(slot, panel, n, v) { this.keep(slot, panel, v.length); if (n !== "t" || typeof v !== "string") bad("bad dialog variable " + panel); if (/undefined|NaN|\[object|null/.test(v)) fail("bad HUD text " + panel + ": " + v); if (v.length > 64) fail("HUD text too long " + panel + ": " + v); const m = this.go(slot, panel); if (m) m.set(panel + "$", v); }
+    ResetForPlayer(slot) { const L = sim.hudKept.get(this.name); if (L) for (const k of L.txt.keys()) if (k.startsWith(slot + " ")) L.txt.set(k, 0); this.go(slot, ""); if (!sim.loading.has(slot)) sim.hud.set(slot, new Map()); }
   }
   sim.shows = (slot, panel, cls) => !!(sim.hud.get(slot) && sim.hud.get(slot).get(panel + "#" + (cls || "show")));
   sim.text = (slot, panel) => (sim.hud.get(slot) && sim.hud.get(slot).get(panel + "$")) || "";
@@ -172,7 +174,7 @@ export async function makeSim(o = {}) {
   // ------------------------------------------------------------ the map's entities, by the names of plan section 13
   function entities() {
     const out = [], P = L.map.park_z, add = (n, c, pos, yaw, x) => out.push({ n, c, pos, yaw: yaw || 0, ...x }), park = [0, 0, P];
-    add("cf_script", "point_script", park); for (let i = 1; i <= (o.hudCopies || 8); i++) add(i > 1 ? "cf_hud_" + i : "cf_hud", "custom_hud_layout", park); add("cf_params", "info_map_parameters", park);
+    add("cf_script", "point_script", park); for (let i = 1; i <= (o.hudCopies || 32); i++) add(i > 1 ? "cf_hud_" + i : "cf_hud", "custom_hud_layout", park); add("cf_params", "info_map_parameters", park);
     for (const s of ["w", "e"]) { L.bases[s].spawns.forEach((q, i) => add("cf_spawn_" + s + "_" + (i + 1), "info_target", q, q[3])); L.bases[s].lobby.forEach((q, i) => add("cf_lobby_" + s + "_" + (i + 1), "info_target", q, q[3])); }
     for (const f of L.flags) { add("cf_flag_" + f.id, "info_target", f.pos); add("cf_pole_" + f.id, "prop_dynamic", f.pole || f.pos); f.spawns.forEach((q, i) => add("cf_flagspawn_" + f.id + "_" + (i + 1), "info_target", q, q[3])); }
     for (const t of L.tanks || []) { const n = "cf_tank_" + t.id; add(n + "_hull", "prop_physics_override", t.at, t.yaw, { solid: [150, 73, 0, 62] }); for (const k of ["_turret", "_barrel", "_roof_mg", "_track_l", "_track_r"]) add(n + k, "prop_dynamic", t.at, t.yaw); add(n + "_wreck", "prop_dynamic", park, 0, { solid: [150, 73, 0, 62] }); if (!o.noburn) { for (const k of ["_thin", "_dark", "_burn", "_death"]) add(n + k, "info_particle_system", park); add(n + "_fire", "point_soundevent", park); } add(n + "_cam", "info_target", t.at); add(n + "_dust", "info_particle_system", park); add(n + "_snd", "point_soundevent", t.at); }

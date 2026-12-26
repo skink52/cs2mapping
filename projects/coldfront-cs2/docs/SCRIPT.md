@@ -115,7 +115,7 @@ What cannot be had now never blocks what can. Death, side change, leaving and th
 | Grids | posts and trunks at least 24 u wide in the grid; a new bake after every change of a wall |
 | Racks | `kind` in small letters, `at` or `aa` (the design file writes capitals); `cf_rack_<id>_t1..3` as separate props |
 | Gunship | `crash`: 3-8 open places about 3,000 u from the circle's side; the sky at least 300 u wider than the play area at 3,200 u height; `gunship_*.eye` at the left wing side, 84 u or more from the middle; `guns` in the order 25, 40, 105; `skins` clean, smoke, burnt |
-| HUD | eight `custom_hud_layout`, `cf_hud`, `cf_hud_2` to `cf_hud_8`, all with the layout `mg_coldfront` |
+| HUD | 32 `custom_hud_layout`, `cf_hud`, `cf_hud_2` to `cf_hud_32`, all with the layout `mg_coldfront` and `observable 0` (with 1 another player's panels stay on a watcher's screen). Fewer copies work too: the script counts them |
 | Trails | `cf_rocket_1..12_trail`, `cf_missile_1..4_trail`, `cf_shell_1..24_trail` (`cf_shell_trail.vpcf`): particle systems, parented to the prop, start off. A shell with a trail is not drawn itself |
 | Tank's shot | `cf_fx_shot_w_1..2`, `cf_fx_shot_e_1..2` (`cf_tank_shot_<side>.vpcf`): one a tank, no parent (the script hangs it on the barrel), fires along +X; `cf_fx_shotdust_1..4` (`cf_tank_shot_dust.vpcf`, field) and `cf_fx_shotpave_1..4` (`cf_tank_shot_dust_pave.vpcf`, street, road, yard and ford; missing: the field dust): 1-2 West, 3-4 East. Start off. Without them: the stock flash, and the shell in sight. Only together with the compiled effects |
 | Torch | `cf_fx_torch_1..4` (particle, start off, along +X away from the hull; `cf_torch_work.vpcf`, until it is there a small stock fire) and `cf_torch_1..4_snd` (event `cf.torch_loop`): 1-2 West, 3-4 East. No parent. Without them one log line each, the repair works |
@@ -132,7 +132,7 @@ What cannot be had now never blocks what can. Death, side change, leaving and th
 4. Gunship: does `SetModelScale` scale what hangs on the body (else `FAR.SCALE = 1`)? Does MOUSE2 zoom the hidden G3SG1 through a script camera (else `LAB.ZOOM = "dolly"`)? Is the camera smooth at 335 u/s? Do smoke and fire follow?
 5. Tubes: is a shot reported with one round, does CS2 change away from the empty gun (`tubeUp`), does `Remove()` work inside `OnWeaponDrop`, does `SetClipAmmo(0)` hold the AA tube, does a dead man's tube stay on the ground?
 6. AA camera: with `clipCameraOffset` off, is the offset in the view's frame at 85 deg?
-7. HUD: does leaving out `hasClass` free the entry (`CONFIG.HUD.OFF_OMIT`)? What does a copy weigh with real clients? Do the sight marks stutter? Does the font load as `Noto Sans JP`?
+7. HUD: what do 32 layout copies cost a client? What does a copy weigh with real clients? Do the sight marks stutter? Does the font load as `Noto Sans JP`?
 8. Sound: positioned events from a packed build on the server, else `LAB.SOUND_WARN = "flat"`.
 9. Torch, SUPPORT at a damaged tank: does it come again at the third hold of one round? Does the empty Zeus stay in the hands for 20 s (else `CONFIG.TORCH.LIT: 2`, then `HANDS: false`)? Is the same weapon back after letting go, and only their own knife on key 3? Does a click hurt anybody (also without our `weapons.vdata`, a bot 50 u ahead)? Hit while they work and clicked: one bang at most? Is nothing left on the ground after G and death? Does the hiss stop?
 10. The real cost: script ms with 64 players, and of one `FireInput`, one `Move` with six parts, one HUD call.
