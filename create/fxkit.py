@@ -67,6 +67,7 @@ def weather_tiles(box, kind='rain', name='weather', tile=1024.0, start=True, gro
 
 
 def lightning(name, origin, interval=12.0, duration=0.25, thunder=None, start=True, group='', alpha=180):
+    # CS2 draws the env_fade at about 70 % whatever alpha says, indoors too (seen 27 Dec 2026, mg_monsoon): only for maps that want a white screen
     flash = name + '_flash'
     timer = _ent('logic_timer', origin, group=group, targetname=name, StartDisabled=int(not start), RefireTime=interval, UseRandomTime=1,
                  LowerRandomBound=interval * 0.5, UpperRandomBound=interval * 1.5)

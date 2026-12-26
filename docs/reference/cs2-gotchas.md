@@ -468,6 +468,11 @@ column. A symptom can have several causes: check them in the order given.
 
 ## HUD, radar, loading screens and Workshop
 
+- **`env_fade` ignores `renderamt`** (27 Dec 2026, mg_monsoon, seen in CS2): a lightning flash with `renderamt` 13, meant as 5 %, whitened the whole screen by about 70 % for a moment, indoors
+  too. There is no faint full-screen flash this way: put the lightning into the sky (particles, a light), or make the flash with a HUD panel. To take one out of a compiled map: `Kill` on it from the
+  script at every round start (the round restart brings it back).
+- **An entities-only compile drops `precomputed_vis_clusters` from lights that move or switch** (27 Dec 2026, mg_hellescape, one `light_omni2`, compared part by part). The light looks the same; CS2 only
+  loses the hint where it can be seen from.
 - <a id="g-2d9b20"></a>**A `<Button>` with a `hittest` attribute makes CS2 reject the whole custom HUD** (console: `Layout contains disallowed attribute hittest for panel type 'Button'` then `Layout xml did not pass CustomHud validation`; nothing shows, no other error). Leave `hittest` off Buttons; display panels keep `hittest="false"`. `create/hud_check.py` now fails on it. (IRONFRAME playtest, 9 Nov 2026.)
 
 | Problem | Fix |
