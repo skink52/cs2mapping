@@ -23,11 +23,23 @@ export function parseCss(s) {
     const p = {}; for (const d of m[2].split(';')) { const i = d.indexOf(':'); if (i > 0) p[d.slice(0, i).trim()] = d.slice(i + 1).trim(); }
     const o = {}; if (p.visibility) o.v = p.visibility === 'visible' ? 1 : 0; if (p.opacity !== undefined) o.o = parseFloat(p.opacity);
     if (Object.keys(p).some((k) => /^(background|border(?!-radius)|box-shadow)/.test(k) && !/^(none|0px)/.test(p[k]) && !/#[0-9a-f]{6}00\b/i.test(p[k]) && !/^background-(size|position|repeat)$/.test(k))) o.b = 1;
+    if (p['animation-name']) o.a = /^none\b/.test(p['animation-name']) ? 0 : 1; else if (p.animation) o.a = /^none\b/.test(p.animation) ? 0 : 1;
     order++; if (!Object.keys(o).length) continue;
     for (const sel of m[1].split(',')) { if (/:/.test(sel)) continue; const parts = sel.trim().replace(/\s*>\s*/g, ' > ').split(/\s+/), q = []; let child = false, w = 0;
       for (const x of parts) { if (x === '>') { child = true; continue; } const c = { child, t: (/^[A-Za-z]\w*/.exec(x) || [''])[0], id: (/#([\w-]+)/.exec(x) || ['', ''])[1], c: [...x.matchAll(/\.([\w-]+)/g)].map((y) => y[1]) }; child = false; w += (c.id ? 10000 : 0) + c.c.length * 100 + (c.t ? 1 : 0); q.push(c); }
       if (q.length) rules.push({ q, o, w: w * 100000 + order }); } }
   return rules.sort((a, b) => a.w - b.w);
+}
+
+/** what the copies cost a client whatever is on them: a copy that serves another player has none of its classes here. Panels, how many of them it still lays out (visibility, not opacity: an unseen
+ *  panel with opacity 0 is laid out like any other) and how many of its panels run an animation all the same. @param {string} xml @param {string} css (texts) */
+export function idle(xml, css) {
+  const tree = parseXml(xml), rules = parseCss(css), n = { panels: 0, laid: 0, moving: 0, which: [] };
+  const hit = (x, h) => (!h.t || h.t === x.t) && (!h.id || h.id === x.id) && h.c.every((c) => x.c.includes(c));
+  const match = (r, x) => { let i = r.q.length - 1, y = x; if (!hit(y, r.q[i])) return false; while (i > 0) { const c = r.q[i].child; i--; y = y.up; if (c) { if (!y || !hit(y, r.q[i])) return false; } else { while (y && !hit(y, r.q[i])) y = y.up; if (!y) return false; } } return true; };
+  (function walk(x, up, on) { x.up = up; const o = { v: 1, a: 0 }; for (const r of rules) if (match(r, x)) Object.assign(o, r.o);
+    if (up) { n.panels++; if (o.v && on) n.laid++; if (o.a) { n.moving++; if (n.which.length < 6) n.which.push(x.id || x.c.join('.')); } } for (const k of x.kids) walk(k, x, on && !!o.v); })(tree, null, true);
+  return n;
 }
 
 function inside(OPT) {

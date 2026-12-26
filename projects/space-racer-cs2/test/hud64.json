@@ -2,8 +2,8 @@
  "about": "The HUD for 64 players: node ../../create/test/hud64.mjs .  Its letters are classes, so \"now\" is counted",
  "runs": [
   {
-   "name": "racers, 22 copies",
-   "script": "out/depth/addon/maps/scripts/depth_racer.js",
+   "name": "racers, 12 copies",
+   "script": "out/addon/maps/scripts/depth_racer.js",
    "env": "SPR_SCRIPT",
    "environment": {
     "SPR_THEME": "depth",
@@ -11,7 +11,7 @@
    },
    "count": "now",
    "limit": 12500,
-   "copies": 22,
+   "copies": 12,
    "refused": "hudCapRefused",
    "cmd": [
     "node",

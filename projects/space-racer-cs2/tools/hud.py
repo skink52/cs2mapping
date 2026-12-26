@@ -2,10 +2,14 @@
 
 usage: hud.py <addon_out_dir> [name] [map]
 
-The retro look: all game text is drawn with the original 8x8 pixel font (tools/pixfont.py). A text slot is a row of
-small image panels, one per character; the script sets each panel's glyph class (g65 = 'A') and the row's colour
-class (cW white, cY gold, cC cyan, cR red, cG green, cP pink), so only characters that change are sent. Static text
-is written straight into the layout the same way. Player names in the standings stay as Labels.
+The retro look: all game text is drawn with the original 8x8 pixel font (tools/pixfont.py). Few panels (27 Dec 2026: the layout
+stands in the map once per 8 players or so and every client holds every copy):
+- static text is one picture a string (stext);
+- a row whose texts are known ahead has one picture a text and no cells: class i<k> on the row (LINES);
+- a row with names or numbers in it has a few cells, each a letter (g65 = 'A') or a known piece of text (t<k>: PHRASES, read from
+  the game's own source, so a new message is picked up by itself), and the row's colour class where it is not the row's own colour
+  (cW white, cY gold, cC cyan, cR red, cG green, cP pink).
+Player names in the standings and on the results board stay as Labels.
 Bars are segmented pixel bars, the minimap is pixelated, and a CRT scanline overlay can be toggled with !crt.
 
 Layout rules (from the first CS2 test, 17 Oct: CS2 put the top panels at the bottom of the screen, stacked the centre
@@ -13,7 +17,10 @@ text, squashed the bars and never showed the car cards). The layout is now stati
 - one Screen panel, a fixed 1080 px high (Panorama scales every screen to 1080 high) and the full width, holds it all;
 - every panel has a fixed size and is pinned from the top (margin-top) and from the left edge, the centre or the
   right edge. No vertical centre/bottom alignment, no negative margins, no fit-children containers;
-- panels are shown and hidden with opacity, never visibility: collapse, so nothing is laid out again at runtime;
+- what a state does not show is out of the layout (visibility: collapse), the whole of spr_root first of all: a player's client also
+  holds the other players' copies, and those must cost nothing (27 Dec 2026; hidden with opacity until then, which still laid out
+  every panel of every copy). Only the speed lines, which come and go all race, stay on opacity;
+- an animation runs only under a state class or a class the script sets, never by itself: it would run in every hidden copy;
 - the script only swaps classes that change pictures, colours, opacity and transforms (the minimap dots move with
   transforms; bar fills change width, which Panorama does redo);
 - state classes on spr_root start with "st" and no panel class may share a name with a state class (see below).
@@ -97,33 +104,50 @@ for ck, col in COLORS.items():
 SIZES = {'XXL': 84, 'XL': 52, 'L': 40, 'M': 30, 'S': 22, 'XS': 17}
 def adv(size): return SIZES[size] - SIZES[size] // 10
 def row_w(n, size): return n * adv(size) + SIZES[size] // 10      # n cells, each overlapping the next by a tenth
-TEXT_SLOTS = {}
-TEXT_ALIGN = {}
-TEXT_SIZE = {}
+TEXT_SLOTS = {}; TEXT_ALIGN = {}; TEXT_SIZE = {}; TEXT_CELLS = {}; TEXT_COLOR = {}      # a row: characters, alignment, size, cells, its own colour
 
-def gtext(id_, n, size, color='W', static=None, extra='', align='center', **pl):
-    """a pixel-text row of n glyph panels (ids id_0..id_n-1), pinned with place(**pl); `static` text fixes the
-    glyph classes in the layout. Rows always keep all their cells, so they never change size."""
-    kids = []
-    for k in range(n):
-        g = ''
-        if static is not None and k < len(static):
-            ch = static[k].upper()
-            g = ' g%d' % ord(ch if ch in CHARSET else '?')
-        kids.append(P('%s_%d' % (id_, k) if id_ and static is None else None, 'G' + g))
-    if id_ and static is None: TEXT_SLOTS[id_] = n; TEXT_ALIGN[id_] = align; TEXT_SIZE[id_] = size
-    cls = 'Txt s%s c%s' % (size, color) + (' ' + extra if extra else '')
-    cls += ' ' + place(w=row_w(n, size), h=SIZES[size], **pl)
-    return P(id_, cls, kids)
+def gtext(id_, n, size, color='W', extra='', align='center', cells=None, **pl):
+    """a pixel-text row for up to n characters, pinned with place(**pl). cells: how many panels it has (ids id_0 ..); None = one a
+    character, 0 = whole-line pictures only (every text of the row must be in LINES). A centred row with cells starts with a spacer
+    (id_o) that the script gives the width of the free space on the left."""
+    nc = n if cells is None else cells
+    TEXT_SLOTS[id_] = n; TEXT_ALIGN[id_] = align; TEXT_SIZE[id_] = size; TEXT_CELLS[id_] = nc; TEXT_COLOR[id_] = color
+    kids = [P(id_ + '_o', 'O')] if nc and align == 'center' else []
+    kids += [P('%s_%d' % (id_, k), 'G') for k in range(nc)]
+    return P(id_, 'Txt s%s c%s%s %s' % (size, color, ' ' + extra if extra else '', place(w=row_w(n, size), h=SIZES[size], **pl)), kids or None)
 
+def line_image(text, ck):
+    """a text as one picture: 10 x 10 letters, each overlapping the next by one font pixel, saved GS times as large"""
+    canvas = np.zeros((10, len(text) * 9 + 1, 4), np.uint8)
+    for i, ch in enumerate(text.upper()):
+        if ch == ' ': continue
+        ch = ch if ch in CHARSET else '?'
+        g = pixfont.render(ch, scale=1, color=COLORS[ck], outline=BLACK); m = pixfont.glyph(ch)
+        for y in range(5, 8):
+            for x in range(8):
+                if m[y, x]: g[y + 1, x + 1, :3] = np.array(shade(COLORS[ck], 0.78), np.uint8)
+        region = canvas[:, i * 9:i * 9 + 10]; a = g[:, :, 3:4].astype(np.float32) / 255.0
+        region[:] = (g * a + region * (1 - a)).astype(np.uint8)
+        region[:, :, 3] = np.maximum(region[:, :, 3], g[:, :, 3])
+    return up(canvas, GS)
+for _d in ('l', 'p', 'q'):         # line, phrase and static pictures: made anew each time
+    os.makedirs(os.path.join(IMGDIR, _d), exist_ok=True)
+    for _f in os.listdir(os.path.join(IMGDIR, _d)): os.remove(os.path.join(IMGDIR, _d, _f))
+STATIC = {}
 def stext(text, size, color='W', extra='', **pl):
-    return gtext(None, len(text), size, color, static=text, extra=extra, **pl)
+    """a text that never changes: one panel, one picture"""
+    k = STATIC.get((text, color))
+    if k is None:
+        k = STATIC[(text, color)] = len(STATIC)
+        rule('.q%d' % k, background_image='url("%s")' % save(line_image(text, color), 'q/q%d.png' % k), background_size='100% 100%', background_repeat='no-repeat')
+    return P(None, 'q%d%s %s' % (k, ' ' + extra if extra else '', place(w=row_w(len(text), size), h=SIZES[size], **pl)))
 
 # glyph css
 rule('.Txt', flow_children='right')
 rule('.G', background_size='100% 100%', background_repeat='no-repeat')
 for s, sz in SIZES.items():
     rule('.s%s .G' % s, width=px(sz), height=px(sz), margin_right='-%dpx' % (sz // 10))
+rule('.O', width='0px', height='1px')
 for ck in COLORS:
     for ch in CHARSET:
         if ch != ' ': rule('.c%s .G.g%d' % (ck, ord(ch)), background_image='url("%sf/%s_%d.png")' % (IMG, ck, ord(ch)))
@@ -232,27 +256,28 @@ for k in KEYS:
 # (results), stSpec (watching someone), stBoost. They all start with "st" so they can never match a panel's own class:
 # in the first CS2 test the root's "Pick" state picked up the picker panel's .Pick rule (a narrow flow-down box
 # aligned to the bottom), which is what threw the whole HUD around.
-# The HUD is invisible (opacity 0) until the script gives spr_root stOn / stLobby / stPick / stHelp.
+# The HUD is not there at all (collapsed) until the script gives spr_root stOn / stLobby / stPick / stHelp / stVote: so it is in every
+# copy that serves other players.
 rule('.SprWrap', width='100%', height='100%')
 rule('.SprOpts', width='100%', height='100%')
-rule('.SprRoot', width='100%', height='100%', opacity='0')
+rule('.SprRoot', width='100%', height='100%', visibility='collapse')
 for c in ('stOn', 'stLobby', 'stPick', 'stPickMini', 'stHelp', 'stVote'):
-    rule('.SprRoot.' + c, opacity='1')
+    rule('.SprRoot.' + c, visibility='visible')
 rule('.Screen', width='100%', height='1080px')
 rule('.Full', width='100%', height='100%')
 rule('.SprRoot Label', font_family=FONT, color='#ffffff', text_shadow='2px 2px 0px #000000', text_transform='uppercase', letter_spacing='2px', font_weight='bold')
 
 def show_when(cls, *states):
-    """`cls` panels are hidden unless spr_root has one of the states"""
-    rule('.' + cls, opacity='0')
-    for s in states: rule('.SprRoot.%s .%s' % (s, cls), opacity='1')
+    """`cls` panels are out of the layout unless spr_root has one of the states"""
+    rule('.' + cls, visibility='collapse')
+    for s in states: rule('.SprRoot.%s .%s' % (s, cls), visibility='visible')
 for c in ('MiniMap', 'TopBlock', 'ClockBox', 'Bars', 'Speed', 'Stand'):
     show_when(c, 'stOn')
 rule('.SprRoot.stOn.stSpec .Bars', opacity='0.75')
 # while the car picker is up the bottom boxes and the standings make way for the cards (after stSpec: this one wins)
 for c in ('Bars', 'Speed', 'Stand'):
-    rule('.SprRoot.stOn.stPick .' + c, opacity='0')
-    rule('.SprRoot.stOn.stPickMini .' + c, opacity='0')
+    rule('.SprRoot.stOn.stPick .' + c, visibility='collapse')
+    rule('.SprRoot.stOn.stPickMini .' + c, visibility='collapse')
 show_when('LobbyLines', 'stLobby')
 show_when('Logo', 'stLobby')
 show_when('Pick', 'stPick')
@@ -260,24 +285,22 @@ show_when('PickMini', 'stPickMini')
 show_when('Help', 'stHelp')
 show_when('Vote', 'stVote')
 show_when('ResLogo', 'stRes')
-rule('.SprRoot.stOn.stRes .TopBlock', opacity='0')
+rule('.SprRoot.stOn.stRes .TopBlock', visibility='collapse')
 show_when('ResBoard', 'stRes')
-rule('.SprRoot.stOn.stRes .Stand', opacity='0')       # the results board takes over from the standings
-show_when('SpeedFx', 'stBoost')
-show_when('SpeedFxPad', 'stPadb')       # a boost pad / turbo start: gold streaks instead of the white ones
+rule('.SprRoot.stOn.stRes .Stand', visibility='collapse')       # the results board takes over from the standings
 
 # CRT overlay (on unless the player turns it off with !crt)
 rule('.Crt', background_image='url("%sscan.png")' % IMG, background_size='6px 6px', background_repeat='repeat', opacity='0.55')
 rule('.Vig', background_image='url("%svignette.png")' % IMG, background_size='100% 100%', opacity='0.9')
 rule('.SprOpts.nocrt .Crt', opacity='0')
 rule('.SprOpts.nocrt .Vig', opacity='0')
+# speed lines, two pictures taking turns: white for the car's own boost, gold for a boost pad or a turbo start. The blinking belongs to
+# the state: without it nothing runs
 for k in (0, 1):
-    rule('.Speed%d' % k, background_image='url("%sspeed%d.png")' % (IMG, k), background_size='100% 100%',
-         animation_name='sprblink', animation_duration='0.16s', animation_iteration_count='infinite',
-         animation_delay='%.2fs' % (k * 0.08))
-    rule('.SpeedP%d' % k, background_image='url("%sspeedp%d.png")' % (IMG, k), background_size='100% 100%',
-         animation_name='sprblink', animation_duration='0.12s', animation_iteration_count='infinite',
-         animation_delay='%.2fs' % (k * 0.06))
+    for cls, st, pic, t in (('Speed', 'stBoost', 'speed', 0.16), ('SpeedP', 'stPadb', 'speedp', 0.12)):
+        rule('.%s%d' % (cls, k), background_image='url("%s%s%d.png")' % (IMG, pic, k), background_size='100% 100%', opacity='0')
+        rule('.SprRoot.%s .%s%d' % (st, cls, k), opacity='1', animation_name='sprblink', animation_duration='%.2fs' % t, animation_iteration_count='infinite',
+             animation_delay='%.2fs' % (k * t / 2))
 # full-screen flash
 rule('.Flash', background_color='#00000000', transition_property='background-color', transition_duration='0.08s')
 rule('.Flash.hit', background_color='#ff303040')
@@ -301,7 +324,7 @@ def box(cls, key, w, h, **pl):
 # ---------------------------------------------------------------- minimap: the pixel track and a dot for every car
 MM = 192                     # the track picture (48 x 48 pixels, 4x)
 MMCELLS = 48                 # dots snap to the picture's own pixels
-MAXDOTS = 32
+MAXDOTS = 12                 # the other cars nearest the player (30_hud.js hudDots); 32 until 27 Dec 2026, though never more than 12 were shown
 for tid in [t['id'] for t in json.load(open(os.path.join(OUT, '_gen/tracks.json')))]:
     rule('.MapImg.mm_%s' % tid, background_image='url("%smm_%s.png")' % (IMG, tid))
 rule('.MapImg', background_size='100% 100%', background_repeat='no-repeat', overflow='noclip')
@@ -318,7 +341,7 @@ rule('.DotSqL', width=px(DOTL - 4), height=px(DOTL - 4), border='2px solid #0000
 rule('.DotSq.T', background_color=hexc(ORANGE))
 rule('.DotSq.CT', background_color=hexc(SKYBLUE))
 rule('.DotSq.Out', background_color=hexc(PLUM))
-rule('.DotL.me .DotSqL', animation_name='sprblink', animation_duration='0.5s', animation_iteration_count='infinite')
+rule('.DotL.me.On .DotSqL', animation_name='sprblink', animation_duration='0.5s', animation_iteration_count='infinite')
 rule('.DotL.Lead .DotSqL', background_color=hexc(GOLD))
 for i in range(MMCELLS):
     c = i * (MM // MMCELLS) + MM // MMCELLS / 2          # centre of picture pixel i
@@ -353,10 +376,10 @@ px0 = (TB_W - POS_W) // 2
 # the live team score under the lap: "T 5 - 3 CT" (top-8 places per side, all arenas), T in gold, CT in cyan
 TT_W, TC_W = row_w(4, 'S'), row_w(5, 'S')
 top = P(None, 'TopBlock ' + place(center=True, y=72, w=TB_W, h=224), [      # under CS2's team counter
-    gtext('spr_pos', 2, 'XXL', 'W', align='right', x=px0, y=0),
-    gtext('spr_suf', 2, 'L', 'W', align='left', x=px0 + row_w(2, 'XXL') + 6, y=84 - 40 - 10),
-    gtext('spr_posof', 3, 'M', 'P', align='left', x=px0 + row_w(2, 'XXL') + 6 + row_w(2, 'L') + 10, y=84 - 30 - 10),
-    gtext('spr_lap', 9, 'M', 'Y', center=True, y=90),
+    gtext('spr_pos', 2, 'XXL', 'W', align='right', cells=0, x=px0, y=0),
+    gtext('spr_suf', 2, 'L', 'W', align='left', cells=0, x=px0 + row_w(2, 'XXL') + 6, y=84 - 40 - 10),
+    gtext('spr_posof', 3, 'M', 'P', align='left', cells=0, x=px0 + row_w(2, 'XXL') + 6 + row_w(2, 'L') + 10, y=84 - 30 - 10),
+    gtext('spr_lap', 9, 'M', 'Y', cells=6, center=True, y=90),
     gtext('spr_tt', 4, 'S', 'Y', align='right', x=TB_W // 2 - 18 - TT_W, y=126),
     stext('-', 'S', 'W', center=True, y=126),
     gtext('spr_tct', 5, 'S', 'C', align='left', x=TB_W // 2 + 18, y=126),
@@ -397,7 +420,7 @@ bars = P(None, box('Bars', 'cyan', 432, BARS_H, right=24, y=BOX_Y - (BARS_H + 2 
     P('spr_shield', 'Bar ' + place(x=14, y=34, w=BAR_W, h=BAR_H), [P('spr_shfill', 'Fill')]),
     stext('CHARGE', 'S', 'C', x=14, y=66),
     P('spr_charge', 'Bar ' + place(x=14, y=92, w=BAR_W, h=BAR_H), [P('spr_chfill', 'Fill')]),
-    gtext('spr_abtxt', 14, 'S', 'W', align='left', x=14, y=124),
+    gtext('spr_abtxt', 14, 'S', 'W', align='left', cells=0, x=14, y=124),
     P('spr_abil', 'Bar ' + place(x=14, y=150, w=BAR_W, h=BAR_H), [P('spr_abfill', 'Fill')]),
 ])
 speed = P('spr_speed', box('Speed', 'gold', 432, 124, right=24, y=BOX_Y), [
@@ -407,28 +430,24 @@ speed = P('spr_speed', box('Speed', 'gold', 432, 124, right=24, y=BOX_Y), [
 ])
 
 # ---------------------------------------------------------------- standings (right): rows with a side-coloured tab; names are Labels
-rule('.StRow', background_color='#14102480')
-rule('.StTab', background_color='#5a4670')
-rule('.StRow.T .StTab', background_color='#dc781e')
-rule('.StRow.CT .StTab', background_color='#3c78dc')
-rule('.StRow.me', background_color='#ffffff38')
-rule('.StRow.me .StTab', background_color='#ffffff')
+for _n, _c in (('n', (0x5a, 0x46, 0x70)), ('t', (0xdc, 0x78, 0x1e)), ('ct', (0x3c, 0x78, 0xdc)), ('me', (255, 255, 255))):
+    save(np.full((8, 8, 4), _c + (255,), np.uint8), 'tab_%s.png' % _n)
+def tabrow(cls, h):
+    """a row with a colour tab of 8 px on its left edge: the side's colour, white for the player's own"""
+    def tab(n): return dict(background_image='url("%stab_%s.png")' % (IMG, n), background_size='8px %dpx' % h, background_repeat='no-repeat', background_position='0px 0px')
+    rule('.' + cls, background_color='#14102480', **tab('n'))
+    rule('.%s.T' % cls, **tab('t')); rule('.%s.CT' % cls, **tab('ct')); rule('.%s.me' % cls, background_color='#ffffff38', **tab('me'))
+tabrow('StRow', 32)
 rule('.StName', font_size='19px', color='#ffffff')
 rule('.StRow.me .StName', color='#ffbe28')
 stand = P(None, box('Stand', 'white', 340, 296, right=24, y=330), [
     P('spr_st%d' % i, 'StRow ' + place(x=10, y=6 + i * 36, w=320, h=32), [
-        P(None, 'StTab ' + place(x=0, y=0, w=8, h=32)),
         P('spr_stn%d' % i, 'StName ' + place(x=16, y=4, w=300, h=26), tag='Label', extra='text="{s:v}"'),
     ]) for i in range(8)])
 
 # ---------------------------------------------------------------- results board (centre, after the race): place, name, time
 RB_ROWS, RB_H = 8, 40
-rule('.RbRow', background_color='#14102480')
-rule('.RbTab', background_color='#5a4670')
-rule('.RbRow.T .RbTab', background_color='#dc781e')
-rule('.RbRow.CT .RbTab', background_color='#3c78dc')
-rule('.RbRow.me', background_color='#ffffff38')
-rule('.RbRow.me .RbTab', background_color='#ffffff')
+tabrow('RbRow', RB_H - 4)
 rule('.RbPos', font_size='24px', color='#c8b4d2')
 rule('.RbRow.p1 .RbPos', color='#ffbe28')
 rule('.RbRow.p2 .RbPos', color='#e6e6f0')
@@ -438,7 +457,6 @@ rule('.RbRow.me .RbName', color='#ffbe28')
 rule('.RbTime', font_size='24px', color='#a0f0ff', text_align='right')
 resboard = P(None, box('ResBoard', 'gold', 760, RB_ROWS * RB_H + 16, center=True, y=272), [
     P('spr_rb%d' % i, 'RbRow ' + place(x=10, y=8 + i * RB_H, w=740, h=RB_H - 4), [
-        P(None, 'RbTab ' + place(x=0, y=0, w=8, h=RB_H - 4)),
         P('spr_rbp%d' % i, 'RbPos ' + place(x=20, y=3, w=90, h=30), tag='Label', extra='text="{s:v}"'),
         P('spr_rbn%d' % i, 'RbName ' + place(x=116, y=3, w=380, h=30), tag='Label', extra='text="{s:v}"'),
         P('spr_rbt%d' % i, 'RbTime ' + place(right=14, y=3, w=210, h=30), tag='Label', extra='text="{s:v}"'),
@@ -452,8 +470,6 @@ rule('.CarPic', background_size='100% 100%', background_repeat='no-repeat')
 for k in KEYS:
     for side in ('neutral', 't', 'ct'):
         rule('.CarPic.pic_%s_%s' % (k, side), background_image='url("%spcar_%s_%s.png")' % (IMG, k, side))
-rule('.StatBar', background_image='url("%sbar_dark.png")' % IMG, background_size='%dpx 12px' % (BAR_W // 3 + 1))
-rule('.StatFill', height='100%', background_image=barimg('gold'), background_size='%dpx 12px' % (BAR_W // 3 + 1), background_repeat='no-repeat')
 def stat(lo, hi, v): return int(100 * (v - lo) / (hi - lo))
 for k in KEYS:
     c = cars[k]
@@ -463,25 +479,32 @@ for k in KEYS:
     c['s_shield'] = stat(70, 140, c['shield'])
     c['s_charge'] = stat(90, 150, c['charge'])
 STATS = ('speed', 'accel', 'turn', 'shield', 'charge')
-for k in KEYS:
-    for nm in STATS:
-        v = max(10, min(100, cars[k]['s_' + nm]))
-        rule('.StatFill.%s_%s' % (k, nm), width='%dpx' % int(round(v / 5) * 5 * 1.3))
+SF_X, SF_W, SF_H, SF = 16, 244, 5 * 26, 3          # the stats picture: where it sits on the card, its size there, how much larger it is saved
+def fit(img, w, h): return np.array(Image.fromarray(np.ascontiguousarray(img)).resize((int(w * SF), int(h * SF)), Image.NEAREST))
+def bar_picture(key): return np.array(Image.open(os.path.join(IMGDIR, 'bar_%s.png' % key)).convert('RGBA'))
+def stat_face(k):
+    img = np.zeros((SF_H * SF, SF_W * SF, 4), np.uint8); bw = BAR_W // 3 + 1
+    for j, nm in enumerate(STATS):
+        y = j * 26 * SF; t = fit(line_image(nm.upper(), 'C'), row_w(len(nm), 'XS'), SIZES['XS'])
+        img[y:y + t.shape[0], :t.shape[1]] = t
+        v = max(10, min(100, cars[k]['s_' + nm])); w = int(round(v / 5) * 5 * 1.3); x0 = (128 - SF_X) * SF
+        for key, ww in (('dark', 130), ('gold', w)):
+            b = fit(bar_picture(key), bw, 12)[:, :ww * SF]; r = img[y + 3 * SF:y + 3 * SF + b.shape[0], x0:x0 + b.shape[1]]
+            m = b[..., 3] > 0; r[m] = b[m]
+    return img
+for k in KEYS: rule('.Stats.st_%s' % k, background_image='url("%s")' % save(stat_face(k), 'q/stats_%s.png' % k), background_size='100% 100%')
 cards = []
 for i, k in enumerate(KEYS):
     c = cars[k]
     kids = [P('spr_cimg%d' % i, 'CarPic pic_%s_neutral ' % k + place(center=True, y=6, w=PIC, h=PIC)),
             stext(c['name'], 'L', 'W', center=True, y=PIC + 12),
             stext(c['perk'], 'XS', 'C', center=True, y=PIC + 58)]
-    for j, nm in enumerate(STATS):
-        y = PIC + 84 + j * 26
-        kids.append(stext(nm.upper(), 'XS', 'C', x=16, y=y))
-        kids.append(P(None, 'StatBar ' + place(x=128, y=y + 3, w=130, h=12), [P(None, 'StatFill %s_%s' % (k, nm))]))
+    kids.append(P(None, 'Stats st_%s ' % k + place(x=SF_X, y=PIC + 84, w=SF_W, h=SF_H)))
     cards.append(P('spr_card%d' % i, box('Card', 'white', CARD_W, CARD_H, x=i * (CARD_W + 2 * BORDER + CARD_GAP), y=46), kids))
 PICK_W = 4 * (CARD_W + 2 * BORDER) + 3 * CARD_GAP
 # (high enough that the last half-dozen chat lines, bottom-left, show under the cards)
 pick = P('spr_pick', 'Pick ' + place(center=True, y=326, w=PICK_W, h=46 + CARD_H + 2 * BORDER + 20),
-         [stext('A / D CHOOSE   E TO CONFIRM', 'M', 'Y', extra='blink', center=True, y=0)] + cards)
+         [stext('A / D CHOOSE   E TO CONFIRM', 'M', 'Y', extra='AskP', center=True, y=0)] + cards)
 
 # the small picker on the grid: four little cards along the bottom right (where shield / charge and speed come up
 # once the lights start) so the flyover's view of the field stays clear and CS2's chat (bottom-left) stays readable
@@ -502,26 +525,28 @@ for i, k in enumerate(KEYS):
     ]))
 MPICK_W = 4 * (MC_W + 2 * BORDER) + 3 * MC_GAP
 pickmini = P('spr_mpick', 'PickMini ' + place(right=24, y=1080 - 96 - (28 + MC_H + 2 * BORDER), w=MPICK_W, h=28 + MC_H + 2 * BORDER),
-             [stext('A / D CHOOSE   E TO CONFIRM', 'S', 'Y', extra='blink', center=True, y=0)] + mcards)
+             [stext('A / D CHOOSE   E TO CONFIRM', 'S', 'Y', extra='AskM', center=True, y=0)] + mcards)
+for _s, _c in (('stPick', 'AskP'), ('stPickMini', 'AskM')):
+    rule('.SprRoot.%s .%s' % (_s, _c), animation_name='sprblink', animation_duration='0.6s', animation_iteration_count='infinite', animation_timing_function='linear')
 
 # ---------------------------------------------------------------- lobby: the logo and three pixel lines; results banner; help
 logo = P(None, 'Logo ' + place(center=True, y=70, w=LOGO.shape[1], h=LOGO.shape[0]))
-rule('.Logo', background_image='url("%slogo.png")' % IMG, background_size='100% 100%', background_repeat='no-repeat',
-     animation_name='sprpulse', animation_duration='2.4s', animation_iteration_count='infinite')
+rule('.Logo', background_image='url("%slogo.png")' % IMG, background_size='100% 100%', background_repeat='no-repeat')
+rule('.SprRoot.stLobby .Logo', animation_name='sprpulse', animation_duration='2.4s', animation_iteration_count='infinite')
 res = P(None, 'ResLogo ' + place(center=True, y=160, w=RES.shape[1], h=RES.shape[0]))
-rule('.ResLogo', background_image='url("%slogo_results.png")' % IMG, background_size='100% 100%',
-     animation_name='sprpulse', animation_duration='1.2s', animation_iteration_count='infinite')
+rule('.ResLogo', background_image='url("%slogo_results.png")' % IMG, background_size='100% 100%')
+rule('.SprRoot.stRes .ResLogo', animation_name='sprpulse', animation_duration='1.2s', animation_iteration_count='infinite')
 lobby = P(None, 'LobbyLines ' + place(center=True, y=212, w=row_w(60, 'S'), h=3 * 34), [
-    gtext('spr_lob1', 60, 'S', 'W', center=True, y=0),
-    gtext('spr_lob2', 60, 'S', 'Y', center=True, y=34),
-    gtext('spr_lob3', 60, 'S', 'C', center=True, y=68)])
+    gtext('spr_lob1', 60, 'S', 'W', cells=10, center=True, y=0),
+    gtext('spr_lob2', 60, 'S', 'Y', cells=0, center=True, y=34),
+    gtext('spr_lob3', 60, 'S', 'C', cells=22, center=True, y=68)])
 HELP = [(TITLE + ' - HOW TO DRIVE', 'Y'), ('W / S    GAS / BRAKE', 'W'), ('A / D    STEER', 'W'), ('MOUSE 1  BOOST (USES CHARGE)', 'W'),
         ('MOUSE 2  SPIN ATTACK', 'W'), ('SPACE    DRIFT (FILLS CHARGE)', 'W'), ('E        YOUR CAR\'S ABILITY', 'W'), ('R        PICK A CAR', 'W'),
         ('', 'W'), ('GOLD PADS: FREE SPEED', 'Y'), ('CYAN PADS: CHARGE + SHIELD', 'C'),
         ('RAMPS: HIT THEM FAST!', 'R') if not NEON else (('GLIDES' if DEPTH else 'FLYING') + ': W DOWN  S UP  RINGS!', 'R'),
         ('BANKED BENDS GRIP HARDER', 'G') if not DEPTH else ('WATCH FOR SEA CREATURES!', 'G'), ('', 'W'), ('!CAR 1-4  !CAM  !CRT  !TILT', 'P'), ('!SHADE !VOTE !SPEC !AFK !BACK', 'P')]
 help_ = P('spr_help', box('Help', 'cyan', 640, len(HELP) * 28 + 24, center=True, y=180),
-          [stext(t or ' ', 'S', c, x=20, y=14 + i * 28) for i, (t, c) in enumerate(HELP)])
+          [stext(t, 'S', c, x=20, y=14 + i * 28) for i, (t, c) in enumerate(HELP) if t])
 
 # ---------------------------------------------------------------- the track vote (left, under the clock; after a race)
 # The top 3 of a finished race vote the next track with W / S (or !vote 1-4): four tracks with the votes each has,
@@ -530,18 +555,17 @@ help_ = P('spr_help', box('Help', 'cyan', 640, len(HELP) * 28 + 24, center=True,
 VOTE_W, VOTE_ROWS = 300, 4
 vote = P('spr_vote', box('Vote', 'gold', VOTE_W, 180, x=24, y=400), [
     stext('TRACK VOTE', 'S', 'Y', center=True, y=8),
-    *[gtext('spr_vn%d' % i, 16, 'XS', 'W', align='left', x=8, y=42 + i * 26) for i in range(VOTE_ROWS)],
-    *[gtext('spr_vc%d' % i, 1, 'XS', 'C', align='right', right=8, y=42 + i * 26) for i in range(VOTE_ROWS)],
-    gtext('spr_vf', 18, 'XS', 'Y', center=True, y=42 + VOTE_ROWS * 26 + 8),
+    *[gtext('spr_vn%d' % i, 16, 'XS', 'W', align='left', cells=0, x=8, y=42 + i * 26) for i in range(VOTE_ROWS)],
+    *[gtext('spr_vc%d' % i, 1, 'XS', 'C', align='right', cells=0, right=8, y=42 + i * 26) for i in range(VOTE_ROWS)],
+    gtext('spr_vf', 18, 'XS', 'Y', cells=0, center=True, y=42 + VOTE_ROWS * 26 + 8),
 ])
 
 # ---------------------------------------------------------------- centre messages and the bottom message line
 centre = [
-    gtext('spr_ctr', 20, 'XL', 'W', center=True, y=310),
-    gtext('spr_ctr2', 40, 'M', 'W', center=True, y=322),
-    gtext('spr_sub', 52, 'S', 'W', center=True, y=392),
+    gtext('spr_ctr', 20, 'XL', 'W', cells=0, center=True, y=310),
+    gtext('spr_sub', 52, 'S', 'W', cells=16, center=True, y=392),
     # 38 cells (762 px) at most, so even the longest line stays right of CS2's chat (x 571) on a 16:9 screen
-    gtext('spr_msg', 38, 'S', 'C', center=True, y=822),
+    gtext('spr_msg', 38, 'S', 'C', cells=22, center=True, y=822),
 ]
 
 # never shown: these make CS2 compile the loading screen slides, the radar and the map icon along with the HUD.
@@ -560,8 +584,7 @@ rule('.SprPreload', width='1px', height='1px', visibility='collapse')
 screen = P(None, 'Screen', [
     P(None, 'SprPreload', [P(None, cls) for cls, _ in PRELOAD]),
     P('spr_flash', 'Flash Full'),
-    P(None, 'SpeedFx Full', [P(None, 'Speed0 Full'), P(None, 'Speed1 Full')]),
-    P(None, 'SpeedFxPad Full', [P(None, 'SpeedP0 Full'), P(None, 'SpeedP1 Full')]),
+    *[P(None, '%s Full' % c) for c in ('Speed0', 'Speed1', 'SpeedP0', 'SpeedP1')],
     logo, res, minimap, top, clock,
     *centre,
     bars, speed, stand, resboard, vote, lobby, pick, pickmini, help_,
@@ -570,44 +593,87 @@ screen = P(None, 'Screen', [
 ])
 root = P('spr_root', 'SprRoot', [screen])
 
-# ---------------------------------------------------------------- whole-line pictures (24 Nov 2026)
-# A pixel-text row costs one glyph class per letter for every player, and the layout's class state overflowed on the live
-# server. A line known ahead (data/hud_lines.json, chosen by tools/hud_lines_pick.py from mock runs) is one picture instead:
-# the row panel gets class i<k> (its background, placed like the row's own alignment) and its letter cells stay empty.
-LINES = {}
-_lines_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'hud_lines.json')
-if os.path.exists(_lines_path):
-    _theme = 'neon' if NEON else 'depth' if DEPTH else 'space'
-    os.makedirs(os.path.join(IMGDIR, 'l'), exist_ok=True)
-    def _glyph(ch, col):
-        img = pixfont.render(ch, scale=1, color=col, outline=BLACK)
-        m = pixfont.glyph(ch)
-        for y in range(5, 8):
-            for x in range(8):
-                if m[y, x]: img[y + 1, x + 1, :3] = np.array(shade(col, 0.78), np.uint8)
-        return img
-    for row, text, colcls in json.load(open(_lines_path, encoding='utf-8')).get(_theme, []):
-        if row not in TEXT_SLOTS or len(text) > TEXT_SLOTS[row]: continue
-        ck = colcls[1:] if colcls[:1] == 'c' and colcls[1:] in COLORS else 'W'
-        col = COLORS[ck]
-        k = len(LINES)
-        canvas = np.zeros((10, len(text) * 9 + 1, 4), np.uint8)       # 10 x 10 glyphs, each overlapping the next by one font pixel
-        for i, ch in enumerate(text.upper()):
-            if ch == ' ': continue
-            g = _glyph(ch if ch in CHARSET else '?', col)
-            region = canvas[:, i * 9:i * 9 + 10]
-            a = g[:, :, 3:4].astype(np.float32) / 255.0
-            region[:] = (g * a + region * (1 - a)).astype(np.uint8)
-            region[:, :, 3] = np.maximum(region[:, :, 3], g[:, :, 3])
-        url = save(up(canvas, GS), 'l/i%d.png' % k)
-        size = TEXT_SIZE[row]; n = TEXT_SLOTS[row]
-        W, RW, H = len(text) * adv(size) + SIZES[size] // 10, row_w(n, size), SIZES[size]
-        al = TEXT_ALIGN.get(row, 'center')
-        x0 = 0 if al == 'left' else RW - W if al == 'right' else (RW - W) // 2
-        rule('.Txt.i%d' % k, background_image='url("%s")' % url, background_size='%dpx %dpx' % (W, H),
+# ---------------------------------------------------------------- the texts of the rows (27 Dec 2026; data/hud_lines.json, picked from mock runs, until then)
+# LINES: a text that fills its row, as one picture: class i<k> on the row (one class a player). Rows of the same size, width and
+# alignment share it. PHRASES: a piece of a text as one cell: class t<k>. Both come from the tables and the messages in src/, so what
+# the game can say and what has a picture cannot drift apart; test/hud_text_test.mjs checks that every text fits its row.
+SRCDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src')
+def source(f): return open(os.path.join(SRCDIR, f), encoding='utf-8').read().replace('\r\n', '\n')
+_theme = 'depth' if DEPTH else 'neon' if NEON else 'space'
+TR = json.load(open(os.path.join(OUT, '_gen/tracks.json')))
+TITLES = [(t['title'].upper(), t['laps']) for t in TR]
+_abil = re.search(r"\n  %s: \{\n(.*?)\n  \}" % _theme, defs, re.S)
+ABIL = dict(re.findall(r"(\w+):\s*\{ ability: '\w+',\s*abilityName: '([^']+)'", _abil.group(1)))
+assert sorted(ABIL) == sorted(KEYS), (_theme, ABIL)
+def nth(n): return str(n) + ({1: 'ST', 2: 'ND', 3: 'RD'}.get(n % 10, 'TH') if n % 100 not in (11, 12, 13) else 'TH')
+FIELD = 64                   # cars in one race at the most
+WANT = []                    # (row, text, colour)
+for k in KEYS:
+    for tail in ('  (R TO CHANGE)', '  (A / D, E TO CONFIRM)'): WANT.append(('spr_lob2', 'YOUR CAR: %s - %s%s' % (cars[k]['name'], cars[k]['perk'], tail), 'Y'))
+    WANT += [('spr_abtxt', 'E ' + ABIL[k], c) for c in 'YRW']
+WANT += [('spr_abtxt', 'EMP - FRIED', 'R')] + [('spr_abtxt', 'ATTACKS IN %d' % n, 'W') for n in range(1, 31)]
+WANT += [('spr_ctr', t, 'Y') for t, _ in TITLES] + [('spr_ctr', t, 'R') for t in ('3', '2', '1', 'AFK', 'WRECKED', 'OUT OF BOUNDS', 'FELL OFF', 'WRONG WAY', 'MISSED CHECKPOINT')]
+WANT += [('spr_ctr', 'GO!', 'G'), ('spr_ctr', 'LAP RECORD!', 'Y'), ('spr_ctr', 'FINAL LAP', 'Y')] + [('spr_ctr', 'FINISHED ' + nth(n), 'Y' if n <= 3 else 'G') for n in range(1, FIELD + 1)]
+WANT += [('spr_pos', '-', 'W')] + [('spr_pos', str(n), 'Y' if n == 1 else 'G' if n <= 3 else 'W') for n in range(1, FIELD + 1)]
+WANT += [('spr_suf', 'ST', 'Y'), ('spr_suf', 'ND', 'G'), ('spr_suf', 'RD', 'G')] + [('spr_suf', t, 'W') for t in ('ST', 'ND', 'RD', 'TH')]
+WANT += [('spr_posof', '/%d' % n, 'P') for n in range(1, FIELD + 1)]
+WANT += [('spr_lap', 'FINAL LAP', 'R')] + [('spr_lap', 'LAP %d/%d' % (a, b), 'Y') for b in range(1, 6) for a in range(1, b + 1)]
+WANT += [('spr_clock', 'GRID', 'Y'), ('spr_clock', 'RESULTS', 'Y')]
+for i in range(VOTE_ROWS): WANT += [('spr_vn%d' % i, t, c) for t, _ in TITLES for c in 'WY'] + [('spr_vc%d' % i, str(n), 'C') for n in range(1, 10)]
+WANT += [('spr_vf', 'TOP 3 ARE VOTING', 'P')] + [('spr_vf', 'W/S TO VOTE  X%d' % n, 'Y') for n in range(1, 10)] + [('spr_vf', 'YOUR VOTE X%d  W/S' % n, 'P') for n in range(1, 10)]
+LINES, _seen = {}, {}
+for row, text, ck in WANT:
+    size, n, al = TEXT_SIZE[row], TEXT_SLOTS[row], TEXT_ALIGN[row]
+    assert len(text) <= n, 'too long for %s (%d): %s' % (row, n, text)
+    key = (text, ck, size, n, al); k = _seen.get(key)
+    if k is None:
+        k = _seen[key] = len(_seen)
+        W, RW = len(text) * adv(size) + SIZES[size] // 10, row_w(n, size)
+        x0 = 0 if al == 'left' else RW - W if al == 'right' else (n - len(text)) // 2 * adv(size)      # (centred: where the letters stood, whole cells)
+        rule('.Txt.i%d' % k, background_image='url("%s")' % save(line_image(text, ck), 'l/i%d.png' % k), background_size='%dpx %dpx' % (W, SIZES[size]),
              background_repeat='no-repeat', background_position='%dpx 0px' % x0)
-        LINES['%s\t%s\t%s' % (row, text.upper(), colcls)] = k
-    print('hud: %d whole-line pictures (%s)' % (len(LINES), _theme))
+    LINES['%s\t%s\tc%s' % (row, text, ck)] = k
+
+# the pieces: every string in capitals in the lines of the source that write a row, in that row's colour
+CALLS = (('C', r"\bbottom\(|info\.line3 =|function recordText"), ('W', r"(?<!\.)\bsub\(|info\.sub =|info\.line1 ="))
+def pieces(line):
+    out = re.findall(r"'((?:[^'\\]|\\.)*)'", re.sub(r'"[^"]*"', '', line)) + re.findall(r'"([^"]*)"', line)
+    for t in re.findall(r'`([^`]*)`', line):
+        depth, cur = 0, ''
+        k = 0
+        while k < len(t):                                # the text round the ${ ... }
+            if t.startswith('${', k): depth += 1; out.append(cur) if depth == 1 else None; cur = '' if depth == 1 else cur; k += 2; continue
+            if depth and t[k] == '}': depth -= 1; k += 1; continue
+            if depth and t[k] == '{': depth += 1
+            elif not depth: cur += t[k]
+            k += 1
+        out.append(cur)
+    return [p.replace("\\'", "'") for p in out]
+PHR = {'C': [], 'W': [], 'Y': ['LAP ']}
+for f in ('cs2/40_players.js', 'cs2/45_colours.js', 'cs2/60_main.js'):
+    for line in source(f).split('\n'):
+        for ck, pat in CALLS:
+            if re.search(pat, line): PHR[ck] += [p for p in pieces(line) if len(p) >= 3 and p == p.upper() and re.search('[A-Z]', p)]
+for t, laps in TITLES: PHR['C'] += [t, t + ': LEADER ', t + ': RESULTS'] + ['%s%s - %d LAPS' % (a, t, laps) for a in ('NEXT: ', 'VOTED: ')] + [a + t for a in ('NEXT: ', 'VOTES SO FAR: ')]
+PHR['C'] += [c['name'] for c in cars.values()] + [c['perk'] for c in cars.values()] + list(ABIL.values()) + ['BEST LAP ', 'WRECKED - ', ' - BEST LAP ']
+PHR['C'] += [sh['name'] for l in json.load(open(os.path.join(OUT, '_gen/car_models.json'))).get('shades', {}).values() for sh in l] + ['ORANGE', 'BLUE']
+_cn = re.search(r'const CREATURE_NAMES = \{(.*?)\}', source('cs2/60_main.js') + source('core/35_creatures.js'), re.S)
+if DEPTH and _cn: PHR['C'] += re.findall(r"'([A-Z ]+)'", _cn.group(1))
+_cams = re.findall(r'\n    (\w+): +\{', re.search(r'\n  CAMERAS: \{(.*?)\n  \}', source('cs2/00_config.js'), re.S).group(1))
+PHR['C'] += ['  (!CAM %s)' % '/'.join(_cams).upper()] + [c.upper() for c in _cams]
+PHRASES = {}; _num = {}
+ROWSIZE = {}
+for row, nc in TEXT_CELLS.items():
+    if nc and TEXT_ALIGN[row] == 'center': ROWSIZE.setdefault(TEXT_COLOR[row], set()).add(TEXT_SIZE[row])
+for ck, lst in PHR.items():
+    for t in dict.fromkeys(lst):
+        if any(ch not in CHARSET for ch in t): raise SystemExit('hud: no letter for %r' % t)
+        k = _num.setdefault(t, len(_num)); PHRASES.setdefault(ck, {})[t] = k
+        rule('.c%s .G.t%d' % (ck, k), background_image='url("%s")' % save(line_image(t, ck), 'p/t%d%s.png' % (k, ck)))
+        for size in sorted(ROWSIZE[ck]): rule('.s%s.c%s .G.t%d' % (size, ck, k), width=px(row_w(len(t), size)))
+for size in sorted({TEXT_SIZE[r] for r, nc in TEXT_CELLS.items() if nc and TEXT_ALIGN[r] == 'center'}):      # the free space on the left of a centred text
+    for k in range(1, max(n for r, n in TEXT_SLOTS.items() if TEXT_CELLS[r] and TEXT_SIZE[r] == size) // 2 + 1): rule('.s%s .O.o%d' % (size, k), width=px(k * adv(size)))
+print('hud: %d whole-line pictures, %d pieces (%s)' % (len(_seen), len(_num), _theme))
 doc = ('<root>\n\t<styles>\n\t\t<include src="file://{resources}/styles/custom_game/%s.css" />\n\t</styles>\n'
        '\t<Panel class="SprWrap" hittest="false">\n' % NAME + P('spr_opts', 'SprOpts', [root]) + '\n\t</Panel>\n</root>\n')
 os.makedirs(os.path.join(OUT, 'panorama/layout/custom_game'), exist_ok=True)
@@ -618,13 +684,13 @@ ids = re.findall(r'id="([^"]+)"', doc)
 assert len(ids) == len(set(ids)), 'duplicate panel ids'
 # classes the script switches on and off must never have a rule of their own (a lone ".Name { }"): the panel getting
 # the class would pick up that rule's layout (the first CS2 test's bug)
-DYNAMIC = re.compile(r'^(st[A-Z]\w*|On|sel|low|ready|boosting|charging|pad|me|T|CT|N|Out|Lead|blink|pulse|pop2?|hit|wreck|nocrt|[lr][12]|p[123]|[xyw]\d+|mm_\w+|pic_\w+|g\d+|i\d+|c[WYCRGP])$')
+DYNAMIC = re.compile(r'^(st[A-Z]\w*|On|sel|low|ready|boosting|charging|pad|me|T|CT|N|Out|Lead|blink|pulse|pop2?|hit|wreck|nocrt|[lr][12]|p[123]|[xyw]\d+|mm_\w+|pic_\w+|g\d+|i\d+|t\d+|o\d+|c[WYCRGP])$')
 lone = [m.group(1) for m in (re.match(r'^\.([\w-]+) \{', c) for c in css) if m]
 bad = sorted(set(c for c in lone if DYNAMIC.match(c)))
 assert not bad, 'switched classes with rules of their own: %s' % bad
 json.dump(sorted(set(ids)), open(os.path.join(OUT, '_gen/hud_ids.json'), 'w'))
-json.dump(dict(slots=TEXT_SLOTS, align=TEXT_ALIGN, charset=CHARSET, colors=sorted(COLORS), mm_cells=MMCELLS, max_dots=MAXDOTS, lines=LINES),
+json.dump(dict(slots=TEXT_SLOTS, cells=TEXT_CELLS, own=TEXT_COLOR, align=TEXT_ALIGN, pieces=PHRASES, charset=CHARSET, colors=sorted(COLORS), mm_cells=MMCELLS, max_dots=MAXDOTS, lines=LINES),
           open(os.path.join(OUT, '_gen/hud_text.json'), 'w'))
 # the layout, for the preview: every pinned class's box
 json.dump(dict(pl=_pl[0]), open(os.path.join(OUT, '_gen/hud_layout.json'), 'w'))
-print('hud: %d css rules, %d panel ids, %d text rows, %d glyph pictures' % (len(css), len(set(ids)), len(TEXT_SLOTS), len(COLORS) * (len(CHARSET) - 1)))
+print('hud: %d panels, %d css rules, %d panel ids, %d text rows, %d glyph pictures' % (len(re.findall(r'<(?:Panel|Label) ', doc)), len(css), len(set(ids)), len(TEXT_SLOTS), len(COLORS) * (len(CHARSET) - 1)))

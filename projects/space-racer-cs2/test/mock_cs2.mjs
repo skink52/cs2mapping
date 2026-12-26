@@ -113,15 +113,16 @@ function packNote() { let t = 0; for (const x of panelsEver) t += x.length + 2; 
 // whole-line pictures (tools/hud_lines.py); written to build/hud_lines_seen.json (merged with what is there)
 const STRINGS = OPTS.includes('strings');
 const rowsDirty = new Set(), linesSeen = new Map();
+const PIECE_TEXT = new Map();   // piece class -> its text
 const LINE_TEXT = new Map();   // picture k -> its text (hud_text.json lines)
-try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(path.join(root, 'out/addon/_gen/hud_text.json'), 'utf8')).lines || {})) LINE_TEXT.set(v, k.split('\t')[1]); } catch (err) { /* no pictures */ }
+try { const T = JSON.parse(fs.readFileSync(path.join(root, 'out/addon/_gen/hud_text.json'), 'utf8')); for (const [k, v] of Object.entries(T.lines || {})) LINE_TEXT.set(v, k.split('\t')[1]); for (const m of Object.values(T.pieces || {})) for (const [t, k] of Object.entries(m)) PIECE_TEXT.set('t' + k, t); } catch (err) { /* no pictures */ }
 function rowsNote(slot, panel) { if (!STRINGS) return; const m = /^(spr_[a-z0-9]+?)_\d+$/.exec(panel); rowsDirty.add(slot + '|' + (m ? m[1] : panel)); }
 function rowsRead() {
   for (const k of rowsDirty) {
     const i = k.indexOf('|'), slot = k.slice(0, i), row = k.slice(i + 1);
-    if (!hudIds.has(row + '_0')) continue;
+    if (!hudIds.has(row) || row === 'spr_root') continue;
     let t = '';
-    for (let c = 0; hudIds.has(row + '_' + c); c++) { const set = active.get(slot + '|' + row + '_' + c); const g = set && [...set].find((x) => /^g\d+$/.test(x)); t += g ? String.fromCharCode(+g.slice(1)) : ' '; }
+    for (let c = 0; hudIds.has(row + '_' + c); c++) { const set = active.get(slot + '|' + row + '_' + c); const g = set && [...set].find((x) => /^[gt]\d+$/.test(x)); t += !g ? ' ' : g[0] === 't' ? PIECE_TEXT.get(g) : String.fromCharCode(+g.slice(1)); }
     const rs0 = active.get(slot + '|' + row); const pic = rs0 && [...rs0].find((x) => /^i\d+$/.test(x));
     if (pic) t = LINE_TEXT.get(+pic.slice(1)) || t;
     t = t.trim(); if (!t) continue;

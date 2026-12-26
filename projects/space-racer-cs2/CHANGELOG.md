@@ -1,5 +1,18 @@
 # Space Racer changelog
 
+## v0.8.0: a lighter HUD (27 Dec 2026; all three titles; simulated and drawn by `preview/hud_render.py`, not seen in CS2, not on the Workshop)
+
+- **Why:** with the 22 HUD copies of 0.7.6 a frame took about 11 ms in CS2, with one about 6 (a noisy look on 27 Dec). Every client held 31,800 panels, laid out 31,700 of them and ran 200 endless animations in copies nobody saw.
+- **Now 320 panels a copy (1,447 before) and 12 copies: 3,800 on a client.** A copy that serves somebody else lays out 3 panels and runs no animation: the HUD's root and each screen part are `visibility: collapse` until their state
+  is on (they were only transparent), and each animation hangs on a state class.
+- **Same look.** Static texts, the stats on the cards and the coloured tabs in the lists are single pictures; texts known ahead (track names, places 1 to 64, abilities, votes, warnings) are one picture each; the four lines with names and
+  numbers in them have 10 to 22 cells, each a letter or a known piece of text. Pictures and pieces come from the tables and the messages in `src/` (`tools/hud.py`, LINES and PHRASES), so a new message needs no list.
+  `data/hud_lines.json` and `tools/hud_lines_pick.py` are not used any more. (They had given Depth Racer Neon Racer's lines.)
+- **Fewer bytes a player:** 8.4 KB on the fullest copy with 64 players for an hour, 6 on a copy, nothing left out (0.7.7: 11.5 KB with 3 on a copy). The standings are emptied while the results cover them, a row's own colour is not
+  sent, names count as the bytes they are.
+- Minimap: 12 dots for the 12 nearest cars (32 panels before, never more than 12 shown); a car keeps its dot while it is near.
+- Tests: `node test/hud_text_test.mjs` (every text fits its row, with the longest names), `node ../../create/test/hud64.mjs . seconds=3600`, `node ../../create/test/hudstuck.mjs suite=test/hudstuck.json`.
+
 ## v0.7.7 (27 Dec 2026; simulated, not on the Workshop yet)
 
 - A script reload empties the HUD layouts first (they still held what the old script had sent).

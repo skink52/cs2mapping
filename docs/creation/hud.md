@@ -101,7 +101,7 @@ Every map with a HUD has to hold 64 connected players with **nothing left out** 
 | TTT | 16 | 4 | 5,200 | 9.4 KB ever (Chinese names 9.1 in 10 min) | 1 h |
 | Hellmatch | 8 | 8 | 2,800 | 6.6 KB now | 10 min |
 | Hellmatch ZE | 8 | 8 | 3,000 | 7.5 KB now | 10 min |
-| Racers | 22 | 3 | 32,000 | 11.5 KB now | 10 min |
+| Racers 0.8.0 | 12 | 6 | 3,800 | 8.4 KB now | 1 h |
 
 - **A slot keeps its copy** (`slot % copies`), also for whoever comes after him: what a slot was sent stays, so a copy never pays for more than its share. "The emptiest copy" fills all of them in an hour of coming and going.
 - **`observable 0`** on every copy (`create/hud_copies.py --observable 0`): with 1 the guard's entries for watchers land on the copies of all they watched, and fill them.
@@ -111,7 +111,13 @@ Every map with a HUD has to hold 64 connected players with **nothing left out** 
 - **Names are bytes**: a Cyrillic letter is two, a Chinese one three. Cut names that go to everybody by bytes (TTT `cutBytes`, 40 on the scoreboard).
 - **Test:** `node create/test/hud64.mjs projects/<project> seconds=3600`; the project's `test/hud64.json` says how to run it. It runs with Latin, Cyrillic and Chinese names, and with `xml` and `css` in the json it
   also works out what ONE client draws, all copies on top of each other (`create/test/hudclient.mjs`): his own copy and nothing of the others. Then the map: an entities-only compile, unless its `.vmap` has edits that are not built yet.
-- The price of many copies (load time, memory, frames) has not been measured in CS2; IRONFRAME runs 24 copies with 46,000 panels.
+- **A copy that serves somebody else must cost nothing.** Every client holds all copies. The racers' first 22 (32,000 panels) took Space Racer from about 6 ms a frame to about 11 (CS2, 27 Dec 2026, one noisy look, not measured
+  fairly yet); 32 copies of CS 1.6 and Monsoon cost nothing that showed. What the racers had and those have not: 31,700 panels laid out in copies nobody saw, and 200 endless animations running there. So:
+  - out of the layout, not only transparent: `.MyRoot { visibility: collapse }`, `.MyRoot.stOn { visibility: visible }`, the same for each screen part. `opacity: 0` panels are still laid out;
+  - an animation belongs to a state class (`.MyRoot.stLobby .Logo { animation-name: ... }`), never to the panel alone: then it can run only where a player has that state;
+  - few panels: a static text is one picture, not a panel a letter; a text known ahead likewise; a text with a name or a number in it is a few cells, each a letter or a known piece of text (racers: 1,447 panels a copy became 320,
+    and a player's classes became so few that 12 copies hold 64 players where 22 were needed).
+  `hud64.mjs` checks it from the xml and css: at most 8,000 panels on a client, no animation in a copy without a player. In CS2: `D:/work/racerhud/hudcost.py` measures the frame time with all, half and one of the copies.
 
 ## Generating a game HUD
 
@@ -125,12 +131,12 @@ pixel-text rows, `char_line`, `preload`, `hide_with_scoreboard`, `write` with it
 - **State classes**: everything the script switches starts with `st` (`stOn`, `stLobby`, `stPick`…) and has **no rule of its own**, only in combination with a
   panel class (`.Card.stBrkFull`). Space Racer's HUD was thrown around the screen because the root's state class "Pick" matched the picker panel's class, so
   the whole root took that rule. `panorama.Hud.write(dynamic=…)` fails the build on a lone rule for a switched class.
-- **Root hidden until a state is set:** `.MyRoot { opacity: 0 }`, `.MyRoot.stOn { opacity: 1 }`, so a half-initialised HUD never flashes.
+- **Root hidden until a state is set:** `.MyRoot { visibility: collapse }`, `.MyRoot.stOn { visibility: visible }`, so a half-initialised HUD never flashes and a copy of the layout that serves another player costs nothing (see "64 players").
 - **Static layout:** Panorama scales every screen to 1080 high. One fixed 1080-high screen panel; every panel a fixed size pinned from the top and from the left,
   centre or right edge; no vertical centring/bottom alignment, no `margin-bottom`, no fit-children boxes; negative margins only inside `flow-children: right`
   glyph rows.
-- **Show/hide:** opacity is the safest (Space Racer, Puppet Brawl). Class-toggled `visibility: collapse` / `visible` also works in game (Hellmatch uses it
-  throughout: `.FdmRoot`/`.FdmRoot.On`, lobby mode, scoreboard hiding).
+- **Show/hide:** class-toggled `visibility: collapse` / `visible` for whole screens and boxes (Hellmatch uses it throughout: `.FdmRoot`/`.FdmRoot.On`, lobby mode, scoreboard hiding); `opacity` for what comes and goes all the time
+  (it is not laid out again, but it is laid out: not for whole copies).
 - Changing `horizontal-align` through a class doesn't move a panel; move things with `transform: translatex()/translatey()`, not class-driven margins.
 - `@keyframes` names must be quoted. **An animation replays only when its name changes:** to re-trigger a "pop", alternate two identical keyframes
   (`pop` / `pop2`) (Space Racer `popFx`). Space Racer also uses `scale3d` keyframes, `animation-iteration-count: infinite`, `background-repeat: repeat`
@@ -182,7 +188,8 @@ either way: keep them clear, or hide CS2's HUD with the pawn input `SetHUDVisibi
   draws Labels in the real font. (IRONFRAME's Label look is not confirmed in game yet.)
 - **Pixel text** (Space Racer): every character is a small image panel **with an id** (see the cap above: keep the total of cells small); the script switches its glyph class (`g65` = A) and the row's colour class (`cW`, `cY`),
   only for characters that changed; rows are `flow-children: right` with `margin-right: −size/10`. Glyph PNGs are 10×10 font pixels saved ×6 (60 px; raise if
-  blurry), one per colour per character (`panorama.Hud.glyph_font`, `gtext`, `stext`).
+  blurry), one per colour per character (`panorama.Hud.glyph_font`, `gtext`, `stext`). Since 0.8.0 a cell can also be a known piece of text (`t<k>`, as wide as its letters): the pieces are the strings in capitals in the script's own message lines,
+  read by `tools/hud.py`, and the script cuts a text into as few cells as it can (`textCells`); `test/hud_text_test.mjs` lays the longest names in and checks that every text fits its row.
 - **Whole-string images** (Hellmatch): frequent fixed strings (obituaries, mode names, VICTORY…) are pre-rendered as one image each and shown with one class
   (`.TImg.t<n>`); per-character panels only for dynamic text. The string list comes from the core and is baked into the script as an index (`HUD_STRING_INDEX`).
 - **Wrapping:** fixed rows have a slot count (Hellmatch 32/24/40/2×56). Script-side wrapping needs real glyph widths: the HUD generator writes them to JSON,

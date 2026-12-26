@@ -49,6 +49,7 @@ class HudSlot {
     this.resMe = null; this.resRank = null; this.resKey = '';   // results board ('' = empty on screen)
     this.lobbyOn = false; this.raceOn = false;      // lobby / race rows have something on them (cleared when the other screen shows)
     this.posKey = NaN; this.posOf = NaN; this.tallyT = NaN; this.tallyCT = NaN; this.lapKey = NaN; this.best = NaN;
+    this.dotCar = new Array(MAX_DOTS).fill(null);         // whose dot each one is
     this.dots = new Int32Array(MAX_DOTS + 2).fill(-1);   // per dot: packed x / y / colour / shown (-1 = unknown)
     this.optCrt = null; this.optHelp = null;
     this.picker = null;
@@ -125,6 +126,7 @@ function hudSwap(slot, panel, cls, group) {
 }
 
 const VAR_KEYS = new Map();
+function textBytes(t) { let n = t.length; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); if (c > 0x7f) n += c > 0x7ff && (c < 0xd800 || c > 0xdfff) ? 2 : 1; } return n; }      // as it is packed (UTF-8: a Chinese letter takes 3)
 function hudVar(slot, panel, text) {
   const hs = hslot(slot), c = hs.c;
   let key = VAR_KEYS.get(panel);
@@ -135,7 +137,7 @@ function hudVar(slot, panel, text) {
   if (!hud()) return false;
   if (hudSlots.get(slot) !== hs) return false;
   const L = hs.L, h = L.ent;
-  const was = c.get(key), grow = text.length - (was === undefined ? -HUD_STR_BYTES : was.length);
+  const was = c.get(key), grow = textBytes(text) - (was === undefined ? -HUD_STR_BYTES : textBytes(was));
   if (grow > 0 && hudOverBudget(hs, grow, hudNewTableBytes(L, panel, null))) { hudCapNote(L); return false; }
   hudNoteTables(L, panel, null);
   hs.vb += grow; L.vb += grow;
@@ -145,39 +147,49 @@ function hudVar(slot, panel, text) {
   return true;
 }
 
-// pixel text: a row of glyph panels (<id>_0 .. <id>_n-1); each gets the class g<char code>, the row a colour class.
-// Characters the font lacks show as '?'; only the characters that change are sent.
+// pixel text. A row is one panel (<id>) that shows a whole text as one picture (class i<k>, HUD_TEXT.lines) or carries a few cells
+// (<id>_0 ..), each a letter (g<char code>) or a known piece of text (t<k>, HUD_TEXT.pieces), after a spacer (<id>_o, o<k>) in a centred
+// row. The pictures and pieces are made by tools/hud.py from this source; only the cells that change are sent. The row's colour class is
+// sent only where the text is not in the row's own colour. Characters the font lacks show as '?'.
 const GLYPH_OK = new Set(HUD_TEXT.charset.split(''));
 const TEXT_COLOR = { gold: 'cY', red: 'cR', green: 'cG', cyan: 'cC', pink: 'cP', white: 'cW' };
 const GLYPH_CLS = new Map();
 function glyphClass(ch) {
-  if (ch === undefined) return null;
   let g = GLYPH_CLS.get(ch);
-  if (g === undefined) {
-    const u = ch.toUpperCase();
-    g = 'g' + (GLYPH_OK.has(u) ? u : '?').charCodeAt(0);
-    GLYPH_CLS.set(ch, g);
-  }
+  if (g === undefined) { g = ch === ' ' ? null : 'g' + (GLYPH_OK.has(ch) ? ch : '?').charCodeAt(0); GLYPH_CLS.set(ch, g); }
   return g;
 }
-const SLOT_IDS = {};
-const ROWS = {};               // row id -> { ids, align, colKey, fxKey }
+const PIECES = {};             // colour class -> { map: text -> class, lens: the lengths there are }
+for (const c in HUD_TEXT.pieces) {
+  const map = new Map(Object.entries(HUD_TEXT.pieces[c]).map(([t, k]) => [t, 't' + k]));
+  PIECES['c' + c] = { map, lens: [...new Set([...map.keys()].map((t) => t.length))].sort((a, b) => b - a) };
+}
+const ROWS = {};               // row id -> { ids, n, align, own, colKey, fxKey }
 for (const id in HUD_TEXT.slots) {
-  SLOT_IDS[id] = [];
-  for (let k = 0; k < HUD_TEXT.slots[id]; k++) SLOT_IDS[id].push(id + '_' + k);
-  ROWS[id] = { ids: SLOT_IDS[id], align: HUD_TEXT.align ? HUD_TEXT.align[id] : 'left', colKey: gkey(id, 'col'), fxKey: gkey(id, 'fx'), imgKey: gkey(id, 'img') };
+  const ids = [], nc = HUD_TEXT.cells[id], center = HUD_TEXT.align[id] === 'center', own = 'c' + HUD_TEXT.own[id];
+  for (let k = 0; k < nc; k++) ids.push(id + '_' + k);
+  ROWS[id] = { ids, n: HUD_TEXT.slots[id], align: HUD_TEXT.align[id], own, pad: center && nc ? id + '_o' : null, pieces: center && nc ? PIECES[own] || null : null, colKey: gkey(id, 'col'), fxKey: gkey(id, 'fx'), imgKey: gkey(id, 'img') };
 }
 const tooLong = new Set();
-// whole-line pictures (tools/hud.py, data/hud_lines.json): 'row<TAB>TEXT<TAB>colour class' -> picture k (class i<k> on the row).
-// One class instead of one per letter, for every player (the layout's class state overflowed on the live server, 24 Nov 2026)
-const HUD_LINES = new Map(Object.entries(HUD_TEXT.lines || {}));
-const LINE_CLS = new Map();
-function lineClass(id, text, color) {
-  if (color === undefined || !text || !HUD_LINES.size) return null;
-  const k = HUD_LINES.get(id + '\t' + text.toUpperCase() + '\t' + (TEXT_COLOR[color] || color || ''));
-  if (k === undefined) return null;
-  let c = LINE_CLS.get(k); if (c === undefined) { c = 'i' + k; LINE_CLS.set(k, c); }
-  return c;
+const HUD_LINES = new Map(Object.entries(HUD_TEXT.lines || {}).map(([t, k]) => [t, 'i' + k]));
+// a text in as few cells as it can be: the classes of the cells
+const cellsKept = new Map();
+function textCells(text, P) {
+  if (!P) return Array.from({ length: text.length }, (_, k) => glyphClass(text[k]));
+  let kept = cellsKept.get(P); if (!kept) cellsKept.set(P, kept = new Map());
+  let out = kept.get(text);
+  if (out) return out;
+  const n = text.length, best = new Array(n + 1), step = new Array(n);
+  best[n] = 0;
+  for (let i = n - 1; i >= 0; i--) {
+    best[i] = best[i + 1] + 1; step[i] = 1;
+    for (const l of P.lens) if (i + l <= n && best[i + l] + 1 < best[i] && P.map.has(text.substr(i, l))) { best[i] = best[i + l] + 1; step[i] = l; }
+  }
+  out = [];
+  for (let i = 0; i < n; i += step[i]) out.push(step[i] > 1 ? P.map.get(text.substr(i, step[i])) : glyphClass(text[i]));
+  if (kept.size > 400) kept.clear();
+  kept.set(text, out);
+  return out;
 }
 function hudText(slot, id, text, color, fx) {
   const R = ROWS[id];
@@ -189,37 +201,28 @@ function hudText(slot, id, text, color, fx) {
   let m = hs.rows.get(id);
   if (m && m.t === text && m.c === cn && m.f === fn) return;
   const ids = R.ids, n = ids.length;
-  let t = text;
-  if (t.length > n) {
+  let t = text.toUpperCase();
+  if (t.length > R.n) {
     // (said once per line in the console: a line that doesn't fit is a bug to fix, e.g. the bottom line is 38 wide so
     // it stays clear of CS2's chat)
-    if (!tooLong.has(id + t)) { tooLong.add(id + t); log(`WARNING: HUD text too long for ${id} (${n}): ${t}`); }
-    t = t.slice(0, n);
+    if (!tooLong.has(id + t)) { tooLong.add(id + t); log(`WARNING: HUD text too long for ${id} (${R.n}): ${t}`); }
+    t = t.slice(0, R.n);
   }
-  // the row has a fixed number of cells: centre or right-align by padding
-  let pad = 0;
-  if (R.align === 'center') pad = Math.floor((n - t.length) / 2);
-  else if (R.align === 'right') pad = n - t.length;
-  let ok = true;
-  const pic = lineClass(id, t, color);
-  if (pic) {
-    // the whole line is one picture: letter cells and the colour class off, the picture on (the effect class stays)
-    for (let k = 0; k < n; k++) if (!hudSwapK(hs, slot, ids[k], ids[k], null)) ok = false;
-    if (!hudSwapK(hs, slot, id, R.colKey, null)) ok = false;
-    if (!hudSwapK(hs, slot, id, R.imgKey, pic)) ok = false;
-    if (!hudSwapK(hs, slot, id, R.fxKey, fx || null)) ok = false;
-    if (!ok) { if (m) hs.rows.delete(id); return; }
-    if (!m) { m = { t: '', c: '', f: '' }; hs.rows.set(id, m); }
-    m.t = text; m.c = cn; m.f = fn;
-    return;
+  const col = TEXT_COLOR[color] || color || R.own;
+  const pic = (t && HUD_LINES.get(id + '\t' + t + '\t' + col)) || null;
+  let cells = [], ok = true;
+  if (t && !pic) {
+    cells = textCells(t, col === R.own ? R.pieces : null);
+    if (R.align === 'right') while (cells.length < n) cells.unshift(null);       // (rows without pieces: a cell a letter)
+    if (cells.length > n) {
+      if (!tooLong.has(id + t)) { tooLong.add(id + t); log(`WARNING: HUD text needs ${cells.length} cells, ${id} has ${n}: ${t}`); }
+      cells = cells.slice(0, n);
+    }
   }
-  if (!hudSwapK(hs, slot, id, R.imgKey, null)) ok = false;
-  for (let k = 0; k < n; k++) {
-    const j = k - pad;
-    const ch = j >= 0 && j < t.length ? t[j] : ' ';
-    if (!hudSwapK(hs, slot, ids[k], ids[k], ch !== ' ' ? glyphClass(ch) : null)) ok = false;
-  }
-  if (color !== undefined && !hudSwapK(hs, slot, id, R.colKey, TEXT_COLOR[color] || color || null)) ok = false;
+  for (let k = 0; k < n; k++) if (!hudSwapK(hs, slot, ids[k], ids[k], cells[k] || null)) ok = false;
+  if (R.pad) { const o = pic ? 0 : (R.n - t.length) >> 1; if (!hudSwapK(hs, slot, R.pad, R.pad, t && o ? 'o' + o : null)) ok = false; }
+  if (!hudSwapK(hs, slot, id, R.colKey, t && !pic && col !== R.own ? col : null)) ok = false;
+  if (!hudSwapK(hs, slot, id, R.imgKey, pic)) ok = false;
   if (!hudSwapK(hs, slot, id, R.fxKey, fx || null)) ok = false;
   if (!ok) { if (m) hs.rows.delete(id); return; }    // (a row cut short by the budget is finished on a later tick)
   if (!m) { m = { t: '', c: '', f: '' }; hs.rows.set(id, m); }
@@ -237,15 +240,11 @@ function popFx(slot, row, key) {
   return null;
 }
 
-// a centre message: short ones big, long ones in the smaller row; new messages pop in, warnings blink
-const CTR_BIG = HUD_TEXT.slots.spr_ctr || 20;
+// the centre message, one picture each (tools/hud.py, LINES); warnings blink
 function hudCenter(slot, text, cls) {
   text = text || '';
-  const big = text.length <= CTR_BIG;
-  const color = cls ? TEXT_COLOR[cls] || 'cW' : 'cW';
   const fx = cls === 'red' && /WRONG|MISSED/.test(text) ? 'blink' : text ? popFx(slot, 'c', text) : null;
-  hudText(slot, 'spr_ctr', big ? text : '', color, big ? fx : null);
-  hudText(slot, 'spr_ctr2', big ? '' : text, color, big ? null : fx);
+  hudText(slot, 'spr_ctr', text, cls ? TEXT_COLOR[cls] || 'cW' : 'cW', fx);
 }
 
 function hudReset(slot) {
@@ -296,7 +295,7 @@ function hudPicker(slot, pe, show) {
 
 // minimap: the track picture is 48 x 48 big pixels; dots snap to them. x / y position classes for a track-local point
 const MM_CELLS = HUD_TEXT.mm_cells || 48;
-const MAX_DOTS = HUD_TEXT.max_dots || 32;
+const MAX_DOTS = HUD_TEXT.max_dots || 12;          // dots for the other cars: the ones nearest
 const X_CLS = [], Y_CLS = [];
 for (let k = 0; k < MM_CELLS; k++) { X_CLS.push('x' + k); Y_CLS.push('y' + k); }
 const DOT_COL = [null, 'Out', 'T', 'CT'];          // index 0 = no colour class (the lead / own dots)
@@ -343,38 +342,33 @@ function hudDot(hs, slot, idx, P, car, track, col, step) {
   if (!hudSwapK(hs, slot, P.inner, P.ck, null)) ok = false;
   hs.dots[idx] = ok ? packed : -1;
 }
-// every car in the race on the minimap (grid order = dot number), the leader in gold and the watched car blinking
-// white on top. To keep the class traffic down the other cars move in 2-pixel steps and a quarter of them is
-// refreshed on each HUD update.
+// the cars nearest the watched one (or the leader) on the minimap, the leader in gold and the watched car blinking
+// white on top. A car keeps its dot for as long as it is among them. To keep the class traffic down the other cars move
+// in 2-pixel steps and a quarter of them is refreshed on each HUD update.
 // (CONFIG.MINIMAP_DOT_HZ: how often each of those dots is refreshed - the HUD updates 32 times a second, so 8 = a
 // quarter of the dots per update, 4 = an eighth)
 const DOT_PARTS = Math.max(1, Math.round(32 / Math.max(1, CONFIG.MINIMAP_DOT_HZ || 8)));
 const DOT_PER = Math.ceil(MAX_DOTS / DOT_PARTS);
-// the other cars' dots: the NEAR_DOTS nearest the watched car (or the leader) only, not the whole field (24 Nov 2026: two classes
-// a dot for every player, in the layout's networked class state)
-const NEAR_DOTS = 12;
-const nearCache = new Map();   // arena -> { tick, ref, set }
+const nearCache = new Map();   // arena -> { tick, ref, set }: the MAX_DOTS cars nearest `ref`
 function nearSet(arena, ref) {
   let c = nearCache.get(arena);
   if (c && c.tick === tickNo && c.ref === ref) return c.set;
   const list = [];
   for (const car of arena.order) if (car && car !== ref && car.visible && !car.left) list.push(car);
-  let set = null;
-  if (list.length > NEAR_DOTS && ref) {
-    list.sort((a, b) => ((a.x - ref.x) ** 2 + (a.y - ref.y) ** 2) - ((b.x - ref.x) ** 2 + (b.y - ref.y) ** 2));
-    set = new Set(list.slice(0, NEAR_DOTS));
-  }
+  if (list.length > MAX_DOTS && ref) list.sort((a, b) => ((a.x - ref.x) ** 2 + (a.y - ref.y) ** 2) - ((b.x - ref.x) ** 2 + (b.y - ref.y) ** 2));
+  const set = new Set(list.slice(0, MAX_DOTS));
   nearCache.set(arena, c = { tick: tickNo, ref, set });
   return set;
 }
 function hudDots(hs, slot, arena, me) {
   const T = arena.track;
-  const near = nearSet(arena, me || arena.ranking[0]);
+  const near = nearSet(arena, me || arena.ranking[0]), who = hs.dotCar;
+  for (let k = 0; k < MAX_DOTS; k++) if (who[k] && !near.has(who[k])) who[k] = null;
+  for (const car of near) if (!who.includes(car)) { const k = who.indexOf(null); if (k >= 0) who[k] = car; }
   const n = ++pkeep(slot).dotTurn;
-  const from = (n % DOT_PARTS) * DOT_PER, to = Math.min(MAX_DOTS, from + DOT_PER), order = arena.order;
+  const from = (n % DOT_PARTS) * DOT_PER, to = Math.min(MAX_DOTS, from + DOT_PER);
   for (let k = from; k < to; k++) {
-    const car = order[k];
-    const show = car && car !== me && car.visible && !car.left && (!near || near.has(car));
+    const car = who[k], show = !!car;
     hudDot(hs, slot, k, DOTS[k], show ? car : null, T,
       show ? (car.state === 'wrecked' || car.state === 'finished' ? 1 : car.team === 0 ? 2 : car.team === 1 ? 3 : 0) : -1, 2);
   }
@@ -396,7 +390,7 @@ function arenaHud(a) {
   return h;
 }
 
-const STAND = [];
+const STAND = [], NO_ROWS = [];
 for (let i = 0; i < 8; i++) { const p = 'spr_st' + i; STAND.push({ name: 'spr_stn' + i, row: p, side: gkey(p, 'side'), me: gkey(p, 'me') }); }
 const MM_KEY = gkey('spr_mmimg', 'map');
 function hudRaceCommon(hs, slot, arena, info, car) {
@@ -411,7 +405,8 @@ function hudRaceCommon(hs, slot, arena, info, car) {
   hudSwapK(hs, slot, 'spr_flash', 'spr_flash', info.flash || null);
   // standings (8 rows): the names, their side, and which row is the watched car (the list is shared by everyone in
   // the arena and only rebuilt every STANDINGS_PERIOD)
-  const rows = info.rows || [], me = info.me === undefined ? -1 : info.me;
+  // (nobody sees them behind the results board: empty then, the names are the largest part of a player's HUD)
+  const rows = arena.state === 'over' ? NO_ROWS : info.rows || NO_ROWS, me = info.me === undefined ? -1 : info.me;
   if (hs.stand !== rows || hs.standMe !== me) {
     let ok = true;
     for (let i = 0; i < 8; i++) {
@@ -582,7 +577,7 @@ function hudRace(slot, car, arena, info) {
   // (shed at 85 % of the share, back under 60 %, so the dots don't flicker at the line)
   const share = hudShareBytes(hs.L), mine = hudSlotBytes(hs);
   if (mine >= share * 0.85 || (hs.dotsShed && mine >= share * 0.6)) {
-    if (!hs.dotsShed) { for (let k = 0; k < MAX_DOTS; k++) hudDot(hs, slot, k, DOTS[k], null, null, -1, 1); hs.dotsShed = hs.dots.subarray(0, MAX_DOTS).every((v) => v === 0); }
+    if (!hs.dotsShed) { hs.dotCar.fill(null); for (let k = 0; k < MAX_DOTS; k++) hudDot(hs, slot, k, DOTS[k], null, null, -1, 1); hs.dotsShed = hs.dots.subarray(0, MAX_DOTS).every((v) => v === 0); }
   } else { hs.dotsShed = false; hudDots(hs, slot, arena, car); }
   rootSwap(hs, slot, 'spec', info.spectating ? 'stSpec' : null);
   rootSwap(hs, slot, 'lobby', null);
@@ -601,6 +596,7 @@ function hudRaceClear(hs, slot) {
   for (const id of RACE_ROWS) { hudText(slot, id, '', null, null); if (!hs.rows.has(id)) ok = false; }
   for (const [panel, key] of [['spr_shfill', K.shfill], ['spr_shield', K.shLow], ['spr_chfill', K.chfill], ['spr_charge', K.chSt], ['spr_abfill', K.abfill],
     ['spr_abil', K.abSt], ['spr_spfill', K.spfill], ['spr_speed', K.spPad], ['spr_turn', K.turn]]) if (!hudSwapK(hs, slot, panel, key, null)) ok = false;
+  hs.dotCar.fill(null);
   for (let k = 0; k < MAX_DOTS; k++) hudDot(hs, slot, k, DOTS[k], null, null, -1, 1);
   hudDot(hs, slot, MAX_DOTS, DOT_LEAD, null, null, -1, 1); hudDot(hs, slot, MAX_DOTS + 1, DOT_ME, null, null, -1, 1);
   for (let k = 0; k < MAX_DOTS + 2; k++) if (hs.dots[k] !== 0) ok = false;

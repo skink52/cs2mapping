@@ -5,13 +5,19 @@
 // The project says how in test/hud64.json: { "runs": [ { "name", "script": default script, "env": the variable the mock reads the script's path from, "cmd": [mock command, "{seconds}", "{script}"],
 //   "copies": HUD copies the map has (left out: the mock has them itself), "refused": what the script tells about itself, e.g. "hudPack.held", "press": buttons everybody holds,
 //   "xml", "css": the layout and its styles, for what a client draws; "ignore": panels meant to stand on every copy;
+//   "panels": 8000 (panels of all copies together, at most) and "moving": 0 (animations that run in a copy which serves somebody else): what the copies cost every client, frame for frame;
 //   "count": "ever" (the ceiling: ids, names and every entry that was ever set; the aim) or "now" (what is on; for a HUD whose letters are classes), "limit": 13000, "environment": {} } ] }
 // Simulated: it says nothing about CS2's own limit, which is known from three crashes only (about 16 KB a layout).
-import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawnSync } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import { inject, verdict } from './hudclient.mjs';
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawnSync } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import { idle, inject, verdict } from './hudclient.mjs';
 const A = process.argv.slice(2), dir = path.resolve(A[0] || '.'), O = Object.fromEntries(A.slice(1).map((a) => [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)])), size = path.join(path.dirname(fileURLToPath(import.meta.url)), 'hudsize.mjs');
 const C = JSON.parse(fs.readFileSync(path.join(dir, 'test/hud64.json'), 'utf8')); let bad = 0;
 for (const r of C.runs) {
   if (O.only && !r.name.includes(O.only)) continue;
+  const copies = r.copies || +(/(\d+) copies/.exec(r.name) || [])[1];
+  if (r.xml && copies) {
+    const n = idle(fs.readFileSync(path.resolve(dir, r.xml), 'utf8'), [].concat(r.css).map((x) => fs.readFileSync(path.resolve(dir, x), 'utf8')).join('\n')), all = n.panels * copies, no = all > (r.panels || 8000) || n.moving > (r.moving || 0); if (no) bad++;
+    console.log(`${r.name}: ${no ? 'FAIL' : 'pass'}: ${n.panels} panels a copy, ${all} on every client; a copy that serves somebody else still lays out ${n.laid} and runs ${n.moving} animations${n.moving ? ' (' + n.which.join(', ') + ')' : ''}`);
+  }
   for (const letters of (O.letters || 'lat,cyr,cjk').split(',')) {
   const opt = ['humans', 'watch', 'names=31', 'letters=' + letters, 'limit=' + (r.limit || 13000)]; for (const k of ['env', 'copies', 'refused', 'press', 'count']) if (r[k]) opt.push(k + '=' + r[k]);
   let file = path.resolve(dir, O.script || r.script), tmp = '';

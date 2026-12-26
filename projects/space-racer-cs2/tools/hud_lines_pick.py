@@ -1,4 +1,6 @@
-"""hud_lines_pick.py: choose the HUD lines that are drawn as one picture instead of one glyph class per letter.
+"""NOT USED since 27 Dec 2026 (tools/hud.py takes the texts from the game's own source); kept with data/hud_lines.json for the record.
+
+hud_lines_pick.py: choose the HUD lines that are drawn as one picture instead of one glyph class per letter.
 
 24 Nov 2026: the live JB box crashed when CS2's serializer overflowed the custom HUD's class state, which grows with every
 class switched on for every player; a pixel-text row costs one class per letter. A line whose text is known ahead can be one

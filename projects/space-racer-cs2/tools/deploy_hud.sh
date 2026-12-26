@@ -20,13 +20,15 @@ for f in $FILES; do
   [ -f "$C/$f" ] && { mkdir -p "$BK/$(dirname "$f")"; cp -p "$C/$f" "$BK/$f"; }
   cp "out/addon/$f" "$C/$f"; echo "copied $f"
 done
-# the whole-line pictures (tools/hud.py, 24 Nov 2026): compiled as the styles' references
-if [ -d out/addon/panorama/images/custom_game/spr/l ]; then
-  mkdir -p "$C/panorama/images/custom_game/spr/l"
-  [ -d "$C/panorama/images/custom_game/spr/l" ] && cp -p -r "$C/panorama/images/custom_game/spr/l" "$BK/l_old" 2>/dev/null || true
-  rm -f "$C/panorama/images/custom_game/spr/l/"*.png; cp out/addon/panorama/images/custom_game/spr/l/*.png "$C/panorama/images/custom_game/spr/l/"
-  echo "copied $(ls out/addon/panorama/images/custom_game/spr/l | wc -l) line pictures"
-fi
+# the HUD's pictures (tools/hud.py): l whole lines, p pieces of text, q fixed texts, and the single ones; compiled as the styles' references
+IM=panorama/images/custom_game/spr
+for d in l p q; do
+  [ -d "out/addon/$IM/$d" ] || continue
+  mkdir -p "$C/$IM/$d"; cp -p -r "$C/$IM/$d" "$BK/${d}_old" 2>/dev/null || true
+  rm -f "$C/$IM/$d/"*.png; cp "out/addon/$IM/$d/"*.png "$C/$IM/$d/"
+  echo "copied $(ls "out/addon/$IM/$d" | wc -l) pictures ($d)"
+done
+for p in "out/addon/$IM/"*.png; do cmp -s "$p" "$C/$IM/$(basename "$p")" || { cp "$p" "$C/$IM/"; echo "copied $(basename "$p")"; }; done
 # the loading screens (tools/loading.py, 14 Dec 2026), when they changed
 LS=panorama/images/map_icons/screenshots/1080p
 for p in out/addon/$LS/$ADDON*.png; do

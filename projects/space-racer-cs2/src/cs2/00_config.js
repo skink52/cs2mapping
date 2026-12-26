@@ -138,4 +138,4 @@ const CONFIG = {
   DEBUG: false,
 };
 
-const VERSION = '0.7.7';
+const VERSION = '0.8.0';

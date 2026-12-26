@@ -85,6 +85,9 @@ def init(out):
     ROOT, RULES = load(OUT)
     BYID.clear(); index(ROOT)
     HT = json.load(open(os.path.join(OUT, '_gen/hud_text.json')))
+    TITLES[:] = sorted((t['title'].upper() for t in json.load(open(os.path.join(OUT, '_gen/tracks.json')))), key=len)[::-1]      # the longest first
+    ABIL[:] = [k.split('\t')[1] for k in HT['lines'] if k.startswith('spr_abtxt\tE ')]
+TITLES, ABIL = [], []         # this title's tracks and abilities
 
 def style(node):
     st = {}
@@ -225,8 +228,9 @@ def draw(items, img):
                     for ty_ in range(0, int(ch), max(1, int(sh))):
                         for tx_ in range(0, int(cw), max(1, int(sw))): layer.alpha_composite(tile, (int(bw + tx_), int(bw + ty_)))
                 else:
-                    pr = pic.resize((max(1, int(round(sw))), max(1, int(round(sh)))), Image.NEAREST).crop((0, 0, int(cw), int(ch)))
-                    layer.alpha_composite(pr, (int(bw), int(bw)))
+                    px0 = int(float(st.get('background-position', '0px').split()[0][:-2]))
+                    pr = pic.resize((max(1, int(round(sw))), max(1, int(round(sh)))), Image.NEAREST).crop((0, 0, int(cw) - px0, int(ch)))
+                    layer.alpha_composite(pr, (int(bw) + px0, int(bw)))
         if bw:
             bc = color(st['border'].split()[-1])
             for t in range(int(bw)): d.rectangle([t, t, w - 1 - t, h - 1 - t], outline=bc)
@@ -260,16 +264,29 @@ def swap(id_, prefix_re, cls):
     if cls: n.cls.add(cls)
 
 COL = {'gold': 'cY', 'red': 'cR', 'green': 'cG', 'cyan': 'cC', 'pink': 'cP', 'white': 'cW'}
+def cells(t, pieces):
+    """as textCells in src/cs2/30_hud.js: a text in as few cells as it can be"""
+    n = len(t); best = [0] * (n + 1); step = [1] * n
+    for i in range(n - 1, -1, -1):
+        best[i] = best[i + 1] + 1
+        for p in pieces:
+            if t.startswith(p, i) and best[i + len(p)] + 1 < best[i]: best[i] = best[i + len(p)] + 1; step[i] = len(p)
+    out = []; i = 0
+    while i < n:
+        c = t[i]; out.append('t%d' % pieces[t[i:i + step[i]]] if step[i] > 1 else None if c == ' ' else 'g%d' % ord(c if c in HT['charset'] else '?')); i += step[i]
+    return out
+
 def text(id_, t, color=None, fx=None):
-    n = HT['slots'][id_]
-    t = t[:n]
-    al = HT['align'].get(id_, 'left')
-    if al == 'center': t = ' ' * ((n - len(t)) // 2) + t
-    elif al == 'right': t = t.rjust(n)
-    for k in range(n):
-        ch = t[k] if k < len(t) else ' '
-        swap('%s_%d' % (id_, k), r'^g\d+$', None if ch == ' ' else 'g%d' % ord(ch.upper() if ch.upper() in HT['charset'] else '?'))
-    if color: swap(id_, r'^c[WYCRGP]$', COL.get(color, color))
+    t = t.upper()[:HT['slots'][id_]]; nc = HT['cells'][id_]; al = HT['align'][id_]; own = HT['own'][id_]; ck = COL.get(color, color or 'c' + own)
+    pic = HT['lines'].get('%s\t%s\t%s' % (id_, t, ck)); center = al == 'center' and nc
+    cs = [] if pic is not None or not t else cells(t, HT['pieces'].get(own, {}) if center and ck == 'c' + own else {})
+    if al == 'right': cs = [None] * (nc - len(cs)) + cs
+    if len(cs) > nc: problems.append('%s: "%s" needs %d cells, there are %d' % (id_, t, len(cs), nc))
+    for k in range(nc): swap('%s_%d' % (id_, k), r'^[gt]\d+$', cs[k] if k < len(cs) else None)
+    pad = (HT['slots'][id_] - len(t)) // 2
+    if center: swap(id_ + '_o', r'^o\d+$', 'o%d' % pad if t and pic is None and pad else None)
+    swap(id_, r'^i\d+$', None if pic is None else 'i%d' % pic)
+    if color and pic is None and ck != 'c' + own: add(id_, ck)
     if fx: add(id_, fx)
 
 def dots(cells, me, lead):
@@ -298,9 +315,9 @@ def race_state(grid=False, results=False):
             if i < 3: add('spr_rb%d' % i, 'p%d' % (i + 1))
         add('spr_rb7', 'me')
         text('spr_msg', 'WRECKED - 12TH OF 32 - BEST LAP 0:29.8', 'cyan')     # the longest bottom line there is
-    text('spr_abtxt', 'E SEEKER BOLT', 'cY'); add('spr_abfill', 'w20'); add('spr_abil', 'ready')
+    text('spr_abtxt', ABIL[0], 'cY'); add('spr_abfill', 'w20'); add('spr_abil', 'ready')
     if grid:
-        text('spr_ctr', 'NULL GAP', 'gold'); text('spr_sub', 'YOU START 32ND OF 32  -  NO ATTACKS FOR 6 SECONDS', 'white'); text('spr_abtxt', 'ATTACKS IN 6', 'cW')
+        text('spr_ctr', TITLES[0], 'gold'); text('spr_sub', 'YOU START 32ND OF 32  -  NO ATTACKS FOR 6 SECONDS', 'white'); text('spr_abtxt', 'ATTACKS IN 6', 'cW')
         add('spr_mcard2', 'sel')
         for i, k in enumerate(['hornet', 'meteor', 'comet', 'bastion']): swap('spr_mimg%d' % i, r'^pic_', 'pic_%s_ct' % k)
     elif not results:
@@ -315,23 +332,23 @@ def race_state(grid=False, results=False):
     add('spr_st2', 'me')
     import random
     rnd = random.Random(3)
-    cells = [(rnd.randint(3, 20) * 2, rnd.randint(3, 20) * 2, rnd.choice(['T', 'CT'])) for _ in range(9)]
-    dots(cells, (30, 28), (14, 20))
+    dots_ = [(rnd.randint(3, 20) * 2, rnd.randint(3, 20) * 2, rnd.choice(['T', 'CT'])) for _ in range(9)]
+    dots(dots_, (30, 28), (14, 20))
 
 def vote_state(lobby=False):
-    # the end of a race with the vote box (a voter: 2nd place, 2 votes, voted HAIRPIN HARBOUR)
+    # the end of a race with the vote box (a voter: 2nd place, 2 votes, voted the second track)
     if lobby: lobby_state(); BYID['spr_root'].cls.discard('stPick')
     else: race_state(results=True)
     add('spr_root', 'stVote')
-    for i, (nm, n) in enumerate([('SWITCHBACK SPIRE', '3'), ('HAIRPIN HARBOUR', '2'), ('SKYWAY', ''), ('NULL GAP', '1')]):
-        text('spr_vn%d' % i, nm, 'gold' if i == 1 else 'white', 'pulse' if i == 1 else None); text('spr_vc%d' % i, n, 'cyan')
-    text('spr_vf', 'YOUR VOTE X2  W/S', 'gold')
+    for i, (nm, n) in enumerate(zip(TITLES, ['3', '2', '', '1'])):
+        text('spr_vn%d' % i, nm, 'gold' if i == 1 else 'white', None); text('spr_vc%d' % i, n, 'cyan')
+    text('spr_vf', 'YOUR VOTE X2  W/S', 'pink')
 
 def lobby_state():
     reset()
     add('spr_root', 'stLobby', 'stPick')
-    text('spr_lob1', 'THE RACE STARTS IN 7', 'white'); text('spr_lob2', 'YOUR CAR: METEOR - RAM  (A / D TO CHANGE)', 'gold')
-    text('spr_lob3', 'NEXT: SOLAR OVAL - 3 LAPS  RECORD 0:41.2 SKINK52', 'cyan')
+    text('spr_lob1', 'THE RACE STARTS IN 7', 'white'); text('spr_lob2', 'YOUR CAR: METEOR - RAM  (A / D, E TO CONFIRM)', 'gold')
+    text('spr_lob3', 'NEXT: %s - %d LAPS  RECORD 0:41.23 SKINK52' % next((t, n) for t in TITLES for n in (3, 2) if 'NEXT: %s - %d LAPS' % (t, n) in HT['pieces']['C']), 'cyan')
     add('spr_card1', 'sel')
     for i, k in enumerate(['hornet', 'meteor', 'comet', 'bastion']): swap('spr_cimg%d' % i, r'^pic_', 'pic_%s_t' % k)
     text('spr_msg', 'CAMERA: HIGH  (!CAM HIGH/FAR/NEAR)', 'cyan')
