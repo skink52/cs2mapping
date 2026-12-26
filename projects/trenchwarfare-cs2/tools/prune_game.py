@@ -158,7 +158,11 @@ def missing(gone=()):
 
 def closed():
     import psutil
-    b = sorted({(p.info['name'] or '').lower() for p in psutil.process_iter(['name'])} & {'cs2.exe', 'resourcecompiler.exe', 'vrad3.exe', 'hammer.exe'})
+    b = set()
+    for p in psutil.process_iter(['name', 'cmdline']):
+        n, c = (p.info['name'] or '').lower(), ' '.join(p.info['cmdline'] or []).lower()
+        if n in ('resourcecompiler.exe', 'vrad3.exe', 'hammer.exe') or n == 'cs2.exe' and (not c or '-tools' in c or A in c): b.add(n)      # the normal game may run: it opens nothing of an addon that is only on this PC
+    b = sorted(b)
     if b: sys.exit('prune_game: %s is running: nothing moved' % ', '.join(b))
 
 

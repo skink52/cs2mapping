@@ -52,6 +52,10 @@ def main(argv=None):
     if base is None: sys.exit('patch_hud: no custom_hud_layout named %s in %s' % (NAME, a.inp))
     props = {k.decode(): v.decode('utf-8', 'replace') for k, t, v in m.E[m.g(base, b'entity_properties')]['attrs']
              if t == dmx.T_STR and k not in (b'classname', b'targetname')}
+    # 26 Dec 2026: observable 1 shows a watched player's panels to whoever watches, and CS2 never takes them off that screen again (seen in Monsoon on a server)
+    for e in huds.values():
+        if m.P(e, 'observable', '') != '0': m.setp(e, 'observable', '0'); T['modify'][str(m.g(e, b'nodeID'))] = dict(i=e, fields=['kv:observable'], why='a watched player\'s panels stayed on the watcher\'s screen')
+    props['observable'] = '0'
     x, y, z = m.origin(base)
     added, there = [], []
     group = m.g(base, b'customVisGroup')

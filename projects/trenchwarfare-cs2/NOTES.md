@@ -9,9 +9,21 @@ Read this first when resuming. Newest state at the top.
 > The shop script is staged in `out/ov_warfare/shop/`; `docs/SERVER_SHOP.md` is rewritten there and is committed with it, not before. `!uniform` goes away with it.
 > **Resume here (phase 2, building since 22 Dec):** `out/ov_warfare/RESUME.md` (not in git) says what runs, what comes next and what skink52 approved.
 
-## Resume here: the next full build is prepared (26 Dec 2026, afternoon)
+## Resume here: the build of 26 December is live and pruned (26 Dec 2026, 21:58)
 
-**Nothing of this is in the addon or compiled.** The installed build is the mines build below, for skink52's test. skink52's notes on the mines, if any, go into this same build first.
+**Compiled, pruned and seen in CS2** (hidden desktop, one player). Everything under "In it" below is in the addon. Test sheet for skink52: [docs/PLAYTEST_26DEC_NIGHT.md](docs/PLAYTEST_26DEC_NIGHT.md). Not uploaded; nothing pushed until skink52 has seen it and likes it.
+- **In-game verified:** the four rifles and two pistols in all skins (0 to 3); light in the high drive, the listening gallery and at the break-in, no lamp light on the grass; the round restart; the switch `g1.0` sent from the console (at the map start: "CS2's own guns on this map"; after the second round began: refused, as meant). Script 0.22 ms a tick, 0 errors. No missing file in the console.
+- **Not checked:** sound, two players, frame rate with many players, the switch with the real plugin.
+- **HUD copies are `observable 0` now** (all 12; `patch_hud.py`, `make_map.py`): with 1 a watched player's panels stayed on the watcher's screen until he reconnected (seen on a server with mg_monsoon; not reproduced here). The installed map got it by hand after the deploy; `out/step9/chain` still holds the old value until its stage `8h_hud` runs again (`--chain`).
+- **Prune:** players' files 1,533 MB, 1,963 files -> 1,385 MB, 1,384 files (579 unused, 147 MB); the tools' own 1,148 MB (89 files) moved too. After the look 0 of the 668 had come back. Store `F:/CS2Offload/trench_prune_20261226`; back with `prune_game.py --restore <store>`. **Any later compile can bring some back: look with `prune_game.py` again before an upload.**
+- **Local step after every deploy:** `out/AFTER_DEPLOY.md` (git-ignored, skink52's PC only), before the map compile.
+- **The gate's checks have 90 minutes each** (was 30): `check_seams` ran out of time on a busy PC and read as a failure. A time-out now says "NOT FINISHED".
+- **To trigger a server message from the console:** `ent_create logic_relay {"targetname" "tw_mail.1.g1.0"}`, `ent_fire tw_mail.1.g1.0 AddOutput OnTrigger>tw_script>RunScriptInput>tw_srv>0>-1`, `ent_fire tw_mail.1.g1.0 Trigger`. The connection inside `ent_create`'s own block does nothing.
+- Backups: the build before (`F:/CS2Offload/trench_before_skins_20261226`), this map with and without cubemaps (`F:/CS2Offload/trench_build_20261226`). A new map compile drops the cubemaps: `buildcubemaps` again.
+- **Later:** the HUD's byte budget counts too little (every class ever switched on for a player stays in the layout until the map changes; found in mg_monsoon, simulated there); flags restart their waving at every step up the pole (being fixed in mg_monsoon); a guard in the script against panels that stay.
+
+### How it was prepared (26 Dec, afternoon)
+
 **The build, on the coordinator's "go":**
 1. The short look (about 5 minutes): `python D:/work/trench_pt25/handtest/go_win.py` (`--dry` checks): the mended Winchester and its three skins in the scratch addon `tw_handclip`; sheet `win1.jpg`. Afterwards delete that addon (content and game folder, after a look for links).
 2. `python tools/build_step33.py` (already staged on 26 Dec; again only after a change of the guns), `python tools/deploy_tw.py --chain --no-gate --resume` (only after a change of the map; it redraws the radar, so then always `tools/render_sight.py` and `tools/render_slides.py`; its "older than the radar" stop is that), `python tools/deploy_tw.py` (the gate, dry), then `--apply`; cubemaps; the prune (3); a look in CS2. The build of 25 December took 46 minutes from deploy to finished map.
@@ -22,7 +34,7 @@ Read this first when resuming. Newest state at the top.
    Also 1,148 MB of the tools' own files (`_vrad3` and caches). Kept on suspicion, 1.4 MB: `minenwerfer`, `mortar_british`, `mortar_58mm`, `mine_blocker`, `mortar_whistle`, `mortar_launch` (the map holds their bare names), and the six magazines.
 **In it:**
 - **Stocks `thick`** for the four rifles (skink52: "has to be the thickened dropped ones then"): real thickness, going down at the grip, butt lower. In-game verified in the scratch addon, first shape (`D:/work/trench_pt25/handtest/thick_look.jpg`): no wood through the glove at idle, bolt, reload, inspect.
-  The Winchester was mended after that look (`bend_wrist.py`, `HOLD` and `SIDE`): its steel tang was a bent S and the wood dropped away from the receiver, which showed a dark hollow. Rendered: tang straight, hollow closed, the hand as deep as before (0.49 u, computed). Not seen in CS2 yet.
+  The Winchester was mended after that look (`bend_wrist.py`, `HOLD` and `SIDE`): its steel tang was a bent S and the wood dropped away from the receiver, which showed a dark hollow. In-game verified 26 Dec, 19:34 (sheet `D:/work/trench_pt25/handtest/win1.jpg`): tang straight, hollow closed, no wood through the glove.
 - **Guns come from `out/step33/source`** (default of `build_step33.py`): the live build's guns with the straight rifles. `D:/work/twbig/guns_out/addon`, named here before, is OLDER (23 Dec) and would bring the first Colt back.
 - **Three skins on all six guns** (`tools/gun_skins.py`; work folder `D:/work/trench_pt25/skins`, sheet `look/all_three.jpg`): 1 `camo` (polygons of 1917), 2 `gold`, 3 `camo2` (bands of mud, recipe `mud1917`). The numbers never change: the shop sells by them. Gold only for an owner of both camos is the shop's rule, not the map's.
   Painted on the thick stocks with the paint tool of branch `cloud/weapon-skins`, commit 1a9920f. No hand wear, no engraving on the pistols. After a change of a gun's shape: `source`, `paint`, `look`, then `build_step33.py`.

@@ -138,7 +138,7 @@ def hashes(path, chunk=1 << 20):
     return dict(sha256=h.hexdigest(), crc32='%08x' % (c & 0xffffffff), size=n)
 
 
-def run(cmd, log, cwd=PROJ, timeout=1800):
+def run(cmd, log, cwd=PROJ, timeout=5400):
     """run a command, tee its output into log; -> (exit code, output text, seconds)"""
     t0 = time.time()
     os.makedirs(os.path.dirname(log), exist_ok=True)
@@ -763,7 +763,7 @@ def gate(final):
         else:
             c['result'] = last_line(text, r'^RESULT'); c['ok'] = code == 0 and c['result'].startswith('RESULT: ok')
         if not c['ok'] and 'why' not in c:
-            c['why'] = '%s (exit %d)' % (c.get('result') or 'no result line', code)
+            c['why'] = 'NOT FINISHED after %d s, no finding: the PC was too busy, run it again (exit 124)' % secs if code == 124 else '%s (exit %d)' % (c.get('result') or 'no result line', code)
         res['checks'].append(c)
         print('  %s %s  %s (%.0f s)' % ('ok  ' if c['ok'] else 'FAIL', name, c.get('result', ''), secs), flush=True)
     res['ok'] = all(c['ok'] for c in res['checks'])

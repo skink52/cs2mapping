@@ -133,7 +133,7 @@ Riflemen and mortar crews can change places at once when they are out of the fig
 [list]
 [*]Map [b]mg_trenchwarfare[/b], game type Custom, up to 64 players. The map sets its own cvars: 8-minute rounds, 42 minutes a map, respawn on both sides.
 [*]Bots: none by default. To add some, use bot_quota_mode normal and any bot_quota except 10, with bot_path_require_reachable_goal 0, or they stand still.
-[*]On a dedicated server CS2 does not use the map's own gun data and shows its stock guns. The WarWeapons plugin (CounterStrikeSharp) is made to bring the WW1 guns back; it is not tested in the game yet.
+[*]Dedicated servers use the WarWeapons plugin (CounterStrikeSharp) for the WW1 guns. It works on a dedicated server; with this map it is not tested yet.
 [*]Players who come for the map alone wear the normal uniform and carry plain guns. Other uniforms, two camos and gold for the guns exist only where a server's own shop sells them.
 [*]May conflict: AFK managers that judge by position, noblock / anti-stuck, third-person or FOV changers, loadout givers, spawn protection.
 [*]Rain by hand: ent_fire tw_rain FireUser1 starts it, FireUser2 stops it.
