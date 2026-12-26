@@ -3,12 +3,13 @@ usage: python tools/prune_game.py [--map <vmap>] [--also <file> ...]   only look
        python tools/prune_game.py --move <store folder>     after a map build, CS2 closed: copy, compare (SHA-256), then remove from the game folder; <store>/restore.json
        python tools/prune_game.py --restore <store folder> [name part]   put everything (or what holds that text in its path) back
        python tools/prune_game.py --check <store folder>     after a look in CS2: which moved files are in the game folder again? CS2 with the tools compiles a file it misses
-                                                             by itself, without a word: a file that is back was wanted by something
+                                                             by itself, without a word: a file that is back was wanted by something. Also what is asked for and missing
 Follows every resource path from the roots (map and skybox source, packed maps, script, HUD, sound events, weapons.vdata, what --also names) through the compiled files.
 Kept without being found: whatever lies in a place the engine reads by itself, whatever has the path of a file of CS2's own (it replaces that one), names a script or data file holds.
+Never on the list: the radar (CS2 finds it by the map's name, no file names it: Monsoon lost its own that way), map icon, loading pictures, overview, HUD layout and styles, sound events, scripts, maps.
 Then a second look that shares nothing with the first: is an unused file's path or bare name in any root or any used file? Method from the Monsoon session's closure.py (26 Dec 2026).
 AI-generated (Claude) for skink52. Level: computed; proof is a CS2 console without missing resources after the move."""
-import argparse, collections, glob, hashlib, json, os, pickle, re, shutil, sys, time
+import argparse, collections, glob, hashlib, json, os, pickle, re, shutil, struct, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); PROJ = os.path.dirname(HERE); A = 'mg_trenchwarfare'
 CS = r'C:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive'; G, C = ('%s\\%s\\csgo_addons\\%s' % (CS, d, A) for d in ('game', 'content')); OUT = os.path.join(PROJ, 'out', 'prune')
 GENERIC = {'sounds', 'weapons', 'players', 'stock', 'mine', 'ground', 'custom_game', 'models', 'materials', 'particles', 'images'}      # folder names that say nothing about a file in them
@@ -39,7 +40,7 @@ def plan(vmap, also=()):
         s = set()
         for a, e in set(RX.findall(data)):
             a = a.decode('latin1').replace('\\', '/').lower().lstrip('/'); e = e.decode().lower()
-            a = re.sub(r'^.*?(?=(?:materials|models|sounds|particles|panorama|soundevents|scripts|maps|postprocess)/)', '', a, count=1); s.add(a + '.' + SRC.get(e, e))
+            s.add(a + '.' + SRC.get(e, e)); a = re.sub(r'^.*?(?=(?:materials|models|sounds|particles|panorama|soundevents|scripts|maps|postprocess)/)', '', a, count=1); s.add(a + '.' + SRC.get(e, e))
             if 'images/' in a: b = 'panorama/images/' + a.split('images/', 1)[1]; s.update(panel.get(b, []) + panel.get(re.sub(r'_(png|tga|jpg|psd|svg)$', '', b), []))
             if e in PIC and a.startswith('materials/'): s.add(a + '.vtex')
         return s
@@ -97,6 +98,64 @@ def plan(vmap, also=()):
     json.dump(dict(made=time.strftime('%Y-%m-%d %H:%M:%S'), unused=U, dev=dev, why=why, sizes=have), open(os.path.join(OUT, 'plan.json'), 'w')); return U, dev
 
 
+def vpk(p, data=False):
+    """{path: bytes (data=True) or None} of a package's directory file; data only for what lies in that file itself, as in a map's package"""
+    d = rd(p); ver, tree = struct.unpack_from('<II', d, 4); o = 12 if ver == 1 else 28; base = o + tree; out = {}
+
+    def z():
+        nonlocal o
+        e = d.index(b'\0', o); t = d[o:e].decode('latin1'); o = e + 1; return t
+    while True:
+        ext = z()
+        if not ext: return out
+        while True:
+            path = z()
+            if not path: break
+            while True:
+                name = z()
+                if not name: break
+                _, pre, arc, off, n = struct.unpack_from('<IHHII', d, o); o += 18 + pre; k = ('' if path == ' ' else path + '/') + name + ('.' + ext if ext != ' ' else '')
+                out[k.lower()] = d[o - pre:o] + d[base + off:base + off + n] if data and arc == 0x7fff else None
+
+
+def table(d):
+    """the exact list of other resources in a compiled file (its RERL block)"""
+    if len(d) < 16: return []
+    off, n = struct.unpack_from('<II', d, 8); o = 8 + off; out = []
+    if n > 64: return []
+    for _ in range(n):
+        rel, size = struct.unpack_from('<II', d, o + 4); b = o + 4 + rel
+        if d[o:o + 4] == b'RERL' and size:
+            eo, c = struct.unpack_from('<II', d, b)
+            for j in range(c): q = b + eo + 16 * j + 8; a = q + struct.unpack_from('<Q', d, q)[0]; out.append(d[a:d.index(b'\0', a)].decode('latin1').replace('\\', '/').lower())
+        o += 12
+    return out
+
+
+def missing(gone=()):
+    """the search the other way round: what is asked for and neither in the game folder (gone: taken as moved already) nor in CS2's own packages. -> {path: who asks}"""
+    gone = {k.lower() for k in gone}; have = {os.path.relpath(os.path.join(r, f), G).replace('\\', '/').lower() for r, _, fs in os.walk(G) for f in fs} - gone; maps = {}
+    for f in glob.glob(G + '/maps/*.vpk'): maps.update(vpk(f, True))
+    stock = set().union(*(vpk(f) for f in glob.glob(CS + '/game/*/pak01_dir.vpk'))); flat = lambda k: re.sub(r'_(png|tga|jpg|psd|svg|vtex)$', '', re.sub(r'\.[a-z0-9]+$', '', re.sub(r'_c$', '', k)))
+    ok = have | set(maps) | stock; pics = {flat(k) for k in ok if k.startswith('panorama/images/')}; ask = collections.defaultdict(set)
+    for k in have:
+        if k.endswith('_c') and not k.startswith(DEV): [ask[x].add(k) for x in table(rd(os.path.join(G, k)))]
+    for k, d in maps.items():
+        if k.endswith('_c') and d: [ask[x].add('map package: ' + k) for x in table(d)]
+    for x in ('overheadmaps/%s_radar.vtex', 'map_icons/map_icon_%s.vsvg', 'map_icons/screenshots/1080p/%s.png'): ask['panorama/images/' + x % A].add('CS2, by the name of the map')
+    n = len(ask); src = [C + '/maps/%s.vmap' % A, C + '/maps/%s_3dskybox.vmap' % A]
+    for r, ds, fs in os.walk(C): ds[:] = [d for d in ds if d.lower() not in ('backups', 'content_examples')]; src += [os.path.join(r, f) for f in fs if f.endswith(('.js', '.xml', '.css', '.vsndevts', '.vdata'))]
+    for p in src:
+        for a, e in set(RX.findall(rd(p))):
+            a = a.decode('latin1').replace('\\', '/').lower().lstrip('/'); e = e.decode().lower()
+            if ' ' in a or a.startswith('src/') or a + '.' + SRC.get(e, e) + '_c' in ok: continue        # a comment, or there under its full path (CS2's guns: weapons/models/...)
+            a = re.sub(r'^.*?(?=(?:materials|models|sounds|particles|panorama|soundevents|scripts)/)', '', a, count=1)
+            if a.startswith('images/') or '}/' in a and not a.startswith('panorama'): a = 'panorama/' + ('images/' if 'images}/' in a else '') + a.split('}/')[-1]
+            ask[a + '.' + SRC.get(e, e)].add(os.path.basename(p))
+    bad = {k: sorted(w) for k, w in ask.items() if not k.startswith(DEV) and (flat(k) not in pics if k.startswith('panorama/images/') else k + '_c' not in ok)}
+    print('asked for: %d names (%d of them from exact tables); in no place: %d' % (len(ask), n, len(bad))); [print('  %-90s <- %s' % (k, ', '.join(w[:2]))) for k, w in sorted(bad.items())]; return bad
+
+
 def closed():
     import psutil
     b = sorted({(p.info['name'] or '').lower() for p in psutil.process_iter(['name'])} & {'cs2.exe', 'resourcecompiler.exe', 'vrad3.exe', 'hammer.exe'})
@@ -131,7 +190,7 @@ def restore(store, part):
 
 def check(store):
     L = json.load(open(os.path.join(store, 'restore.json'), encoding='utf-8'))['files']; b = [k for k, _, _ in L if os.path.exists(os.path.join(G, k)) and not k.startswith(DEV)]
-    print('%d of %d moved files are back in the game folder' % (len(b), len(L))); [print(' ', k) for k in b]
+    print('%d of %d moved files are back in the game folder' % (len(b), len(L))); [print(' ', k) for k in b]; missing()
 
 
 if __name__ == '__main__':
@@ -140,5 +199,6 @@ if __name__ == '__main__':
     elif a.restore: restore(a.restore[0], a.restore[1] if len(a.restore) > 1 else '')
     else:
         if a.move: closed()
-        U, dev = plan(a.map, a.also)
+        U, dev = plan(a.map, a.also); need = missing(U + dev); lost = sorted(k for k in U + dev if k.lower()[:-2] in need or any(k.lower().startswith(re.sub(r'\.[a-z0-9]+$', '', x)) and k.lower().startswith('panorama/') for x in need))
+        if lost: sys.exit('prune_game: asked for, but on the list to move: %s. Nothing moved' % ', '.join(lost[:9]))
         if a.move: move(a.move, U + dev)
