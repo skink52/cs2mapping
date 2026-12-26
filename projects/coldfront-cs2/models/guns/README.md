@@ -1,6 +1,6 @@
 # Our own guns (26 Dec 2026)
 
-AI-generated (Claude) for skink52. **Simulated and checked offline only: not compiled, not seen in CS2.**
+AI-generated (Claude) for skink52. **Compiled and in the addon; all nine seen in CS2 on the real map (26 Dec 2026, one player, first person). Not playtested, not seen on a dedicated server.**
 
 | Kit | Side | CS2 class | Our gun | Skins |
 |---|---|---|---|---|
@@ -9,7 +9,7 @@ AI-generated (Claude) for skink52. **Simulated and checked offline only: not com
 | INFANTRY, reward | West | `weapon_m4a1` | G41 | same |
 | INFANTRY, reward | East | `weapon_ak47` | CS2's AK-47 until the MPi-KM is modelled | none |
 | SUPPORT | West | `weapon_m249` | MG3 | same |
-| SUPPORT | East | `weapon_negev` | RPD | camo = Monsoon's jungle paint (nobody painted an arctic one), gold |
+| SUPPORT | East | `weapon_negev` | RPD | same (arctic painted 26 Dec with weapon_skins/skin.py) |
 | SNIPER | both | `weapon_ssg08` | SSG 69 | same |
 | SNIPER, reward | both | `weapon_awp` | L96A1 | same |
 | pistol | West / East | `weapon_hkp2000` / `weapon_glock` | Walther P1 / Makarov | same |
@@ -28,5 +28,12 @@ Into the addon, in a slot only: `bash /d/work/coldguns/install_guns.sh` (looks),
 ## The switch
 `src/09_cfg_own_guns.js`: `CONFIG.OWN_GUNS.ON` (names and the G3's class), `G3`. The server's line `g1.0` = CS2's guns, `g1.1` or nothing = ours; the first word holds for the whole map load. Test: `node test/mock.mjs ownguns`.
 
-## Look at first in CS2
-Steel dark enough beside CS2's; G3: the pull at the front left, tracers, sound, no silencer flash; MG3: belt and drum in the reload; right thumb on the MPi-AK-74N; telescopes' glass; P1's cases.
+## Seen in CS2, 26 Dec 2026
+Held, fired, reloaded, inspected, arctic and gold on each: all nine stay. MG3: no belt hangs in the air while the drum is away. Makarov and P1 throw their cases from the slide. Brightness is
+right in sun and in shade.
+- The G3A3 showed no muzzle flash in any picture (its class is CS2's silenced MP5-SD). Sound was not judged: a hidden CS2 is mute.
+- CS2's weapon list still shows CS2's icon and name; a player who owns a skin for that class reads its name there ("AWP | Atheris"), while the gun itself stays ours.
+- `cf_gun_skin` in the installed script does the own side's pistol only; the source does both, from the next build.
+
+## Still to look at
+Sound of each gun, tracers, third person and on the ground, through the telescopes, on a dedicated server.

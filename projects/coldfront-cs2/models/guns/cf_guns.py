@@ -21,7 +21,7 @@ GUNS = {
     'g3a3': dict(cls='weapon_mp5sd', name='G3A3', swap=[('particles/unified_weapon_fx/uweapon_muzsilenced_subm.vpcf', 'particles/unified_weapon_fx/uweapon_muzflsh_riffle_lrg.vpcf'), RIFLE_CASE]),
     'g41': dict(cls='weapon_m4a1', name='G41'),
     'mg3': dict(cls='weapon_m249', name='MG3', eject=(60, -90, 0)),                 # its cases fall out below
-    'rpd': dict(cls='weapon_negev', name='RPD', arctic='jungle'),                   # nobody has painted an arctic RPD yet: Monsoon's camouflage stands in
+    'rpd': dict(cls='weapon_negev', name='RPD'),                                    # its arctic: weapon_skins/skin.py on the lab's rpd, 26 Dec
     'ssg69': dict(cls='weapon_ssg08', name='SSG 69'),
     'l96a1': dict(cls='weapon_awp', name='L96A1'),
     'p1': dict(cls='weapon_hkp2000', name='P1', eject=(-23.728098, 90.30484, -.07214)),      # to the left
@@ -75,7 +75,7 @@ def bring(names):
                 want[top[:-6] + new.decode() + f] = d
         mt = 'materials/models/weapons/cf/%s/%s' % (k, k); vm = want[mt + '.vmat']
         for s, a in SKINS:
-            v = vm; a = W.get(a, a)
+            v = vm
             for c, mode, small in (('color', 'RGB', 1), ('rough', 'L', 2), ('metal', 'L', 1)):      # as Monsoon: roughness is a texture of its own, half the size
                 o = ('%s_%s.png"' % (mt, c)).encode(); assert v.count(o) == 1, (k, o); v = v.replace(o, ('%s_%s_%s.png"' % (mt, s, c)).encode())
                 im = Image.open('%s/skins/%s/%s_%s_%s.png' % (SRC, k, k, a, c)).convert(mode); im = im.resize((im.width // small, im.height // small), Image.BOX) if small > 1 else im

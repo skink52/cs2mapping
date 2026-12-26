@@ -65,7 +65,7 @@ function gunSkinTest(args) {
   if (srv.on || !CONFIG.OWN_GUNS.ON) { say1(srv.on ? "the server plugin gives the skins here" : "this map load runs with CS2's own guns"); return; }
   if (!n) { say1("0 = as issued, 1 = camo, 2 = gold"); return; }
   const p = [...players.values()].find((q) => !q.bot && isAlive(pawnOf(q.slot))), pawn = p && pawnOf(p.slot), w = pawn && pawn.GetActiveWeapon(), c = classNameOf(w);
-  if (!w || !p || !(laMains.includes(c) || c === CONFIG.PISTOL[p.team])) { say1((c || "nothing") + " in the hand: only our own guns have skins"); return; }
+  if (!w || !p || !(laMains.includes(c) || c === CONFIG.PISTOL[T] || c === CONFIG.PISTOL[CT])) { say1((c || "nothing") + " in the hand: only our own guns have skins"); return; }
   w.FireInput({ input: "Skin", value: +n[1] }); say1(c + " skin " + n[1]);
 }
 try { Console.RegisterCheatCommand("cf_gun_skin", (args) => { try { gunSkinTest(args); } catch (e) { logErr("cf_gun_skin", e); } }); } catch (e) {}
