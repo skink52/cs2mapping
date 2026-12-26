@@ -4,6 +4,12 @@ Generator `tools/hud.py` (+ `tools/hud_images.py`, `tools/hud_font.py`), driver 
 `test/hud_ids.cjs` (the panel-id budget), `test/hud_driver.cjs`, `test/hud_strings.cjs`, `test/hud_garage_turn.cjs`. Status: **written and verified
 offline**; the Label text of 10 Nov 2026 (night) has NOT been seen in CS2 yet.
 
+
+**HUD of a watched player (26 Dec 2026; simulated, not seen in the game, not deployed yet).** With `observable 1` the panels of a player somebody watched stayed on that somebody's screen until he joined again
+(seen on mg_monsoon with two players). Cure in the script: `src/cs2/49_hudguard.js` (a copy of `create/hudguard.js`), switch `CONFIG.HUD_GUARD`. `51_hudwatch.js` says which classes make a panel
+visible. The generator (`tools/arenas/common.py`) sets `observable 0` for the next map compile: the script draws its spectator mode itself. In the Dunes map of 1 Dec the copies ifr_hud2 to ifr_hud8 have no
+`observable`, the others 1. Texts are not cleared: two players on one copy (more than 24 pilots) may keep a label of the watched one until it changes. Test: `node ../../create/test/hudstuck.mjs suite=test/hudstuck.json`.
+
 ```
 python -I tools/hud.py out/addon ironframe mg_ironframe_dunes        # xml + css + images + _gen/hud.json + build/hud_states.json; prints the id budget, fails over it
 python -I ../../create/hud_check.py --addon out/addon --name ironframe --states build/hud_states.json --out build/hud/hud --check-widths 1440,1920,2333 \

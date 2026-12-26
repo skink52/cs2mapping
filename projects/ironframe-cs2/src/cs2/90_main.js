@@ -557,6 +557,7 @@ function frame(dt, now) {
     perfMark('hud feed');
   }
   if (typeof ifrHudTick === 'function' && !dbgOff.has('hud')) guard('hudtick', ifrHudTick);
+  if (!dbgOff.has('hud')) guard('hudguard', () => ifrHudGuard.tick(now, Instance.GetAllPlayerControllers()));
   perfMark('hud write');
 }
 
@@ -583,6 +584,7 @@ Instance.OnScriptReload({
   after: () => { guard('init', init); Instance.SetNextThink(gameTime()); },
 });
 Instance.OnRoundStart(() => guard('roundstart', () => {
+  ifrHudGuard.soon(gameTime());
   if (phase !== 'lobby') cleanupRound(true);
   if (ready) rebind();
   ifrCvars(CONFIG.CVARS_ALWAYS);
@@ -596,9 +598,10 @@ Instance.OnRoundEnd((ev) => guard('roundend', () => {
 }));
 Instance.OnBeginRoundRestart(() => guard('restart', () => cleanupRound(true)));
 Instance.OnPlayerDisconnect(({ playerSlot }) => guard('disconnect', () => dropPerson(playerSlot, 'disconnect')));
-Instance.OnPlayerActivate(({ player }) => guard('activate', () => { scanPeople(); const s = slotOfEntity(player); const pe = s !== undefined ? person(s) : undefined; if (pe) pe.hudReset = true; }));
-Instance.OnPlayerTeamChanged(({ player }) => guard('team', () => { scanPeople(); }));
+Instance.OnPlayerActivate(({ player }) => guard('activate', () => { scanPeople(); const s = slotOfEntity(player); const pe = s !== undefined ? person(s) : undefined; if (pe) pe.hudReset = true; ifrHudGuard.soon(gameTime()); }));
+Instance.OnPlayerTeamChanged(({ player }) => guard('team', () => { scanPeople(); ifrHudGuard.soon(gameTime()); }));
 Instance.OnPlayerReset(({ player }) => guard('reset', () => {
+  ifrHudGuard.soon(gameTime());      // he may have watched somebody until now
   const slot = slotOfEntity(player); if (slot === undefined) return;
   if (awaitRespawn.delete(slot)) respawnFailures = 0;
   scanPeople();

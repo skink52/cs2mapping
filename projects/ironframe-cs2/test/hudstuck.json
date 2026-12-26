@@ -1,0 +1,32 @@
+{
+ "about": "Nothing of a watched player's HUD stays on a screen (create/hudguard.js): node ../../create/test/hudstuck.mjs suite=test/hudstuck.json. Simulated. AI-generated (Claude). The small game has one layout copy, so that everybody shares it; the larger one the map's 24.",
+ "script": "out/addon/maps/scripts/ironframe.js",
+ "options": [
+  "root=^ifr_root#stOn$"
+ ],
+ "vis": "^ifr_root#st(?!Team)|^ifr_(help|load|lb|line)#stOn$",
+ "small": [
+  "node",
+  "../../create/test/mock_point_script.mjs",
+  "{script}",
+  "out/addon/_gen/entities.json",
+  "players=8",
+  "seconds=150",
+  "held",
+  "churn",
+  "unassigned",
+  "hudcopies=1"
+ ],
+ "large": [
+  "node",
+  "../../create/test/mock_point_script.mjs",
+  "{script}",
+  "out/addon/_gen/entities.json",
+  "players=40",
+  "seconds=120",
+  "held",
+  "churn",
+  "unassigned",
+  "hudcopies=24"
+ ]
+}

@@ -39,6 +39,10 @@ const CONFIG = {
   RIDE_GAIN: 8, RIDE_MAX: 600, RIDE_SNAP: 400, RIDE_MAX_SPEED: 5800, RIDE_PAWN_UP: 36,
   // ---- rendering budgets
   SPAWN_BUDGET: 24, MAX_POOL: 900, FAR_DIST: 9000, HUD_BUDGET: 900, TELEPORT_DIST: 400,
+  // nothing of a watched player's HUD stays on a screen (49_hudguard.js; 26 Dec 2026, seen on mg_monsoon with two players: the map's layouts are `observable 1`). ON false: as before.
+  // EVERY: s for a round over all layout copies; AGAIN: s after a spawn / join for the second quick round; POLL: s between looks at who watches whom;
+  // CALLS: letters, bars and colours of a watched player cleared per tick at most (one player's whole set is never split)
+  HUD_GUARD: { ON: true, EVERY: 2, AGAIN: 0.6, POLL: 0.0625, CALLS: 200 },
   // bytes the HUD may fill in its layout entity, all players together (24 Nov 2026: the live server crashed when the entity's
   // packed size passed ~16 KB; 50_hud.js "Packed-size budget" is an estimate, so it keeps a margin)
   HUD_PACK_BUDGET: 12500,
