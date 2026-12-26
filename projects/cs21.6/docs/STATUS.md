@@ -5,6 +5,10 @@ AI-generated (Claude) for skink52. Words for how far something was checked follo
 
 ## Resume here
 
+**HUD of a watched player (26 Dec 2026; simulated, not seen in the game, not deployed yet).** With `observable 1` the panels of a player somebody watched stayed on that somebody's screen until he joined again
+(seen on mg_monsoon with two players). Cure in the script: `src/cs2/15_hudguard.js` (a copy of `create/hudguard.js`), switch `CONFIG.HUD_GUARD`. The maps keep `observable 1`: who watches a team
+mate sees that player's HUD. Test: `node ../../create/test/hudstuck.mjs suite=test/hudstuck.json`.
+
 20 Dec 2026, r18 (skink52: "update the custom player models on the three cs16 maps to be the new shadow player models with correct
 hitboxes and ragdoll weight ... make sure the first person arms remain too").
 - The 16 player models (8 classes, with and without the pack) rebuilt by the GMod converter in mode `shadow`

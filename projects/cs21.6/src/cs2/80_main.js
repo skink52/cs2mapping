@@ -129,6 +129,7 @@ function think() {
     guard('sounds', flushSounds);
     guard('round', () => roundThink(tickTime));
     for (const rec of [...recs.values()]) guard('player', () => playerTick(rec, tickTime));
+    guard('hudguard', () => hudGuardTick(tickTime));
     guard('say', flushSays);
   } finally { inThink = false; }
   Instance.SetNextThink(Instance.GetGameTime());
@@ -231,12 +232,13 @@ Instance.OnPlayerActivate((ev) => guard('activate', () => {
   if (h) guard('capture', () => h.SetInputCaptureEnabled(s, false));
   rec.capture = false;
   rec.moneyKnown = false;
+  hudGuard.soon(Instance.GetGameTime());
 }));
 Instance.OnPlayerDisconnect((ev) => guard('disconnect', () => dropPlayer(ev.playerSlot)));
-Instance.OnPlayerReset((ev) => guard('reset', () => onReset(ev.player)));
-Instance.OnPlayerTeamChanged((ev) => guard('team', () => onTeamChanged(ev.player)));
+Instance.OnPlayerReset((ev) => guard('reset', () => { hudGuard.soon(Instance.GetGameTime()); onReset(ev.player); }));      // (he may have watched somebody until now)
+Instance.OnPlayerTeamChanged((ev) => guard('team', () => { hudGuard.soon(Instance.GetGameTime()); onTeamChanged(ev.player); }));
 Instance.OnBeginRoundRestart(() => guard('restart', () => { needPlan = true; }));
-Instance.OnRoundStart(() => guard('roundstart', onRoundStart));
+Instance.OnRoundStart(() => guard('roundstart', () => { hudGuard.soon(Instance.GetGameTime()); onRoundStart(); }));
 Instance.OnRoundEnd((ev) => guard('roundend', () => {
   // the first test should show whether CS2 read our result the way it was meant (see TESTING.md)
   const want = round.endRes;

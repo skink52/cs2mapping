@@ -172,3 +172,16 @@ function drawTop(rec, t) {
   hudFlag(rec.slot, 'cs_topb', 'on', show);
 }
 function topLine(rec, text, seconds) { rec.top = text; rec.topUntil = now() + (seconds || 6); }
+
+// ---------------------------------------------------------------- nothing of a watched player's HUD stays on a screen (15_hudguard.js)
+// what shows a part of the HUD or the menu, and the colours the layout starts with (their value for everybody is "on"); the rest a watched player had on follows
+// when somebody stops watching him. Who watches a team mate still sees that player's HUD (observable 1 stays).
+const hudGuard = new HudGuard(CONFIG.HUD_GUARD, [
+  ...['stOn', 'stRaised', 'stAlive', 'stTimer', 'stMenu', 'stKeys'].map((c) => ['cs_root', c]),
+  ...['cs_amb', 'cs_mdb', 'cs_msgb', 'cs_topb', 'cs_ibuy', 'cs_ic4', 'cs_idef', ...Array.from({ length: 10 }, (_, i) => 'cs_mb' + i)].map((p) => [p, 'on']),
+  ...HUD_INIT.map(([key, cls]) => [key.slice(0, key.indexOf('#')), cls, true])], {
+  copies: () => { const h = hud(); return h ? [h] : []; },
+  copyOf: () => 0,
+  shown: (slot) => { const c = hudCache.get(slot), o = []; if (c) for (const [key, cls] of c) if (cls && !key.endsWith('$')) o.push([key.slice(0, key.indexOf('#')), cls]); return o; },
+});
+function hudGuardTick(t) { hudGuard.tick(t, Instance.GetAllPlayerControllers()); }

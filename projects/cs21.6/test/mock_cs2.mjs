@@ -40,6 +40,8 @@ class Entity {
 const world = new Map();
 function addEnt(e) { world.set(e.name, e); return e; }
 class Hud extends Entity {
+  // the value for everybody (on left out: as the layout file has it); on only for a class the panel starts with (create/hudguard.js, test: create/test/hudstuck.mjs)
+  SetHasClass(panel, cls, on) { calls++; stats.hudAll = (stats.hudAll || 0) + 1; if (!hudIds.has(panel)) throw new Error('unknown HUD panel ' + panel); if (!css.includes('.' + cls)) throw new Error('class without css ' + cls); if (on && !/^c[A-Z]$/.test(cls)) throw new Error('on for everybody: ' + panel + ' ' + cls); }
   SetHasClassForPlayer(slot, panel, cls, on) { calls++; stats.hud++; if (!hudIds.has(panel)) throw new Error('unknown HUD panel ' + panel); if (!css.includes('.' + cls)) throw new Error('class without css ' + cls); }
   SetDialogVariableStringForPlayer(slot, panel, name, v) { calls++; stats.hudVars++; if (!hudIds.has(panel)) throw new Error('unknown HUD panel ' + panel); if (typeof v !== 'string') throw new Error('non-string'); }
   ResetForPlayer() { calls++; }
@@ -193,7 +195,7 @@ function startRound() {
 }
 
 // ---------------------------------------------------------------- load the script
-const src = fs.readFileSync(path.resolve(root, (process.env.CS16_OUT || 'out/addon') + '/maps/scripts/cs16.js'), 'utf8').replace(/^import .*$/m, '');
+const src = fs.readFileSync(process.env.CS16_SCRIPT || path.resolve(root, (process.env.CS16_OUT || 'out/addon') + '/maps/scripts/cs16.js'), 'utf8').replace(/^import .*$/m, '');
 const fn = new Function('Instance', 'GameRules', 'Console', 'Entities', 'CSInputs', 'CSDamageFlags', 'CSDamageTypes', src + '\nglobalThis.__cs16 = { recs, round };');
 fn(Instance, GameRules, Console, Entities, { NONE: 0, FORWARD: 1, BACK: 2, LEFT: 4, RIGHT: 8, WALK: 16, DUCK: 32, JUMP: 64, USE: 128, ATTACK: 256, ATTACK2: 512, RELOAD: 1024, SHOW_SCORES: 2048, LOOK_AT_WEAPON: 4096 },
   { NONE: 0, IGNORE_ARMOR: 64 }, { GENERIC: 0, BULLET: 2, SLASH: 4, FALL: 32, BLAST: 64, HEADSHOT: 8192 });

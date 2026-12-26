@@ -1,0 +1,24 @@
+{
+ "about": "Nothing of a watched player's HUD stays on a screen (create/hudguard.js): node ../../create/test/hudstuck.mjs suite=test/hudstuck.json. Simulated. AI-generated (Claude). Other maps: script= and the environment CS16_OUT=out/<map>/addon.",
+ "script": "out/dust2/addon/maps/scripts/cs16.js",
+ "env": "CS16_SCRIPT",
+ "set": {
+  "CS16_OUT": "out/dust2/addon"
+ },
+ "options": [
+  "xml=out/dust2/addon/panorama/layout/custom_game/cs16.xml"
+ ],
+ "vis": "^cs_root#|#on$",
+ "small": [
+  "node",
+  "test/mock_cs2.mjs",
+  "12",
+  "200"
+ ],
+ "large": [
+  "node",
+  "test/mock_cs2.mjs",
+  "40",
+  "500"
+ ]
+}
