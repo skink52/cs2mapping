@@ -121,6 +121,7 @@ Explorer delete), then move the folder back to undo. The disk survey behind thes
 | `<CS2>\game\csgo_addons\vpks` (16 Dec 2026, Workshop Manager's local copy of uploads) | `F:\CS2Offload\vpks` |
 | `C:\steamcmd\steamapps\workshop\content\4000` (22 Dec 2026, SteamCMD's GMod downloads, 136 items; 132 had no extract, so not deleted) | `F:\CS2Offload\steamcmd_content_4000` |
 | `<CS2>\csgo` (22 Dec 2026, the extracted CS:GO content and its VPKs, 49 GB, 146,819 files, SHA-256 checked; `C:\cscontent`, `links\csgo` and `source1\sound` follow it) | `F:\CS2Offload\csgo` |
+| 38 old work folders in `projects\trenchwarfare-cs2\out` (26 Dec 2026, 17.7 GB, SHA-256 checked; which ones: that project's NOTES.md) | `F:\CS2Offload\trench_out_20261226` |
 | `%USERPROFILE%\Videos` | `F:\Offload\Videos` |
 
 **`<CS2>\csgo` notes (22 Dec 2026).** New ports need no extra step: `run_import.bat` and autoport unpack `assets\<addon>*.zip` into `<CS2>\csgo`, which

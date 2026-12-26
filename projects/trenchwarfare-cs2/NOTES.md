@@ -26,6 +26,9 @@ Read this first when resuming. Newest state at the top.
 - **Server switch `g1.0` / `g1.1`:** `srvGuns` in `35_server.js`, `CONFIG.GUNS_CS2`; scenarios `guns0`, `guns1` (simulated). The SSG 08 and not the AWP for both sides: our rifles do its damage, an AWP would kill with one shot. The map script never sends the input `Skin`.
 - **Grid letters of the minimap:** nothing to do. Bigger and softened since the build of 25 December.
 - The Steam description in `docs/WORKSHOP.md` is the shorter one that has been in the addon since 24 December.
+**Old work folders are on F: since 26 December** (17.7 GB, C: was short of space): `F:/CS2Offload/trench_out_20261226`, same folder names as in `out/`, a `.sha256.txt` beside each. 38 folders left a junction in their old place, so every path in these notes still opens; never delete through one (`rmdir` takes the link only).
+Moved: most of `ov_warfare`, the three big `backups` of 22 and 23 December, `pt24/trench`, `step9/debug_sep`, `determinism`, `short_front`, `start`, `step15`, `backup_models`, `float`, `dress`, `screens`, `hud`, `gas`, `flares`, `user_edits_test`, `handoff`, `review3`.
+Without a link, only on F: (12 maps no tool of the build reads): `mg_trenchwarfare_sounds`, `nav_patched_user`, `nav_patched_step5`, `nav_input_step5`, `nav_input_user`, `step9/try_block`, and the retired stages `6_nav`, `5_sounds`, `5_nav`, `4_sounds`, `8w_screens`, `5t_trail` of `step9/chain`. Tool: `D:/work/trench_pt25/offload/offload_trench.py`.
 **The hand can't be moved from a map** (in-game verified 26 Dec): CS2 loads its first-person clips at the main menu and keeps them; which set a gun uses hangs on its entry in `weapons.vdata`. `tools/hand_pose.py` and `hand_clips.py` stay for measuring only. Other stocks to go back to: `--necks installed` (slim, in the addon now) and `original` (the hand is 0.65 to 0.87 u in the wood).
 
 ## Before that: the mines are in the map (25 Dec 2026, 20:30)
