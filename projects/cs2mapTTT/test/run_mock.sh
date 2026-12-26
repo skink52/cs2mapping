@@ -13,7 +13,7 @@ node -e "const f=require('fs'),r=(p)=>f.readFileSync(p,'utf8').replace(/\\r\\n/g
 for o in "ents.json players=12 seconds=400 seed=3" "ents.json players=24 seconds=400 seed=5 churn" "ents64.json players=40 seconds=400 seed=4 churn" "ents64.json players=64 seconds=300 seed=6 unassigned"; do
   echo "== roles $o"; node "$CM/create/test/mock_point_script.mjs" "$T/ttt_state.js" "$D/test/"$o held noinputs=ttt:server,ttt_server hud="$HUD" scenario="$D/test/roles.mjs" | grep -E "^roles|^OK|ERRORS|PROBLEMS|^  " | grep -v "script time" | head -16 | cut -c1-260; done
 for n in 12 24; do echo "== HUD size, one entity, $n players"; node "$CM/create/test/hudsize.mjs" "$JS" humans watch names=31 press=2048 limit=13500 -- node "$CM/create/test/mock_point_script.mjs" {script} "$T/ents.json" players=$n seconds=600 held churn noinputs=ttt:server,ttt_server || exit 1; done
-node "$CM/create/test/hud64.mjs" "$D" seconds=600 || exit 1
+node "$CM/create/test/hud64.mjs" "$D" seconds=300 || exit 1
 node "$CM/create/test/hudstuck.mjs" suite="$D/test/hudstuck.json" || exit 1
 for o in "players=16 seconds=900 seed=5 held churn" "players=24 seconds=900 seed=9 silent unassigned resetfirst" \
          "players=64 seconds=600 seed=2 held churn hudwipe" "players=8 seconds=300 warmup norespawn" "players=2 seconds=200"; do

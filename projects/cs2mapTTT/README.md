@@ -2,7 +2,7 @@
 
 > **AI-generated code.** Written by Claude (Anthropic) for skink52. Free for non-commercial use (see Licence). Tested on a mock engine only until the TESTING notes say otherwise.
 
-Version: `VERSION` at the top of `ttt.js` (1.2.0, 27 Dec 2026); raise it with every build that is uploaded. It is in the console and in the hello to a server plugin.
+Version: `VERSION` at the top of `ttt.js` (1.2.1, 27 Dec 2026); raise it with every build that is uploaded. It is in the console and in the hello to a server plugin.
 
 One cs_script (`ttt.js`) plus an optional HUD. No server plugins. Works on any map once the map has a `point_script` pointing at it.
 
@@ -17,12 +17,13 @@ One cs_script (`ttt.js`) plus an optional HUD. No server plugins. Works on any m
    - HUD backgrounds (optional): `python3 tools/hud_theme.py <banner.png>` cuts kf/sb/top/shop.png from a server banner into `addon/panorama/images/custom_game/ttt/` (git-ignored). They aren't really optional as the stylesheet stands: if one is missing, `ttt_hud.css` fails to compile (`Tried to register an empty resource weak-reference`) and the map has no HUD at all. Either make them or remove the `background-image` lines for flat colours. autoport does this for you.
 3. Build the map. HUD: the cs2port `run_build.bat` compiles the xml and css; otherwise `resourcecompiler -f -i` them.
 
-**64 players** (1.2.0, simulated): CS2 packs a HUD entity with all its players into about 16 KB and crashes past that. Until 1.0 everything went to everybody and the scoreboard every second: 15 / 86 / 170 KB with 12 / 32 / 64
+**64 players** (1.2.1, simulated): CS2 packs a HUD entity with all its players into about 16 KB and crashes past that. Until 1.0 everything went to everybody and the scoreboard every second: 15 / 86 / 170 KB with 12 / 32 / 64
 players. Now what is the same for everybody goes out once, and the map carries **16 copies** of the entity (`ttt_hud`, `ttt_hud2` .. `ttt_hud16`, all `observable 0`; `tools/ttt_convert.py` and `ttt_patch.json` make them,
 `create/hud_copies.py` adds them to a map that is there). In an hour with 64 players, all on Tab, 31-letter names, coming and going: nothing left out, 3,133 of 3,133 shops shown, all mates red, 9.4 KB on the fullest copy.
 A map with one entity works as before, up to about 24 players without leaving anything out.
 - The scoreboard has 68 rows (64 players, 4 headings), three columns from 49 rows on. **Layout and css changed with it: copy and compile both with the script.**
 - A living traitor's mates are red without Tab being held: their rows carry a class for everybody that shows nothing, only his own board has the class that colours it.
+- Each copy shows its scoreboard only to its own players (1.2.0 would have drawn all 16 on top of each other). Names on the board are cut at 40 bytes, so 64 Cyrillic or Chinese names fit too.
 - Nobody has a role, a karma number or credits by default: what had no room stays empty. The shop holds a player and sells only when all of it is on his screen.
 - Changed for players: a dead player's own list no longer names the missing; a long list of traitors in the info line is cut and counted.
 - Checks: `sh test/run_mock.sh` (what each player reads: `test/roles.mjs`), `node ../../create/test/hud64.mjs . seconds=3600`.

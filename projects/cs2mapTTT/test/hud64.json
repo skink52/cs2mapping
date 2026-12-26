@@ -16,7 +16,9 @@
     "held",
     "churn",
     "noinputs=ttt:server,ttt_server"
-   ]
+   ],
+   "xml": "addon/panorama/layout/custom_game/ttt_hud.xml",
+   "css": "addon/panorama/styles/custom_game/ttt_hud.css"
   }
  ]
 }
