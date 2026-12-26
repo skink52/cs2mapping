@@ -35,5 +35,12 @@ right in sun and in shade.
 - CS2's weapon list still shows CS2's icon and name; a player who owns a skin for that class reads its name there ("AWP | Atheris"), while the gun itself stays ours.
 - `cf_gun_skin` in the installed script does the own side's pistol only; the source does both, from the next build.
 
+## Next step, not started (installed only after skink52 has tested)
+- **Sniper rifles per side**, decided by skink52 on 26 Dec ("if period appropriate yes"): West starts with the SSG 69, reward L96A1; East starts with the Mosin PU (Monsoon's), reward SSG 82 (still to be modelled).
+  One class has one look, so either an own numeric entry in `weapons.vdata` with ChangeSubclass, or SetModel in the tick of the hand-out.
+- **G3A3 muzzle flash**: it belongs in the gun's model, not in the vdata. Monsoon did this for the Swedish K on the same class (its built `swedish_k` .vmdl); the G3A3 takes the G3SG1's or the AK's flash.
+  Shot sound: Monsoon's `tools/mv_weapons.py`.
+- **Second camouflage `autumn`** beside arctic and gold.
+
 ## Still to look at
 Sound of each gun, tracers, third person and on the ground, through the telescopes, on a dedicated server.
