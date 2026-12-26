@@ -1,4 +1,5 @@
-"""CS2's first-person clips of the four rifles with the right hand on the straight neck (hand_pose.py finds the grip). Where the hand holds the grip it sits firmly in the new one (only the trigger finger keeps a third of its own movement); where it leaves
+"""NOT usable for a map (seen in CS2 on 26 Dec 2026): CS2 loads its first-person clips at the main menu and ignores the ones in an addon. Kept for the measuring.
+CS2's first-person clips of the four rifles with the right hand on the straight neck (hand_pose.py finds the grip). Where the hand holds the grip it sits firmly in the new one (only the trigger finger keeps a third of its own movement); where it leaves
 for the bolt or a magazine it goes over into CS2's own way. The arm follows the hand (shoulder and lengths stay); the gun, the left hand, times and events are CS2's.
 usage: python tools/hand_clips.py check [gun ..]    how deep the hand is in the gun, before and after, over all frames of all clips
        python tools/hand_clips.py look  [gun ..]    <work>/look_<gun>.jpg: before | after at several moments (PRIVATE: Valve's hand model)

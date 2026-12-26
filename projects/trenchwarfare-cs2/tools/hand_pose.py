@@ -1,4 +1,5 @@
-"""The right hand on the straight necks of the four rifles (26 Dec 2026, skink52: "the original, history-accurate stocks ... and the hand be positioned to use it correctly without clipping"). CS2's hand holds a pistol grip; here it is
+"""NOT usable for a map (seen in CS2 on 26 Dec 2026): CS2 loads its first-person clips at the main menu and ignores the ones in an addon. Kept for the measuring.
+The right hand on the straight necks of the four rifles (26 Dec 2026, skink52: "the original, history-accurate stocks ... and the hand be positioned to use it correctly without clipping"). CS2's hand holds a pistol grip; here it is
 turned and moved onto the neck and its fingers are laid round the wood: least squares on the distance to the gun, finger joints that only bend the way fingers do, an arm that stays an arm.
 usage: python tools/hand_pose.py [gun ..]   -> <work>/<gun>.json: the hand and finger turns of the grip in the gun's frame, for hand_clips.py
 PC only: reads CS2's own clips and hand model out of the installed game. Level: computed. AI-generated (Claude) for skink52."""

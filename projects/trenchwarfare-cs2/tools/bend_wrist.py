@@ -1,7 +1,7 @@
 """The wooden wrist of the four rifles, bent into the hand (25 Dec 2026, skink52: "hand intersects ... significantly" on both bolt rifles, the Mondragon and the Winchester). CS2's right hand holds a
 pistol grip: the web and the ball of the thumb lie where a straight wrist passes. There is room lower down and a little to the left, so the stock dips into it and rises again behind the hand, as on a
 half pistol grip. Bends the finished meshes (all four levels, normals with them); uvs, parts, bones, the metal in front of the trigger and everything above the wood stay as they are.
-NOT used since 26 Dec 2026 (the hand is moved instead, hand_pose.py); kept as the fallback.
+Its result of 25 Dec 23:38 is out/step33/thick (build_step33.py --necks thick).
 usage: python tools/bend_wrist.py [--src out/step33/straight] [--out out/step33/addon] [gun ..]      build_step33.py runs it at its end
   --src  the straight guns as they were built; build_step33.py keeps them there. Never bend a bent one again
 PC only: the hand comes out of CS2's own clips (out/ov_warfare/gunfit/work). Level: computed; first person only in CS2. AI-generated (Claude) for skink52."""
