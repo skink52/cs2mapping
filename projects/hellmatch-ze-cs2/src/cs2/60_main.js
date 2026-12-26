@@ -12,7 +12,9 @@ const pendingKills = [];          // respawn modes: { at, victim, killer }
 const allowDamage = new Set();
 const specEdges = new Map();      // slot -> { next, prev, arena }
 let realKillsBroken = false;
-let respawnFailures = 0;          // in a row; three means CS2 isn't respawning and real kills are switched off
+let respawnFailures = 0;          // in a row; three means CS2 isn't respawning and real kills stop until it does again
+const lateRespawns = new Map();     // slot -> { at, pe }: killed by the script, still no new pawn after 8 s
+const RESPAWN_LATE = 25;            // s until that counts as a failure (a wave of 10 s is only late)
 const centerMsgs = new Map();     // arena -> { text, until }
 
 function buildCfg() {
@@ -310,7 +312,28 @@ function killOwner(k) {
   return k.player.zclass ? null : (pe.zeRole === "zombie" && pe.player.zclass ? pe.player : null);
 }
 
+// CS2 gave a killed player a new pawn, however late: it does respawn, so the kills go on (27 Dec 2026: three late ones used to switch them off for the rest of the map)
+function respawnSeen(slot) {
+  respawnFailures = 0;
+  const w = lateRespawns.get(slot); lateRespawns.delete(slot);
+  if (w) { const s = Instance.GetGameTime() - w.at; if (s > 8) warnOnce("laterespawn", `CS2 took ${s.toFixed(0)} s to respawn ${w.pe.name} after a scripted kill - check mp_respawnwavetime_t/ct`); }
+  if (realKillsBroken) { realKillsBroken = false; log("CS2 respawns players again: real kills are on again"); }
+}
+function lateRespawnCheck(now) {
+  for (const [slot, w] of lateRespawns) {
+    const c = controllerOf(slot);
+    if (rm.person(slot) !== w.pe || !c || !c.IsConnected() || w.pe.csTeam < 2) { lateRespawns.delete(slot); continue; }
+    const pawn = pawnOf(slot);
+    if (pawn && guard("alive", () => pawn.IsAlive())) { respawnSeen(slot); continue; }      // (the spawn event was missed)
+    if (w.counted || now - w.at < RESPAWN_LATE) continue;
+    w.counted = true; respawnFailures++;
+    log(`CS2 did not respawn ${w.pe.name} within ${RESPAWN_LATE} s after a scripted kill (${respawnFailures} in a row)`);
+    if (respawnFailures >= 3 && !realKillsBroken) { realKillsBroken = true; log("CS2 is not respawning killed players - check mp_respawn_on_death_t/ct. Real kills stop until it does, or until the next round."); }
+  }
+}
+
 function processKills(now) {
+  if (lateRespawns.size) lateRespawnCheck(now);
   for (let i = pendingKills.length - 1; i >= 0; i--) {
     const k = pendingKills[i];
     if (k.done) {
@@ -323,9 +346,7 @@ function processKills(now) {
         const pe = rm.person(k.victim), c = controllerOf(k.victim);
         const still = owner && pe && pe.status === "playing" && pe.arena && !pe.arena.finished && c && c.IsConnected();
         if (!still) continue;
-        respawnFailures++;
-        log(`CS2 did not respawn ${pe.name} within 8 s after a scripted kill (${respawnFailures} in a row)`);
-        if (respawnFailures >= 3 && !realKillsBroken) { realKillsBroken = true; log("CS2 is not respawning killed players - check mp_respawn_on_death_t/ct. Real kills are off until the map changes."); }
+        lateRespawns.set(k.victim, { at: k.at, pe });
       }
       continue;
     }
@@ -578,7 +599,7 @@ function infoFor(pe, now) {
   // !help: controls on the message line and chat commands at the bottom, over whatever was there
   if (pe.helpUntil > now) {
     msg = me && me.zclass ? "MOUSE1 ATTACK  MOUSE2/R ABILITY  E USE" : "R NEXT  F PREV  E USE  SHIFT WALK";
-    spec = "CHAT: !AFK  !BACK  !HUD";
+    spec = "CHAT: !WATCH  !BACK  !HUD";
     line2 = "MUSIC: MAIN MENU MUSIC SLIDER";
     if (spectating) spec2 = "MOUSE1/2 SWITCH PLAYER" + (rm.arenas.length > 1 ? "  E NEXT ARENA" : "");
   }
@@ -612,7 +633,7 @@ function lobbyInfo(pe, now) {
     if (pe.afk) info.spec = "AFK - TYPE !BACK TO PLAY";
     else if (pe.csTeam !== 2 && pe.csTeam !== 3) info.spec = "JOIN T OR CT TO PLAY";
   }
-  if (pe.helpUntil > now) { info.center = "R NEXT  F PREV  E USE"; info.spec = "SHIFT WALK  !AFK !BACK !HUD"; info.line2 = "MUSIC: MAIN MENU MUSIC SLIDER"; }
+  if (pe.helpUntil > now) { info.center = "R NEXT  F PREV  E USE"; info.spec = "SHIFT WALK  !WATCH !BACK !HUD"; info.line2 = "MUSIC: MAIN MENU MUSIC SLIDER"; }
   return info;
 }
 
@@ -779,6 +800,8 @@ Instance.OnScriptReload({
   after: () => { guard("init", init); Instance.SetNextThink(Instance.GetGameTime()); },
 });
 Instance.OnRoundStart(() => guard("roundstart", () => {
+  lateRespawns.clear(); respawnFailures = 0;                                  // a new round gives everybody a pawn: try the kills again
+  if (realKillsBroken) { realKillsBroken = false; log("new round: real kills are tried again"); }
   hudGuard.soon(Instance.GetGameTime());
   if (phase !== "lobby") cleanupRound(true);
   startAt = Instance.GetGameTime() + 0.5;
@@ -823,6 +846,7 @@ Instance.OnPlayerTeamChanged(({ player }) => guard("team", () => {
   const onSide = pe.csTeam === 2 || pe.csTeam === 3;
   // ZE: a human or zombie who changes CS2 team leaves (a human counts as lost for the old side) and comes back for the
   // new side by the late-join rules (in practice a zombie hunting the other side's humans)
+  if (onSide) pe.afk = false;                // (he chose a side, e.g. with a server's !join: he wants to play)
   const wrongSide = pe.arena && pe.zeSide !== undefined && pe.zeSide !== pe.csTeam;
   if (pe.status !== "none" && (!onSide || wrongSide)) { rm.leaveArena(pe, "team change"); unpark(slot); }
   // watching only because there was no place with the old team: try again with the new one
@@ -832,14 +856,17 @@ Instance.OnPlayerTeamChanged(({ player }) => guard("team", () => {
 Instance.OnPlayerReset(({ player }) => guard("reset", () => {
   hudGuard.soon(Instance.GetGameTime());      // he may have watched somebody until now
   const slot = slotOfEntity(player);
-  if (slot === undefined || phase !== "running") return;
+  if (slot === undefined) return;
+  if (lateRespawns.has(slot)) respawnSeen(slot);
+  if (phase !== "running") return;
   scanPeople(true);
   const pe = rm.person(slot);
   if (!pe) return;
   if (pe.status === "playing" && pe.player) {
     park(slot);
     const k = pendingKills.findIndex((x) => x.victim === slot && x.done);
-    if (k >= 0) { pendingKills.splice(k, 1); respawnFailures = 0; }
+    if (k >= 0) pendingKills.splice(k, 1);
+    if (k >= 0 || lateRespawns.has(slot)) respawnSeen(slot);
     pe.player.respawnGate = true; pe.player.respawnNow = true;
   } else if (pe.status === "none") {
     hudReset(slot);
@@ -871,9 +898,9 @@ Instance.OnPlayerChat(({ player, text }) => guard("chat", () => {
   const t = text.trim().toLowerCase();
   if (!player.IsBot()) sayHold();
   if (t.startsWith("!")) log(`chat command "${t}" from slot ${slot}`);
-  // !afk: watch (spectate inside the game) until !back. No !spec (16 Dec 2026): server plugins often own it and move the player
-  // to CS2's spectator team (SlimeMG does), which watches the bots' parked pawns under the map
-  if (t === "!afk") {
+  // !watch: watch (spectate inside the game) until !back. No !spec (16 Dec 2026) and no !afk (27 Dec 2026): a server's plugin often owns
+  // them and moves the player to CS2's spectator team (SlimeMG does); with !afk here too he stayed AFK on the map after the server's !join
+  if (t === "!watch") {
     if (pe) { pe.afk = true; if (pe.status === "playing") { const a = pe.arena; rm.leaveArena(pe, "afk"); rm.spectate(pe, a); } }
   } else if (t === "!back") {
     // back into a game only when there is a place now; someone knocked out of a one-life round waits for the next

@@ -96,7 +96,8 @@ const CONFIG = {
   // what the template's logic_auto did in Hellmatch: no freeze time, a CS2 round clock longer than the ZE round
   // (applied at activation and every round start)
   CVARS_ROUND: ["mp_freezetime 0", "mp_roundtime 16"],   // 16 min: above the longest level limit (MAP03 840 s) + slack
-  RESPAWN_CVARS_ON: ["mp_respawn_on_death_t 1", "mp_respawn_on_death_ct 1"],
+  // mp_respawnwavetime: a server's common.cfg may make everybody wait for a wave of 10 s (27 Dec 2026)
+  RESPAWN_CVARS_ON: ["mp_respawn_on_death_t 1", "mp_respawn_on_death_ct 1", "mp_respawnwavetime_t 0", "mp_respawnwavetime_ct 0"],
   RESPAWN_CVARS_OFF: ["mp_respawn_on_death_t 0", "mp_respawn_on_death_ct 0"],
   EYE_FORWARD: 15,               // Doom units the camera sits ahead of the player centre (keeps the eye outside the marine model)
   OWN_BODY: "move",            // own Doom marine: "move" (smoothed), "snap" (teleport each tick), "off" (invisible to everyone)
@@ -142,4 +143,4 @@ const CONFIG = {
 };
 
 const ZSCALE = 1.2;
-const VERSION = "0.1.0-ze";
+const VERSION = "0.2.0-ze";
