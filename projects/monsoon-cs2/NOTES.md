@@ -14,7 +14,7 @@ only, so a reference search calls it unused: always keep `panorama/images/overhe
 
 The recon run is a killstreak (5 kills as a SNIPER), the enemy can destroy both boxes and the ammunition crate explodes, the period guns' names and the M14 in the FAMAS's slot behind `CONFIG.OWN_GUNS`
 (`src/09_cfg_own_guns.js`; its `RPD` is on, the model is in the addon; `false` gives the PAVN the M60 back). The M14 needs `weapon_sg556` in weapons.vdata with the FAMAS's numbers: deploy script and vdata together, or set `ON: false`.
-[docs/SCRIPT.md](docs/SCRIPT.md) "Boxes that can be destroyed", "The period guns' names". What to look at: [docs/PLAYTEST_12.md](docs/PLAYTEST_12.md).
+[docs/SCRIPT.md](docs/SCRIPT.md) "Boxes that can be destroyed", "The period guns' names". What to look at: `docs/PLAYTEST_12.md` (test sheet, only on the PC).
 
 ## Resume here: playtest 10 fix round, integrated 24 Dec 2026 evening (script mv-2.0; not compiled, not seen in CS2)
 

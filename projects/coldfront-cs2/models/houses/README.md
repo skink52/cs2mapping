@@ -3,8 +3,7 @@
 German border-town houses of October 1987, whole, damaged or in ruins, and what stands at the river, built entirely in code: no downloaded models or textures, no game files. AI-generated (Claude) for skink52.
 **Rendered in software (Blender's Cycles as a Python module). Not compiled, not seen in CS2.**
 
-![Market house](renders/market_front34.jpg)
-![Ruins](renders/ruins.jpg)
+Pictures (`renders/market_front34.jpg`, `renders/ruins.jpg`) are made by the build below and are not in the repo.
 
 ## Build
 ```

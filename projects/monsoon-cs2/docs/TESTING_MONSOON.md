@@ -2,7 +2,7 @@
 
 ## This build: script mv-2.0, the fixes of playtest 10 (24 Dec 2026)
 
-**Start with "HOLD E, the MEDIC and the recon run" below** and [PLAYTEST_10.md](PLAYTEST_10.md). This page keeps the details behind it. **Nobody has seen this build in CS2.** The version line must say `mv-2.0`.
+**Start with "HOLD E, the MEDIC and the recon run" below** and `PLAYTEST_10.md` (test sheet, only on the PC). This page keeps the details behind it. **Nobody has seen this build in CS2.** The version line must say `mv-2.0`.
 
 - **Holds for this build:** the sections up to and with "Playtest 8", A to N, every "Playtest 9" section, "Gen 11 spot checks", "Server shop" and "Safe spawns". Their keys, texts, prices and rule numbers were compared with `src/*.js` on 23 Dec 2026; places and pictures were not.
 - **History, left as it was written:** the checklists of Playtests 2 to 7. Their keys, texts, classes, prices and versions are those of their time. Where one says something else than this build does, the sections above win.
@@ -27,7 +27,7 @@ Which build: this is a **private-server build** (Mi-8s, DShK, vehicles and folia
 Useful: `!pos` in chat prints your position and grid square: quote it for anything about a place. Console filter: every script
 line starts `[mv]`. After copying new files: `disconnect`, then `map mg_monsoon` again.
 
-**mv-2.5 (25 Dec 2026): start with [PLAYTEST_12.md](PLAYTEST_12.md).** The recon run needs three kills as a SNIPER now (point 6 below), and the guns have other names (docs/WEAPONS.md, top).
+**mv-2.5 (25 Dec 2026): start with `PLAYTEST_12.md` (test sheet, only on the PC).** The recon run needs three kills as a SNIPER now (point 6 below), and the guns have other names (docs/WEAPONS.md, top).
 
 ## HOLD E, the MEDIC and the recon run (mv-2.0, 24 Dec 2026; simulated, not seen in CS2)
 
