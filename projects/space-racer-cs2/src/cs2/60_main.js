@@ -812,6 +812,7 @@ function think() {
   lastTime = now;
   if (!(dt > 0) || dt > 0.25) dt = DT;
   if (ready) guard('frame', () => frame(dt));
+  if (ready) guard('hudguard', () => hudGuardTick(now));
   inThink = false;
   if (perfOn) perfTick(clockMs() - t0, now);
   Instance.SetNextThink(now);
@@ -841,6 +842,7 @@ Instance.OnScriptReload({
   after: () => { guard('init', init); Instance.SetNextThink(gameTime()); },
 });
 Instance.OnRoundStart(() => guard('roundstart', () => {
+  hudGuard.soon(gameTime());
   if (phase !== 'lobby') cleanupRound(true);
   startAt = gameTime() + CONFIG.START_DELAY;
   cvars(['mp_ignore_round_win_conditions 1']);
@@ -856,8 +858,9 @@ Instance.OnPlayerDisconnect(({ playerSlot }) => guard('disconnect', () => dropPe
 // a stats plugin switches SERVER_STATS on (or off) for this map: RunScriptInput "mgstat_on" / "mgstat_off" on spr_script
 Instance.OnScriptInput('mgstat_on', () => guard('stats', () => statsSwitch(true)));
 Instance.OnScriptInput('mgstat_off', () => guard('stats', () => statsSwitch(false)));
-Instance.OnPlayerActivate(() => guard('activate', () => scanPeople(true)));
+Instance.OnPlayerActivate(() => guard('activate', () => { scanPeople(true); hudGuard.soon(gameTime()); }));
 Instance.OnPlayerTeamChanged(({ player }) => guard('team', () => {
+  hudGuard.soon(gameTime());
   const slot = slotOfEntity(player);
   if (slot === undefined) return;
   const pe = rm.person(slot);
@@ -866,6 +869,7 @@ Instance.OnPlayerTeamChanged(({ player }) => guard('team', () => {
   scanPeople(true);
 }));
 Instance.OnPlayerReset(({ player }) => guard('reset', () => {
+  hudGuard.soon(gameTime());      // he may have watched somebody until now
   const slot = slotOfEntity(player);
   if (slot === undefined) return;
   if (awaitRespawn.delete(slot)) respawnFailures = 0;

@@ -1,0 +1,26 @@
+{
+ "about": "Nothing of a watched player's HUD stays on a screen (create/hudguard.js): node ../../create/test/hudstuck.mjs suite=test/hudstuck.json. Simulated. AI-generated (Claude). Other titles: script= and the environment SPR_THEME / SPR_NAME, with their build in out/addon.",
+ "script": "out/addon/maps/scripts/depth_racer.js",
+ "env": "SPR_SCRIPT",
+ "set": {
+  "SPR_THEME": "depth",
+  "SPR_NAME": "depth_racer"
+ },
+ "vis": "^spr_root#",
+ "small": [
+  "node",
+  "test/mock_cs2.mjs",
+  "6",
+  "10",
+  "100",
+  "churn,unassigned,seed=3"
+ ],
+ "large": [
+  "node",
+  "test/mock_cs2.mjs",
+  "24",
+  "8",
+  "260",
+  "churn,held,seed=5"
+ ]
+}

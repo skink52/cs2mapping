@@ -638,3 +638,13 @@ function hudOptions(slot, pe) {
   const ok = hudSwapK(hs, slot, 'spr_opts', OPT_CRT, crt ? 'nocrt' : null) && rootSwap(hs, slot, 'help', help ? 'stHelp' : null);
   hs.optCrt = ok ? crt : null; hs.optHelp = ok ? help : null;
 }
+
+// ---------------------------------------------------------------- nothing of a watched player's HUD stays on a screen (25_hudguard.js)
+// the screen states on spr_root; the letters, bars and dots a watched player had on follow when somebody stops watching him
+const hudGuard = new HudGuard(CONFIG.HUD_GUARD, ['stOn', 'stLobby', 'stPick', 'stPickMini', 'stHelp', 'stRes', 'stSpec', 'stBoost', 'stPadb', 'stVote'].map((c) => ['spr_root', c]), {
+  copies: () => { const h = hud(); return h ? [h] : []; },
+  copyOf: () => 0,
+  shown: (slot) => { const hs = hudSlots.get(slot), o = []; if (hs) for (const [key, cls] of hs.c) if (cls && !key.endsWith('$')) { const i = key.indexOf('#'); o.push([i < 0 ? key : key.slice(0, i), cls]); } return o; },
+  note: (k, panel, cls) => { hudNoteTables(panel, cls); hudTableBytes += HUD_ENTRY_BYTES; },
+});
+function hudGuardTick(now) { hudGuard.tick(now, Instance.GetAllPlayerControllers()); }

@@ -115,6 +115,10 @@ const CONFIG = {
 
   // ---- entity names in the map
   HUD: 'spr_hud',
+  // nothing of a watched player's HUD stays on a screen (25_hudguard.js; 26 Dec 2026, seen on mg_monsoon with two players: the map's layouts are `observable 1`). ON false: as before.
+  // EVERY: s for a round over all layout copies; AGAIN: s after a spawn / join for the second quick round; POLL: s between looks at who watches whom;
+  // CALLS: letters, bars and colours of a watched player cleared per tick at most (one player's whole set is never split)
+  HUD_GUARD: { ON: true, EVERY: 2, AGAIN: 0.6, POLL: 0.0625, CALLS: 200 },
   PROP_TEMPLATE: 'spr_tpl_prop',
   BOOTH: 'spr_booth',
   SOUND_PREFIX: 'spr_snd_',

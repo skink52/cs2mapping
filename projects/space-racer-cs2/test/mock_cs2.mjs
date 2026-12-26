@@ -145,6 +145,8 @@ function activePer() {
   return m;
 }
 class CustomHudLayout extends Entity {
+  // the value for everybody (on left out: as the layout file has it); it must never switch something on (create/hudguard.js, test: create/test/hudstuck.mjs)
+  SetHasClass(panel, cls, on) { stats.hudAll = (stats.hudAll || 0) + 1; if (!hudIds.has(panel)) throw new Error('unknown HUD panel ' + panel); if (!hudCss.includes('.' + cls)) throw new Error('class without css ' + cls); if (on) throw new Error('on for everybody: ' + panel + ' ' + cls); }
   SetHasClassForPlayer(slot, panel, cls, on) {
     panelsEver.add(panel);
     { const k = slot + '|' + panel; let set = active.get(k); if (!set) active.set(k, set = new Set());

@@ -1,5 +1,11 @@
 # Space Racer changelog
 
+## Not released: the HUD of a watched player (26 Dec 2026; all three titles)
+
+**HUD of a watched player (26 Dec 2026; simulated, not seen in the game, not deployed yet).** With `observable 1` the panels of a player somebody watched stayed on that somebody's screen until he joined again
+(seen on mg_monsoon with two players). Cure in the script: `src/cs2/25_hudguard.js` (a copy of `create/hudguard.js`), switch `CONFIG.HUD_GUARD`. The generator (`tools/vmap.py`) sets `observable 0`
+for the next map compile: the script draws a watcher's race HUD itself. Test: `node ../../create/test/hudstuck.mjs suite=test/hudstuck.json`.
+
 ## v0.7.4: the server alone sets car colours; ! commands only (14 Dec 2026; all three titles)
 
 - **Server hooks guide and shop pictures** (skink52): docs/SERVER_HOOKS.md gives a plugin author every hook with C# code (listen to
