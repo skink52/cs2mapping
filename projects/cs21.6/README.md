@@ -26,7 +26,7 @@ that brings the 1.6 rules, money, buy menu, HUD, radio, gun sounds, player model
   (planted bombs still play out).
 - **Money.** $800 start, $16000 max, 1.6 round rewards and losing-streak bonus (kept per map), +$300 a kill,
   -$3300 for a teammate. Round money arrives when the next round starts, as in 1.6.
-- **Buying.** CS2's buy menu is off. Press **F** (inspect) in a buy zone during the buy time (freeze time + 90 s) for the
+- **Buying.** CS2's buy menu is off. Press **E** (use) in a buy zone during the buy time (freeze time + 90 s) for the
   1.6 buy menu, with 1.6 items, prices and pictures. Chat works too: `!buy`, `!ak47`, `!m4a1`, `!vesthelm`, `!primammo`,
   `!rebuy` (all the 1.6 buy names). A bought gun has one magazine, as in 1.6; one click on primary / secondary ammo fills it.
 - **Weapon models.** The 23 guns are the 1.6 models; the Elites, HE / flash / smoke grenades and C4 are Counter-Strike: Source's;

@@ -107,7 +107,7 @@ function closeMenu(rec) {
   const pawn = pawnOf(rec.slot);
   if (pawn && rec.alive) applyModel(rec, pawn);
 }
-// the class menu went away without a pick (F opened the buy menu over it, !close, death...): a random model of the team it
+// the class menu went away without a pick (the buy key opened the buy menu over it, !close, death...): a random model of the team it
 // was opened for (skink52, 6 Dec 2026: "if you press F through the skin menu, it doesn't apply any skin")
 function classFallback(rec) {
   const m = rec.menu;

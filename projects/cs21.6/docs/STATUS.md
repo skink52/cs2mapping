@@ -5,6 +5,11 @@ AI-generated (Claude) for skink52. Words for how far something was checked follo
 
 ## Resume here
 
+**v0.2.4, 27 Dec 2026: E (use) is the buy key (simulated, not seen in CS2).** skink52: "change buy menu from F to default buy menu, and if not, to E/+use". CS2's own buy key can't do it: a script only sees that CS2's buy menu is open
+(`IsBuyMenuOpen`), nothing can stop a purchase in it or shut it, so the map keeps it shut. E opens and closes the 1.6 menu where F did. The E belongs to what it is for: a gun on the ground, a door or button where he looks (96 units), the bomb
+(a CT beside it, the carrier in a site): then no menu. A held E opens it once and does not close it. F inspects again. `!buy` as before. Code: `useTaken` / `playerInput` in `80_main.js`, `BUY_KEY_*` in the config. Test: `node test/mock_cs2.mjs 8 120 usekey`.
+The loading screens say E; nuke's and train's have better pictures (the Workshop renders; two of the old ones stood half in the black): `tools/loading.py slides`. To see in CS2: does E close the menu while the cursor is on, or only CANCEL?
+
 **Missing lamps on nuke and train, 27 Dec 2026 (calculated and rendered in CS2 as they were; the build with the new lamps has not run yet).** skink52: dark indoor areas, "it's possible there was never good lighting in those areas to begin with". Right:
 - **Cause.** `convert_map.py` made texture lamps only from world faces with a `~` in the texture's name. 1.6 also lit nuke's skylights (`skkylite`, over bomb site A) and train's 29 emergency lamps (`emerglight`), and 35 of nuke's tubes
   (`~light3c`), 8 red lamps and 2 fluorescent tubes are `func_wall`. They had no light in CS2. One nuke lamp sat inside a wall. Ruled out in CS2 at eight spots a map: the entities-only build of 27 Dec (all lightmap and probe files are byte

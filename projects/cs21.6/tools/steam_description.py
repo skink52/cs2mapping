@@ -31,7 +31,7 @@ To try it: subscribe, then Play > Workshop Maps, and add bots (bot_quota 10).
 [*]Bomb defusal as in 1.6: 6 s freeze time, 3 minute rounds, C4 45 s. Bomb sites: {sites}
 [*]One map, up to 32 v 32 (32 spawns a side). The menus and the HUD work with 64 players.
 [*]Money: $800 start, $16000 max, 1.6 round rewards and the losing-streak bonus, +$300 a kill. Round money arrives when the next round starts, as in 1.6.
-[*][b]Buying:[/b] press [b]F[/b] (inspect) in a buy zone during the buy time for the 1.6 buy menu, with 1.6 items, prices and pictures. Chat works too: !buy, !ak47, !m4a1, !vesthelm, !primammo, !rebuy (all the 1.6 buy names). A bought gun comes with one magazine; buy ammo for more. Magazines hold as many rounds as in 1.6 (AWP 10, M4A1 30).
+[*][b]Buying:[/b] press [b]E[/b] (use) in a buy zone during the buy time for the 1.6 buy menu, with 1.6 items, prices and pictures. Chat works too: !buy, !ak47, !m4a1, !vesthelm, !primammo, !rebuy (all the 1.6 buy names). A bought gun comes with one magazine; buy ammo for more. Magazines hold as many rounds as in 1.6 (AWP 10, M4A1 30).
 [*]The 1.6 guns: CS2's weapons wear the 1.6 models and shoot with the 1.6 sounds and damage (CS2's recoil and handling stay). The AUG and SG 553 have no scope zoom. Dual Elites, grenades and C4 use Counter-Strike: Source models; the default knives are the 1.6 knife (a knife from your inventory keeps its own look).
 [*]Gun skins: two paint jobs in the style of 2001 and a gold one for every gun, the same on all cs16 maps. They are in the map; a server plugin hands them out.
 [*]The 1.6 player models (Phoenix, L337 Krew, Arctic Avengers, Guerilla Warfare, SEAL Team 6, GSG-9, SAS, GIGN), picked in the 1.6 class menu. The bomb carrier wears the 1.6 bomb pack.

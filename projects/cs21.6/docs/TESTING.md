@@ -38,6 +38,8 @@ up to 32 v 32. After changing the script or HUD, reload the map fully (`disconne
 - [ ] (r10) Player models (all 8 classes): heads 2 u lower (shorter neck) and shoulders 4 u up; heads no longer look long, no gap
       or stretch at the collar, no lump at the back of the neck, head hits still land.
 - [ ] (r11) Press F while the class menu is up (in the buy zone): the buy menu opens and you wear a random model of your team.
+- [ ] (0.2.4) **E is the buy key.** In a buy zone E opens the buy menu, E again closes it (or only CANCEL, while the cursor is on?); holding E does not make it flicker; walking out closes it. E on a gun on the ground takes the gun, on a door
+      opens the door, beside the bomb defuses: no menu. F only inspects. The class menu open: E puts the buy menu over it and he wears a random model.
 - [ ] (r4) CS2's HUD only, the 1.6 buy / class / radio menus and centre messages still show; `!hud raised` brings the 1.6 HUD back.
 
 ## Things only CS2 can answer (the script has a setting for each)
@@ -49,7 +51,7 @@ up to 32 v 32. After changing the script or HUD, reload the map fully (`disconne
    ...` on that line means CS2 read the script's result differently. Wins are sent as 9 (T) / 8 (CT). A draw tries 10,
    then 2 (`DRAW_REASONS`); if a draw gives the round to a side, swap them. `EXACT_END_REASONS: true` would send
    bombed / defused / saved (1 / 7 / 12) so CS2's own win panel names the reason; try it once wins work.
-3. **Menu clicks.** Does F open the buy menu with a mouse cursor, and do clicks buy? Does hovering a row show the 1.6
+3. **Menu clicks.** Does E open the buy menu with a mouse cursor, and do clicks buy? Does hovering a row show the 1.6
    picture and description on the right? If clicks don't work: `MENU_MOUSE: false` (W / S / E / R instead).
    Does CS2's B key open anything (with "Nobody can buy" in the map)?
 4. **Radio sounds** ("Go go go", "Fire in the hole"): heard by you only, once, not by the whole server. The round result, plant

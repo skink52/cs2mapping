@@ -121,7 +121,7 @@ class Pawn extends Entity {
   GetEyeAngles() { calls++; return { ...this.ang }; } SetEyeAngles(a) { calls++; this.ang = { ...a }; }
   Teleport(o) { calls++; stats.teleports++; if (o.position) { const p = o.position; if (![p.x, p.y, p.z].every(Number.isFinite)) throw new Error('bad teleport'); this.pos = { ...p }; } if (o.angles) this.ang = { ...o.angles }; }
   IsInputPressed(b) { calls++; return !!(this.buttons & b); } WasInputJustPressed(b) { calls++; return !!(this.buttons & ~this.prev & b); } WasInputJustReleased() { return false; }
-  IsBuyMenuOpen() { calls++; return false; }
+  IsBuyMenuOpen() { calls++; return false; } GetDefuseTarget() { calls++; return this.defusing; }
   FindWeapon(cls) { calls++; return this.weapons.find((w) => (OPTS.includes('byclass') ? w.GetClassName() : w.cls) === cls); }      // (whether CS2 looks for the class or the data's name is not known: option byclass)
   FindWeaponBySlot(s) { calls++; return this.weapons.find((w) => w.data.d[2] === s); }
   GetActiveWeapon() { calls++; return this.active; }
@@ -188,7 +188,11 @@ const GameRules = { IsWarmupPeriod: Instance.IsWarmupPeriod, IsFreezePeriod: Ins
 // option reset: a server's mode cfg undoes the map's settings 1 s after the start and once in the middle of the game
 const Console = { Log: Instance.Msg, ServerCommand: Instance.ServerCommand, GetConvarNumber: (n) => (cvarNow.has(n) ? +cvarNow.get(n) : undefined) };
 const undoCvars = () => { for (const [k, v] of [['mp_playercashawards', 1], ['mp_startmoney', 1000], ['mp_ignore_round_win_conditions', 0], ['mp_freezetime', 5]]) cvarNow.set(k, String(v)); };
-const Entities = { FindByName: (n) => { const e = Instance.FindEntityByName(n); return e ? [e] : []; }, FireInput: (o) => Instance.EntFireAtName(o) };
+const Entities = { FindByName: (n) => { const e = Instance.FindEntityByName(n); return e ? [e] : []; }, FireInput: (o) => Instance.EntFireAtName(o),
+  FindByClass: (n) => { calls++; return [...(n === 'planted_c4' ? plantedC4s.filter((x) => x.valid) : []), ...ground.filter((x) => x.valid && x.GetClassName() === n), ...players.flatMap((c) => (c.pawn && c.pawn.alive ? c.pawn.weapons.filter((w) => w.GetClassName() === n) : []))]; } };
+// what lies on the ground, and what a player looks at (option usekey sets both)
+const ground = []; let ahead = null;
+Instance.TraceLine = (o) => { calls++; if (![o.start.x, o.end.x, o.end.z].every(Number.isFinite)) throw new Error('bad trace'); return { didHit: !!ahead, hitEntity: ahead || undefined, fraction: ahead ? 0.5 : 1 }; };
 Entity.prototype.FireInput = function (o) { Instance.EntFireAtTarget(Object.assign({ target: this }, o)); };
 for (const k of ['OnActivate', 'OnPlayerActivate', 'OnPlayerConnect', 'OnPlayerDisconnect', 'OnPlayerReset', 'OnPlayerTeamChanged', 'OnRoundStart', 'OnRoundEnd',
   'OnBeginRoundRestart', 'OnBombPlant', 'OnBombDefuse', 'OnBombExplode', 'OnPlayerKill', 'OnModifyPlayerDamage', 'OnPlayerLand', 'OnKnifeAttack', 'OnPlayerChat',
@@ -282,6 +286,28 @@ function mapOf(p) { for (const m of MAPS) { const [lo, hi] = m.bounds; if (p.x >
 const SLASH_INPUTS = ['cs16_cmd_buy_ak47', 'cs16_cmd_m4a1', 'cs16_cmd_vesthelm', 'cs16_cmd_hud_classic', 'cs16_cmd_maps', 'cs16_cmd_rebuy', 'cs16_cmd_buy_primammo', 'cs16_cmd_help'];
 const BUY_CHAT = ['!buy ak47', '!m4a1', '!vesthelm', '!deagle', '!awp', '!buy primammo', '!hegren', '!flash', '!defuser', '!rebuy', '!dust2', '!nuke', '!maps', '!hud', '!class', '!help'];
 let roundAt = -99, roundStarts = 0;
+// option usekey: two humans (slot 0 T, slot 1 CT) go through what the buy key must and must not do, in the first round of the match
+const USE = 128, INSPECT = 4096, useLog = []; let useAt = 0;
+const HALF = 0.5, thing = (cls, p, d) => { const e = new Entity('', cls, { x: p.pos.x + d, y: p.pos.y, z: p.pos.z + 50 }); e.GetOwner = () => undefined; return e; };
+const USE_STEPS = [      // [who, what, the menu afterwards, set up, the keys over the half second after it (0..1)]
+  [0, 'E opens the menu', true, () => {}, (k) => (k < 0.1 ? USE : 0)], [0, 'E again closes it', false, () => {}, (k) => (k < 0.1 ? USE : 0)],
+  [0, 'a held E opens it and leaves it open', true, () => {}, () => USE], [0, '  let go: still open', true, () => {}, () => 0],
+  [0, 'he walks out of the zone: closed', false, (p) => { p.home = { ...p.pos }; p.pos = { ...p.pos, x: p.pos.x + 900 }; }, () => 0], [0, 'E outside the zone: nothing', false, () => {}, (k) => (k < 0.1 ? USE : 0)],
+  [0, 'E held while he comes back into the zone: nothing', false, (p) => { p.pos = { ...p.home }; }, () => USE], [0, 'F (inspect): nothing', false, () => {}, (k) => (k < 0.1 ? INSPECT : 0)],
+  [0, 'a gun on the ground where he looks: E is for it', false, (p) => { ground.push(thing('weapon_ak47', p, 60)); }, (k) => (k < 0.1 ? USE : 0)], [0, 'a gun behind him: the menu', true, (p) => { ground[0].pos.x -= 120; }, (k) => (k < 0.1 ? USE : 0)],
+  [0, '  closed again beside a gun', false, () => {}, (k) => (k < 0.1 ? USE : 0)], [0, 'a door in reach: E is for it', false, (p) => { ground.length = 0; ahead = thing('func_door', p, 50); }, (k) => (k < 0.1 ? USE : 0)],
+  [0, 'a wall in reach: the menu', true, (p) => { ahead = thing('worldent', p, 50); }, (k) => (k < 0.1 ? USE : 0)], [0, '  closed', false, () => { ahead = null; }, (k) => (k < 0.1 ? USE : 0)],
+  [1, 'a CT beside the bomb: E is for it', false, (p) => { const b = thing('planted_c4', p, 40); b.fake = true; b.explodeAt = 1e9; plantedC4s.push(b); }, (k) => (k < 0.1 ? USE : 0)], [1, 'the bomb is gone: the menu', true, () => { plantedC4s = plantedC4s.filter((b) => !b.fake); }, (k) => (k < 0.1 ? USE : 0)],
+  [1, '  closed', false, () => {}, (k) => (k < 0.1 ? USE : 0)], [1, 'a CT who defuses: E is for it', false, (p) => { p.defusing = {}; }, (k) => (k < 0.1 ? USE : 0)], [1, '  closed', false, (p) => { p.defusing = undefined; }, () => 0]];
+function useStep(c, p) {
+  if (warmup || time - roundAt < 1.5 || roundStarts > 1 || useAt >= USE_STEPS.length) return false;
+  p.ang = { pitch: 0, yaw: 0, roll: 0 };
+  const [who, what, open, set, keys] = USE_STEPS[useAt]; if (c.slot !== who) return true;
+  const rec = globalThis.__cs16.recs.get(c.slot); if (useLog.at !== useAt) { useLog.at = useAt; useLog.t = time; if (useAt === 0 || USE_STEPS[useAt - 1][0] !== who) { hooks.OnPlayerChat({ player: c, text: '!close', team: 0 }); } set(p); }
+  const k = (time - useLog.t) / HALF; p.buttons = keys(k); if (k < 1) return true;
+  const is = !!(rec.menu && rec.menu.kind === 'buy'); stats.useKey = (stats.useKey || 0) + 1; if (is !== open) stats.errors.push('buy key: ' + what + ' (the menu is ' + (is ? 'open' : 'shut') + ')'); useAt++;
+  return true;
+}
 function act(c) {
   const p = c.pawn;
   if (!p || !p.alive) return;
@@ -289,7 +315,9 @@ function act(c) {
   // the script keeps players on their map: check where they are
   const m = mapOf(p.pos);
   if (!m) { stats.outside++; if (OPTS.includes('dbg') && !c.reported) { c.reported = true; const r = globalThis.__cs16.recs.get(c.slot); console.log(`t=${time.toFixed(2)} off-map slot ${c.slot} team ${c.team} pos ${JSON.stringify(p.pos)} rec map=${r && r.map} alive=${r && r.alive} warmup=${warmup}`); } }
-  if (Math.random() < 0.01) p.buttons |= 4096;                     // inspect = buy menu
+  if (OPTS.includes('usekey') && c.slot < 2 && useStep(c, p)) return;
+  if (Math.random() < 0.01) p.buttons |= 128;                     // use = buy menu
+  if (Math.random() < 0.004) p.buttons |= 4096;                   // inspect: nothing of ours
   // option rush: everybody opens the buy menu in the same tick at the start of every round and goes through all its pages; option hudon: and everybody has the 1.6 HUD on (27 Dec 2026)
   if (OPTS.includes('hudon') && c.hudFor !== globalThis.__cs16.recs.get(c.slot)) { c.hudFor = globalThis.__cs16.recs.get(c.slot); if (c.hudFor) hooks.OnPlayerChat({ player: c, text: '!hud raised', team: 0 }); }
   if (OPTS.includes('rush') && time - roundAt > 0.5 && time - roundAt < 20) { const r = globalThis.__cs16.recs.get(c.slot), k = Math.floor((time - roundAt - 0.5) * 64 + 0.5);
@@ -297,13 +325,13 @@ function act(c) {
     else if (r && r.menu && r.menu.kind === 'class' && k % 64 === 32) hooks.OnCustomHudClicked({ player: c, buttonId: 'cs_mb' + c.slot % 5 });
     else if (r && r.menu && r.menu.page === 'main' && k % 128 === 32) hooks.OnCustomHudClicked({ player: c, buttonId: 'cs_mb' + (Math.floor(k / 128) + c.slot) % 9 });
     else if (r && r.menu && r.menu.page !== 'main' && k % 128 === 96) { const n = r.menu.rows.length - 1; hooks.OnCustomHudClicked({ player: c, buttonId: 'cs_mb' + (c.slot % 3 ? n : c.slot % n) }); } }
-  // option classf: F (inspect) while the class menu is open; half a second later the player must wear a model of their team's class
+  // option classf: E (use) while the class menu is open; half a second later the player must wear a model of their team's class
   if (OPTS.includes('classf') && !c.bot) { const r = globalThis.__cs16.recs.get(c.slot);
-    if (r && r.menu && r.menu.kind === 'class' && !c.fPressed) { c.fPressed = true; p.buttons |= 4096; stats.classF = (stats.classF || 0) + 1;
+    if (r && r.menu && r.menu.kind === 'class' && !c.fPressed) { c.fPressed = true; p.buttons |= 128; stats.classF = (stats.classF || 0) + 1;
       after(0.5, () => { const r2 = globalThis.__cs16.recs.get(c.slot);
         if (p.alive && c.team === p.team && !(r2 && r2.menu && r2.menu.kind === 'class') && (!r2 || !r2.cls || r2.clsTeam !== c.team || !p.model))
           after(1, () => { const r3 = globalThis.__cs16.recs.get(c.slot);       // (churn may have changed his side in that half second: still so a second later?)
-            if (c.pawn === p && p.alive && c.connected && c.team === p.team && !(r3 && r3.menu && r3.menu.kind === 'class') && (!r3 || !r3.cls || r3.clsTeam !== c.team || !p.model)) stats.errors.push('F over the class menu left slot ' + c.slot + ' without a model'); }); }); }
+            if (c.pawn === p && p.alive && c.connected && c.team === p.team && !(r3 && r3.menu && r3.menu.kind === 'class') && (!r3 || !r3.cls || r3.clsTeam !== c.team || !p.model)) stats.errors.push('E over the class menu left slot ' + c.slot + ' without a model'); }); }); }
     else if (!(r && r.menu && r.menu.kind === 'class')) c.fPressed = false; }
   if (c.capture && Math.random() < 0.05) { stats.clicks++; hooks.OnCustomHudClicked({ player: c, buttonId: 'cs_mb' + Math.floor(Math.random() * 10) }); }
   if (Math.random() < 0.002) hooks.OnPlayerChat({ player: c, text: BUY_CHAT[Math.floor(Math.random() * BUY_CHAT.length)], team: 0 });
@@ -420,4 +448,5 @@ console.log('script log (last 12):\n  ' + msgs.slice(-12).join('\n  '));
 if (stats.errors.length) { console.log('ERRORS:\n  ' + [...new Set(stats.errors)].join('\n  ')); process.exit(1); }
 if (stats.rounds < 2) { console.log('ERROR: rounds did not end'); process.exit(1); }
 if (OPTS.includes('reset')) { const now = ['mp_playercashawards', 'mp_startmoney', 'mp_ignore_round_win_conditions'].map((k) => cvarNow.get(k)).join(' '); console.log('settings after a reset: ' + now); if (now.split(' ').slice(0, 2).join(' ') !== '0 800') process.exit(1); }
+if (OPTS.includes('usekey')) { console.log('buy key: ' + (stats.useKey || 0) + ' of ' + USE_STEPS.length + ' steps'); if (stats.useKey !== USE_STEPS.length) process.exit(1); }
 console.log('ok');

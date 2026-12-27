@@ -40,12 +40,16 @@ const CONFIG = {
   MODELS_16: true,             // the 1.6 player models (false: CS2 agents stand in for the 1.6 classes)
   PACKS_16: true,              // 1.6 models show the bomb pack on the C4 carrier and the defuse kit on CTs who have one
   MENU_MOUSE: true,            // menus use CS2's cursor mode (click a row); false: W / S to move, E to pick, R to go back
-  BUY_KEY_INSPECT: true,       // F (inspect) opens the buy menu in a buy zone
-  BUY_KEY_CS2: true,           // CS2's buy key opens it too (if CS2 shows its buy menu at all)
+  // E (use) opens and closes the buy menu in a buy zone (skink52, 27 Dec 2026; F until 0.2.3). CS2's own buy key can't: a script sees it only as an open CS2 buy menu (IsBuyMenuOpen), the map keeps that shut
+  // (info_map_parameters buying 3), and nothing in cs_script could stop a purchase in it or close it again
+  BUY_KEY_USE: true,
+  USE_REACH: 96,               // what lies this close where he looks (a gun, a door, a button) keeps the E for itself; the bomb too (a CT beside it, the carrier in a site)
+  BUY_KEY_INSPECT: false,      // F (inspect), as until 0.2.3
+  BUY_KEY_CS2: true,           // CS2's buy key, should CS2 ever show its buy menu here
   HUD_MODE: 'off',             // the 1.6 health / armour / money / timer / ammo HUD: off (skink52, 6 Dec 2026: CS2's own can't be hidden
                                // without hiding chat, two HUDs confuse); raised: just above CS2's boxes; classic: 1.6 positions. Menus show either way
   HUD_BUDGET: 700,             // HUD changes sent per server tick
-  HELP_LINE: 'Counter-Strike 1.6   -   F in a buy zone: buy menu   -   !help',
+  HELP_LINE: 'Counter-Strike 1.6   -   E in a buy zone: buy menu   -   !help',
 
   // sounds and chat
   SOUNDS: true,
@@ -86,7 +90,7 @@ const CONFIG = {
   DEBUG_DAMAGE: false,         // every hit's CS2 and 1.6 damage in the console
 };
 
-const VERSION = '0.2.3';
+const VERSION = '0.2.4';
 // the 1.6 player models, rebuilt on CS2's player skeleton (tools/models.py)
 const CLASS_MODELS_16 = {
   terror: 'models/player/cs16/terror/terror.vmdl', leet: 'models/player/cs16/leet/leet.vmdl',

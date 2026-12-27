@@ -1,6 +1,7 @@
 """Radar (overview), loading screens and map icon for mg_cs16.
 
 usage: python3 tools/loading.py <map.vmap> <addon out dir> <game out dir> [shot.png ...]
+       python3 tools/loading.py slides <map name> <1.6 name> <out folder> <shot.png ...>      only the loading screens, e.g. after a change of their text
 
   radar           panorama/images/overheadmaps/mg_cs16_radar_psd.png + .vtex: the three maps from above (floors coloured by texture,
                   lighter = higher), map names on them; game: resource/overviews/mg_cs16.txt places it in the world
@@ -15,11 +16,33 @@ from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import dmx9, radarvtex
 
+FONT = next((f for f in ('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 'C:/Windows/Fonts/DejaVuSans-Bold.ttf', 'C:/Windows/Fonts/verdanab.ttf',
+             'C:/Windows/Fonts/arialbd.ttf') if os.path.exists(f)), None)
+
+
+def slides(name, titles, arenas, shots, folder):
+    """the loading screens: map shots with a title line"""
+    os.makedirs(folder, exist_ok=True); big, small = ImageFont.truetype(FONT, 64), ImageFont.truetype(FONT, 30)
+    for i, shot in enumerate(shots):
+        im = Image.open(shot).convert('RGB').resize((1920, 1080), Image.LANCZOS)
+        ov_ = Image.new('RGBA', im.size, (0, 0, 0, 0)); od = ImageDraw.Draw(ov_)
+        # CS2 scales a slide to cover the screen: 4:3 loses 240 px each side, 21:9 keeps only y 128-952, and its own column
+        # covers x >= 1360 on 4:3 (create/loading.py overlay). The title sits inside all of that (5 Dec 2026: it was at x 80,
+        # y 890-1010 and clipped).
+        od.rectangle([0, 740, 1920, 950], fill=(0, 0, 0, 150))
+        im = Image.alpha_composite(im.convert('RGBA'), ov_)
+        dd = ImageDraw.Draw(im)
+        dd.text((280, 760), 'COUNTER-STRIKE 1.6', font=big, fill=(255, 176, 0))
+        sub = '  -  '.join(titles) + ('    two arenas, up to 16 v 16 each' if arenas else '    up to 32 v 32' if len(titles) == 1 else '')
+        dd.text((280, 845), sub, font=small, fill=(235, 235, 235))
+        dd.text((280, 890), 'E in a buy zone: buy menu      !help', font=small, fill=(235, 235, 235))
+        im.convert('RGB').save(os.path.join(folder, name + ('_%d' % i if i else '') + '.png'))
+
+
+if sys.argv[1:2] == ['slides']: slides(sys.argv[2], [sys.argv[3]], False, sys.argv[5:], sys.argv[4]); sys.exit()
 VMAP, OUT, GAME = sys.argv[1:4]
 SHOTS = sys.argv[4:]
 MAP = os.path.splitext(os.path.basename(VMAP))[0]      # mg_cs16, cs16_dust2 ...
-FONT = next((f for f in ('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 'C:/Windows/Fonts/DejaVuSans-Bold.ttf', 'C:/Windows/Fonts/verdanab.ttf',
-             'C:/Windows/Fonts/arialbd.ttf') if os.path.exists(f)), None)
 maps = json.load(open(os.path.join(OUT, '_gen/maps.json')))['maps']
 
 
@@ -108,26 +131,11 @@ open(os.path.join(ov, MAP + '.txt'), 'w', newline='\n').write(
     '"%s"\n{\n\t"material"\t"overviews/%s_radar"\n\t"pos_x"\t"%d"\n\t"pos_y"\t"%d"\n\t"scale"\t"%.3f"\n\t"rotate"\t"0"\n\t"zoom"\t"1.0"\n%s}\n'
     % (MAP, MAP, round(pos_x), round(pos_y), scale, keys))
 
-# ---------------------------------------------------------------- loading screens: map shots with a title line
-shots_dir = os.path.join(OUT, 'panorama/images/map_icons/screenshots/1080p'); os.makedirs(shots_dir, exist_ok=True)
-big, small = ImageFont.truetype(FONT, 64), ImageFont.truetype(FONT, 30)
-for i, shot in enumerate(SHOTS):
-    im = Image.open(shot).convert('RGB').resize((1920, 1080), Image.LANCZOS)
-    ov_ = Image.new('RGBA', im.size, (0, 0, 0, 0)); od = ImageDraw.Draw(ov_)
-    # CS2 scales a slide to cover the screen: 4:3 loses 240 px each side, 21:9 keeps only y 128-952, and its own column
-    # covers x >= 1360 on 4:3 (create/loading.py overlay). The title sits inside all of that (5 Dec 2026: it was at x 80,
-    # y 890-1010 and clipped).
-    od.rectangle([0, 740, 1920, 950], fill=(0, 0, 0, 150))
-    im = Image.alpha_composite(im.convert('RGBA'), ov_)
-    dd = ImageDraw.Draw(im)
-    dd.text((280, 760), 'COUNTER-STRIKE 1.6', font=big, fill=(255, 176, 0))
-    titles = []
-    for m in maps:
-        if m.get('map', m['title']) not in titles: titles.append(m.get('map', m['title']))
-    sub = '  -  '.join(titles) + ('    two arenas, up to 16 v 16 each' if any(m.get('arena') for m in maps) else '    up to 32 v 32' if len(titles) == 1 else '')
-    dd.text((280, 845), sub, font=small, fill=(235, 235, 235))
-    dd.text((280, 890), 'F in a buy zone: buy menu      !help', font=small, fill=(235, 235, 235))
-    im.convert('RGB').save(os.path.join(shots_dir, MAP + ('_%d' % i if i else '') + '.png'))
+# ---------------------------------------------------------------- loading screens
+titles = []
+for m in maps:
+    if m.get('map', m['title']) not in titles: titles.append(m.get('map', m['title']))
+slides(MAP, titles, any(m.get('arena') for m in maps), SHOTS, os.path.join(OUT, 'panorama/images/map_icons/screenshots/1080p'))
 
 # ---------------------------------------------------------------- map icon: "1.6" in a crosshair ring (white, like the stock icons)
 icons = os.path.join(OUT, 'panorama/images/map_icons'); os.makedirs(icons, exist_ok=True)

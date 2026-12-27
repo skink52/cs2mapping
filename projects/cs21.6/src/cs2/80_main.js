@@ -87,13 +87,36 @@ function playerTick(rec, t) {
   drawHud(rec, t);
 }
 
-// the buy key: F (inspect) in a buy zone opens and closes the 1.6 buy menu; CS2's own buy key (B) opens it too if
-// CS2 lets its menu open at all
+// is there something his E is for? Then it opens no menu
+const USE_SOLID = new Set(['func_door', 'func_door_rotating', 'prop_door_rotating', 'func_button', 'func_rot_button', 'momentary_rot_button', 'prop_button']);
+const GROUND_GUNS = [...new Set(['weapon_c4', 'weapon_m4a1', 'weapon_hkp2000', ...Object.keys(BY_CLASS), ...Object.values(WEAPONS).map((w) => w.cls)])];
+function useTaken(rec, pawn) {
+  const c = controllerOf(rec.slot); if (c && c.IsBot()) return true;      // (bots buy by themselves; their E is always for something)
+  const eye = pawn.GetEyePosition(), feet = pawn.GetAbsOrigin(), R = CONFIG.USE_REACH;
+  if (rec.team === TEAM_CT) {
+    if (pawn.GetDefuseTarget()) return true;
+    for (const c4 of Entities.FindByClass('planted_c4')) if (live(c4) && dist3(c4.GetAbsOrigin(), feet) < R + 32) return true;
+  } else if (pawn.GetC4() && rec.map && inBombSite(rec.map, feet)) return true;
+  const a = pawn.GetEyeAngles(), y = a.yaw * Math.PI / 180, p = a.pitch * Math.PI / 180, dir = { x: Math.cos(p) * Math.cos(y), y: Math.cos(p) * Math.sin(y), z: -Math.sin(p) };
+  const hit = Instance.TraceLine({ start: eye, end: { x: eye.x + dir.x * R, y: eye.y + dir.y * R, z: eye.z + dir.z * R }, ignoreEntity: pawn, ignorePlayers: true });
+  if (hit && hit.didHit && hit.hitEntity && USE_SOLID.has(hit.hitEntity.GetClassName())) return true;
+  // a gun on the ground: no trace meets it for sure, so by its place: in reach, and within 30 units of where he looks
+  for (const cls of GROUND_GUNS) for (const w of Entities.FindByClass(cls)) {
+    if (!live(w) || w.GetOwner()) continue;
+    const o = w.GetAbsOrigin(), d = { x: o.x - eye.x, y: o.y - eye.y, z: o.z - eye.z }, along = d.x * dir.x + d.y * dir.y + d.z * dir.z;
+    if (along > 0 && along < R + 16 && Math.hypot(d.x - dir.x * along, d.y - dir.y * along, d.z - dir.z * along) < 30) return true;
+  }
+  return false;
+}
+
+// the buy key: E (use) in a buy zone opens and closes the 1.6 buy menu
 function playerInput(rec, pawn, t) {
   if (rec.menu) menuKeys(rec, pawn);
   // (only read the keys while the player could buy: in a buy zone, in the buy time)
   if (!(rec.menu && rec.menu.kind === 'buy') && (!rec.inBuy || canBuyNow(rec) !== null)) { rec.cs2Buy = false; return; }
   let press = false;
+  // (only the moment he presses it: a held E does nothing more. In a menu without the cursor E picks the line: menuKeys)
+  if (CONFIG.BUY_KEY_USE && pawn.WasInputJustPressed(CSInputs.USE) && !(rec.menu && !CONFIG.MENU_MOUSE) && ((rec.menu && rec.menu.kind === 'buy') || !guard('usetaken', () => useTaken(rec, pawn)))) press = true;
   if (CONFIG.BUY_KEY_INSPECT && pawn.WasInputJustPressed(CSInputs.LOOK_AT_WEAPON)) press = true;
   if (CONFIG.BUY_KEY_CS2 && ((tickNo + rec.slot) & 3) === 0) {
     const open = !!guard('buymenu', () => pawn.IsBuyMenuOpen());
@@ -146,13 +169,13 @@ function think() {
 
 // ---- chat commands (start with !)
 const HELP = [
-  'CS 1.6: F in a buy zone = buy menu (or !buy, !ak47, !m4a1, !vesthelm, !rebuy)',
+  'CS 1.6: E in a buy zone = buy menu (or !buy, !ak47, !m4a1, !vesthelm, !rebuy)',
   ...(MAPS.length > 1 ? [MAPS.map((m) => '!' + m.key).join(' ') + (MAPS[0].arena ? ' = which arena you want' : ' = which map you want') + '   !maps = who plays where'] : []),
   '!class = player model',
 ].join('\n');
 
 // words that belong to the server (skink52, 27 Dec 2026: the server has its own !shop; its plugin has !skin, !model and !smoke too): the map never answers them, and no help names them.
-// The map's own: !buy or F, !class for the player model, !sgren or !smokegrenade for the grenade (after !buy every name still works: !buy smoke).
+// The map's own: !buy or E, !class for the player model, !sgren or !smokegrenade for the grenade (after !buy every name still works: !buy smoke).
 const SERVER_WORDS = new Set(['shop', 'skin', 'skins', 'model', 'models', 'smoke', 'knife', 'knives']);
 const MAP_WORDS = new Set(['map', 'maps', ...MAPS.map((m) => m.key), ...MAPS.map((m) => 'de_' + m.key)]);      // (nothing to choose with one map: those words are the server's too)
 function onChat(ev) {

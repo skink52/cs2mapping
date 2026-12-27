@@ -48,7 +48,7 @@ else
   SHOTS='[{"x":-832,"y":-704,"z":196,"yaw":159,"pitch":0,"fov":85},{"x":3872,"y":1568,"z":-156,"yaw":270,"pitch":0,"fov":85},{"x":5264,"y":-5648,"z":-284,"yaw":180,"pitch":0,"fov":85}]'
 fi
 python3 preview/shot.py build/load_$NAME "$SHOTS" 1920 1080
-python3 tools/loading.py "$O/addon/maps/$NAME.vmap" "$O/addon" "$O/game" build/load_${NAME}_0.png build/load_${NAME}_1.png build/load_${NAME}_2.png
+python3 tools/loading.py "$O/addon/maps/$NAME.vmap" "$O/addon" "$O/game" build/load_${NAME}_0.png build/load_${NAME}_1.png build/load_${NAME}_2.png      # (27 Dec 2026: the installed screens of nuke and train are Workshop renders instead, docs/STATUS.md v0.2.4)
 python3 tools/hud.py "$HL/cstrike" "$O/addon"
 python3 tools/models.py "$HL/cstrike" "$CS2/content/csgo_addons/mg_mario_party/models/player/custom_player/kuristaja/octodad/cs2" "$O/addon" build/models
 # ragdoll mass / damping / joint friction of the stock agent (else the bodies fly on death)
