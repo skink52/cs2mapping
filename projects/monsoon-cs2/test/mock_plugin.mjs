@@ -28,7 +28,6 @@ export class MockPlugin {
     this.rules = { cap: 0, carry: 0, keep: 0, rates: {}, costs: {}, life: [], grantOn: {}, crateCooldown: 45, cratesAlive: 1, buysPer10s: 10, ...(opts.rules || {}) };
     this.map = { cap: opts.version ? 30 : 45, carry: 6, keep: 900 };            // the built-in numbers (an older map's hello sets its own)
     this.limits = opts.limits || {};
-    this.guns = opts.guns;                          // (CONTRACT section 21) undefined: no g1 line (no WarWeapons); '0' CS2's own guns, '1' the map's
     this.skins = opts.skins !== false;
     this.grace = 0.2;
     // 'spawn' | 'rename' | 'none' (rename, no entity after the first: the script uses the last one / looks it up)
@@ -43,8 +42,8 @@ export class MockPlugin {
     this.gate = new Map();                          // slot -> { dead, spawnAt, wanted, team, pawn, flushAt: when it looks again for a held model, a time per spawn }
     this.stats = { lines: 0, bad: 0, sent: 0, pings: 0, nomail: 0, earned: 0, capped: 0, spent: 0, botBuys: 0, denied: 0, restored: 0, skinSet: 0, skinHeld: 0, skinOnDead: 0, ops: {} };
     this.mailbox = null;
-    this.legacy = opts.version === 'old'; this.v13 = !opts.version; this.v12 = this.v13 || opts.version === '1.2'; this.version = this.legacy ? '1x0x0' : this.v13 ? '1x4x0' : this.v12 ? '1x2x0' : '1x1x0'; this.features = this.legacy ? '' : 'economy-skins-shop-credits'; this.ownAll = !!opts.ownAll;
-    const inf = ['rifleman', 'support'], crew = [...inf, 'artillery'];
+    this.legacy = opts.version === 'old'; this.v13 = !opts.version; this.v12 = this.v13 || opts.version === '1.2'; this.version = this.legacy ? '1x0x0' : this.v13 ? '1x12x0' : this.v12 ? '1x2x0' : '1x1x0'; this.features = this.legacy ? '' : 'economy-skins-shop-credits'; this.ownAll = !!opts.ownAll;
+    const inf = ['rifleman', 'support', 'medic'], crew = [...inf, 'artillery'];
     // the shop catalog for this map: id -> { kind, side, keys ([] = all), path (a pack item: the model path without models/ and .vmdl) }
     this.catalog = new Map(Object.entries({
       usmcerdla: { kind: 'skin', side: 'ct', keys: crew }, usmcerdlb: { kind: 'skin', side: 'ct', keys: [...crew, 'sniper'] },
@@ -53,12 +52,16 @@ export class MockPlugin {
       // the 12 looks loaded on 22 Dec 2026 (listed by the script only when a cache prop holds the model)
       usboonie: { kind: 'skin', side: 'ct', keys: ['sniper', 'rifleman'] }, uspeace: { kind: 'skin', side: 'ct', keys: inf }, usgunner: { kind: 'skin', side: 'ct', keys: ['support'] },
       usgunbunny: { kind: 'skin', side: 'ct', keys: ['artillery'] }, usmcace: { kind: 'skin', side: 'ct', keys: inf }, usvisorup: { kind: 'skin', side: 'ct', keys: ['pilot'] },
-      pavnpith: { kind: 'skin', side: 't', keys: crew }, pavnleaf: { kind: 'skin', side: 't', keys: ['sniper'] }, pavnrpg: { kind: 'skin', side: 't', keys: inf },
-      pavnwing: { kind: 'skin', side: 't', keys: ['pilot'] }, vcnonla: { kind: 'skin', side: 't', keys: inf }, vcsapper: { kind: 'skin', side: 't', keys: inf } }));
+      pavnpith: { kind: 'skin', side: 't', keys: crew }, pavnleaf: { kind: 'skin', side: 't', keys: ['sniper'] }, pavnrpg: { kind: 'skin', side: 't', keys: ['rifleman', 'support'] },
+      pavnwing: { kind: 'skin', side: 't', keys: ['pilot'] }, vcnonla: { kind: 'skin', side: 't', keys: inf }, vcsapper: { kind: 'skin', side: 't', keys: inf },
+      // the 8 looks of mv-2.11
+      usflame: { kind: 'skin', side: 'ct', keys: ['rifleman', 'support'] }, uslrrp: { kind: 'skin', side: 'ct', keys: ['sniper', 'rifleman'] }, usberet: { kind: 'skin', side: 'ct', keys: ['rifleman', 'support'] },
+      usvet: { kind: 'skin', side: 'ct', keys: ['support', 'rifleman'] }, uscobra: { kind: 'skin', side: 'ct', keys: ['pilot'] }, pavnpilot: { kind: 'skin', side: 't', keys: ['pilot'] },
+      vcmudsapper: { kind: 'skin', side: 't', keys: ['rifleman', 'support'] }, vcwoman: { kind: 'skin', side: 't', keys: ['sniper', 'rifleman'] } }));
     // where the map's own looks are (Source: map): the first six in every build, the rest once its cache props hold them
     const OWN = { usmcerdla: 'ms_usmc_1', usmcerdlb: 'ms_usmc_2', pavnsmock: 'ms_pavn_sf', pavntunic: 'ms_pavn_officer', vcblacka: 'ms_vc_1', vcblackb: 'ms_vc_5' };
     for (const [id, it] of this.catalog) { const m = OWN[id] || 'ms_' + id; it.map = 'player/gmod/' + m + '/' + m; }
-    this.keys = ['rifleman', 'support', 'sniper', 'artillery', 'pilot'];
+    this.keys = ['rifleman', 'support', 'sniper', 'artillery', 'pilot', 'medic'];
     this.mapOn = false; this.onAt = env.now() + 5; this.onSent = -99;       // did this copy say "on" yet, when it will by itself (loaded with the map: 5 s later, if no hello came), when it last did
     this.shopHello = false; this.listed = new Map(); this.refused = new Map(); this.told = new Set(); this.wears = new Map(); this.loading = new Set(); this.opened = [];
     this.asked = new Map(); this.told1 = new Map(); this.packs = true;      // slot -> { id, side } of his last `wear`; the last w1 of a slot and kind; are the pack models loaded
@@ -288,7 +291,7 @@ export class MockPlugin {
     // "0" again (a second `on`): the script may have dropped what it had taken, so everything is announced again
     if (first || a[1] === '0') for (const [id, it] of this.catalog) {
       if (it.kind !== kind || !(it.path ? this.packs : this.v12 && it.map) || (L.has(id) && !this.told.has(id))) continue;      // (listed without an i1: an older map's own item)
-      if (it.path) this.precached.add('models/' + it.path + '.vmdl'); this.told.add(id); this.sendPack(id, it);
+      if (it.path) this.precached.add('models/' + it.path + '.vmdl'); if (this.told.has(id)) L.delete(id); this.told.add(id); this.sendPack(id, it);      // (told again: not worn before the map lists it again)
     }
     for (const s of this.asked.keys()) this.sendWear(s, kind, first);
   }
@@ -338,7 +341,7 @@ export class MockPlugin {
     this.mail0(); this.mapOn = false; if (late > 0) this.onAt = this.eco() ? this.env.now() + late : -1; else this.sendOn('mapstart');
   }
   // ---------------------------------------------------------------- plugin -> map
-  sendOn(why = 'hello') { this.mapOn = true; this.onAt = -1; this.onSent = this.env.now(); this.send('on.1.' + this.version + '.' + (this.skins ? 1 : 0) + (this.legacy ? '' : '.' + (this.features || '0')), 'mv_srv_on'); if (this.guns !== undefined) this.send('g1.' + this.guns); this.sendAll(why); }
+  sendOn(why = 'hello') { this.mapOn = true; this.onAt = -1; this.onSent = this.env.now(); this.send('on.1.' + this.version + '.' + (this.skins ? 1 : 0) + (this.legacy ? '' : '.' + (this.features || '0')), 'mv_srv_on'); this.sendAll(why); }
   sendAll(why) {
     if (!this.eco()) return;      // (CONTRACT section 5: l1, c1 and s1 are the economy's)
     this.send('l1.' + (Object.entries(this.limits).filter(([, v]) => v > 0).sort().map(([k, v]) => k + '-' + v).join('.') || '0'));
