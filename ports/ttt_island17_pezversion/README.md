@@ -4,7 +4,7 @@
 |---|---|
 | Status | Built with the TTT game mode, not tested in game or published |
 | BSP | `ttt_island17_pezversion.bsp` |
-| Original | Author not recorded yet |
+| Original | FEИRA (told by skink52, 27 Dec 2026) |
 | Imported | 2026-11-02 |
 | How | [autoport](../../autoport/README.md) |
 
@@ -57,7 +57,6 @@ A CS2 Island17 is on the Workshop: [[TTT] Island17](https://steamcommunity.com/s
 
 ## Open / to check
 
-- Original author for the loading screen credit (`maps/ttt_island17_pezversion.txt`): none found in the map, on GameBanana or by search.
 - Check the automatic skybox split: 26 nodes moved, box -6656 -5120 -8832 .. 3584 4608 -7424.
 - 6 textures have no source (WHY MISSING in `maps/ttt_island17_pezversion_cleanup_report.txt`). Some meshes got no physics hull (build log).
 - Overlay materials not converted: `decals/rubble01a`, `trashdecal01a`, `trashdecal03a`, `trashdecal04a`.
