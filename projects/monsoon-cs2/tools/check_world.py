@@ -136,7 +136,7 @@ def main(path, plot=None, box=None, budget_only=False):
     for r in rows: r['real'] = r['model']; r['model'] = canon.get(r['model'], r['model'])
     # ---- 1 contract names
     names = Counter(r['name'] for r in rows if r['name'])
-    cls_of = {r['name']: r['cls'] for r in rows if r['name']}
+    cls_of = {r['name']: r['cls'].replace('prop_dynamic_override', 'prop_dynamic') for r in rows if r['name']}      # (weapon models: mv_entities.dyn)
     nm = len([n for n in names if re.fullmatch(r'mv_mount_\d+', n)])
     exp = expected(nm)
     bad = [(n, c, names.get(n, 0), cls_of.get(n)) for n, c in exp.items() if names.get(n, 0) != 1 or cls_of.get(n) != c]

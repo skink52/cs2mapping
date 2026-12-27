@@ -6,7 +6,7 @@ Up to 64 players. Runs inside the map's own script (`cs_script`). An optional Co
 (it replaces MonsoonMode: never run both), adds round points and the armory, holds the server-side rules (see "Servers with
 plugins") and can sell uniforms for server credits. Without it the battle is the same, with no points, no armory and no shop.
 
-AI-generated (Claude) for skink52. Script version `mv-2.11 (27 Dec 2026)`, map generation 11 (overhaul 7).
+AI-generated (Claude) for skink52. Script version `mv-2.12 (27 Dec 2026)`, map generation 11 (overhaul 7).
 
 **Status (27 Dec 2026): built and started in CS2, played by us up to mv-2.10; a full server is not tested.** Many rules are only simulated.
 Everything below describes what the script and map are written to do. The rules were run on a mock engine (**simulated**);
@@ -34,7 +34,7 @@ and back up `maps\mg_monsoon.vmap` if it exists. On skink52's PC `python -I tool
 3. Compile these directly as well, every time they change (a failed layout is ignored silently):
    `game\bin\win64\resourcecompiler.exe -f -i content\csgo_addons\mg_monsoon\<file>` for
    `panorama/layout/custom_game/mg_monsoon.xml`, `panorama/styles/custom_game/mg_monsoon.css`, `maps/scripts/mg_monsoon.js`.
-4. `map mg_monsoon`. The console should print `[mv] mg_monsoon script mv-2.11 (27 Dec 2026: ...) - flags 5`,
+4. `map mg_monsoon`. The console should print `[mv] mg_monsoon script mv-2.12 (27 Dec 2026: ...) - flags 5`,
    then `[mv] points: spawns 16/16, helicopters 1/1, guns 3/2, mounts 11, uniforms cached N` (N = 42 in the private-server build of mv-2.11), and no `[mv] missing entity` line.
 
 ## 3. How it plays
@@ -204,6 +204,7 @@ source repository. Load ClothCrashGuard alongside it.
   `mp_buy_anywhere 0`, `mp_buytime 0`, `mp_death_drop_gun 0`, `mp_weapons_allow_map_placed 1`, `mp_free_armor 0`,
   `mp_solid_teammates 1`, `mp_give_player_c4 0`, the money cvars to 0, `mp_autoteambalance 1`. It adds no bots
   (`bot_quota` is the server's) and takes back the ten of CS2's own mode config. Bots there as a round starts get roles for that round (pilot, gunner, crew, AT man).
+- Guns can't be dropped on this map (the `drop` key does nothing): CS2 asks `mp_death_drop_gun` for that too, and it is 0 so that no guns lie about after a death and the limits of the classes hold.
 - The script parks players (frozen, hidden, tiny) while they sit in a helicopter, on a mounted gun or at the plotting board,
   moves them every tick, and gives them a custom camera. AFK managers that look at position, anti-stuck, noblock, third-person
   and loadout plugins are the likely conflicts. `SERVER_ISSUES.md` in the source repository lists them.

@@ -54,7 +54,7 @@ CONFIG.GAME = {
     support:  { label: "SUPPORT",  kit: "mg",     max: 4, crate: true, card: "HOLD E  AMMO CRATE" },
     medic:    { label: "MEDIC",    kit: "smg",    max: 4, crate: true, card: "HOLD E  HEALTH BOX" },      // (playtest 10) the box: 28_crate.js, CONFIG.HEALTHBOX
     // overhaul 4: the one class that differs in more than kit. E on a friendly helicopter puts a PILOT in the pilot seat (isPilot,
-    // 20_players.js); everyone else gets a gunner / rider seat. kit "pilot" = the side's pilot pistol, no primary (CONFIG.KITS.pilot,
+    // 20_players.js); everyone else gets a gunner / rider seat. kit "pilot" = the MEDIC's submachine gun, no pistol (CONFIG.KITS.pilot,
     // 05_cfg_game2.js). Deploys beside the side's helicopter pad.
     // (S3) earned by a flag capture (PT9: that seat survives one death, CONFIG.REQ.GRANT_GRACE) or, where the server has an armory, bought
     // (CONFIG.REQ.LIFE_UNLOCKS: until his death), at most until the round's end; up to 3 a side, more than the side's airframes: the others hold E on a landed, empty enemy helicopter

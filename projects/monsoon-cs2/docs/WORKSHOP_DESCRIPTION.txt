@@ -26,7 +26,7 @@ The US holds a firebase on the hill, the PAVN a camp under the jungle canopy. PA
 [*][b]SNIPER[/b] - Model 70 (US) or Mosin PU (PAVN), up to 5 a side. Three kills in one life earn a [b]recon run[/b]: a plane marks enemies on your side's radar for 20 seconds
 [*][b]SUPPORT[/b] - M60 (US) or RPD (PAVN), up to 4 a side. Drops an [b]ammo crate[/b] that explodes when it is destroyed
 [*][b]MEDIC[/b] - Swedish K (US) or Thompson (PAVN), up to 4 a side. Drops a [b]health box[/b]
-[*][b]PILOT[/b] - pistol only, up to 3 a side. Take a flag to earn the seat
+[*][b]PILOT[/b] - the medic's submachine gun, up to 3 a side. Take a flag to earn the seat
 [/list]
 [b]Hold E[/b] on foot to use your class's ability. Everyone also has a pistol and a medi-shot; walk onto the aid crate at one of your flags for a new one.
 
@@ -74,6 +74,6 @@ Private use, credited, no licence granted: Garry's Mod Workshop packs by Gredwit
 Licence: free for non-commercial use, including community servers (donation and VIP servers are fine) as long as the map is not sold or paywalled. Code: PolyForm Noncommercial 1.0.0. Original art, sounds and map: CC BY-NC 4.0, "mg_monsoon by skink52". Not affiliated with or endorsed by Valve or any author named above.
 
 [h2]Status[/h2]
-[i]Version mv-2.11 (27 Dec 2026), still being tested: please report faults.[/i]
+[i]Version mv-2.12 (27 Dec 2026), still being tested: please report faults.[/i]
 
 [i]Private server build: shared with friends only, not for public release.[/i]

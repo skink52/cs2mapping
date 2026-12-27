@@ -674,19 +674,11 @@ function leaveHeli(p, pawn, why) {
   } catch (e) {}
   if (why !== "role") { equip(p, pawn, false); if (pilotClass(p)) pilotKit(p, pawn); }
 }
-// overhaul 2: a pilot out of his helicopter (landed, roped, jumped) carries the side's pilot pistol (Five-SeveN / Tec-9) instead of the
-// default one, and once a life a medi-shot (CONFIG.HELI.PILOT_PISTOL / PILOT_MEDI). Idempotent: nothing is given twice.
+// a pilot out of his helicopter (landed, roped, jumped): equip has given him the MEDIC's submachine gun (no pistol); here, once a life, a medi-shot
+// (CONFIG.HELI.PILOT_MEDI). Idempotent: nothing is given twice.
 function pilotKit(p, pawn) {
-  const H = CONFIG.HELI, team = p.team, pc = (H.PILOT_PISTOL || {})[team];
+  const H = CONFIG.HELI;
   if (!pawn || !live(pawn)) return;
-  if (pc) {
-    // (fix pass) equip already gave pistolOf(p) with the era-pistol fallback. Only when the pilot pistol is really in hand is the era one
-    // taken away: when CS2 refuses the class (a server weapon restriction) the bailed-out pilot keeps the era pistol, not a knife alone.
-    give(pawn, pc, true);
-    let have = false; try { have = !!pawn.FindWeapon(pc); } catch (e) {}
-    const std = (CONFIG.PISTOL || {})[team];
-    if (have && std && std !== pc) { try { const w = pawn.FindWeapon(std); if (w) pawn.DestroyWeapon(w); } catch (e) {} }
-  }
   // (integration pass: the aid stations' pilot medi-shot is given at the deploy by equip, and equip keeps it through the seats; only a
   // build without CONFIG.AID.PILOT gives it here, once a life)
   if (H.PILOT_MEDI && !(CONFIG.AID && CONFIG.AID.ON && CONFIG.AID.PILOT) && p.pilotMedLife !== p.deployedAt) {

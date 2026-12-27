@@ -132,8 +132,8 @@ function crateDropAll(slot) {
 function ammoShort(K, miss, maxR) { return miss >= K.MIN_ROUNDS || (maxR > 0 && miss / maxR >= (K.MIN_FRAC || 1)); }
 function refillAmmo(p, pawn) {
   const team = p.team, names = [], K = crateCfg();
-  const KIT = CONFIG.KITS[p.kit];
-  if (KIT && !KIT.noPrimary && KIT.weapon && KIT.weapon[team] && p.kit !== "at") names.push(KIT.weapon[team]);
+  const KIT = CONFIG.KITS[p.role === "air" ? "pilot" : p.kit];
+  if (KIT && KIT.weapon && KIT.weapon[team] && p.kit !== "at") names.push(KIT.weapon[team]);
   names.push(pistolOf(p, team));
   let short = false; p.refillPrim = 0; p.refillPrimShort = false;
   for (const n of names) {

@@ -463,7 +463,7 @@ function drawBrief(p, team) {
   const pilot = isPilot(p);
   const K = CONFIG.KITS[p.kitNext] || CONFIG.KITS[p.kit];
   hText(p, "mv_brief_role", pilot ? "PILOT" : p.role === "artillery" ? "GUNNER" : classLabel(p));
-  hText(p, "mv_brief_l1", pilot || !K ? pistolName(p, team) : K.name[team]);
+  hText(p, "mv_brief_l1", (pilot || !K ? CONFIG.KITS.pilot : K).name[team]);
   // (PT9 1b / 1c) while CS2 still freezes the round the keys do nothing: the card says so; with the cursor up, click
   hText(p, "mv_brief_l2", game.frozen ? "ROUND STARTING" : p.capOn ? "" : "MOUSE1 / MOUSE2  CLASS");
   const ch = spawnChoices(p), open = ch.includes(p.spawnSel);

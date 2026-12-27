@@ -26,10 +26,8 @@ CONFIG.HELI.RESPAWN = 60;
 // has closed further the airframe in the game stays until it is lost and is then not replaced, until the gap passes BEHIND again.
 CONFIG.HELI.SECOND = { ON: true, BELOW: 200, BEHIND: 100, BEHIND_HYST: 20, AI: true, ANNOUNCE: 6, PAD: { 2: 2, 3: 2 }, PREFER: { 2: ["hip_gun", "hip"], 3: ["apache"] } };
 
-// ---- the pilot's kit outside the airframe (bail-out, landing): a better pistol than the side's default, and once a life a medi-shot.
+// ---- the pilot's kit outside the airframe (bail-out, landing): the submachine gun of the side's MEDIC (CONFIG.KITS.pilot) and, once a life, a medi-shot.
 // Given in leaveHeli to anyone in the "air" role (30_heli pilotKit); the game track gives the same at a pilot deploy (equip).
-CONFIG.HELI.PILOT_PISTOL = { 2: "weapon_tec9", 3: "weapon_fiveseven" };
-CONFIG.HELI.PILOT_PISTOL_NAME = { 2: "TEC-9", 3: "FIVE-SEVEN" };
 CONFIG.HELI.PILOT_MEDI = "weapon_healthshot";
 
 // ---- Apache pilot view (playtest 3: "the cockpit camera does not work"). The camera sits just outside the front windscreen, on the

@@ -766,7 +766,7 @@ if (typeof Instance.OnCustomHudClicked === "function") {
 // gun crew, helicopter), so the human gets a normal infantryman's body where it stands, and the director picks another bot for the
 // role. The human's own record plays that pawn (pawnOf / buildRoster), already deployed: no briefing room, no teleport (review 3).
 // a body that came out of a helicopter seat with "role" has only a knife: its kit comes back with a deploy, and here none follows
-function rearm(p, pawn) { try { if (pawn.IsAlive() && !pawn.FindWeapon(pistolOf(p, pawn.GetTeamNumber()))) equip(p, pawn, false); } catch (e) { logErr("rearm", e); } }
+function rearm(p, pawn) { try { const t = pawn.GetTeamNumber(); if (pawn.IsAlive() && !pawn.FindWeapon(pistolOf(p, t)) && !((p.role === "air" || p.kit === "pilot") && findGun(pawn, CONFIG.KITS.pilot.weapon[t]))) equip(p, pawn, false); } catch (e) { logErr("rearm", e); } }
 function endBotControl(hs) {
   const e = botCtl.get(hs); if (!e) return;
   // (review) he left the server in a seat, in the bot's living body: out of it first, or the bot stays frozen there without weapons

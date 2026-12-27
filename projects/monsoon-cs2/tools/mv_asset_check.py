@@ -199,7 +199,12 @@ def main(argv=None):
     for r in older_m[:60]: print('COMPILED MATERIAL OLDER THAN SOURCE %s' % r)
     print('mv_asset_check: %d referenced assets, %d missing, %d addon assets not compiled in the game addon' % (len(use), len(rep), len(stale)))
     print('  %d compiled addon materials name a compiled texture that is not there; %d compiled models and %d compiled materials older than their source (recompile)' % (len(broken), len(older), len(older_m)))
-    rep = dict(missing=rep, not_compiled=stale, broken_compiled=[list(b) for b in broken], older_than_source=older, materials_older_than_source=older_m)
+    # 27 Dec: props that CS2 deletes at the start (a prop_dynamic whose compiled model carries prop_data)
+    import mv_propdata
+    gone, lost = mv_propdata.check(mv_propdata.of_vmap(a.vmap), [GAME_ADDON])
+    for c, n, m, o in gone: print('DELETED AT THE START %s %s %s at %s: make it prop_dynamic_override' % (c, n or '(no name)', m, o))
+    print('  %d props that CS2 deletes at the start (prop_data)%s' % (len(gone), '; not looked at, no compiled model: %s' % lost[:4] if lost else ''))
+    rep = dict(deleted_at_start=[[c, n, m, list(o)] for c, n, m, o in gone], missing=rep, not_compiled=stale, broken_compiled=[list(b) for b in broken], older_than_source=older, materials_older_than_source=older_m)
     if a.open_edges:
         # overhaul 6 W1: per placed model the LOD0 open (boundary) edges of its single-sided faces and the sides it shows back faces to
         # (GPU), then every placed instance of those with the world directions it shows them to (tools/mv_open_edges.py; whether a player
@@ -208,7 +213,7 @@ def main(argv=None):
         orep, oinst = OE.main_models(['models', a.vmap, '--json', os.path.join(PROJ, 'out', 'open_edges.json')])
         rep['open_edges'] = {m: dict(open=v.get('open'), worst=v.get('worst')) for m, v in orep.items() if v.get('tris')}
     if a.json: json.dump(rep, open(a.json, 'w'), indent=1)
-    return 1 if (rep['missing'] or rep['broken_compiled']) else 0
+    return 1 if (rep['missing'] or rep['broken_compiled'] or rep['deleted_at_start']) else 0
 
 
 if __name__ == '__main__':

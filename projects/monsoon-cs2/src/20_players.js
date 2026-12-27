@@ -326,7 +326,7 @@ function clickClass(p, c) {
 // within CONFIG.HUDCFG.CLS.CHARS (56; measured in docs/HUD.md "Overhaul 6 (S3)").
 function classWeapon(p, c) {
   const C = classOf(c), team = p.team === CT ? CT : T;
-  if (C.kit === "pilot") return (CONFIG.PILOT_PISTOL_NAME && CONFIG.PILOT_PISTOL_NAME[team]) || "PISTOL";
+  if (C.kit === "pilot") return CONFIG.KITS.pilot.name[team];
   const K = CONFIG.KITS[classKit(p, c)];
   return K ? K.name[team] || K.label : C.kit.toUpperCase();
 }
@@ -496,9 +496,8 @@ function looksTick() {
 const NADE_ID = { weapon_hegrenade: "frag", weapon_smokegrenade: "smoke", weapon_molotov: "fire", weapon_incgrenade: "fire" };      // class -> CONFIG.UNLOCKS id
 const NADES = [...Object.keys(NADE_ID), "weapon_healthshot"];
 function nadesOf(pawn) { const out = []; for (const c of NADES) { try { if (pawn.FindWeapon(c)) out.push(c); } catch (e) {} } return out; }
-// the side arm: a pilot (role "air") carries the better pistol (overhaul 2, playtest feedback 5: Five-SeveN / Tec-9), the rest the era one
-function pistolOf(p, team) { return ((isPilot(p) || p.role === "air") && CONFIG.PILOT_PISTOL && CONFIG.PILOT_PISTOL[team]) || CONFIG.PISTOL[team] || "weapon_p250"; }
-function pistolName(p, team) { return ((isPilot(p) || p.role === "air") && CONFIG.PILOT_PISTOL_NAME && CONFIG.PILOT_PISTOL_NAME[team]) || CONFIG.PISTOL_NAME[team] || "PISTOL"; }
+// the side arm: the era one for everybody but the pilot, who has the MEDIC's submachine gun instead (equip)
+function pistolOf(p, team) { return CONFIG.PISTOL[team] || "weapon_p250"; }
 // what he holds of them now: a thing equip gave in this very tick counts, whether CS2 shows it already or a tick later (out of one seat and
 // into the next, or straight into a deploy, happens in one tick)
 function nadesNow(p, pawn) { const l = nadesOf(pawn); if (p.gaveAt === TNOW) for (const c of p.gave) if (!l.includes(c)) l.push(c); return l; }
@@ -513,9 +512,12 @@ function equip(p, pawn, fresh, deployIssue) {
   if (p.bot && kit === "at") kit = "rifle";
   const atWait = p.role !== "air" && kit === "at" && TNOW < p.atReadyAt;
   const pc = pistolOf(p, team);
-  give(pawn, pc, p.role === "air" || atWait);
-  if (pc !== CONFIG.PISTOL[team]) { let ok = false; try { ok = !!pawn.FindWeapon(pc); } catch (e) {} if (!ok) give(pawn, CONFIG.PISTOL[team] || "weapon_p250", p.role === "air" || atWait); }   // (a class the server refuses: the era pistol)
-  if (p.role !== "air") {
+  if (p.role === "air" || kit === "pilot") {      // a PILOT: the submachine gun and no pistol (skink52, 27 Dec 2026); the pistol only where the server refuses the gun
+    const g = CONFIG.KITS.pilot.weapon[team]; let ok = false; give(pawn, g, true);
+    try { ok = !!findGun(pawn, g); } catch (e) {}
+    if (!ok) give(pawn, pc, true);
+  } else {
+    give(pawn, pc, atWait);
     if (atWait) p.atGiveAt = p.atReadyAt;
     else { give(pawn, CONFIG.KITS[kit].weapon[team], true); if (kit === "at") p.atGiveAt = 0; }
   }

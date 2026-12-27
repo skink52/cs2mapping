@@ -135,7 +135,7 @@ old names land on INFANTRY (`!class assault`, `rto`, `at`); `!infantry`, `!pilot
 | SNIPER (`sniper`) | MOSIN PU (`weapon_ssg08`), then the bought M40 (`weapon_awp`), both sides (25 Dec; `OWN_GUNS.BOLT`) | 5 | HOLD E: recon run (3 kills) |
 | SUPPORT (`support`) | M60 (`weapon_m249`) for the US, RPD (`weapon_negev`) for the PAVN (`OWN_GUNS.RPD`) | 4 | HOLD E or `!crate`: an ammo crate (300 health, explodes) |
 | MEDIC (`medic`, 24 Dec) | MAC-10 / MP5-SD, stock (`KITS.smg`) | 4 | HOLD E or `!crate`: a health box (100 health) |
-| PILOT (`pilot`) | the pilot pistol (Tec-9 / Five-SeveN), no primary | 3 | E: fly a friendly helicopter; hold E: steal a landed, empty enemy one |
+| PILOT (`pilot`) | the MEDIC's submachine gun (Thompson / Swedish K), no pistol | 3 | E: fly a friendly helicopter; hold E: steal a landed, empty enemy one |
 
 - **HOLD E is the one ability key on foot** (playtest 10, 24 Dec 2026; skink52: "holding E being the go to ... the try and avoid F press should be a general rule for gunfight type things"). 0.6 s, with
   a bar; a short E is always "use". F does nothing on foot. The fire mission became INFANTRY's own. New: the MEDIC, "a period appropriate smg with a health box that works
@@ -222,7 +222,7 @@ model: [HELI_SIM.md](HELI_SIM.md). `"arcade"` keeps the model described below.
 **Overhaul 2 (mv-0.9):** one live helicopter a side (`CONFIG.HELI.PER_SIDE = 1`, back 60 s after a loss): the T Mi-8TV with pods on
 pad 3 and the CT AH-64 on pad 1; the other pads stayed as landing / repair spots. Both carry rockets (MOUSE1), a gun (MOUSE2) and 4
 guided missiles (then SHIFT + MOUSE1). The Apache's pilot eye sits just ahead of the
-windscreen. Pilots carry a Five-SeveN (US) / Tec-9 (PAVN) and a medi-shot. Details: [OVERHAUL_2.md](OVERHAUL_2.md),
+windscreen. Pilots carry the medic's Swedish K (US) / Thompson (PAVN) and a medi-shot (until mv-2.11 a Five-SeveN / Tec-9). Details: [OVERHAUL_2.md](OVERHAUL_2.md),
 [HELI_SIM.md](HELI_SIM.md) "Missiles". (S5 round 3, 20 Dec) The AH-64 has 120 hp (was 100; the Mi-8TV 160): the RPG-7's 45 a hit had
 made it lose about twice the airframes the Mi-8TV did in the mixed balance set (simulated; `CONFIG.HELI_MODELS.apache.HEALTH`).
 (Integration balance round 2, 21 Dec) 125 hp: on the integrated world it still lost 36 % more airframes than the Mi-8TV with human

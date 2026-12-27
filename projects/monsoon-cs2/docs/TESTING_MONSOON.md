@@ -405,7 +405,7 @@ Report only what fails. The number in brackets is your feedback point.
 - [ ] Bot pilots use missiles on your helicopter only after holding you in front of them, not instantly.
 
 **8. Pilots (5)**
-- [ ] A pilot deploys with the Five-SeveN (US) or Tec-9 (PAVN) plus a medi-shot. After landing and getting out, or bailing out, both
+- [ ] A pilot deploys with the Swedish K (US) or Thompson (PAVN), no pistol, and a medi-shot. After landing and getting out, or bailing out, both
   are still there, and the medi-shot survives a door-gun seat too.
 
 **9. Emplaced guns (balance)**
@@ -425,7 +425,7 @@ Report only what fails. The number in brackets is your feedback point.
 - [ ] (2) A locked missile at a helicopter 20-30° off the nose turns onto it and hits; none ever leaves backwards.
 - [ ] (1) Start-up: the turbine start, then the rotor loop fades in about 3 s later, never both loud at once. Get out on the pad: the
   shutdown spool-down starts at once and the rotor loop stops with it. After a round restart, no spool-down sound on the pads.
-- [ ] (5) If the server refuses the Five-SeveN / Tec-9 (weapon restrictions), a pilot out of his helicopter still holds the normal pistol.
+- [ ] (5) If the server refuses the submachine gun (weapon restrictions), a pilot out of his helicopter still holds the normal pistol.
 - [ ] (7) The aid pill is hidden while you carry a medi-shot and when your side holds no flag; it shows the countdown / READY otherwise.
   At flag D (the temple), walk round the medical crate: no slot behind it that you have to jump out of.
 - [ ] (10) In the tunnel galleries between lamps you can see an enemy at 15-20 m (exposure lifts up to 2.0 there); coming out of a
@@ -506,8 +506,8 @@ Report only what fails.
   rider seat and after getting out.
 - [ ] Rounds land on the reticle. The reticle shows `limit` at the arc edge and `hot` on overheat or reload.
 - [ ] Swinging the knife or the dummy gun from a seat does no damage.
-- [ ] Press MOUSE1 with the held gun (0 rounds): if CS2 switches to the knife, the gun comes back within about 0.2 s. Press G: the gun
-  is not dropped for others to pick up (a new one comes back). If no held gun shows at all under the camera, say whether the door-gun
+- [ ] Press MOUSE1 with the held gun (0 rounds): if CS2 switches to the knife, the gun comes back within about 0.2 s. (G drops nothing on this map:
+  `mp_death_drop_gun 0`.) If no held gun shows at all under the camera, say whether the door-gun
   prop in front of the camera is enough.
 
 **6. Emplaced guns (M2, DShK, quad .50)**
@@ -617,7 +617,7 @@ Props (findings 16-18, batch P):
 ## Check these first (new since mv-0.1, none of it seen in CS2)
 
 Script (review pass 2 and round 3; only CS2 can settle these):
-- [ ] Console on load: `[mv] mg_monsoon script mv-2.11 (27 Dec 2026: ...) - flags 5`. An older version string means a stale `.vjs_c`: recompile the `.js`.
+- [ ] Console on load: `[mv] mg_monsoon script mv-2.12 (27 Dec 2026: ...) - flags 5`. An older version string means a stale `.vjs_c`: recompile the `.js`.
 - [ ] `[mv] points: ... uniforms cached N`, N above 0 in a private build (0 in a public build): note N. Private build: every class wears the
       uniform of its list (docs/SKINS.md); first-person arms look normal. Report
       two-handed weapons clipping into the chest (the conversions' torsos are bulkier than a CS2 agent's).
@@ -697,7 +697,7 @@ Map (world passes 2 and 3, compiled, never looked at):
 
 ## C. First run, alone (`map mg_monsoon`, with `bot_quota 0`)
 
-- [ ] Console: `[mv] mg_monsoon script mv-2.11 (27 Dec 2026: ...) - flags 5`.
+- [ ] Console: `[mv] mg_monsoon script mv-2.12 (27 Dec 2026: ...) - flags 5`.
 - [ ] Console: `[mv] points: spawns 16/16, helicopters 1/1, guns 3/2, mounts 11, uniforms cached N` (N is 42 in this private build, 0 in a public one)
       and `[mv] round 1 start (...)`. Send the line if any number differs.
 - [ ] No `[mv] missing entity <name>` lines. Send every one.

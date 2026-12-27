@@ -118,7 +118,8 @@ def build(d, group, out, T, clone):
         n[cls] = n.get(cls, 0) + 1
         return ent(cls, pos, ang, group=group, **kw)
     def dyn(name, model, pos, yaw=0.0, solid='0', pitch=0.0, disableshadows='0', **kw):
-        return E('prop_dynamic', pos, (pitch, yaw, 0), targetname=name, model=model, solid=solid, disableshadows=disableshadows, rendercolor='255 255 255',
+        # (27 Dec) a weapon model carries prop_data, and CS2 deletes a prop_dynamic with one at the start: the medi-shots on the aid crates were never there (tools/mv_propdata.py)
+        return E('prop_dynamic_override' if model.startswith(('weapons/', 'models/weapons/')) else 'prop_dynamic', pos, (pitch, yaw, 0), targetname=name, model=model, solid=solid, disableshadows=disableshadows, rendercolor='255 255 255',
                  skin='default', **kw)
     def snd(name, pos, event, start='0'):
         return E('point_soundevent', pos, targetname=name, soundName=event, startOnSpawn=start, toLocalPlayer='0', stopOnNew='0', saveAndRestore='0')

@@ -706,7 +706,7 @@ scenario('overhaul 2: one a side, pilot kit, Apache eye, sound states', () => {
   // this harness seats him without a deploy, so he boards holding the one his deploy gave him)
   if (CONFIG.AID && CONFIG.AID.ON && CONFIG.AID.PILOT && pl.p.stowed) pl.p.nadesHeld = ['weapon_healthshot'];
   pl.p.deployedAt = 5; X.leaveHeli(pl.p, pl.pawn, '');
-  check(pl.pawn.FindWeapon('weapon_fiveseven') && !pl.pawn.FindWeapon('weapon_hkp2000') && pl.pawn.FindWeapon('weapon_healthshot'), 'a CT pilot out of the Apache carries the Five-SeveN and a medi-shot');
+  check(pl.pawn.FindWeapon(CONFIG.KITS.smg.weapon[3]) && !pl.pawn.FindWeapon('weapon_hkp2000') && pl.pawn.FindWeapon('weapon_healthshot'), 'a CT pilot out of the Apache carries the submachine gun of the MEDIC, no pistol, and a medi-shot');
   const again = seat(h, 0); again.p.deployedAt = 5; X.leaveHeli(again.p, again.pawn, '');
   X.damageHeli(h, 1000, -1);
   check(!h.aud.rot || h.state !== 'dead', 'the rotor loop is stopped with the airframe');

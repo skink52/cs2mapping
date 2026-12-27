@@ -768,7 +768,7 @@ const plugin = PLUGIN ? new Plugin({
 // what happened and no number of its own. An older build (script=...) is not checked
 const ID_ = '[a-z][a-z0-9]{2,15}', IDS_ = ID_ + '(-' + ID_ + '){0,8}', EV_ = '[a-z][a-z0-9]{0,15}', EVS_ = EV_ + '(-' + EV_ + '){0,8}';
 const LINES = Object.fromEntries(Object.entries({
-  hello: '-1 hello 1 mv-[0-9.]+ 0 0 0 pilot 0 1', round: '-1 round \\d+', ping: '-1 ping', nomail: '-1 nomail',
+  hello: '-1 hello 1 mv-[0-9.]+[a-z]? 0 0 0 pilot 0 1', round: '-1 round \\d+', ping: '-1 ping', nomail: '-1 nomail',
   items: '-1 items skin (0|' + IDS_ + '( ' + IDS_ + ')?)', events: '-1 events (0|' + EVS_ + '( ' + EVS_ + ')?)',
   join: '\\d+ join', earn: '\\d+ earn (kill|assist|bounty|capture|defend|heli|gun|fo|repair|resupply|field|heal) 0 100', buy: '\\d+ buy (rifle|awp|pilot|smoke|fire|frag) \\d+',
   skin: '\\d+ skin (models|agents)/[A-Za-z0-9_./-]+\\.vmdl', crate: '\\d+ crate( 1)?', crategone: '\\d+ crategone',
@@ -4353,7 +4353,7 @@ if (SCEN === 'classes') {
     const a = yield* soldier(3);
     const lines = D.fn.classMenuLines(P(a));
     if (lines.length !== 5) throw new Error(lines.length + ' card lines');
-    const want = [new RegExp('INFANTRY  ' + CONFIG.KITS.rifle.name[3] + '  HOLD E  FIRE MISSION \\(5 KILLS\\)$'), new RegExp('SNIPER  ' + CONFIG.KITS.scout.name[3] + '  HOLD E  RECON RUN \\(' + CONFIG.RECON.STREAK.KILLS + ' KILLS\\)  \\d+/5$'), /SUPPORT  M(60|249)  HOLD E  AMMO CRATE  \d+\/4$/, new RegExp('MEDIC  ' + CONFIG.KITS.smg.name[3] + '  HOLD E  HEALTH BOX  \\d+/4$'), ECO ? new RegExp('PILOT  FIVE-SEVEN  ' + D.fn.costOf('pilot') + ' PTS OR CAP A FLAG$') : /PILOT  FIVE-SEVEN  CAP A FLAG$/];
+    const want = [new RegExp('INFANTRY  ' + CONFIG.KITS.rifle.name[3] + '  HOLD E  FIRE MISSION \\(5 KILLS\\)$'), new RegExp('SNIPER  ' + CONFIG.KITS.scout.name[3] + '  HOLD E  RECON RUN \\(' + CONFIG.RECON.STREAK.KILLS + ' KILLS\\)  \\d+/5$'), /SUPPORT  M(60|249)  HOLD E  AMMO CRATE  \d+\/4$/, new RegExp('MEDIC  ' + CONFIG.KITS.smg.name[3] + '  HOLD E  HEALTH BOX  \\d+/4$'), ECO ? new RegExp('PILOT  ' + CONFIG.KITS.smg.name[3] + '  ' + D.fn.costOf('pilot') + ' PTS OR CAP A FLAG$') : new RegExp('PILOT  ' + CONFIG.KITS.smg.name[3] + '  CAP A FLAG$')];
     if (ECO) { P(a).seatLives = 0; plugin.acc(a.slot).unlocks.delete('pilot'); plugin.state(a.slot, 0, 'test'); }
     lines.forEach((l, i) => { if (!want[i].test(l)) throw new Error('card line ' + (i + 1) + ': "' + l + '"'); if (l.length > CONFIG.HUDCFG.CLS.CHARS) throw new Error('card line over ' + CONFIG.HUDCFG.CLS.CHARS + ': ' + l); });
     if (!/^> INFANTRY/.test(lines[0])) throw new Error('his own class is not lit: ' + lines[0]);
@@ -6623,9 +6623,9 @@ if (SCEN === 'overhaul2') {
     if (P(f).heli) throw new Error('E on the pad did not get the pilot out');
     // (fix pass: a class the server refuses (MOCK_REFUSE) leaves the era pistol in hand, never a knife alone)
     const refused = (process.env.MOCK_REFUSE || '').split(',');
-    const want = refused.includes(CONFIG.HELI.PILOT_PISTOL[3]) ? CONFIG.PISTOL[3] : CONFIG.HELI.PILOT_PISTOL[3];
-    if (!has(f, want) || (want !== CONFIG.PISTOL[3] && has(f, CONFIG.PISTOL[3]))) throw new Error('the CT pilot on foot holds ' + f.pawn.weapons.map((w) => w.n).join(','));
-    hit('pilot sidearm: ' + want + ' on foot');
+    const want = CONFIG.KITS.smg.weapon[3];
+    if (has(f, want) === refused.includes(want) || has(f, CONFIG.PISTOL[3]) !== refused.includes(want)) throw new Error('the CT pilot on foot holds ' + f.pawn.weapons.map((w) => w.n).join(','));
+    hit('pilot gun: ' + want + ' and no pistol on foot');
     if (!has(f, MEDI)) throw new Error('the pilot has no medi-shot after the seat (' + f.pawn.weapons.map((w) => w.n).join(',') + ')');
     hit('pilot medi-shot kept through the seat');
   });
@@ -6651,9 +6651,9 @@ if (SCEN === 'overhaul2') {
     ht.landed = true; ht.state = 'parked'; ht.pos = { ...ht.pad.pos }; ht.vel = { x: 0, y: 0, z: 0 }; ht.pitch = 0; ht.roll = 0; ht.coll = 0; f.hold = 0;
     yield 0.3; press(f, IN.USE); yield 0.5;
     if (P(f).heli) throw new Error('E on the pad did not get the T pilot out');
-    const want = (process.env.MOCK_REFUSE || '').split(',').includes(CONFIG.HELI.PILOT_PISTOL[2]) ? CONFIG.PISTOL[2] : CONFIG.HELI.PILOT_PISTOL[2];
-    if (!has(f, want) || (want !== CONFIG.PISTOL[2] && has(f, CONFIG.PISTOL[2]))) throw new Error('the T pilot on foot holds ' + f.pawn.weapons.map((x) => x.n).join(','));
-    hit('pilot sidearm: ' + want + ' on foot');
+    const want = CONFIG.KITS.smg.weapon[2];
+    if (has(f, want) === (process.env.MOCK_REFUSE || '').split(',').includes(want) || has(f, CONFIG.PISTOL[2]) === has(f, want)) throw new Error('the T pilot on foot holds ' + f.pawn.weapons.map((x) => x.n).join(','));
+    hit('pilot gun: ' + want + ' and no pistol on foot');
   });
 
   // overhaul 4 (docs/OVERHAUL_4.md item 11): everyone deploys with a medi-shot; a held flag's crate refills it with "+ MEDI-SHOT"; the

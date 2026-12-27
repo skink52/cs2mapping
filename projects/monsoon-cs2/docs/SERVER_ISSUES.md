@@ -85,6 +85,9 @@ What the script does that plugins tend to trip over:
 24. (gone: the `!bots` vote; players can't change the number of bots)
 25. **USE key plugins** (E to pick up, E menus): E is boarding, kits, stations and, held, the fire mission and gun repair.
 
+25b. **Dropping guns**: the `drop` key does nothing here. CS2 asks `mp_death_drop_gun` for that too (read from server.dll, 27 Dec 2026), and the map sets it to 0 (no guns on the ground after a death,
+    class limits). A plugin or cfg that sets it to 1 is overruled: the map sets it back at each round start and join.
+
 ## Bots
 26. **Bots are the server's**: the script adds none. CS2's own mode config brings ten; the script sets `bot_quota 0` once at map start when
     `bot_quota_mode` is `fill` or `competitive`, or `normal` with exactly 10. For bots use `bot_quota_mode normal` and another number. Bots
@@ -109,7 +112,7 @@ What the script does that plugins tend to trip over:
     FastDL or Workshop item only the compiled game folder matters.
 
 ## Things to check together on first server launch
-- [ ] Console at map start: `[mv] mg_monsoon script mv-2.11 ...`, `[mv] points: spawns 16/16, helicopters 1/1, guns 3/2, mounts 11, ...`, no `[mv] missing entity`
+- [ ] Console at map start: `[mv] mg_monsoon script mv-2.12 ...`, `[mv] points: spawns 16/16, helicopters 1/1, guns 3/2, mounts 11, ...`, no `[mv] missing entity`
 - [ ] A rifle kill, a shell kill, a rocket kill and a crash kill each appear in the kill feed with the right killer and victim
 - [ ] A rank plugin records each of those
 - [ ] Cvars: the map holds its own round cvars against the mode's config (`[mv] cvar ... set` in the console: respawning, freeze, round and buy time ...). `mp_timelimit` 5, CS2's own, becomes 45; any other value is yours and stays.

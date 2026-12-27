@@ -13,12 +13,9 @@ CONFIG.AID = { ON: true, ITEM: "weapon_healthshot", RADIUS: 80, Z: 100, COOLDOWN
                FALLBACK_RACK: true, BOT_HP: 60, BOT_HEAL: 50, BOT_EVERY: 1.0,
                SND: "" };   // SND: name prefix of a point_soundevent per crate (e.g. "mv_aid_snd_" + flag id) played at a refill; "" = none yet
 
-// ---- pilots: a better sidearm, so a pilot who bails out stands a chance (playtest feedback 5). A pilot: isPilot(p) (20_players.js).
-// One source with the heli track (04_cfg_heli2.js CONFIG.HELI.PILOT_PISTOL, given again in its pilotKit after a bail-out) when it has it.
-CONFIG.PILOT_PISTOL = (CONFIG.HELI && CONFIG.HELI.PILOT_PISTOL) || { 2: "weapon_tec9", 3: "weapon_fiveseven" };
-CONFIG.PILOT_PISTOL_NAME = (CONFIG.HELI && CONFIG.HELI.PILOT_PISTOL_NAME) || { 2: "TEC-9", 3: "FIVE-SEVEN" };
-// overhaul 4: the PILOT class's kit (03_cfg_game.js CLASSES.pilot): the pilot pistol and no primary. Not in KIT_ORDER (no rack issues it).
-CONFIG.KITS.pilot = { label: "PILOT", weapon: CONFIG.PILOT_PISTOL, name: CONFIG.PILOT_PISTOL_NAME, noPrimary: true };
+// ---- pilots (skink52, 27 Dec 2026): the MEDIC's submachine gun and no pistol (the medic has both), so a pilot who bails out stands a chance (playtest feedback 5; until mv-2.11
+// CS2's Five-SeveN / Tec-9). Read from the medic's kit each time, so the names and the shop's skins are the same, also with CS2's own guns (g1.0). Not in KIT_ORDER (no rack issues it).
+CONFIG.KITS.pilot = { label: "PILOT", get weapon() { return CONFIG.KITS.smg.weapon; }, get name() { return CONFIG.KITS.smg.name; } };
 
 // ---- skins (CONFIG.SKINS: 06_cfg_skins.js). Which list a class wears (AT and the artillery crews have no list of their own in the
 // contract: they wear RIFLEMAN unless the skins file adds AT / ARTILLERY). PILOT: role "air", or sitting in a pilot seat.

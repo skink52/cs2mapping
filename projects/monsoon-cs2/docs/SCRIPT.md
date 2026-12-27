@@ -395,7 +395,7 @@ Build: `node tools/build_script.mjs` joins `src/NN_*.js` in name order under one
 |---|---|
 | `00_config.js` | `VERSION`, the one `CONFIG` object |
 | `03_cfg_game.js` | overhaul 1, game track: `CONFIG.GAME` (phases, per-flag `FLAGS` need / time, `WAVE`, `CLASSES`, stings, `MOUNT_GEOM`) |
-| `05_cfg_game2.js` | overhaul 2, game track: `CONFIG.AID` (aid stations), `PILOT_PISTOL`, `SKIN_KEY` / `SKIN_EVERY` / `CACHE_PROPS`, `MOUNT.BASE_FALLOFF`, `MOUNT.FLAG_TIE`, `GAME.CLASS_POPUP_SECS` |
+| `05_cfg_game2.js` | overhaul 2, game track: `CONFIG.AID` (aid stations), `KITS.pilot`, `SKIN_KEY` / `SKIN_EVERY` / `CACHE_PROPS`, `MOUNT.BASE_FALLOFF`, `MOUNT.FLAG_TIE`, `GAME.CLASS_POPUP_SECS` |
 | `07_cfg_server.js` | overhaul 6 S1: `CONFIG.SERVER` (the server plugin bridge: hellos, answer wait, lines per tick, the local crate rule) |
 | `07_cfg_server.js` (end) | 22 Dec: `CONFIG.SERVER.EVENTS` (what is reported for the server's credits) and `CONFIG.SHOP` (the server shop's switches). "Server shop", "Server credits" below |
 | `08_cfg_spawn.js` | PLAN_SPAWN (22 Dec): `CONFIG.SPAWNSAFE` (base zones, the spawn sanctuary, the deploy cover by spawn kind, base small-arms fall-off, no reward for long base kills, `ARTY_KEEP`, base AA and the field reward, both off) |
@@ -745,7 +745,7 @@ Playtest feedback items 2 (pilot role), 4, 5, 6, 7, 9 and the balance finding F1
   `LAYOUT.skins` (any nesting of `.vmdl` strings) lists it. An empty or unusable list falls back on `CONFIG.UNIFORMS`, then the agent.
   Checked every `SKIN_EVERY` (8) ticks per player as a string compare; `SetModel` only when the wanted model changes (death resets it:
   `UNIFORM_DELAY` after the reset). The only other look is one worn from the server's shop (22 Dec; `!uniform` is gone). The model of a slot: `list[slot % list.length]`.
-- **Pilots' side arm**: role `air` gets `PILOT_PISTOL` (CT `weapon_fiveseven`, T `weapon_tec9`) instead of the era pistol, at every
+- **Pilots' gun, since mv-2.12**: the MEDIC's submachine gun (`KITS.pilot` reads `KITS.smg`) and no pistol; where a server refuses it he gets the side's pistol. Before that: role `air` got `PILOT_PISTOL` (CT `weapon_fiveseven`, T `weapon_tec9`) instead of the era pistol, at every
   issue (`equip`): the deploy, and after leaving the seat. If the class is refused, the era pistol.
 - **Aid stations** (`60_conquest.js`: `loadAid`, `tickAid`, `giveAid`, `aidConfirm`, `aidSettle`, `botAid`). One per flag, at `LAYOUT.aid[letter].pos`
   (world-geo exports the `mv_aid_<letter>` props), else at the flag's arms rack. The side holding the flag picks a `weapon_healthshot` up by

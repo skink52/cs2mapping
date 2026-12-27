@@ -7,6 +7,8 @@ Read this first when resuming. Newest state at the top. Design: [docs/DESIGN.md]
 mv-2.9: whoever harms the map's guest dies. mv-2.10: the lightning stays in the sky (no white screen). mv-2.11: eight new uniforms for the server's shop, eight more hidden cache props, no new light: the map is the one of
 27 Dec with an entities-only compile, so nav, light and cubemaps are the same bytes. After the final audit: the round cvars are held against the mode's config, `!infantry` near the base
 waits for the next deploy, nothing of a man who left counts for the next one in his slot, no chat flood, no sale on the win screen (`test/mend_hook.mjs`); `test/hud64.json`. Models, hit boxes, ids: [docs/SKINS.md](docs/SKINS.md) "Eight more shop looks". Build: `D:/work/monsoon_pt17/final.sh` (`check`, `go`, `back`).
+mv-2.12, the same evening: CS2 deleted 12 props at every start (the medi-shots on the five aid crates, the cache props of the Model 70 and the vz. 54), because their models carry `prop_data`. They are
+`prop_dynamic_override` now (`mv_entities.py` `dyn`), and `tools/mv_propdata.py` names such props in a map. Entities-only: `D:/work/monsoon_pt18/build.sh`.
 
 ## Playtest 14 (26 Dec 2026, script mv-2.8; generated, checked and simulated, not seen in CS2)
 
