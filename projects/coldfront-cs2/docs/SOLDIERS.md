@@ -88,7 +88,7 @@ The lists in `src/03_cfg_class.js` are filled (loop over `cf_<west|east>_<role>`
 
 ## The shop's uniforms (27 Dec 2026)
 
-19 more men, sold by the server's shop, not by the map: nine West (`cfw*`), ten East (`cfe*`). Source files, tools, pictures and the full table: `D:/work/warfare3/uniforms/README.md`. **Not compiled, not seen in CS2.**
+19 more men, sold by the server's shop, not by the map: nine West (`cfw*`), ten East (`cfe*`). Source files, tools, pictures and the full table: `D:/work/warfare3/uniforms/README.md`. **Not compiled, not seen in CS2** (the v18 build of 27 Dec stopped on one picture, mended since: NOTES.md). Ids and classes: [SERVER_HOOKS.md](SERVER_HOOKS.md).
 West stays green, East yellow (the snow sniper is white on purpose; the tank ace is black with much sand, skink52's choice). Each has one thing you know him by: skull helmet, gas mask, beret, crossed belts, armour, medals. No red cross, no gore, no forbidden signs.
 
 - **Built, then judged by somebody who did not build them**, up to four rounds. What the numbers missed and eyes found: cloth that opens under a raised arm, straps that sink into the jacket only while aiming, a mask that floats off the cheek from the side, holes in the distance models. Bind pose looks right in all of these.

@@ -83,6 +83,7 @@ Words use `[A-Za-z0-9_./-]`. Keep a line under 400 characters and send only a fe
 | 8 | map | `-1 ping`, plugin `p1` | still there? An unanswered ping makes everything local again |
 
 When a player changes his skin in the shop, the plugin sends a new `w1` unasked. A missing `w1` does not mean the plugin is lost: his account may still be loading.
+Also in use: `.map` at the end of an `i1` = the model is in the map's own file; kind `vehicle` in `items` and `w1` for paints; `g1.1` / `g1.0` = the map's own guns or CS2's; `skin <model>` and `m1` when the plugin puts the models on; `refused <kind> <class> <id> <code>`; `nomail` when an `on` could not be read.
 
 ## Reporting events from the script
 
@@ -103,10 +104,13 @@ function srvEvent(p, name, count) {
 | `capture`, `defend` | a flag taken (each man on it); a kill that protected ground |
 | `aircraft`, `gun` | an enemy aircraft brought down; an enemy gun put out of action |
 | `repair`, `resupply`, `raid` | a gun repaired; ammunition to a teammate who needed it; time held in enemy ground |
+| `tank`, `tankassist`, `airassist` | an enemy tank with a crew destroyed; a fifth or more of the damage of a tank, of an aircraft, without the last hit |
+| `gunkill` | an enemy human killed from a gunship's seat, instead of `kill` |
+| `spotter`, `heal` | a kill where he had marked; a medic's box healed a teammate |
 | `roundwon` | on the winning side at the end, and there for at least 120 s |
 
 **A kill may say how.** Two more words after the count let the server keep statistics: `3 ev kill 1 artillery mortar` = with what, and as what. mg_trenchwarfare sends `small`, `grenade`, `knife`, `artillery`, `gas`, `airgun`, `airbomb`, `crash` or
-`other`, then the man's job (`infantry`, `mortar`, `air`). Rules that kept it simple (Simulated, 24 Dec 2026, not seen in CS2):
+`other`, then the man's job (`infantry`, `mortar`, `air`); mg_coldfront also `sniper`, `launcher`, `aagun`, `mine`, `tankgun`, `tankmg`, `runover`, `gunship`. Rules that kept it simple (Simulated, 24 Dec 2026, not seen in CS2):
 - Use the same words on every map, and `other` when the game names nothing. A plugin that doesn't know them does not read them, so old and new fit together.
 - Take the cause from the script's own damage call where there is one. The weapon CS2 names is not enough: a map's shells and bombs have none.
 - A shell may land when the man has another job by now: derive the job from the weapon, not from what he is at that moment.
@@ -156,4 +160,5 @@ Monsoon's side to copy from: `projects/monsoon-cs2/src/27_server.js` (bridge) an
 - [ ] `hello`, `on`, `items`, `events`, `wear` / `w1`, `ev`, `ping` in place, each new word only after `on` names its feature.
 - [ ] One `srvEvent` call beside each existing decision. No amounts anywhere in the script.
 - [ ] No shop code, prices or skin list in the script. Cache props for the models, the normal uniform as the answer to every doubt.
+- [ ] The words frozen as data with a test that fails when one is renamed or gone (`projects/coldfront-cs2/test/hooks_frozen.json`, `test_hooks.mjs`), before a server owner gets them.
 - [ ] Mock runs with and without the stand-in plugin; the results say "simulated" until seen in CS2.
