@@ -23,7 +23,7 @@ The US holds a firebase on the hill, the PAVN a camp under the jungle canopy. PA
 [h2]Classes[/h2]
 [list]
 [*][b]INFANTRY[/b] - M14 (US) or Type 56 (PAVN). Five kills in one life earn a [b]fire mission[/b]: six rounds of artillery where you look
-[*][b]SNIPER[/b] - Mosin PU, up to 5 a side. Three kills in one life earn a [b]recon run[/b]: a plane marks enemies on your side's radar for 20 seconds
+[*][b]SNIPER[/b] - Model 70 (US) or Mosin PU (PAVN), up to 5 a side. Three kills in one life earn a [b]recon run[/b]: a plane marks enemies on your side's radar for 20 seconds
 [*][b]SUPPORT[/b] - M60 (US) or RPD (PAVN), up to 4 a side. Drops an [b]ammo crate[/b] that explodes when it is destroyed
 [*][b]MEDIC[/b] - Swedish K (US) or Thompson (PAVN), up to 4 a side. Drops a [b]health box[/b]
 [*][b]PILOT[/b] - pistol only, up to 3 a side. Take a flag to earn the seat
@@ -33,21 +33,24 @@ The US holds a firebase on the hill, the PAVN a camp under the jungle canopy. PA
 [b]Heavy weapons for everyone:[/b] two US howitzers (high explosive, smoke, beehive), three PAVN rocket launchers and ten mounted machine guns. Guns beside a flag belong to the side that holds it.
 
 [h2]Helicopters[/h2]
-The US flies the [b]AH-64[/b], the PAVN the [b]Mi-8TV[/b]. Both have rockets, homing missiles, a nose gun, a gunner's seat and room for riders. Each side has one, back 60 seconds after it is lost; a side that falls far behind gets a second. Land on your own pad to repair and re-arm.
+The US flies the [b]AH-64[/b] (pilot and gunner), the PAVN the [b]Mi-8TV[/b] (pilot, gunner and two riders). Both have rockets, homing missiles and guns for pilot and gunner. Each side has one, back 60 seconds after it is lost; a side that falls far behind gets a second. Land on your own pad to repair and re-arm.
 [list]
 [*]SPACE / CTRL - climb / sink
 [*]W / S - nose down / up, A / D - bank, mouse - turn
 [*]R - hold a hover, F - cockpit or chase view, SHIFT - look around
 [*]MOUSE1 - rocket, or a homing missile once LOCKED; MOUSE2 - nose gun
-[*]E - get out. Riders can jump at any time: a rope when low and slow, a parachute when high
+[*]E - get out. The gunner and riders can jump at any time: a rope when low and slow, a parachute when high. The pilot has none and must land
 [/list]
+[b]A free gunner's seat is a deploy point[/b], on the pad and in the air: choose GUNNER SEAT before you deploy.
+
 Shot down but in one piece? The engine is dead, but the rotor still turns: glide down and land. You can also steal an empty enemy helicopter: hold E beside it as a PILOT.
 
 [h2]Commands[/h2]
 [code]!help                    all commands
 !class <name>            infantry sniper support medic pilot
 !pilot                   take the pilot seat you earned
-!spawn a-e | base | heli where you deploy next
+!spawn a-e | base | heli | gunner
+                         where you deploy next
 !swap                    next helicopter seat
 !controls                keys for your seat or gun[/code]
 
@@ -55,7 +58,7 @@ Shot down but in one piece? The engine is dead, but the rotor still turns: glide
 [list]
 [*]Map [b]mg_monsoon[/b], game type Custom, up to 64 players. The map sets its own cvars.
 [*]Bots: none by default. To add some, use bot_quota_mode normal and any bot_quota except 10.
-[*]Optional: the WarfareMode plugin (CounterStrikeSharp) adds round points. Players spend them on the AK-47, M16A1, XM177E2, M40, grenades or a pilot seat.
+[*]Optional: the WarfareMode plugin (CounterStrikeSharp) adds round points. Players spend them on the AKM, M16A1, XM177E2, M40 or vz. 54, grenades or a pilot seat; the scoreboard (TAB) shows them as the score.
 [*]May conflict: AFK managers that judge by position, noblock / anti-stuck, third-person or FOV changers, loadout givers, spawn protection.
 [/list]
 
@@ -69,6 +72,6 @@ Private use, credited, no licence granted: Garry's Mod Workshop packs by Gredwit
 Licence: free for non-commercial use, including community servers (donation and VIP servers are fine) as long as the map is not sold or paywalled. Code: PolyForm Noncommercial 1.0.0. Original art, sounds and map: CC BY-NC 4.0, "mg_monsoon by skink52". Not affiliated with or endorsed by Valve or any author named above.
 
 [h2]Status[/h2]
-[i]Version mv-2.5 (26 Dec 2026), still being tested: please report faults.[/i]
+[i]Version mv-2.10 (27 Dec 2026), still being tested: please report faults.[/i]
 
 [i]Private server build: shared with friends only, not for public release.[/i]
