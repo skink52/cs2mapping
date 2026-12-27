@@ -154,6 +154,11 @@ def material(addon, mtl):
             a = np.array(im)
             if tint: a[..., :3] = np.clip(a[..., :3] * np.array([float(x) for x in tint.group(1).split()[:3]]), 0, 255).astype(np.uint8)
             cut = 128 if re.search(r'F_ALPHA_TEST"?\s+"?1', txt) else None
+            tr = re.search(r'"?TextureTranslucency"?\s+"([^"\[]+)"', txt)      # CS2 reads the cut-out from its own picture, not from the colour's alpha
+            if cut and tr and os.path.exists(os.path.join(addon, *tr.group(1).split('/'))):
+                a[..., 3] = np.array(Image.open(os.path.join(addon, *tr.group(1).split('/'))).convert('RGB').resize(im.size, Image.BOX))[..., 0]
+                ref = re.search(r'g_flAlphaTestReference"?\s+"?([\d.]+)', txt)
+                if ref: cut = 255 * float(ref.group(1))
             r = (a, cut, bool(re.search(r'F_RENDER_BACKFACES"?\s+"?1', txt)))
     _tex[key] = r
     return r

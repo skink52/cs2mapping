@@ -1,0 +1,7063 @@
+[
+{
+"kind": "uniform",
+"id": "usmcerdla",
+"name": "USMC ERDL camouflage",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"classes": [
+"rifleman",
+"support",
+"artillery",
+"medic"
+],
+"sold": false,
+"model": "models/player/gmod/ms_usmc_1/ms_usmc_1.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/ms_usmc_1.jpg",
+"poses": "img/shop/ms_usmc_1_poses.jpg",
+"run": "img/shop/ms_usmc_1.gif",
+"made_from": ""
+},
+{
+"kind": "uniform",
+"id": "usmcerdlb",
+"name": "USMC ERDL camouflage, 2nd face",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"classes": [
+"rifleman",
+"support",
+"sniper",
+"artillery",
+"medic"
+],
+"sold": false,
+"model": "models/player/gmod/ms_usmc_2/ms_usmc_2.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/ms_usmc_2.jpg",
+"poses": "img/shop/ms_usmc_2_poses.jpg",
+"run": "img/shop/ms_usmc_2.gif",
+"made_from": ""
+},
+{
+"kind": "uniform",
+"id": "pavnsmock",
+"name": "PAVN hooded smock",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"classes": [
+"rifleman",
+"support",
+"artillery",
+"medic"
+],
+"sold": true,
+"model": "models/player/gmod/ms_pavn_sf/ms_pavn_sf.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/ms_pavn_sf.jpg",
+"poses": "img/shop/ms_pavn_sf_poses.jpg",
+"run": "img/shop/ms_pavn_sf.gif",
+"made_from": "PAVN & ARVN Playermodels by Octavius (Steam name on 22 Dec 2026) (2383318576)"
+},
+{
+"kind": "uniform",
+"id": "pavntunic",
+"name": "PAVN officer's tunic and cap",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"classes": [
+"rifleman",
+"support",
+"medic"
+],
+"sold": true,
+"model": "models/player/gmod/ms_pavn_officer/ms_pavn_officer.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/ms_pavn_officer.jpg",
+"poses": "img/shop/ms_pavn_officer_poses.jpg",
+"run": "img/shop/ms_pavn_officer.gif",
+"made_from": "PAVN & ARVN Playermodels by Octavius (Steam name on 22 Dec 2026) (2383318576)"
+},
+{
+"kind": "uniform",
+"id": "vcblacka",
+"name": "Main-force black pyjamas",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"classes": [
+"rifleman",
+"support",
+"sniper",
+"artillery",
+"medic"
+],
+"sold": false,
+"model": "models/player/gmod/ms_vc_1/ms_vc_1.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/ms_vc_1.jpg",
+"poses": "img/shop/ms_vc_1_poses.jpg",
+"run": "img/shop/ms_vc_1.gif",
+"made_from": "Rising Storm 2 Vietcong Playermodel Pack by Sleeping Sootman (2385459724)"
+},
+{
+"kind": "uniform",
+"id": "vcblackb",
+"name": "Main-force black pyjamas, 2nd face",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"classes": [
+"rifleman",
+"support",
+"sniper",
+"artillery",
+"medic"
+],
+"sold": false,
+"model": "models/player/gmod/ms_vc_5/ms_vc_5.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/ms_vc_5.jpg",
+"poses": "img/shop/ms_vc_5_poses.jpg",
+"run": "img/shop/ms_vc_5.gif",
+"made_from": "Rising Storm 2 Vietcong Playermodel Pack by Sleeping Sootman (2385459724)"
+},
+{
+"kind": "uniform",
+"id": "usboonie",
+"name": "Boonie hat and flak vest",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"classes": [
+"sniper",
+"rifleman"
+],
+"sold": true,
+"model": "models/player/gmod/ms_usboonie/ms_usboonie.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/ms_usboonie.jpg",
+"poses": "img/shop/ms_usboonie_poses.jpg",
+"run": "img/shop/ms_usboonie.gif",
+"made_from": ""
+},
+{
+"kind": "uniform",
+"id": "uspeace",
+"name": "Peace helmet, rolled sleeves",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"classes": [
+"rifleman",
+"support",
+"medic"
+],
+"sold": true,
+"model": "models/player/gmod/ms_uspeace/ms_uspeace.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/ms_uspeace.jpg",
+"poses": "img/shop/ms_uspeace_poses.jpg",
+"run": "img/shop/ms_uspeace.gif",
+"made_from": ""
+},
+{
+"kind": "uniform",
+"id": "usgunner",
+"name": "M60 gunner",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"classes": [
+"support"
+],
+"sold": true,
+"model": "models/player/gmod/ms_usgunner/ms_usgunner.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/ms_usgunner.jpg",
+"poses": "img/shop/ms_usgunner_poses.jpg",
+"run": "img/shop/ms_usgunner.gif",
+"made_from": ""
+},
+{
+"kind": "uniform",
+"id": "usgunbunny",
+"name": "Gun crew, stripped to the waist",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"classes": [
+"artillery"
+],
+"sold": true,
+"model": "models/player/gmod/ms_usgunbunny/ms_usgunbunny.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/ms_usgunbunny.jpg",
+"poses": "img/shop/ms_usgunbunny_poses.jpg",
+"run": "img/shop/ms_usgunbunny.gif",
+"made_from": ""
+},
+{
+"kind": "uniform",
+"id": "usmcace",
+"name": "USMC flak vest, ace of spades",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"classes": [
+"rifleman",
+"support",
+"medic"
+],
+"sold": true,
+"model": "models/player/gmod/ms_usmcace/ms_usmcace.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/ms_usmcace.jpg",
+"poses": "img/shop/ms_usmcace_poses.jpg",
+"run": "img/shop/ms_usmcace.gif",
+"made_from": ""
+},
+{
+"kind": "uniform",
+"id": "usvisorup",
+"name": "Air Cavalry pilot, visor up",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"classes": [
+"pilot"
+],
+"sold": true,
+"model": "models/player/gmod/ms_usvisorup/ms_usvisorup.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/ms_usvisorup.jpg",
+"poses": "img/shop/ms_usvisorup_poses.jpg",
+"run": "img/shop/ms_usvisorup.gif",
+"made_from": ""
+},
+{
+"kind": "uniform",
+"id": "pavnpith",
+"name": "PAVN regular in khaki",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"classes": [
+"rifleman",
+"support",
+"artillery",
+"medic"
+],
+"sold": false,
+"model": "models/player/gmod/ms_pavnpith/ms_pavnpith.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/ms_pavnpith.jpg",
+"poses": "img/shop/ms_pavnpith_poses.jpg",
+"run": "img/shop/ms_pavnpith.gif",
+"made_from": "PAVN & ARVN Playermodels by Octavius (Steam name on 22 Dec 2026) (2383318576)"
+},
+{
+"kind": "uniform",
+"id": "pavnleaf",
+"name": "PAVN sniper in foliage",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"classes": [
+"sniper"
+],
+"sold": true,
+"model": "models/player/gmod/ms_pavnleaf/ms_pavnleaf.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/ms_pavnleaf.jpg",
+"poses": "img/shop/ms_pavnleaf_poses.jpg",
+"run": "img/shop/ms_pavnleaf.gif",
+"made_from": "PAVN & ARVN Playermodels by Octavius (Steam name on 22 Dec 2026) (2383318576)"
+},
+{
+"kind": "uniform",
+"id": "pavnrpg",
+"name": "PAVN rocket carrier",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"classes": [
+"rifleman",
+"support"
+],
+"sold": true,
+"model": "models/player/gmod/ms_pavnrpg/ms_pavnrpg.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/ms_pavnrpg.jpg",
+"poses": "img/shop/ms_pavnrpg_poses.jpg",
+"run": "img/shop/ms_pavnrpg.gif",
+"made_from": "PAVN & ARVN Playermodels by Octavius (Steam name on 22 Dec 2026) (2383318576)"
+},
+{
+"kind": "uniform",
+"id": "pavnwing",
+"name": "PAVN officer in light khaki",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"classes": [
+"pilot"
+],
+"sold": true,
+"model": "models/player/gmod/ms_pavnwing/ms_pavnwing.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/ms_pavnwing.jpg",
+"poses": "img/shop/ms_pavnwing_poses.jpg",
+"run": "img/shop/ms_pavnwing.gif",
+"made_from": "PAVN & ARVN Playermodels by Octavius (Steam name on 22 Dec 2026) (2383318576)"
+},
+{
+"kind": "uniform",
+"id": "vcnonla",
+"name": "Conical straw hat",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"classes": [
+"rifleman",
+"support",
+"medic"
+],
+"sold": true,
+"model": "models/player/gmod/ms_vcnonla/ms_vcnonla.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/ms_vcnonla.jpg",
+"poses": "img/shop/ms_vcnonla_poses.jpg",
+"run": "img/shop/ms_vcnonla.gif",
+"made_from": "Rising Storm 2 Vietcong Playermodel Pack by Sleeping Sootman (2385459724)"
+},
+{
+"kind": "uniform",
+"id": "vcsapper",
+"name": "VC sapper, torn sleeves",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"classes": [
+"rifleman",
+"support",
+"medic"
+],
+"sold": true,
+"model": "models/player/gmod/ms_vcsapper/ms_vcsapper.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/ms_vcsapper.jpg",
+"poses": "img/shop/ms_vcsapper_poses.jpg",
+"run": "img/shop/ms_vcsapper.gif",
+"made_from": "Rising Storm 2 Vietcong Playermodel Pack by Sleeping Sootman (2385459724)"
+},
+{
+"kind": "uniform",
+"id": "usflame",
+"name": "Flamethrower man",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"classes": [
+"rifleman",
+"support"
+],
+"sold": true,
+"model": "models/player/gmod/ms_usflame/ms_usflame.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/ms_usflame.jpg",
+"poses": "img/shop/ms_usflame_poses.jpg",
+"run": "img/shop/ms_usflame.gif",
+"made_from": "the GI pack above; tanks from PAVN & ARVN Playermodels by Fritz (Mr. Blue); Octavius (3706952186, 2383318576)"
+},
+{
+"kind": "uniform",
+"id": "uslrrp",
+"name": "LRRP recon, tiger stripes",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"classes": [
+"sniper",
+"rifleman"
+],
+"sold": true,
+"model": "models/player/gmod/ms_uslrrp/ms_uslrrp.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/ms_uslrrp.jpg",
+"poses": "img/shop/ms_uslrrp_poses.jpg",
+"run": "img/shop/ms_uslrrp.gif",
+"made_from": ""
+},
+{
+"kind": "uniform",
+"id": "usberet",
+"name": "Old Green Beret",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"classes": [
+"rifleman",
+"support",
+"medic"
+],
+"sold": true,
+"model": "models/player/gmod/ms_usberet/ms_usberet.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/ms_usberet.jpg",
+"poses": "img/shop/ms_usberet_poses.jpg",
+"run": "img/shop/ms_usberet.gif",
+"made_from": "Bill Overbeck (Dead by Daylight); kit from the GI pack above by cassius; Fritz (Mr. Blue) (1411049450, 3706952186)"
+},
+{
+"kind": "uniform",
+"id": "usvet",
+"name": "Platoon veteran, red headband",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"classes": [
+"support",
+"rifleman",
+"medic"
+],
+"sold": true,
+"model": "models/player/gmod/ms_usvet/ms_usvet.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/ms_usvet.jpg",
+"poses": "img/shop/ms_usvet_poses.jpg",
+"run": "img/shop/ms_usvet.gif",
+"made_from": ""
+},
+{
+"kind": "uniform",
+"id": "uscobra",
+"name": "Mustangs gunship pilot",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"classes": [
+"pilot"
+],
+"sold": true,
+"model": "models/player/gmod/ms_uscobra/ms_uscobra.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/ms_uscobra.jpg",
+"poses": "img/shop/ms_uscobra_poses.jpg",
+"run": "img/shop/ms_uscobra.gif",
+"made_from": ""
+},
+{
+"kind": "uniform",
+"id": "pavnpilot",
+"name": "PAVN fighter pilot",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"classes": [
+"pilot"
+],
+"sold": true,
+"model": "models/player/gmod/ms_pavnpilot/ms_pavnpilot.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/ms_pavnpilot.jpg",
+"poses": "img/shop/ms_pavnpilot_poses.jpg",
+"run": "img/shop/ms_pavnpilot.gif",
+"made_from": "PAVN & ARVN Playermodels; helmet, goggles, scarf from a Battlefield 1 pack; textures from the Vietcong pack above by Octavius; Fordring; Sleeping Sootman (2383318576, 1966634203, 2385459724)"
+},
+{
+"kind": "uniform",
+"id": "vcmudsapper",
+"name": "VC sapper caked in mud",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"classes": [
+"rifleman",
+"support",
+"medic"
+],
+"sold": true,
+"model": "models/player/gmod/ms_vcmudsapper/ms_vcmudsapper.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/ms_vcmudsapper.jpg",
+"poses": "img/shop/ms_vcmudsapper_poses.jpg",
+"run": "img/shop/ms_vcmudsapper.gif",
+"made_from": "Vietcong pack above; grenade pouch from PAVN & ARVN Playermodels by Sleeping Sootman; Octavius (2385459724, 2383318576)"
+},
+{
+"kind": "uniform",
+"id": "vcwoman",
+"name": "VC woman fighter",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"classes": [
+"sniper",
+"rifleman"
+],
+"sold": true,
+"model": "models/player/gmod/ms_vcwoman/ms_vcwoman.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/ms_vcwoman.jpg",
+"poses": "img/shop/ms_vcwoman_poses.jpg",
+"run": "img/shop/ms_vcwoman.gif",
+"made_from": "Vietcong pack above; head from [PM] People's Army Of Vietnam (PAVN) Playermodels; chest rig from PAVN & ARVN Playermodels by Sleeping Sootman; leeno; Octavius (2385459724, 3177224435, 2383318576)"
+},
+{
+"kind": "uniform",
+"id": "",
+"name": "US Army rifleman",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"classes": [],
+"sold": false,
+"model": "models/player/gmod/ms_us_army_1/ms_us_army_1.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/ms_us_army_1.jpg",
+"poses": "img/shop/ms_us_army_1_poses.jpg",
+"run": "img/shop/ms_us_army_1.gif",
+"made_from": ""
+},
+{
+"kind": "uniform",
+"id": "",
+"name": "US Army rifleman, 2nd face",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"classes": [],
+"sold": false,
+"model": "models/player/gmod/ms_us_army_3/ms_us_army_3.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/ms_us_army_3.jpg",
+"poses": "img/shop/ms_us_army_3_poses.jpg",
+"run": "img/shop/ms_us_army_3.gif",
+"made_from": ""
+},
+{
+"kind": "uniform",
+"id": "",
+"name": "US helicopter pilot",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"classes": [],
+"sold": false,
+"model": "models/player/gmod/ms_us_pilot_1/ms_us_pilot_1.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/ms_us_pilot_1.jpg",
+"poses": "img/shop/ms_us_pilot_1_poses.jpg",
+"run": "img/shop/ms_us_pilot_1.gif",
+"made_from": ""
+},
+{
+"kind": "uniform",
+"id": "",
+"name": "PAVN regular, pith helmet and pack",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"classes": [],
+"sold": false,
+"model": "models/player/gmod/ms_pavn_inf_pith/ms_pavn_inf_pith.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/ms_pavn_inf_pith.jpg",
+"poses": "img/shop/ms_pavn_inf_pith_poses.jpg",
+"run": "img/shop/ms_pavn_inf_pith.gif",
+"made_from": "PAVN & ARVN Playermodels by Octavius (Steam name on 22 Dec 2026) (2383318576)"
+},
+{
+"kind": "uniform",
+"id": "",
+"name": "PAVN air force pilot",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"classes": [],
+"sold": false,
+"model": "models/player/gmod/ms_pavn_airforce/ms_pavn_airforce.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/ms_pavn_airforce.jpg",
+"poses": "img/shop/ms_pavn_airforce_poses.jpg",
+"run": "img/shop/ms_pavn_airforce.gif",
+"made_from": "[PM] People's Army Of Vietnam (PAVN) Playermodels by leeno (3177224435)"
+},
+{
+"kind": "uniform",
+"id": "highlander",
+"name": "Highlander",
+"maps": [
+"trench"
+],
+"side": "ct",
+"classes": [
+"infantry",
+"mortar"
+],
+"sold": true,
+"model": "models/player/tw/highlander/highlander.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/highlander.jpg",
+"poses": "img/shop/highlander_poses.jpg",
+"run": "img/shop/highlander.gif",
+"made_from": "Battlefield 1 soldiers (Fordring 1966634203; RKiRra and Scientist Walter 3449723119; Bob, assembled by ComradIvan18 3716661506), hats and kit remade in code"
+},
+{
+"kind": "uniform",
+"id": "flyingace",
+"name": "Flying ace",
+"maps": [
+"trench"
+],
+"side": "ct",
+"classes": [
+"infantry",
+"mortar"
+],
+"sold": true,
+"model": "models/player/tw/flyingace/flyingace.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/flyingace.jpg",
+"poses": "img/shop/flyingace_poses.jpg",
+"run": "img/shop/flyingace.gif",
+"made_from": "Battlefield 1 soldiers (Fordring 1966634203; RKiRra and Scientist Walter 3449723119; Bob, assembled by ComradIvan18 3716661506), hats and kit remade in code"
+},
+{
+"kind": "uniform",
+"id": "britofficer",
+"name": "British officer",
+"maps": [
+"trench"
+],
+"side": "ct",
+"classes": [
+"infantry",
+"mortar"
+],
+"sold": true,
+"model": "models/player/tw/britofficer/britofficer.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/britofficer.jpg",
+"poses": "img/shop/britofficer_poses.jpg",
+"run": "img/shop/britofficer.gif",
+"made_from": "Battlefield 1 soldiers (Fordring 1966634203; RKiRra and Scientist Walter 3449723119; Bob, assembled by ComradIvan18 3716661506), hats and kit remade in code"
+},
+{
+"kind": "uniform",
+"id": "gashood",
+"name": "Gas hood",
+"maps": [
+"trench"
+],
+"side": "ct",
+"classes": [
+"infantry",
+"mortar"
+],
+"sold": true,
+"model": "models/player/tw/gashood/gashood.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gashood.jpg",
+"poses": "img/shop/gashood_poses.jpg",
+"run": "img/shop/gashood.gif",
+"made_from": "Battlefield 1 soldiers (Fordring 1966634203; RKiRra and Scientist Walter 3449723119; Bob, assembled by ComradIvan18 3716661506), hats and kit remade in code"
+},
+{
+"kind": "uniform",
+"id": "trenchraider",
+"name": "Trench raider",
+"maps": [
+"trench"
+],
+"side": "ct",
+"classes": [
+"infantry",
+"mortar"
+],
+"sold": true,
+"model": "models/player/tw/trenchraider/trenchraider.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/trenchraider.jpg",
+"poses": "img/shop/trenchraider_poses.jpg",
+"run": "img/shop/trenchraider.gif",
+"made_from": "Battlefield 1 soldiers (Fordring 1966634203; RKiRra and Scientist Walter 3449723119; Bob, assembled by ComradIvan18 3716661506), hats and kit remade in code"
+},
+{
+"kind": "uniform",
+"id": "ragsniper",
+"name": "Sniper in rags",
+"maps": [
+"trench"
+],
+"side": "ct",
+"classes": [
+"infantry",
+"mortar"
+],
+"sold": true,
+"model": "models/player/tw/ragsniper/ragsniper.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/ragsniper.jpg",
+"poses": "img/shop/ragsniper_poses.jpg",
+"run": "img/shop/ragsniper.gif",
+"made_from": "Battlefield 1 soldiers (Fordring 1966634203; RKiRra and Scientist Walter 3449723119; Bob, assembled by ComradIvan18 3716661506), hats and kit remade in code"
+},
+{
+"kind": "uniform",
+"id": "sikhsoldier",
+"name": "Sikh soldier, 1915",
+"maps": [
+"trench"
+],
+"side": "ct",
+"classes": [
+"infantry",
+"mortar"
+],
+"sold": true,
+"model": "models/player/tw/sikhsoldier/sikhsoldier.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/sikhsoldier.jpg",
+"poses": "img/shop/sikhsoldier_poses.jpg",
+"run": "img/shop/sikhsoldier.gif",
+"made_from": "Battlefield 1 soldiers (Fordring 1966634203; RKiRra and Scientist Walter 3449723119; Bob, assembled by ComradIvan18 3716661506), hats and kit remade in code"
+},
+{
+"kind": "uniform",
+"id": "slouchhat",
+"name": "Australian, slouch hat",
+"maps": [
+"trench"
+],
+"side": "ct",
+"classes": [
+"infantry",
+"mortar"
+],
+"sold": true,
+"model": "models/player/tw/slouchhat/slouchhat.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/slouchhat.jpg",
+"poses": "img/shop/slouchhat_poses.jpg",
+"run": "img/shop/slouchhat.gif",
+"made_from": "Battlefield 1 soldiers (Fordring 1966634203; RKiRra and Scientist Walter 3449723119; Bob, assembled by ComradIvan18 3716661506), hats and kit remade in code"
+},
+{
+"kind": "uniform",
+"id": "redcap",
+"name": "Military policeman",
+"maps": [
+"trench"
+],
+"side": "ct",
+"classes": [
+"infantry",
+"mortar"
+],
+"sold": true,
+"model": "models/player/tw/redcap/redcap.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/redcap.jpg",
+"poses": "img/shop/redcap_poses.jpg",
+"run": "img/shop/redcap.gif",
+"made_from": "Battlefield 1 soldiers (Fordring 1966634203; RKiRra and Scientist Walter 3449723119; Bob, assembled by ComradIvan18 3716661506), hats and kit remade in code"
+},
+{
+"kind": "uniform",
+"id": "tankcrewman",
+"name": "Tank crewman",
+"maps": [
+"trench"
+],
+"side": "ct",
+"classes": [
+"infantry",
+"mortar"
+],
+"sold": true,
+"model": "models/player/tw/tankcrewman/tankcrewman.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/tankcrewman.jpg",
+"poses": "img/shop/tankcrewman_poses.jpg",
+"run": "img/shop/tankcrewman.gif",
+"made_from": "Battlefield 1 soldiers (Fordring 1966634203; RKiRra and Scientist Walter 3449723119; Bob, assembled by ComradIvan18 3716661506), hats and kit remade in code"
+},
+{
+"kind": "uniform",
+"id": "trenchknight",
+"name": "Trench knight",
+"maps": [
+"trench"
+],
+"side": "t",
+"classes": [
+"infantry",
+"mortar"
+],
+"sold": true,
+"model": "models/player/tw/trenchknight/trenchknight.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/trenchknight.jpg",
+"poses": "img/shop/trenchknight_poses.jpg",
+"run": "img/shop/trenchknight.gif",
+"made_from": "Battlefield 1 soldiers (Fordring 1966634203; RKiRra and Scientist Walter 3449723119; Bob, assembled by ComradIvan18 3716661506), hats and kit remade in code"
+},
+{
+"kind": "uniform",
+"id": "blackace",
+"name": "Black flying ace",
+"maps": [
+"trench"
+],
+"side": "t",
+"classes": [
+"infantry",
+"mortar"
+],
+"sold": true,
+"model": "models/player/tw/blackace/blackace.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/blackace.jpg",
+"poses": "img/shop/blackace_poses.jpg",
+"run": "img/shop/blackace.gif",
+"made_from": "Battlefield 1 soldiers (Fordring 1966634203; RKiRra and Scientist Walter 3449723119; Bob, assembled by ComradIvan18 3716661506), hats and kit remade in code"
+},
+{
+"kind": "uniform",
+"id": "flamethrower",
+"name": "Flamethrower man",
+"maps": [
+"trench"
+],
+"side": "t",
+"classes": [
+"infantry",
+"mortar"
+],
+"sold": true,
+"model": "models/player/tw/flamethrower/flamethrower.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/flamethrower.jpg",
+"poses": "img/shop/flamethrower_poses.jpg",
+"run": "img/shop/flamethrower.gif",
+"made_from": "Battlefield 1 soldiers (Fordring 1966634203; RKiRra and Scientist Walter 3449723119; Bob, assembled by ComradIvan18 3716661506), hats and kit remade in code"
+},
+{
+"kind": "uniform",
+"id": "pickelhaube",
+"name": "Pickelhaube veteran, 1914",
+"maps": [
+"trench"
+],
+"side": "t",
+"classes": [
+"infantry",
+"mortar"
+],
+"sold": true,
+"model": "models/player/tw/pickelhaube/pickelhaube.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/pickelhaube.jpg",
+"poses": "img/shop/pickelhaube_poses.jpg",
+"run": "img/shop/pickelhaube.gif",
+"made_from": "Battlefield 1 soldiers (Fordring 1966634203; RKiRra and Scientist Walter 3449723119; Bob, assembled by ComradIvan18 3716661506), hats and kit remade in code"
+},
+{
+"kind": "uniform",
+"id": "visorhelmet",
+"name": "Visor helmet",
+"maps": [
+"trench"
+],
+"side": "t",
+"classes": [
+"infantry",
+"mortar"
+],
+"sold": true,
+"model": "models/player/tw/visorhelmet/visorhelmet.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/visorhelmet.jpg",
+"poses": "img/shop/visorhelmet_poses.jpg",
+"run": "img/shop/visorhelmet.gif",
+"made_from": "Battlefield 1 soldiers (Fordring 1966634203; RKiRra and Scientist Walter 3449723119; Bob, assembled by ComradIvan18 3716661506), hats and kit remade in code"
+},
+{
+"kind": "uniform",
+"id": "wintersentry",
+"name": "Winter sentry",
+"maps": [
+"trench"
+],
+"side": "t",
+"classes": [
+"infantry",
+"mortar"
+],
+"sold": true,
+"model": "models/player/tw/wintersentry/wintersentry.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/wintersentry.jpg",
+"poses": "img/shop/wintersentry_poses.jpg",
+"run": "img/shop/wintersentry.gif",
+"made_from": "Battlefield 1 soldiers (Fordring 1966634203; RKiRra and Scientist Walter 3449723119; Bob, assembled by ComradIvan18 3716661506), hats and kit remade in code"
+},
+{
+"kind": "uniform",
+"id": "ironcap",
+"name": "Iron cap man, 1915",
+"maps": [
+"trench"
+],
+"side": "t",
+"classes": [
+"infantry",
+"mortar"
+],
+"sold": true,
+"model": "models/player/tw/ironcap/ironcap.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/ironcap.jpg",
+"poses": "img/shop/ironcap_poses.jpg",
+"run": "img/shop/ironcap.gif",
+"made_from": "Battlefield 1 soldiers (Fordring 1966634203; RKiRra and Scientist Walter 3449723119; Bob, assembled by ComradIvan18 3716661506), hats and kit remade in code"
+},
+{
+"kind": "uniform",
+"id": "staffofficer",
+"name": "Staff officer",
+"maps": [
+"trench"
+],
+"side": "t",
+"classes": [
+"infantry",
+"mortar"
+],
+"sold": true,
+"model": "models/player/tw/staffofficer/staffofficer.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/staffofficer.jpg",
+"poses": "img/shop/staffofficer_poses.jpg",
+"run": "img/shop/staffofficer.gif",
+"made_from": "Battlefield 1 soldiers (Fordring 1966634203; RKiRra and Scientist Walter 3449723119; Bob, assembled by ComradIvan18 3716661506), hats and kit remade in code"
+},
+{
+"kind": "uniform",
+"id": "stormtrooper",
+"name": "Stormtrooper",
+"maps": [
+"trench"
+],
+"side": "t",
+"classes": [
+"infantry",
+"mortar"
+],
+"sold": true,
+"model": "models/player/tw/stormtrooper/stormtrooper.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/stormtrooper.jpg",
+"poses": "img/shop/stormtrooper_poses.jpg",
+"run": "img/shop/stormtrooper.gif",
+"made_from": "Battlefield 1 soldiers (Fordring 1966634203; RKiRra and Scientist Walter 3449723119; Bob, assembled by ComradIvan18 3716661506), hats and kit remade in code"
+},
+{
+"kind": "uniform",
+"id": "cfwpilot",
+"name": "Gunship pilot, skull helmet",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"classes": [
+"crew",
+"rifleman"
+],
+"sold": true,
+"model": "models/player/gmod/cfwpilot/cfwpilot.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/cfwpilot.jpg",
+"poses": "img/shop/cfwpilot_poses.jpg",
+"run": "img/shop/cfwpilot.gif",
+"made_from": "United States Marine Corps by Sanikku (563049398)"
+},
+{
+"kind": "uniform",
+"id": "cfwchem",
+"name": "US chemical troops",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"classes": [
+"support",
+"rifleman"
+],
+"sold": true,
+"model": "models/player/gmod/cfwchem/cfwchem.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/cfwchem.jpg",
+"poses": "img/shop/cfwchem_poses.jpg",
+"run": "img/shop/cfwchem.gif",
+"made_from": "Gulf War / Cold War American soldiers, from Simkas' ragdolls (726970352)"
+},
+{
+"kind": "uniform",
+"id": "cfwnbc",
+"name": "British NBC assault",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"classes": [
+"support",
+"rifleman"
+],
+"sold": true,
+"model": "models/player/gmod/cfwnbc/cfwnbc.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/cfwnbc.jpg",
+"poses": "img/shop/cfwnbc_poses.jpg",
+"run": "img/shop/cfwnbc.gif",
+"made_from": "Killing Floor Survivors by Lyth (299469403)"
+},
+{
+"kind": "uniform",
+"id": "cfwcommando",
+"name": "US commando",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"classes": [
+"rifleman",
+"sniper"
+],
+"sold": true,
+"model": "models/player/gmod/cfwcommando/cfwcommando.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/cfwcommando.jpg",
+"poses": "img/shop/cfwcommando_poses.jpg",
+"run": "img/shop/cfwcommando.gif",
+"made_from": "Gulf War / Cold War American soldiers, from Simkas' ragdolls (726970352)"
+},
+{
+"kind": "uniform",
+"id": "cfwgunner",
+"name": "US machine gunner",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"classes": [
+"support"
+],
+"sold": true,
+"model": "models/player/gmod/cfwgunner/cfwgunner.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/cfwgunner.jpg",
+"poses": "img/shop/cfwgunner_poses.jpg",
+"run": "img/shop/cfwgunner.gif",
+"made_from": "Gulf War / Cold War American soldiers, from Simkas' ragdolls (726970352)"
+},
+{
+"kind": "uniform",
+"id": "cfwpara",
+"name": "Bundeswehr paratrooper",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"classes": [
+"rifleman",
+"crew"
+],
+"sold": true,
+"model": "models/player/gmod/cfwpara/cfwpara.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/cfwpara.jpg",
+"poses": "img/shop/cfwpara_poses.jpg",
+"run": "img/shop/cfwpara.gif",
+"made_from": "East/West German Playermodels by Simkas, J. Jonah Jameson, Michael Conway, Kryptonite (1567521068)",
+"remark": "A later version of this uniform is coming (badge on the other side of the beret)."
+},
+{
+"kind": "uniform",
+"id": "cfwsnow",
+"name": "Snow sniper",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"classes": [
+"sniper"
+],
+"sold": true,
+"model": "models/player/gmod/cfwsnow/cfwsnow.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/cfwsnow.jpg",
+"poses": "img/shop/cfwsnow_poses.jpg",
+"run": "img/shop/cfwsnow.gif",
+"made_from": "East/West German Playermodels by Simkas, J. Jonah Jameson, Michael Conway, Kryptonite (1567521068); Cold War / 90s Russian soldiers (3356290110); Gulf War / Cold War American soldiers, from Simkas' ragdolls (726970352)"
+},
+{
+"kind": "uniform",
+"id": "cfwmp",
+"name": "Military police",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"classes": [
+"rifleman",
+"crew"
+],
+"sold": true,
+"model": "models/player/gmod/cfwmp/cfwmp.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/cfwmp.jpg",
+"poses": "img/shop/cfwmp_poses.jpg",
+"run": "img/shop/cfwmp.gif",
+"made_from": "East/West German Playermodels by Simkas, J. Jonah Jameson, Michael Conway, Kryptonite (1567521068)"
+},
+{
+"kind": "uniform",
+"id": "cfwgeneral",
+"name": "US general",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"classes": [
+"rifleman",
+"crew"
+],
+"sold": true,
+"model": "models/player/gmod/cfwgeneral/cfwgeneral.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/cfwgeneral.jpg",
+"poses": "img/shop/cfwgeneral_poses.jpg",
+"run": "img/shop/cfwgeneral.gif",
+"made_from": "Gulf War / Cold War American soldiers, from Simkas' ragdolls (726970352)"
+},
+{
+"kind": "uniform",
+"id": "cfeofficer",
+"name": "NVA officer",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"classes": [
+"rifleman"
+],
+"sold": true,
+"model": "models/player/gmod/cfeofficer/cfeofficer.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/cfeofficer.jpg",
+"poses": "img/shop/cfeofficer_poses.jpg",
+"run": "img/shop/cfeofficer.gif",
+"made_from": "East/West German Playermodels by Simkas, J. Jonah Jameson, Michael Conway, Kryptonite (1567521068); Cold War / 90s Russian soldiers (3356290110)"
+},
+{
+"kind": "uniform",
+"id": "cfevdv",
+"name": "Soviet paratrooper",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"classes": [
+"rifleman",
+"support"
+],
+"sold": true,
+"model": "models/player/gmod/cfevdv/cfevdv.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/cfevdv.jpg",
+"poses": "img/shop/cfevdv_poses.jpg",
+"run": "img/shop/cfevdv.gif",
+"made_from": "Cold War / 90s Russian soldiers (3356290110)"
+},
+{
+"kind": "uniform",
+"id": "cfespetsnaz",
+"name": "Spetsnaz",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"classes": [
+"rifleman",
+"sniper"
+],
+"sold": true,
+"model": "models/player/gmod/cfespetsnaz/cfespetsnaz.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/cfespetsnaz.jpg",
+"poses": "img/shop/cfespetsnaz_poses.jpg",
+"run": "img/shop/cfespetsnaz.gif",
+"made_from": "Cold War / 90s Russian soldiers (3356290110)"
+},
+{
+"kind": "uniform",
+"id": "cfechem",
+"name": "Chemical troops",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"classes": [
+"support",
+"rifleman"
+],
+"sold": true,
+"model": "models/player/gmod/cfechem/cfechem.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/cfechem.jpg",
+"poses": "img/shop/cfechem_poses.jpg",
+"run": "img/shop/cfechem.gif",
+"made_from": "Cold War / 90s Russian soldiers (3356290110); Gulf War / Cold War American soldiers, from Simkas' ragdolls (726970352)"
+},
+{
+"kind": "uniform",
+"id": "cfetanker",
+"name": "Tank ace",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"classes": [
+"crew"
+],
+"sold": true,
+"model": "models/player/gmod/cfetanker/cfetanker.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/cfetanker.jpg",
+"poses": "img/shop/cfetanker_poses.jpg",
+"run": "img/shop/cfetanker.gif",
+"made_from": "Warsaw Pact Tank Crew by Kally (3315559799)",
+"remark": "A later version of this uniform is coming (more sand)."
+},
+{
+"kind": "uniform",
+"id": "cfeghillie",
+"name": "Moor sniper",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"classes": [
+"sniper"
+],
+"sold": true,
+"model": "models/player/gmod/cfeghillie/cfeghillie.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/cfeghillie.jpg",
+"poses": "img/shop/cfeghillie_poses.jpg",
+"run": "img/shop/cfeghillie.gif",
+"made_from": "Cold War / 90s Russian soldiers (3356290110)"
+},
+{
+"kind": "uniform",
+"id": "cfearmour",
+"name": "Assault engineer",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"classes": [
+"support"
+],
+"sold": true,
+"model": "models/player/gmod/cfearmour/cfearmour.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/cfearmour.jpg",
+"poses": "img/shop/cfearmour_poses.jpg",
+"run": "img/shop/cfearmour.gif",
+"made_from": "MGS TPP: Soviet Soldier by Lenoax (583702046)"
+},
+{
+"kind": "uniform",
+"id": "cfegunner",
+"name": "Soviet machine gunner",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"classes": [
+"support"
+],
+"sold": true,
+"model": "models/player/gmod/cfegunner/cfegunner.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/cfegunner.jpg",
+"poses": "img/shop/cfegunner_poses.jpg",
+"run": "img/shop/cfegunner.gif",
+"made_from": "Cold War / 90s Russian soldiers (3356290110)"
+},
+{
+"kind": "uniform",
+"id": "cfepilot",
+"name": "Gunship pilot, leather helmet",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"classes": [
+"crew",
+"rifleman"
+],
+"sold": true,
+"model": "models/player/gmod/cfepilot/cfepilot.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/cfepilot.jpg",
+"poses": "img/shop/cfepilot_poses.jpg",
+"run": "img/shop/cfepilot.gif",
+"made_from": "Warsaw Pact Tank Crew by Kally (3315559799)"
+},
+{
+"kind": "uniform",
+"id": "cfegeneral",
+"name": "Soviet general",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"classes": [
+"rifleman",
+"crew"
+],
+"sold": true,
+"model": "models/player/gmod/cfegeneral/cfegeneral.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/cfegeneral.jpg",
+"poses": "img/shop/cfegeneral_poses.jpg",
+"run": "img/shop/cfegeneral.gif",
+"made_from": "East/West German Playermodels by Simkas, J. Jonah Jameson, Michael Conway, Kryptonite (1567521068); Cold War / 90s Russian soldiers (3356290110)"
+},
+{
+"kind": "uniform",
+"id": "",
+"name": "West German rifleman 1",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"classes": [],
+"sold": false,
+"model": "models/player/gmod/cf_west_rifle_1/cf_west_rifle_1.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/cf_west_rifle_1.jpg",
+"poses": "img/shop/cf_west_rifle_1_poses.jpg",
+"run": "img/shop/cf_west_rifle_1.gif",
+"made_from": "East/West German Playermodels by Simkas, J. Jonah Jameson, Michael Conway, Kryptonite (1567521068)"
+},
+{
+"kind": "uniform",
+"id": "",
+"name": "West German rifleman 2",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"classes": [],
+"sold": false,
+"model": "models/player/gmod/cf_west_rifle_2/cf_west_rifle_2.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/cf_west_rifle_2.jpg",
+"poses": "img/shop/cf_west_rifle_2_poses.jpg",
+"run": "img/shop/cf_west_rifle_2.gif",
+"made_from": "East/West German Playermodels by Simkas, J. Jonah Jameson, Michael Conway, Kryptonite (1567521068)"
+},
+{
+"kind": "uniform",
+"id": "",
+"name": "West German rifleman 3",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"classes": [],
+"sold": false,
+"model": "models/player/gmod/cf_west_rifle_3/cf_west_rifle_3.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/cf_west_rifle_3.jpg",
+"poses": "img/shop/cf_west_rifle_3_poses.jpg",
+"run": "img/shop/cf_west_rifle_3.gif",
+"made_from": "East/West German Playermodels by Simkas, J. Jonah Jameson, Michael Conway, Kryptonite (1567521068)"
+},
+{
+"kind": "uniform",
+"id": "",
+"name": "West German rifleman 4",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"classes": [],
+"sold": false,
+"model": "models/player/gmod/cf_west_rifle_4/cf_west_rifle_4.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/cf_west_rifle_4.jpg",
+"poses": "img/shop/cf_west_rifle_4_poses.jpg",
+"run": "img/shop/cf_west_rifle_4.gif",
+"made_from": "East/West German Playermodels by Simkas, J. Jonah Jameson, Michael Conway, Kryptonite (1567521068)"
+},
+{
+"kind": "uniform",
+"id": "",
+"name": "East German rifleman 1",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"classes": [],
+"sold": false,
+"model": "models/player/gmod/cf_east_rifle_1/cf_east_rifle_1.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/cf_east_rifle_1.jpg",
+"poses": "img/shop/cf_east_rifle_1_poses.jpg",
+"run": "img/shop/cf_east_rifle_1.gif",
+"made_from": "East/West German Playermodels by Simkas, J. Jonah Jameson, Michael Conway, Kryptonite (1567521068)"
+},
+{
+"kind": "uniform",
+"id": "",
+"name": "East German rifleman 2",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"classes": [],
+"sold": false,
+"model": "models/player/gmod/cf_east_rifle_2/cf_east_rifle_2.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/cf_east_rifle_2.jpg",
+"poses": "img/shop/cf_east_rifle_2_poses.jpg",
+"run": "img/shop/cf_east_rifle_2.gif",
+"made_from": "East/West German Playermodels by Simkas, J. Jonah Jameson, Michael Conway, Kryptonite (1567521068)"
+},
+{
+"kind": "uniform",
+"id": "",
+"name": "East German rifleman 3",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"classes": [],
+"sold": false,
+"model": "models/player/gmod/cf_east_rifle_3/cf_east_rifle_3.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/cf_east_rifle_3.jpg",
+"poses": "img/shop/cf_east_rifle_3_poses.jpg",
+"run": "img/shop/cf_east_rifle_3.gif",
+"made_from": "East/West German Playermodels by Simkas, J. Jonah Jameson, Michael Conway, Kryptonite (1567521068)"
+},
+{
+"kind": "uniform",
+"id": "",
+"name": "East German rifleman 4",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"classes": [],
+"sold": false,
+"model": "models/player/gmod/cf_east_rifle_4/cf_east_rifle_4.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/cf_east_rifle_4.jpg",
+"poses": "img/shop/cf_east_rifle_4_poses.jpg",
+"run": "img/shop/cf_east_rifle_4.gif",
+"made_from": "East/West German Playermodels by Simkas, J. Jonah Jameson, Michael Conway, Kryptonite (1567521068)"
+},
+{
+"kind": "uniform",
+"id": "",
+"name": "West German supporter",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"classes": [],
+"sold": false,
+"model": "models/player/gmod/cf_west_support/cf_west_support.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/cf_west_support.jpg",
+"poses": "img/shop/cf_west_support_poses.jpg",
+"run": "img/shop/cf_west_support.gif",
+"made_from": "East/West German Playermodels by Simkas, J. Jonah Jameson, Michael Conway, Kryptonite (1567521068)"
+},
+{
+"kind": "uniform",
+"id": "",
+"name": "West German sniper",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"classes": [],
+"sold": false,
+"model": "models/player/gmod/cf_west_sniper/cf_west_sniper.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/cf_west_sniper.jpg",
+"poses": "img/shop/cf_west_sniper_poses.jpg",
+"run": "img/shop/cf_west_sniper.gif",
+"made_from": "East/West German Playermodels by Simkas, J. Jonah Jameson, Michael Conway, Kryptonite (1567521068)"
+},
+{
+"kind": "uniform",
+"id": "",
+"name": "West German tank crewman",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"classes": [],
+"sold": false,
+"model": "models/player/gmod/cf_west_crew/cf_west_crew.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/cf_west_crew.jpg",
+"poses": "img/shop/cf_west_crew_poses.jpg",
+"run": "img/shop/cf_west_crew.gif",
+"made_from": "East/West German Playermodels by Simkas, J. Jonah Jameson, Michael Conway, Kryptonite (1567521068)"
+},
+{
+"kind": "uniform",
+"id": "",
+"name": "US machine gunner",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"classes": [],
+"sold": false,
+"model": "models/player/gmod/cf_west_gunner/cf_west_gunner.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/cf_west_gunner.jpg",
+"poses": "img/shop/cf_west_gunner_poses.jpg",
+"run": "img/shop/cf_west_gunner.gif",
+"made_from": "Gulf War / Cold War American soldiers, from Simkas' ragdolls (726970352)"
+},
+{
+"kind": "uniform",
+"id": "",
+"name": "East German supporter",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"classes": [],
+"sold": false,
+"model": "models/player/gmod/cf_east_support/cf_east_support.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/cf_east_support.jpg",
+"poses": "img/shop/cf_east_support_poses.jpg",
+"run": "img/shop/cf_east_support.gif",
+"made_from": "East/West German Playermodels by Simkas, J. Jonah Jameson, Michael Conway, Kryptonite (1567521068)"
+},
+{
+"kind": "uniform",
+"id": "",
+"name": "East German sniper",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"classes": [],
+"sold": false,
+"model": "models/player/gmod/cf_east_sniper/cf_east_sniper.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/cf_east_sniper.jpg",
+"poses": "img/shop/cf_east_sniper_poses.jpg",
+"run": "img/shop/cf_east_sniper.gif",
+"made_from": "East/West German Playermodels by Simkas, J. Jonah Jameson, Michael Conway, Kryptonite (1567521068)"
+},
+{
+"kind": "uniform",
+"id": "",
+"name": "East tank crewman",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"classes": [],
+"sold": false,
+"model": "models/player/gmod/cf_east_crew/cf_east_crew.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/cf_east_crew.jpg",
+"poses": "img/shop/cf_east_crew_poses.jpg",
+"run": "img/shop/cf_east_crew.gif",
+"made_from": "Warsaw Pact Tank Crew by Kally (3315559799)"
+},
+{
+"kind": "uniform",
+"id": "",
+"name": "East machine gunner",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"classes": [],
+"sold": false,
+"model": "models/player/gmod/cf_east_gunner/cf_east_gunner.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/cf_east_gunner.jpg",
+"poses": "img/shop/cf_east_gunner_poses.jpg",
+"run": "img/shop/cf_east_gunner.gif",
+"made_from": "Warsaw Pact Tank Crew by Kally (3315559799)"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "Type 56: As issued",
+"gun": "type56",
+"gun_name": "Type 56",
+"skin_name": "As issued",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"weapon": "weapon_galilar",
+"sold": false,
+"model": "models/weapons/mv/type56/type56.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_type56_0.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "type56camo",
+"name": "Type 56: Jungle camo",
+"gun": "type56",
+"gun_name": "Type 56",
+"skin_name": "Jungle camo",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"weapon": "weapon_galilar",
+"sold": true,
+"model": "models/weapons/mv/type56/type56.vmdl",
+"skin": 1,
+"group": "camo",
+"picture": "img/shop/gun_type56_1.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "type56gold",
+"name": "Type 56: Gold",
+"gun": "type56",
+"gun_name": "Type 56",
+"skin_name": "Gold",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"weapon": "weapon_galilar",
+"sold": true,
+"model": "models/weapons/mv/type56/type56.vmdl",
+"skin": 2,
+"group": "gold",
+"picture": "img/shop/gun_type56_2.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "type56camob",
+"name": "Type 56: Leaf camo",
+"gun": "type56",
+"gun_name": "Type 56",
+"skin_name": "Leaf camo",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"weapon": "weapon_galilar",
+"sold": true,
+"model": "models/weapons/mv/type56/type56.vmdl",
+"skin": 3,
+"group": "camo2",
+"picture": "img/shop/gun_type56_3.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "M14: As issued",
+"gun": "m14",
+"gun_name": "M14",
+"skin_name": "As issued",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"weapon": "weapon_sg556",
+"sold": false,
+"model": "models/weapons/mv/m14_auto/m14.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_m14_0.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "m14camo",
+"name": "M14: Jungle camo",
+"gun": "m14",
+"gun_name": "M14",
+"skin_name": "Jungle camo",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"weapon": "weapon_sg556",
+"sold": true,
+"model": "models/weapons/mv/m14_auto/m14.vmdl",
+"skin": 1,
+"group": "camo",
+"picture": "img/shop/gun_m14_1.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "m14gold",
+"name": "M14: Gold",
+"gun": "m14",
+"gun_name": "M14",
+"skin_name": "Gold",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"weapon": "weapon_sg556",
+"sold": true,
+"model": "models/weapons/mv/m14_auto/m14.vmdl",
+"skin": 2,
+"group": "gold",
+"picture": "img/shop/gun_m14_2.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "m14camob",
+"name": "M14: Leaf camo",
+"gun": "m14",
+"gun_name": "M14",
+"skin_name": "Leaf camo",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"weapon": "weapon_sg556",
+"sold": true,
+"model": "models/weapons/mv/m14_auto/m14.vmdl",
+"skin": 3,
+"group": "camo2",
+"picture": "img/shop/gun_m14_3.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "AKM: As issued",
+"gun": "akm",
+"gun_name": "AKM",
+"skin_name": "As issued",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"weapon": "weapon_ak47",
+"sold": false,
+"model": "models/weapons/mv/akm/akm.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_akm_0.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "akmcamo",
+"name": "AKM: Jungle camo",
+"gun": "akm",
+"gun_name": "AKM",
+"skin_name": "Jungle camo",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"weapon": "weapon_ak47",
+"sold": true,
+"model": "models/weapons/mv/akm/akm.vmdl",
+"skin": 1,
+"group": "camo",
+"picture": "img/shop/gun_akm_1.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "akmgold",
+"name": "AKM: Gold",
+"gun": "akm",
+"gun_name": "AKM",
+"skin_name": "Gold",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"weapon": "weapon_ak47",
+"sold": true,
+"model": "models/weapons/mv/akm/akm.vmdl",
+"skin": 2,
+"group": "gold",
+"picture": "img/shop/gun_akm_2.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "akmcamob",
+"name": "AKM: Leaf camo",
+"gun": "akm",
+"gun_name": "AKM",
+"skin_name": "Leaf camo",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"weapon": "weapon_ak47",
+"sold": true,
+"model": "models/weapons/mv/akm/akm.vmdl",
+"skin": 3,
+"group": "camo2",
+"picture": "img/shop/gun_akm_3.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "M16A1: As issued",
+"gun": "m16a1",
+"gun_name": "M16A1",
+"skin_name": "As issued",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"weapon": "weapon_m4a1",
+"sold": false,
+"model": "models/weapons/mv/m16a1/m16a1.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_m16a1_0.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "m16a1camo",
+"name": "M16A1: Jungle camo",
+"gun": "m16a1",
+"gun_name": "M16A1",
+"skin_name": "Jungle camo",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"weapon": "weapon_m4a1",
+"sold": true,
+"model": "models/weapons/mv/m16a1/m16a1.vmdl",
+"skin": 1,
+"group": "camo",
+"picture": "img/shop/gun_m16a1_1.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "m16a1gold",
+"name": "M16A1: Gold",
+"gun": "m16a1",
+"gun_name": "M16A1",
+"skin_name": "Gold",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"weapon": "weapon_m4a1",
+"sold": true,
+"model": "models/weapons/mv/m16a1/m16a1.vmdl",
+"skin": 2,
+"group": "gold",
+"picture": "img/shop/gun_m16a1_2.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "m16a1camob",
+"name": "M16A1: Leaf camo",
+"gun": "m16a1",
+"gun_name": "M16A1",
+"skin_name": "Leaf camo",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"weapon": "weapon_m4a1",
+"sold": true,
+"model": "models/weapons/mv/m16a1/m16a1.vmdl",
+"skin": 3,
+"group": "camo2",
+"picture": "img/shop/gun_m16a1_3.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "XM177E2: As issued",
+"gun": "xm177e2",
+"gun_name": "XM177E2",
+"skin_name": "As issued",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"weapon": "weapon_m4a1_silencer",
+"sold": false,
+"model": "models/weapons/mv/xm177e2/xm177e2.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_xm177e2_0.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "xm177e2camo",
+"name": "XM177E2: Jungle camo",
+"gun": "xm177e2",
+"gun_name": "XM177E2",
+"skin_name": "Jungle camo",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"weapon": "weapon_m4a1_silencer",
+"sold": true,
+"model": "models/weapons/mv/xm177e2/xm177e2.vmdl",
+"skin": 1,
+"group": "camo",
+"picture": "img/shop/gun_xm177e2_1.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "xm177e2gold",
+"name": "XM177E2: Gold",
+"gun": "xm177e2",
+"gun_name": "XM177E2",
+"skin_name": "Gold",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"weapon": "weapon_m4a1_silencer",
+"sold": true,
+"model": "models/weapons/mv/xm177e2/xm177e2.vmdl",
+"skin": 2,
+"group": "gold",
+"picture": "img/shop/gun_xm177e2_2.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "xm177e2camob",
+"name": "XM177E2: Leaf camo",
+"gun": "xm177e2",
+"gun_name": "XM177E2",
+"skin_name": "Leaf camo",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"weapon": "weapon_m4a1_silencer",
+"sold": true,
+"model": "models/weapons/mv/xm177e2/xm177e2.vmdl",
+"skin": 3,
+"group": "camo2",
+"picture": "img/shop/gun_xm177e2_3.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "M60: As issued",
+"gun": "m60",
+"gun_name": "M60",
+"skin_name": "As issued",
+"maps": [
+"monsoon"
+],
+"side": "",
+"weapon": "weapon_m249",
+"sold": false,
+"model": "models/weapons/mv/m60/m60.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_m60_0.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "m60camo",
+"name": "M60: Jungle camo",
+"gun": "m60",
+"gun_name": "M60",
+"skin_name": "Jungle camo",
+"maps": [
+"monsoon"
+],
+"side": "",
+"weapon": "weapon_m249",
+"sold": true,
+"model": "models/weapons/mv/m60/m60.vmdl",
+"skin": 1,
+"group": "camo",
+"picture": "img/shop/gun_m60_1.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "m60gold",
+"name": "M60: Gold",
+"gun": "m60",
+"gun_name": "M60",
+"skin_name": "Gold",
+"maps": [
+"monsoon"
+],
+"side": "",
+"weapon": "weapon_m249",
+"sold": true,
+"model": "models/weapons/mv/m60/m60.vmdl",
+"skin": 2,
+"group": "gold",
+"picture": "img/shop/gun_m60_2.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "m60camob",
+"name": "M60: Leaf camo",
+"gun": "m60",
+"gun_name": "M60",
+"skin_name": "Leaf camo",
+"maps": [
+"monsoon"
+],
+"side": "",
+"weapon": "weapon_m249",
+"sold": true,
+"model": "models/weapons/mv/m60/m60.vmdl",
+"skin": 3,
+"group": "camo2",
+"picture": "img/shop/gun_m60_3.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "RPD: As issued",
+"gun": "rpd",
+"gun_name": "RPD",
+"skin_name": "As issued",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"weapon": "weapon_negev",
+"sold": false,
+"model": "models/weapons/mv/rpd/rpd.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_rpd_0.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "rpdcamo",
+"name": "RPD: Jungle camo",
+"gun": "rpd",
+"gun_name": "RPD",
+"skin_name": "Jungle camo",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"weapon": "weapon_negev",
+"sold": true,
+"model": "models/weapons/mv/rpd/rpd.vmdl",
+"skin": 1,
+"group": "camo",
+"picture": "img/shop/gun_rpd_1.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "rpdgold",
+"name": "RPD: Gold",
+"gun": "rpd",
+"gun_name": "RPD",
+"skin_name": "Gold",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"weapon": "weapon_negev",
+"sold": true,
+"model": "models/weapons/mv/rpd/rpd.vmdl",
+"skin": 2,
+"group": "gold",
+"picture": "img/shop/gun_rpd_2.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "rpdcamob",
+"name": "RPD: Leaf camo",
+"gun": "rpd",
+"gun_name": "RPD",
+"skin_name": "Leaf camo",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"weapon": "weapon_negev",
+"sold": true,
+"model": "models/weapons/mv/rpd/rpd.vmdl",
+"skin": 3,
+"group": "camo2",
+"picture": "img/shop/gun_rpd_3.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "Mosin PU: As issued",
+"gun": "mosin_pu",
+"gun_name": "Mosin PU",
+"skin_name": "As issued",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"weapon": "weapon_ssg08",
+"sold": false,
+"model": "models/weapons/mv/mosin_pu/mosin_pu.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_mosin_pu_0.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "mosinpucamo",
+"name": "Mosin PU: Jungle camo",
+"gun": "mosin_pu",
+"gun_name": "Mosin PU",
+"skin_name": "Jungle camo",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"weapon": "weapon_ssg08",
+"sold": true,
+"model": "models/weapons/mv/mosin_pu/mosin_pu.vmdl",
+"skin": 1,
+"group": "camo",
+"picture": "img/shop/gun_mosin_pu_1.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "mosinpugold",
+"name": "Mosin PU: Gold",
+"gun": "mosin_pu",
+"gun_name": "Mosin PU",
+"skin_name": "Gold",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"weapon": "weapon_ssg08",
+"sold": true,
+"model": "models/weapons/mv/mosin_pu/mosin_pu.vmdl",
+"skin": 2,
+"group": "gold",
+"picture": "img/shop/gun_mosin_pu_2.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "mosinpucamob",
+"name": "Mosin PU: Leaf camo",
+"gun": "mosin_pu",
+"gun_name": "Mosin PU",
+"skin_name": "Leaf camo",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"weapon": "weapon_ssg08",
+"sold": true,
+"model": "models/weapons/mv/mosin_pu/mosin_pu.vmdl",
+"skin": 3,
+"group": "camo2",
+"picture": "img/shop/gun_mosin_pu_3.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "Model 70: As issued",
+"gun": "m70",
+"gun_name": "Model 70",
+"skin_name": "As issued",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"weapon": "weapon_ssg08",
+"sold": false,
+"model": "models/weapons/mv/m70/m70.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_m70_0.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "m70camo",
+"name": "Model 70: Jungle camo",
+"gun": "m70",
+"gun_name": "Model 70",
+"skin_name": "Jungle camo",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"weapon": "weapon_ssg08",
+"sold": true,
+"model": "models/weapons/mv/m70/m70.vmdl",
+"skin": 1,
+"group": "camo",
+"picture": "img/shop/gun_m70_1.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "m70gold",
+"name": "Model 70: Gold",
+"gun": "m70",
+"gun_name": "Model 70",
+"skin_name": "Gold",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"weapon": "weapon_ssg08",
+"sold": true,
+"model": "models/weapons/mv/m70/m70.vmdl",
+"skin": 2,
+"group": "gold",
+"picture": "img/shop/gun_m70_2.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "m70camob",
+"name": "Model 70: Leaf camo",
+"gun": "m70",
+"gun_name": "Model 70",
+"skin_name": "Leaf camo",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"weapon": "weapon_ssg08",
+"sold": true,
+"model": "models/weapons/mv/m70/m70.vmdl",
+"skin": 3,
+"group": "camo2",
+"picture": "img/shop/gun_m70_3.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "M40: As issued",
+"gun": "m40",
+"gun_name": "M40",
+"skin_name": "As issued",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"weapon": "weapon_awp",
+"sold": false,
+"model": "models/weapons/mv/m40/m40.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_m40_0.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "m40camo",
+"name": "M40: Jungle camo",
+"gun": "m40",
+"gun_name": "M40",
+"skin_name": "Jungle camo",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"weapon": "weapon_awp",
+"sold": true,
+"model": "models/weapons/mv/m40/m40.vmdl",
+"skin": 1,
+"group": "camo",
+"picture": "img/shop/gun_m40_1.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "m40gold",
+"name": "M40: Gold",
+"gun": "m40",
+"gun_name": "M40",
+"skin_name": "Gold",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"weapon": "weapon_awp",
+"sold": true,
+"model": "models/weapons/mv/m40/m40.vmdl",
+"skin": 2,
+"group": "gold",
+"picture": "img/shop/gun_m40_2.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "m40camob",
+"name": "M40: Leaf camo",
+"gun": "m40",
+"gun_name": "M40",
+"skin_name": "Leaf camo",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"weapon": "weapon_awp",
+"sold": true,
+"model": "models/weapons/mv/m40/m40.vmdl",
+"skin": 3,
+"group": "camo2",
+"picture": "img/shop/gun_m40_3.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "vz. 54: As issued",
+"gun": "vz54",
+"gun_name": "vz. 54",
+"skin_name": "As issued",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"weapon": "weapon_awp",
+"sold": false,
+"model": "models/weapons/mv/vz54/vz54.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_vz54_0.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "vz54camo",
+"name": "vz. 54: Jungle camo",
+"gun": "vz54",
+"gun_name": "vz. 54",
+"skin_name": "Jungle camo",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"weapon": "weapon_awp",
+"sold": true,
+"model": "models/weapons/mv/vz54/vz54.vmdl",
+"skin": 1,
+"group": "camo",
+"picture": "img/shop/gun_vz54_1.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "vz54gold",
+"name": "vz. 54: Gold",
+"gun": "vz54",
+"gun_name": "vz. 54",
+"skin_name": "Gold",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"weapon": "weapon_awp",
+"sold": true,
+"model": "models/weapons/mv/vz54/vz54.vmdl",
+"skin": 2,
+"group": "gold",
+"picture": "img/shop/gun_vz54_2.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "vz54camob",
+"name": "vz. 54: Leaf camo",
+"gun": "vz54",
+"gun_name": "vz. 54",
+"skin_name": "Leaf camo",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"weapon": "weapon_awp",
+"sold": true,
+"model": "models/weapons/mv/vz54/vz54.vmdl",
+"skin": 3,
+"group": "camo2",
+"picture": "img/shop/gun_vz54_3.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "Thompson: As issued",
+"gun": "thompson",
+"gun_name": "Thompson",
+"skin_name": "As issued",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"weapon": "weapon_ump45",
+"sold": false,
+"model": "models/weapons/mv/thompson/thompson.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_thompson_0.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "thompsoncamo",
+"name": "Thompson: Jungle camo",
+"gun": "thompson",
+"gun_name": "Thompson",
+"skin_name": "Jungle camo",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"weapon": "weapon_ump45",
+"sold": true,
+"model": "models/weapons/mv/thompson/thompson.vmdl",
+"skin": 1,
+"group": "camo",
+"picture": "img/shop/gun_thompson_1.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "thompsongold",
+"name": "Thompson: Gold",
+"gun": "thompson",
+"gun_name": "Thompson",
+"skin_name": "Gold",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"weapon": "weapon_ump45",
+"sold": true,
+"model": "models/weapons/mv/thompson/thompson.vmdl",
+"skin": 2,
+"group": "gold",
+"picture": "img/shop/gun_thompson_2.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "thompsoncamob",
+"name": "Thompson: Leaf camo",
+"gun": "thompson",
+"gun_name": "Thompson",
+"skin_name": "Leaf camo",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"weapon": "weapon_ump45",
+"sold": true,
+"model": "models/weapons/mv/thompson/thompson.vmdl",
+"skin": 3,
+"group": "camo2",
+"picture": "img/shop/gun_thompson_3.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "Swedish K: As issued",
+"gun": "swedish_k",
+"gun_name": "Swedish K",
+"skin_name": "As issued",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"weapon": "weapon_mp5sd",
+"sold": false,
+"model": "models/weapons/mv/swedish_k/swedish_k.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_swedish_k_0.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "swedishkcamo",
+"name": "Swedish K: Jungle camo",
+"gun": "swedish_k",
+"gun_name": "Swedish K",
+"skin_name": "Jungle camo",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"weapon": "weapon_mp5sd",
+"sold": true,
+"model": "models/weapons/mv/swedish_k/swedish_k.vmdl",
+"skin": 1,
+"group": "camo",
+"picture": "img/shop/gun_swedish_k_1.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "swedishkgold",
+"name": "Swedish K: Gold",
+"gun": "swedish_k",
+"gun_name": "Swedish K",
+"skin_name": "Gold",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"weapon": "weapon_mp5sd",
+"sold": true,
+"model": "models/weapons/mv/swedish_k/swedish_k.vmdl",
+"skin": 2,
+"group": "gold",
+"picture": "img/shop/gun_swedish_k_2.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "swedishkcamob",
+"name": "Swedish K: Leaf camo",
+"gun": "swedish_k",
+"gun_name": "Swedish K",
+"skin_name": "Leaf camo",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"weapon": "weapon_mp5sd",
+"sold": true,
+"model": "models/weapons/mv/swedish_k/swedish_k.vmdl",
+"skin": 3,
+"group": "camo2",
+"picture": "img/shop/gun_swedish_k_3.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "Type 54: As issued",
+"gun": "type54",
+"gun_name": "Type 54",
+"skin_name": "As issued",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"weapon": "weapon_glock",
+"sold": false,
+"model": "models/weapons/mv/tt33/tt33.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_type54_0.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "type54camo",
+"name": "Type 54: Jungle camo",
+"gun": "type54",
+"gun_name": "Type 54",
+"skin_name": "Jungle camo",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"weapon": "weapon_glock",
+"sold": true,
+"model": "models/weapons/mv/tt33/tt33.vmdl",
+"skin": 1,
+"group": "camo",
+"picture": "img/shop/gun_type54_1.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "type54gold",
+"name": "Type 54: Gold",
+"gun": "type54",
+"gun_name": "Type 54",
+"skin_name": "Gold",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"weapon": "weapon_glock",
+"sold": true,
+"model": "models/weapons/mv/tt33/tt33.vmdl",
+"skin": 2,
+"group": "gold",
+"picture": "img/shop/gun_type54_2.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "type54camob",
+"name": "Type 54: Leaf camo",
+"gun": "type54",
+"gun_name": "Type 54",
+"skin_name": "Leaf camo",
+"maps": [
+"monsoon"
+],
+"side": "t",
+"weapon": "weapon_glock",
+"sold": true,
+"model": "models/weapons/mv/tt33/tt33.vmdl",
+"skin": 3,
+"group": "camo2",
+"picture": "img/shop/gun_type54_3.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "M1911A1: As issued",
+"gun": "m1911a1_mv",
+"gun_name": "M1911A1",
+"skin_name": "As issued",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"weapon": "weapon_hkp2000",
+"sold": false,
+"model": "models/weapons/mv/m1911/m1911.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_m1911a1_mv_0.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "m1911a1camo",
+"name": "M1911A1: Jungle camo",
+"gun": "m1911a1_mv",
+"gun_name": "M1911A1",
+"skin_name": "Jungle camo",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"weapon": "weapon_hkp2000",
+"sold": true,
+"model": "models/weapons/mv/m1911/m1911.vmdl",
+"skin": 1,
+"group": "camo",
+"picture": "img/shop/gun_m1911a1_mv_1.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "m1911a1gold",
+"name": "M1911A1: Gold",
+"gun": "m1911a1_mv",
+"gun_name": "M1911A1",
+"skin_name": "Gold",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"weapon": "weapon_hkp2000",
+"sold": true,
+"model": "models/weapons/mv/m1911/m1911.vmdl",
+"skin": 2,
+"group": "gold",
+"picture": "img/shop/gun_m1911a1_mv_2.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "m1911a1camob",
+"name": "M1911A1: Leaf camo",
+"gun": "m1911a1_mv",
+"gun_name": "M1911A1",
+"skin_name": "Leaf camo",
+"maps": [
+"monsoon"
+],
+"side": "ct",
+"weapon": "weapon_hkp2000",
+"sold": true,
+"model": "models/weapons/mv/m1911/m1911.vmdl",
+"skin": 3,
+"group": "camo2",
+"picture": "img/shop/gun_m1911a1_mv_3.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "Gewehr 98: As issued",
+"gun": "gewehr98",
+"gun_name": "Gewehr 98",
+"skin_name": "As issued",
+"maps": [
+"trench"
+],
+"side": "t",
+"weapon": "weapon_awp",
+"sold": false,
+"model": "models/weapons/ww1/gewehr98/gewehr98.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_gewehr98_0.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "gewehr98camo",
+"name": "Gewehr 98: Woodland camo",
+"gun": "gewehr98",
+"gun_name": "Gewehr 98",
+"skin_name": "Woodland camo",
+"maps": [
+"trench"
+],
+"side": "t",
+"weapon": "weapon_awp",
+"sold": true,
+"model": "models/weapons/ww1/gewehr98/gewehr98.vmdl",
+"skin": 1,
+"group": "camo",
+"picture": "img/shop/gun_gewehr98_1.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "gewehr98gold",
+"name": "Gewehr 98: Gold",
+"gun": "gewehr98",
+"gun_name": "Gewehr 98",
+"skin_name": "Gold",
+"maps": [
+"trench"
+],
+"side": "t",
+"weapon": "weapon_awp",
+"sold": true,
+"model": "models/weapons/ww1/gewehr98/gewehr98.vmdl",
+"skin": 2,
+"group": "gold",
+"picture": "img/shop/gun_gewehr98_2.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "gewehr98camob",
+"name": "Gewehr 98: Mud camo",
+"gun": "gewehr98",
+"gun_name": "Gewehr 98",
+"skin_name": "Mud camo",
+"maps": [
+"trench"
+],
+"side": "t",
+"weapon": "weapon_awp",
+"sold": true,
+"model": "models/weapons/ww1/gewehr98/gewehr98.vmdl",
+"skin": 3,
+"group": "camo2",
+"picture": "img/shop/gun_gewehr98_3.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "Lee-Enfield SMLE Mk III: As issued",
+"gun": "lee_enfield",
+"gun_name": "Lee-Enfield SMLE Mk III",
+"skin_name": "As issued",
+"maps": [
+"trench"
+],
+"side": "ct",
+"weapon": "weapon_ssg08",
+"sold": false,
+"model": "models/weapons/ww1/lee_enfield/lee_enfield.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_lee_enfield_0.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "leeenfieldcamo",
+"name": "Lee-Enfield SMLE Mk III: Woodland camo",
+"gun": "lee_enfield",
+"gun_name": "Lee-Enfield SMLE Mk III",
+"skin_name": "Woodland camo",
+"maps": [
+"trench"
+],
+"side": "ct",
+"weapon": "weapon_ssg08",
+"sold": true,
+"model": "models/weapons/ww1/lee_enfield/lee_enfield.vmdl",
+"skin": 1,
+"group": "camo",
+"picture": "img/shop/gun_lee_enfield_1.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "leeenfieldgold",
+"name": "Lee-Enfield SMLE Mk III: Gold",
+"gun": "lee_enfield",
+"gun_name": "Lee-Enfield SMLE Mk III",
+"skin_name": "Gold",
+"maps": [
+"trench"
+],
+"side": "ct",
+"weapon": "weapon_ssg08",
+"sold": true,
+"model": "models/weapons/ww1/lee_enfield/lee_enfield.vmdl",
+"skin": 2,
+"group": "gold",
+"picture": "img/shop/gun_lee_enfield_2.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "leeenfieldcamob",
+"name": "Lee-Enfield SMLE Mk III: Mud camo",
+"gun": "lee_enfield",
+"gun_name": "Lee-Enfield SMLE Mk III",
+"skin_name": "Mud camo",
+"maps": [
+"trench"
+],
+"side": "ct",
+"weapon": "weapon_ssg08",
+"sold": true,
+"model": "models/weapons/ww1/lee_enfield/lee_enfield.vmdl",
+"skin": 3,
+"group": "camo2",
+"picture": "img/shop/gun_lee_enfield_3.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "Luger P08: As issued",
+"gun": "luger_p08",
+"gun_name": "Luger P08",
+"skin_name": "As issued",
+"maps": [
+"trench"
+],
+"side": "t",
+"weapon": "weapon_glock",
+"sold": false,
+"model": "models/weapons/ww1/luger_p08/luger_p08.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_luger_p08_0.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "lugerp08camo",
+"name": "Luger P08: Woodland camo",
+"gun": "luger_p08",
+"gun_name": "Luger P08",
+"skin_name": "Woodland camo",
+"maps": [
+"trench"
+],
+"side": "t",
+"weapon": "weapon_glock",
+"sold": true,
+"model": "models/weapons/ww1/luger_p08/luger_p08.vmdl",
+"skin": 1,
+"group": "camo",
+"picture": "img/shop/gun_luger_p08_1.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "lugerp08gold",
+"name": "Luger P08: Gold",
+"gun": "luger_p08",
+"gun_name": "Luger P08",
+"skin_name": "Gold",
+"maps": [
+"trench"
+],
+"side": "t",
+"weapon": "weapon_glock",
+"sold": true,
+"model": "models/weapons/ww1/luger_p08/luger_p08.vmdl",
+"skin": 2,
+"group": "gold",
+"picture": "img/shop/gun_luger_p08_2.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "lugerp08camob",
+"name": "Luger P08: Mud camo",
+"gun": "luger_p08",
+"gun_name": "Luger P08",
+"skin_name": "Mud camo",
+"maps": [
+"trench"
+],
+"side": "t",
+"weapon": "weapon_glock",
+"sold": true,
+"model": "models/weapons/ww1/luger_p08/luger_p08.vmdl",
+"skin": 3,
+"group": "camo2",
+"picture": "img/shop/gun_luger_p08_3.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "Colt M1911: As issued",
+"gun": "colt_m1911",
+"gun_name": "Colt M1911",
+"skin_name": "As issued",
+"maps": [
+"trench"
+],
+"side": "ct",
+"weapon": "weapon_hkp2000",
+"sold": false,
+"model": "models/weapons/ww1/colt_m1911/colt_m1911.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_colt_m1911_0.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "coltm1911camo",
+"name": "Colt M1911: Woodland camo",
+"gun": "colt_m1911",
+"gun_name": "Colt M1911",
+"skin_name": "Woodland camo",
+"maps": [
+"trench"
+],
+"side": "ct",
+"weapon": "weapon_hkp2000",
+"sold": true,
+"model": "models/weapons/ww1/colt_m1911/colt_m1911.vmdl",
+"skin": 1,
+"group": "camo",
+"picture": "img/shop/gun_colt_m1911_1.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "coltm1911gold",
+"name": "Colt M1911: Gold",
+"gun": "colt_m1911",
+"gun_name": "Colt M1911",
+"skin_name": "Gold",
+"maps": [
+"trench"
+],
+"side": "ct",
+"weapon": "weapon_hkp2000",
+"sold": true,
+"model": "models/weapons/ww1/colt_m1911/colt_m1911.vmdl",
+"skin": 2,
+"group": "gold",
+"picture": "img/shop/gun_colt_m1911_2.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "coltm1911camob",
+"name": "Colt M1911: Mud camo",
+"gun": "colt_m1911",
+"gun_name": "Colt M1911",
+"skin_name": "Mud camo",
+"maps": [
+"trench"
+],
+"side": "ct",
+"weapon": "weapon_hkp2000",
+"sold": true,
+"model": "models/weapons/ww1/colt_m1911/colt_m1911.vmdl",
+"skin": 3,
+"group": "camo2",
+"picture": "img/shop/gun_colt_m1911_3.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "Mondragon M1908 self-loader: As issued",
+"gun": "mondragon_m1908",
+"gun_name": "Mondragon M1908 self-loader",
+"skin_name": "As issued",
+"maps": [
+"trench"
+],
+"side": "t",
+"weapon": "weapon_scar20",
+"sold": false,
+"model": "models/weapons/ww1/mondragon_m1908/mondragon_m1908.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_mondragon_m1908_0.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "mondragoncamo",
+"name": "Mondragon M1908 self-loader: Woodland camo",
+"gun": "mondragon_m1908",
+"gun_name": "Mondragon M1908 self-loader",
+"skin_name": "Woodland camo",
+"maps": [
+"trench"
+],
+"side": "t",
+"weapon": "weapon_scar20",
+"sold": true,
+"model": "models/weapons/ww1/mondragon_m1908/mondragon_m1908.vmdl",
+"skin": 1,
+"group": "camo",
+"picture": "img/shop/gun_mondragon_m1908_1.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "mondragongold",
+"name": "Mondragon M1908 self-loader: Gold",
+"gun": "mondragon_m1908",
+"gun_name": "Mondragon M1908 self-loader",
+"skin_name": "Gold",
+"maps": [
+"trench"
+],
+"side": "t",
+"weapon": "weapon_scar20",
+"sold": true,
+"model": "models/weapons/ww1/mondragon_m1908/mondragon_m1908.vmdl",
+"skin": 2,
+"group": "gold",
+"picture": "img/shop/gun_mondragon_m1908_2.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "mondragoncamob",
+"name": "Mondragon M1908 self-loader: Mud camo",
+"gun": "mondragon_m1908",
+"gun_name": "Mondragon M1908 self-loader",
+"skin_name": "Mud camo",
+"maps": [
+"trench"
+],
+"side": "t",
+"weapon": "weapon_scar20",
+"sold": true,
+"model": "models/weapons/ww1/mondragon_m1908/mondragon_m1908.vmdl",
+"skin": 3,
+"group": "camo2",
+"picture": "img/shop/gun_mondragon_m1908_3.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "Winchester 1907: As issued",
+"gun": "winchester_1907",
+"gun_name": "Winchester 1907",
+"skin_name": "As issued",
+"maps": [
+"trench"
+],
+"side": "ct",
+"weapon": "weapon_g3sg1",
+"sold": false,
+"model": "models/weapons/ww1/winchester_1907/winchester_1907.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_winchester_1907_0.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "winchestercamo",
+"name": "Winchester 1907: Woodland camo",
+"gun": "winchester_1907",
+"gun_name": "Winchester 1907",
+"skin_name": "Woodland camo",
+"maps": [
+"trench"
+],
+"side": "ct",
+"weapon": "weapon_g3sg1",
+"sold": true,
+"model": "models/weapons/ww1/winchester_1907/winchester_1907.vmdl",
+"skin": 1,
+"group": "camo",
+"picture": "img/shop/gun_winchester_1907_1.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "winchestergold",
+"name": "Winchester 1907: Gold",
+"gun": "winchester_1907",
+"gun_name": "Winchester 1907",
+"skin_name": "Gold",
+"maps": [
+"trench"
+],
+"side": "ct",
+"weapon": "weapon_g3sg1",
+"sold": true,
+"model": "models/weapons/ww1/winchester_1907/winchester_1907.vmdl",
+"skin": 2,
+"group": "gold",
+"picture": "img/shop/gun_winchester_1907_2.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "winchestercamob",
+"name": "Winchester 1907: Mud camo",
+"gun": "winchester_1907",
+"gun_name": "Winchester 1907",
+"skin_name": "Mud camo",
+"maps": [
+"trench"
+],
+"side": "ct",
+"weapon": "weapon_g3sg1",
+"sold": true,
+"model": "models/weapons/ww1/winchester_1907/winchester_1907.vmdl",
+"skin": 3,
+"group": "camo2",
+"picture": "img/shop/gun_winchester_1907_3.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "MPi-AK-74N: As issued",
+"gun": "mpi_ak74n",
+"gun_name": "MPi-AK-74N",
+"skin_name": "As issued",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"weapon": "weapon_galilar",
+"sold": false,
+"model": "models/weapons/cf/mpi_ak74n/mpi_ak74n.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_mpi_ak74n_0.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "cfak74ncamo",
+"name": "MPi-AK-74N: Arctic camo",
+"gun": "mpi_ak74n",
+"gun_name": "MPi-AK-74N",
+"skin_name": "Arctic camo",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"weapon": "weapon_galilar",
+"sold": true,
+"model": "models/weapons/cf/mpi_ak74n/mpi_ak74n.vmdl",
+"skin": 1,
+"group": "camo",
+"picture": "img/shop/gun_mpi_ak74n_1.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "cfak74ngold",
+"name": "MPi-AK-74N: Gold",
+"gun": "mpi_ak74n",
+"gun_name": "MPi-AK-74N",
+"skin_name": "Gold",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"weapon": "weapon_galilar",
+"sold": true,
+"model": "models/weapons/cf/mpi_ak74n/mpi_ak74n.vmdl",
+"skin": 2,
+"group": "gold",
+"picture": "img/shop/gun_mpi_ak74n_2.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "cfak74ncamob",
+"name": "MPi-AK-74N: Autumn camo",
+"gun": "mpi_ak74n",
+"gun_name": "MPi-AK-74N",
+"skin_name": "Autumn camo",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"weapon": "weapon_galilar",
+"sold": true,
+"model": "models/weapons/cf/mpi_ak74n/mpi_ak74n.vmdl",
+"skin": 3,
+"group": "camo2",
+"picture": "img/shop/gun_mpi_ak74n_3.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "G3A3: As issued",
+"gun": "g3a3",
+"gun_name": "G3A3",
+"skin_name": "As issued",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"weapon": "weapon_mp5sd",
+"sold": false,
+"model": "models/weapons/cf/g3a3/g3a3.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_g3a3_0.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "cfg3a3camo",
+"name": "G3A3: Arctic camo",
+"gun": "g3a3",
+"gun_name": "G3A3",
+"skin_name": "Arctic camo",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"weapon": "weapon_mp5sd",
+"sold": true,
+"model": "models/weapons/cf/g3a3/g3a3.vmdl",
+"skin": 1,
+"group": "camo",
+"picture": "img/shop/gun_g3a3_1.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "cfg3a3gold",
+"name": "G3A3: Gold",
+"gun": "g3a3",
+"gun_name": "G3A3",
+"skin_name": "Gold",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"weapon": "weapon_mp5sd",
+"sold": true,
+"model": "models/weapons/cf/g3a3/g3a3.vmdl",
+"skin": 2,
+"group": "gold",
+"picture": "img/shop/gun_g3a3_2.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "cfg3a3camob",
+"name": "G3A3: Autumn camo",
+"gun": "g3a3",
+"gun_name": "G3A3",
+"skin_name": "Autumn camo",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"weapon": "weapon_mp5sd",
+"sold": true,
+"model": "models/weapons/cf/g3a3/g3a3.vmdl",
+"skin": 3,
+"group": "camo2",
+"picture": "img/shop/gun_g3a3_3.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "MPi-KM: As issued",
+"gun": "mpi_km",
+"gun_name": "MPi-KM",
+"skin_name": "As issued",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"weapon": "weapon_ak47",
+"sold": false,
+"model": "models/weapons/cf/mpi_km/mpi_km.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_mpi_km_0.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "cfmpikmcamo",
+"name": "MPi-KM: Arctic camo",
+"gun": "mpi_km",
+"gun_name": "MPi-KM",
+"skin_name": "Arctic camo",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"weapon": "weapon_ak47",
+"sold": true,
+"model": "models/weapons/cf/mpi_km/mpi_km.vmdl",
+"skin": 1,
+"group": "camo",
+"picture": "img/shop/gun_mpi_km_1.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "cfmpikmgold",
+"name": "MPi-KM: Gold",
+"gun": "mpi_km",
+"gun_name": "MPi-KM",
+"skin_name": "Gold",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"weapon": "weapon_ak47",
+"sold": true,
+"model": "models/weapons/cf/mpi_km/mpi_km.vmdl",
+"skin": 2,
+"group": "gold",
+"picture": "img/shop/gun_mpi_km_2.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "cfmpikmcamob",
+"name": "MPi-KM: Autumn camo",
+"gun": "mpi_km",
+"gun_name": "MPi-KM",
+"skin_name": "Autumn camo",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"weapon": "weapon_ak47",
+"sold": true,
+"model": "models/weapons/cf/mpi_km/mpi_km.vmdl",
+"skin": 3,
+"group": "camo2",
+"picture": "img/shop/gun_mpi_km_3.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "G41: As issued",
+"gun": "g41",
+"gun_name": "G41",
+"skin_name": "As issued",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"weapon": "weapon_m4a1",
+"sold": false,
+"model": "models/weapons/cf/g41/g41.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_g41_0.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "cfg41camo",
+"name": "G41: Arctic camo",
+"gun": "g41",
+"gun_name": "G41",
+"skin_name": "Arctic camo",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"weapon": "weapon_m4a1",
+"sold": true,
+"model": "models/weapons/cf/g41/g41.vmdl",
+"skin": 1,
+"group": "camo",
+"picture": "img/shop/gun_g41_1.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "cfg41gold",
+"name": "G41: Gold",
+"gun": "g41",
+"gun_name": "G41",
+"skin_name": "Gold",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"weapon": "weapon_m4a1",
+"sold": true,
+"model": "models/weapons/cf/g41/g41.vmdl",
+"skin": 2,
+"group": "gold",
+"picture": "img/shop/gun_g41_2.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "cfg41camob",
+"name": "G41: Autumn camo",
+"gun": "g41",
+"gun_name": "G41",
+"skin_name": "Autumn camo",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"weapon": "weapon_m4a1",
+"sold": true,
+"model": "models/weapons/cf/g41/g41.vmdl",
+"skin": 3,
+"group": "camo2",
+"picture": "img/shop/gun_g41_3.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "MG3: As issued",
+"gun": "mg3",
+"gun_name": "MG3",
+"skin_name": "As issued",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"weapon": "weapon_m249",
+"sold": false,
+"model": "models/weapons/cf/mg3/mg3.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_mg3_0.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "cfmg3camo",
+"name": "MG3: Arctic camo",
+"gun": "mg3",
+"gun_name": "MG3",
+"skin_name": "Arctic camo",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"weapon": "weapon_m249",
+"sold": true,
+"model": "models/weapons/cf/mg3/mg3.vmdl",
+"skin": 1,
+"group": "camo",
+"picture": "img/shop/gun_mg3_1.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "cfmg3gold",
+"name": "MG3: Gold",
+"gun": "mg3",
+"gun_name": "MG3",
+"skin_name": "Gold",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"weapon": "weapon_m249",
+"sold": true,
+"model": "models/weapons/cf/mg3/mg3.vmdl",
+"skin": 2,
+"group": "gold",
+"picture": "img/shop/gun_mg3_2.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "cfmg3camob",
+"name": "MG3: Autumn camo",
+"gun": "mg3",
+"gun_name": "MG3",
+"skin_name": "Autumn camo",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"weapon": "weapon_m249",
+"sold": true,
+"model": "models/weapons/cf/mg3/mg3.vmdl",
+"skin": 3,
+"group": "camo2",
+"picture": "img/shop/gun_mg3_3.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "RPD: As issued",
+"gun": "rpd_cf",
+"gun_name": "RPD",
+"skin_name": "As issued",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"weapon": "weapon_negev",
+"sold": false,
+"model": "models/weapons/cf/rpd/rpd.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_rpd_cf_0.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "cfrpdcamo",
+"name": "RPD: Arctic camo",
+"gun": "rpd_cf",
+"gun_name": "RPD",
+"skin_name": "Arctic camo",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"weapon": "weapon_negev",
+"sold": true,
+"model": "models/weapons/cf/rpd/rpd.vmdl",
+"skin": 1,
+"group": "camo",
+"picture": "img/shop/gun_rpd_cf_1.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "cfrpdgold",
+"name": "RPD: Gold",
+"gun": "rpd_cf",
+"gun_name": "RPD",
+"skin_name": "Gold",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"weapon": "weapon_negev",
+"sold": true,
+"model": "models/weapons/cf/rpd/rpd.vmdl",
+"skin": 2,
+"group": "gold",
+"picture": "img/shop/gun_rpd_cf_2.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "cfrpdcamob",
+"name": "RPD: Autumn camo",
+"gun": "rpd_cf",
+"gun_name": "RPD",
+"skin_name": "Autumn camo",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"weapon": "weapon_negev",
+"sold": true,
+"model": "models/weapons/cf/rpd/rpd.vmdl",
+"skin": 3,
+"group": "camo2",
+"picture": "img/shop/gun_rpd_cf_3.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "SSG 69: As issued",
+"gun": "ssg69",
+"gun_name": "SSG 69",
+"skin_name": "As issued",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"weapon": "weapon_ssg08",
+"sold": false,
+"model": "models/weapons/cf/ssg69/ssg69.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_ssg69_0.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "cfssg69camo",
+"name": "SSG 69: Arctic camo",
+"gun": "ssg69",
+"gun_name": "SSG 69",
+"skin_name": "Arctic camo",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"weapon": "weapon_ssg08",
+"sold": true,
+"model": "models/weapons/cf/ssg69/ssg69.vmdl",
+"skin": 1,
+"group": "camo",
+"picture": "img/shop/gun_ssg69_1.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "cfssg69gold",
+"name": "SSG 69: Gold",
+"gun": "ssg69",
+"gun_name": "SSG 69",
+"skin_name": "Gold",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"weapon": "weapon_ssg08",
+"sold": true,
+"model": "models/weapons/cf/ssg69/ssg69.vmdl",
+"skin": 2,
+"group": "gold",
+"picture": "img/shop/gun_ssg69_2.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "cfssg69camob",
+"name": "SSG 69: Autumn camo",
+"gun": "ssg69",
+"gun_name": "SSG 69",
+"skin_name": "Autumn camo",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"weapon": "weapon_ssg08",
+"sold": true,
+"model": "models/weapons/cf/ssg69/ssg69.vmdl",
+"skin": 3,
+"group": "camo2",
+"picture": "img/shop/gun_ssg69_3.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "Mosin PU: As issued",
+"gun": "mosin_pu_cf",
+"gun_name": "Mosin PU",
+"skin_name": "As issued",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"weapon": "weapon_ssg08",
+"sold": false,
+"model": "models/weapons/cf/mosin_pu/mosin_pu.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_mosin_pu_cf_0.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "cfmosinpucamo",
+"name": "Mosin PU: Arctic camo",
+"gun": "mosin_pu_cf",
+"gun_name": "Mosin PU",
+"skin_name": "Arctic camo",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"weapon": "weapon_ssg08",
+"sold": true,
+"model": "models/weapons/cf/mosin_pu/mosin_pu.vmdl",
+"skin": 1,
+"group": "camo",
+"picture": "img/shop/gun_mosin_pu_cf_1.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "cfmosinpugold",
+"name": "Mosin PU: Gold",
+"gun": "mosin_pu_cf",
+"gun_name": "Mosin PU",
+"skin_name": "Gold",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"weapon": "weapon_ssg08",
+"sold": true,
+"model": "models/weapons/cf/mosin_pu/mosin_pu.vmdl",
+"skin": 2,
+"group": "gold",
+"picture": "img/shop/gun_mosin_pu_cf_2.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "cfmosinpucamob",
+"name": "Mosin PU: Autumn camo",
+"gun": "mosin_pu_cf",
+"gun_name": "Mosin PU",
+"skin_name": "Autumn camo",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"weapon": "weapon_ssg08",
+"sold": true,
+"model": "models/weapons/cf/mosin_pu/mosin_pu.vmdl",
+"skin": 3,
+"group": "camo2",
+"picture": "img/shop/gun_mosin_pu_cf_3.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "L96A1: As issued",
+"gun": "l96a1",
+"gun_name": "L96A1",
+"skin_name": "As issued",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"weapon": "weapon_awp",
+"sold": false,
+"model": "models/weapons/cf/l96a1/l96a1.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_l96a1_0.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "cfl96a1camo",
+"name": "L96A1: Arctic camo",
+"gun": "l96a1",
+"gun_name": "L96A1",
+"skin_name": "Arctic camo",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"weapon": "weapon_awp",
+"sold": true,
+"model": "models/weapons/cf/l96a1/l96a1.vmdl",
+"skin": 1,
+"group": "camo",
+"picture": "img/shop/gun_l96a1_1.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "cfl96a1gold",
+"name": "L96A1: Gold",
+"gun": "l96a1",
+"gun_name": "L96A1",
+"skin_name": "Gold",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"weapon": "weapon_awp",
+"sold": true,
+"model": "models/weapons/cf/l96a1/l96a1.vmdl",
+"skin": 2,
+"group": "gold",
+"picture": "img/shop/gun_l96a1_2.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "cfl96a1camob",
+"name": "L96A1: Autumn camo",
+"gun": "l96a1",
+"gun_name": "L96A1",
+"skin_name": "Autumn camo",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"weapon": "weapon_awp",
+"sold": true,
+"model": "models/weapons/cf/l96a1/l96a1.vmdl",
+"skin": 3,
+"group": "camo2",
+"picture": "img/shop/gun_l96a1_3.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "SSG 82: As issued",
+"gun": "ssg82",
+"gun_name": "SSG 82",
+"skin_name": "As issued",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"weapon": "weapon_awp",
+"sold": false,
+"model": "models/weapons/cf/ssg82/ssg82.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_ssg82_0.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "cfssg82camo",
+"name": "SSG 82: Arctic camo",
+"gun": "ssg82",
+"gun_name": "SSG 82",
+"skin_name": "Arctic camo",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"weapon": "weapon_awp",
+"sold": true,
+"model": "models/weapons/cf/ssg82/ssg82.vmdl",
+"skin": 1,
+"group": "camo",
+"picture": "img/shop/gun_ssg82_1.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "cfssg82gold",
+"name": "SSG 82: Gold",
+"gun": "ssg82",
+"gun_name": "SSG 82",
+"skin_name": "Gold",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"weapon": "weapon_awp",
+"sold": true,
+"model": "models/weapons/cf/ssg82/ssg82.vmdl",
+"skin": 2,
+"group": "gold",
+"picture": "img/shop/gun_ssg82_2.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "cfssg82camob",
+"name": "SSG 82: Autumn camo",
+"gun": "ssg82",
+"gun_name": "SSG 82",
+"skin_name": "Autumn camo",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"weapon": "weapon_awp",
+"sold": true,
+"model": "models/weapons/cf/ssg82/ssg82.vmdl",
+"skin": 3,
+"group": "camo2",
+"picture": "img/shop/gun_ssg82_3.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "P1: As issued",
+"gun": "p1",
+"gun_name": "P1",
+"skin_name": "As issued",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"weapon": "weapon_hkp2000",
+"sold": false,
+"model": "models/weapons/cf/p1/p1.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_p1_0.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "cfp1camo",
+"name": "P1: Arctic camo",
+"gun": "p1",
+"gun_name": "P1",
+"skin_name": "Arctic camo",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"weapon": "weapon_hkp2000",
+"sold": true,
+"model": "models/weapons/cf/p1/p1.vmdl",
+"skin": 1,
+"group": "camo",
+"picture": "img/shop/gun_p1_1.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "cfp1gold",
+"name": "P1: Gold",
+"gun": "p1",
+"gun_name": "P1",
+"skin_name": "Gold",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"weapon": "weapon_hkp2000",
+"sold": true,
+"model": "models/weapons/cf/p1/p1.vmdl",
+"skin": 2,
+"group": "gold",
+"picture": "img/shop/gun_p1_2.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "cfp1camob",
+"name": "P1: Autumn camo",
+"gun": "p1",
+"gun_name": "P1",
+"skin_name": "Autumn camo",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"weapon": "weapon_hkp2000",
+"sold": true,
+"model": "models/weapons/cf/p1/p1.vmdl",
+"skin": 3,
+"group": "camo2",
+"picture": "img/shop/gun_p1_3.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "Makarov: As issued",
+"gun": "makarov",
+"gun_name": "Makarov",
+"skin_name": "As issued",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"weapon": "weapon_glock",
+"sold": false,
+"model": "models/weapons/cf/makarov/makarov.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_makarov_0.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "cfmakarovcamo",
+"name": "Makarov: Arctic camo",
+"gun": "makarov",
+"gun_name": "Makarov",
+"skin_name": "Arctic camo",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"weapon": "weapon_glock",
+"sold": true,
+"model": "models/weapons/cf/makarov/makarov.vmdl",
+"skin": 1,
+"group": "camo",
+"picture": "img/shop/gun_makarov_1.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "cfmakarovgold",
+"name": "Makarov: Gold",
+"gun": "makarov",
+"gun_name": "Makarov",
+"skin_name": "Gold",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"weapon": "weapon_glock",
+"sold": true,
+"model": "models/weapons/cf/makarov/makarov.vmdl",
+"skin": 2,
+"group": "gold",
+"picture": "img/shop/gun_makarov_2.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "cfmakarovcamob",
+"name": "Makarov: Autumn camo",
+"gun": "makarov",
+"gun_name": "Makarov",
+"skin_name": "Autumn camo",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"weapon": "weapon_glock",
+"sold": true,
+"model": "models/weapons/cf/makarov/makarov.vmdl",
+"skin": 3,
+"group": "camo2",
+"picture": "img/shop/gun_makarov_3.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "AK-47: As issued",
+"gun": "cs16_ak47",
+"gun_name": "AK-47",
+"skin_name": "As issued",
+"maps": [
+"cs16"
+],
+"side": "t",
+"weapon": "weapon_ak47",
+"sold": false,
+"model": "models/weapons/cs16/ak47/cs16_ak47.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_cs16_ak47_0.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csak47a",
+"name": "AK-47: Boiler Room",
+"gun": "cs16_ak47",
+"gun_name": "AK-47",
+"skin_name": "Boiler Room",
+"maps": [
+"cs16"
+],
+"side": "t",
+"weapon": "weapon_ak47",
+"sold": true,
+"model": "models/weapons/cs16/ak47/cs16_ak47.vmdl",
+"skin": 1,
+"group": "a",
+"picture": "img/shop/gun_cs16_ak47_1.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csak47b",
+"name": "AK-47: Camper Van",
+"gun": "cs16_ak47",
+"gun_name": "AK-47",
+"skin_name": "Camper Van",
+"maps": [
+"cs16"
+],
+"side": "t",
+"weapon": "weapon_ak47",
+"sold": true,
+"model": "models/weapons/cs16/ak47/cs16_ak47.vmdl",
+"skin": 2,
+"group": "b",
+"picture": "img/shop/gun_cs16_ak47_2.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csak47gold",
+"name": "AK-47: Gold",
+"gun": "cs16_ak47",
+"gun_name": "AK-47",
+"skin_name": "Gold",
+"maps": [
+"cs16"
+],
+"side": "t",
+"weapon": "weapon_ak47",
+"sold": true,
+"model": "models/weapons/cs16/ak47/cs16_ak47.vmdl",
+"skin": 3,
+"group": "gold",
+"picture": "img/shop/gun_cs16_ak47_3.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "M4A1: As issued",
+"gun": "cs16_m4a1",
+"gun_name": "M4A1",
+"skin_name": "As issued",
+"maps": [
+"cs16"
+],
+"side": "ct",
+"weapon": "weapon_m4a1_silencer",
+"sold": false,
+"model": "models/weapons/cs16/m4a1/cs16_m4a1.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_cs16_m4a1_0.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csm4a1a",
+"name": "M4A1: Cold Snap",
+"gun": "cs16_m4a1",
+"gun_name": "M4A1",
+"skin_name": "Cold Snap",
+"maps": [
+"cs16"
+],
+"side": "ct",
+"weapon": "weapon_m4a1_silencer",
+"sold": true,
+"model": "models/weapons/cs16/m4a1/cs16_m4a1.vmdl",
+"skin": 1,
+"group": "a",
+"picture": "img/shop/gun_cs16_m4a1_1.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csm4a1b",
+"name": "M4A1: Eight Arms",
+"gun": "cs16_m4a1",
+"gun_name": "M4A1",
+"skin_name": "Eight Arms",
+"maps": [
+"cs16"
+],
+"side": "ct",
+"weapon": "weapon_m4a1_silencer",
+"sold": true,
+"model": "models/weapons/cs16/m4a1/cs16_m4a1.vmdl",
+"skin": 2,
+"group": "b",
+"picture": "img/shop/gun_cs16_m4a1_2.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csm4a1gold",
+"name": "M4A1: Gold",
+"gun": "cs16_m4a1",
+"gun_name": "M4A1",
+"skin_name": "Gold",
+"maps": [
+"cs16"
+],
+"side": "ct",
+"weapon": "weapon_m4a1_silencer",
+"sold": true,
+"model": "models/weapons/cs16/m4a1/cs16_m4a1.vmdl",
+"skin": 3,
+"group": "gold",
+"picture": "img/shop/gun_cs16_m4a1_3.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "AUG: As issued",
+"gun": "cs16_aug",
+"gun_name": "AUG",
+"skin_name": "As issued",
+"maps": [
+"cs16"
+],
+"side": "ct",
+"weapon": "weapon_aug",
+"sold": false,
+"model": "models/weapons/cs16/aug/cs16_aug.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_cs16_aug_0.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csauga",
+"name": "AUG: Star Chart",
+"gun": "cs16_aug",
+"gun_name": "AUG",
+"skin_name": "Star Chart",
+"maps": [
+"cs16"
+],
+"side": "ct",
+"weapon": "weapon_aug",
+"sold": true,
+"model": "models/weapons/cs16/aug/cs16_aug.vmdl",
+"skin": 1,
+"group": "a",
+"picture": "img/shop/gun_cs16_aug_1.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csaugb",
+"name": "AUG: Slow Mover",
+"gun": "cs16_aug",
+"gun_name": "AUG",
+"skin_name": "Slow Mover",
+"maps": [
+"cs16"
+],
+"side": "ct",
+"weapon": "weapon_aug",
+"sold": true,
+"model": "models/weapons/cs16/aug/cs16_aug.vmdl",
+"skin": 2,
+"group": "b",
+"picture": "img/shop/gun_cs16_aug_2.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csauggold",
+"name": "AUG: Gold",
+"gun": "cs16_aug",
+"gun_name": "AUG",
+"skin_name": "Gold",
+"maps": [
+"cs16"
+],
+"side": "ct",
+"weapon": "weapon_aug",
+"sold": true,
+"model": "models/weapons/cs16/aug/cs16_aug.vmdl",
+"skin": 3,
+"group": "gold",
+"picture": "img/shop/gun_cs16_aug_3.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "SG 552: As issued",
+"gun": "cs16_sg552",
+"gun_name": "SG 552",
+"skin_name": "As issued",
+"maps": [
+"cs16"
+],
+"side": "t",
+"weapon": "weapon_sg556",
+"sold": false,
+"model": "models/weapons/cs16/sg552/cs16_sg552.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_cs16_sg552_0.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "cssg552a",
+"name": "SG 552: Mountain Railway",
+"gun": "cs16_sg552",
+"gun_name": "SG 552",
+"skin_name": "Mountain Railway",
+"maps": [
+"cs16"
+],
+"side": "t",
+"weapon": "weapon_sg556",
+"sold": true,
+"model": "models/weapons/cs16/sg552/cs16_sg552.vmdl",
+"skin": 1,
+"group": "a",
+"picture": "img/shop/gun_cs16_sg552_1.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "cssg552b",
+"name": "SG 552: Cheese Wheel",
+"gun": "cs16_sg552",
+"gun_name": "SG 552",
+"skin_name": "Cheese Wheel",
+"maps": [
+"cs16"
+],
+"side": "t",
+"weapon": "weapon_sg556",
+"sold": true,
+"model": "models/weapons/cs16/sg552/cs16_sg552.vmdl",
+"skin": 2,
+"group": "b",
+"picture": "img/shop/gun_cs16_sg552_2.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "cssg552gold",
+"name": "SG 552: Gold",
+"gun": "cs16_sg552",
+"gun_name": "SG 552",
+"skin_name": "Gold",
+"maps": [
+"cs16"
+],
+"side": "t",
+"weapon": "weapon_sg556",
+"sold": true,
+"model": "models/weapons/cs16/sg552/cs16_sg552.vmdl",
+"skin": 3,
+"group": "gold",
+"picture": "img/shop/gun_cs16_sg552_3.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "FAMAS: As issued",
+"gun": "cs16_famas",
+"gun_name": "FAMAS",
+"skin_name": "As issued",
+"maps": [
+"cs16"
+],
+"side": "ct",
+"weapon": "weapon_famas",
+"sold": false,
+"model": "models/weapons/cs16/famas/cs16_famas.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_cs16_famas_0.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csfamasa",
+"name": "FAMAS: Chalk Talk",
+"gun": "cs16_famas",
+"gun_name": "FAMAS",
+"skin_name": "Chalk Talk",
+"maps": [
+"cs16"
+],
+"side": "ct",
+"weapon": "weapon_famas",
+"sold": true,
+"model": "models/weapons/cs16/famas/cs16_famas.vmdl",
+"skin": 1,
+"group": "a",
+"picture": "img/shop/gun_cs16_famas_1.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csfamasb",
+"name": "FAMAS: Morning Call",
+"gun": "cs16_famas",
+"gun_name": "FAMAS",
+"skin_name": "Morning Call",
+"maps": [
+"cs16"
+],
+"side": "ct",
+"weapon": "weapon_famas",
+"sold": true,
+"model": "models/weapons/cs16/famas/cs16_famas.vmdl",
+"skin": 2,
+"group": "b",
+"picture": "img/shop/gun_cs16_famas_2.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csfamasgold",
+"name": "FAMAS: Gold",
+"gun": "cs16_famas",
+"gun_name": "FAMAS",
+"skin_name": "Gold",
+"maps": [
+"cs16"
+],
+"side": "ct",
+"weapon": "weapon_famas",
+"sold": true,
+"model": "models/weapons/cs16/famas/cs16_famas.vmdl",
+"skin": 3,
+"group": "gold",
+"picture": "img/shop/gun_cs16_famas_3.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "Galil: As issued",
+"gun": "cs16_galil",
+"gun_name": "Galil",
+"skin_name": "As issued",
+"maps": [
+"cs16"
+],
+"side": "t",
+"weapon": "weapon_galilar",
+"sold": false,
+"model": "models/weapons/cs16/galil/cs16_galil.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_cs16_galil_0.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csgalila",
+"name": "Galil: Evening Caravan",
+"gun": "cs16_galil",
+"gun_name": "Galil",
+"skin_name": "Evening Caravan",
+"maps": [
+"cs16"
+],
+"side": "t",
+"weapon": "weapon_galilar",
+"sold": true,
+"model": "models/weapons/cs16/galil/cs16_galil.vmdl",
+"skin": 1,
+"group": "a",
+"picture": "img/shop/gun_cs16_galil_1.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csgalilb",
+"name": "Galil: Prickly",
+"gun": "cs16_galil",
+"gun_name": "Galil",
+"skin_name": "Prickly",
+"maps": [
+"cs16"
+],
+"side": "t",
+"weapon": "weapon_galilar",
+"sold": true,
+"model": "models/weapons/cs16/galil/cs16_galil.vmdl",
+"skin": 2,
+"group": "b",
+"picture": "img/shop/gun_cs16_galil_2.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csgalilgold",
+"name": "Galil: Gold",
+"gun": "cs16_galil",
+"gun_name": "Galil",
+"skin_name": "Gold",
+"maps": [
+"cs16"
+],
+"side": "t",
+"weapon": "weapon_galilar",
+"sold": true,
+"model": "models/weapons/cs16/galil/cs16_galil.vmdl",
+"skin": 3,
+"group": "gold",
+"picture": "img/shop/gun_cs16_galil_3.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "AWP: As issued",
+"gun": "cs16_awp",
+"gun_name": "AWP",
+"skin_name": "As issued",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_awp",
+"sold": false,
+"model": "models/weapons/cs16/awp/cs16_awp.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_cs16_awp_0.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csawpa",
+"name": "AWP: Long Nose",
+"gun": "cs16_awp",
+"gun_name": "AWP",
+"skin_name": "Long Nose",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_awp",
+"sold": true,
+"model": "models/weapons/cs16/awp/cs16_awp.vmdl",
+"skin": 1,
+"group": "a",
+"picture": "img/shop/gun_cs16_awp_1.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csawpb",
+"name": "AWP: Lumberjack",
+"gun": "cs16_awp",
+"gun_name": "AWP",
+"skin_name": "Lumberjack",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_awp",
+"sold": true,
+"model": "models/weapons/cs16/awp/cs16_awp.vmdl",
+"skin": 2,
+"group": "b",
+"picture": "img/shop/gun_cs16_awp_2.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csawpgold",
+"name": "AWP: Gold",
+"gun": "cs16_awp",
+"gun_name": "AWP",
+"skin_name": "Gold",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_awp",
+"sold": true,
+"model": "models/weapons/cs16/awp/cs16_awp.vmdl",
+"skin": 3,
+"group": "gold",
+"picture": "img/shop/gun_cs16_awp_3.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "Scout: As issued",
+"gun": "cs16_scout",
+"gun_name": "Scout",
+"skin_name": "As issued",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_ssg08",
+"sold": false,
+"model": "models/weapons/cs16/scout/cs16_scout.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_cs16_scout_0.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csscouta",
+"name": "Scout: Gone Fishing",
+"gun": "cs16_scout",
+"gun_name": "Scout",
+"skin_name": "Gone Fishing",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_ssg08",
+"sold": true,
+"model": "models/weapons/cs16/scout/cs16_scout.vmdl",
+"skin": 1,
+"group": "a",
+"picture": "img/shop/gun_cs16_scout_1.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csscoutb",
+"name": "Scout: Pink Legs",
+"gun": "cs16_scout",
+"gun_name": "Scout",
+"skin_name": "Pink Legs",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_ssg08",
+"sold": true,
+"model": "models/weapons/cs16/scout/cs16_scout.vmdl",
+"skin": 2,
+"group": "b",
+"picture": "img/shop/gun_cs16_scout_2.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csscoutgold",
+"name": "Scout: Gold",
+"gun": "cs16_scout",
+"gun_name": "Scout",
+"skin_name": "Gold",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_ssg08",
+"sold": true,
+"model": "models/weapons/cs16/scout/cs16_scout.vmdl",
+"skin": 3,
+"group": "gold",
+"picture": "img/shop/gun_cs16_scout_3.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "G3SG1: As issued",
+"gun": "cs16_g3sg1",
+"gun_name": "G3SG1",
+"skin_name": "As issued",
+"maps": [
+"cs16"
+],
+"side": "t",
+"weapon": "weapon_g3sg1",
+"sold": false,
+"model": "models/weapons/cs16/g3sg1/cs16_g3sg1.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_cs16_g3sg1_0.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csg3sg1a",
+"name": "G3SG1: Old Castle",
+"gun": "cs16_g3sg1",
+"gun_name": "G3SG1",
+"skin_name": "Old Castle",
+"maps": [
+"cs16"
+],
+"side": "t",
+"weapon": "weapon_g3sg1",
+"sold": true,
+"model": "models/weapons/cs16/g3sg1/cs16_g3sg1.vmdl",
+"skin": 1,
+"group": "a",
+"picture": "img/shop/gun_cs16_g3sg1_1.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csg3sg1b",
+"name": "G3SG1: Hedgehog",
+"gun": "cs16_g3sg1",
+"gun_name": "G3SG1",
+"skin_name": "Hedgehog",
+"maps": [
+"cs16"
+],
+"side": "t",
+"weapon": "weapon_g3sg1",
+"sold": true,
+"model": "models/weapons/cs16/g3sg1/cs16_g3sg1.vmdl",
+"skin": 2,
+"group": "b",
+"picture": "img/shop/gun_cs16_g3sg1_2.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csg3sg1gold",
+"name": "G3SG1: Gold",
+"gun": "cs16_g3sg1",
+"gun_name": "G3SG1",
+"skin_name": "Gold",
+"maps": [
+"cs16"
+],
+"side": "t",
+"weapon": "weapon_g3sg1",
+"sold": true,
+"model": "models/weapons/cs16/g3sg1/cs16_g3sg1.vmdl",
+"skin": 3,
+"group": "gold",
+"picture": "img/shop/gun_cs16_g3sg1_3.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "SG 550: As issued",
+"gun": "cs16_sg550",
+"gun_name": "SG 550",
+"skin_name": "As issued",
+"maps": [
+"cs16"
+],
+"side": "ct",
+"weapon": "weapon_scar20",
+"sold": false,
+"model": "models/weapons/cs16/sg550/cs16_sg550.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_cs16_sg550_0.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "cssg550a",
+"name": "SG 550: Lighthouse",
+"gun": "cs16_sg550",
+"gun_name": "SG 550",
+"skin_name": "Lighthouse",
+"maps": [
+"cs16"
+],
+"side": "ct",
+"weapon": "weapon_scar20",
+"sold": true,
+"model": "models/weapons/cs16/sg550/cs16_sg550.vmdl",
+"skin": 1,
+"group": "a",
+"picture": "img/shop/gun_cs16_sg550_1.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "cssg550b",
+"name": "SG 550: Tall Order",
+"gun": "cs16_sg550",
+"gun_name": "SG 550",
+"skin_name": "Tall Order",
+"maps": [
+"cs16"
+],
+"side": "ct",
+"weapon": "weapon_scar20",
+"sold": true,
+"model": "models/weapons/cs16/sg550/cs16_sg550.vmdl",
+"skin": 2,
+"group": "b",
+"picture": "img/shop/gun_cs16_sg550_2.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "cssg550gold",
+"name": "SG 550: Gold",
+"gun": "cs16_sg550",
+"gun_name": "SG 550",
+"skin_name": "Gold",
+"maps": [
+"cs16"
+],
+"side": "ct",
+"weapon": "weapon_scar20",
+"sold": true,
+"model": "models/weapons/cs16/sg550/cs16_sg550.vmdl",
+"skin": 3,
+"group": "gold",
+"picture": "img/shop/gun_cs16_sg550_3.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "M249: As issued",
+"gun": "cs16_m249",
+"gun_name": "M249",
+"skin_name": "As issued",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_m249",
+"sold": false,
+"model": "models/weapons/cs16/m249/cs16_m249.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_cs16_m249_0.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csm249a",
+"name": "M249: Pipe Organ",
+"gun": "cs16_m249",
+"gun_name": "M249",
+"skin_name": "Pipe Organ",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_m249",
+"sold": true,
+"model": "models/weapons/cs16/m249/cs16_m249.vmdl",
+"skin": 1,
+"group": "a",
+"picture": "img/shop/gun_cs16_m249_1.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csm249b",
+"name": "M249: Popcorn Cart",
+"gun": "cs16_m249",
+"gun_name": "M249",
+"skin_name": "Popcorn Cart",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_m249",
+"sold": true,
+"model": "models/weapons/cs16/m249/cs16_m249.vmdl",
+"skin": 2,
+"group": "b",
+"picture": "img/shop/gun_cs16_m249_2.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csm249gold",
+"name": "M249: Gold",
+"gun": "cs16_m249",
+"gun_name": "M249",
+"skin_name": "Gold",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_m249",
+"sold": true,
+"model": "models/weapons/cs16/m249/cs16_m249.vmdl",
+"skin": 3,
+"group": "gold",
+"picture": "img/shop/gun_cs16_m249_3.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "M3: As issued",
+"gun": "cs16_m3",
+"gun_name": "M3",
+"skin_name": "As issued",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_nova",
+"sold": false,
+"model": "models/weapons/cs16/m3/cs16_m3.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_cs16_m3_0.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csm3a",
+"name": "M3: Campfire Guitar",
+"gun": "cs16_m3",
+"gun_name": "M3",
+"skin_name": "Campfire Guitar",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_nova",
+"sold": true,
+"model": "models/weapons/cs16/m3/cs16_m3.vmdl",
+"skin": 1,
+"group": "a",
+"picture": "img/shop/gun_cs16_m3_1.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csm3b",
+"name": "M3: Little Stinker",
+"gun": "cs16_m3",
+"gun_name": "M3",
+"skin_name": "Little Stinker",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_nova",
+"sold": true,
+"model": "models/weapons/cs16/m3/cs16_m3.vmdl",
+"skin": 2,
+"group": "b",
+"picture": "img/shop/gun_cs16_m3_2.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csm3gold",
+"name": "M3: Gold",
+"gun": "cs16_m3",
+"gun_name": "M3",
+"skin_name": "Gold",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_nova",
+"sold": true,
+"model": "models/weapons/cs16/m3/cs16_m3.vmdl",
+"skin": 3,
+"group": "gold",
+"picture": "img/shop/gun_cs16_m3_3.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "XM1014: As issued",
+"gun": "cs16_xm1014",
+"gun_name": "XM1014",
+"skin_name": "As issued",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_xm1014",
+"sold": false,
+"model": "models/weapons/cs16/xm1014/cs16_xm1014.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_cs16_xm1014_0.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csxm1014a",
+"name": "XM1014: Fire Engine",
+"gun": "cs16_xm1014",
+"gun_name": "XM1014",
+"skin_name": "Fire Engine",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_xm1014",
+"sold": true,
+"model": "models/weapons/cs16/xm1014/cs16_xm1014.vmdl",
+"skin": 1,
+"group": "a",
+"picture": "img/shop/gun_cs16_xm1014_1.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csxm1014b",
+"name": "XM1014: Fresh Baguette",
+"gun": "cs16_xm1014",
+"gun_name": "XM1014",
+"skin_name": "Fresh Baguette",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_xm1014",
+"sold": true,
+"model": "models/weapons/cs16/xm1014/cs16_xm1014.vmdl",
+"skin": 2,
+"group": "b",
+"picture": "img/shop/gun_cs16_xm1014_2.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csxm1014gold",
+"name": "XM1014: Gold",
+"gun": "cs16_xm1014",
+"gun_name": "XM1014",
+"skin_name": "Gold",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_xm1014",
+"sold": true,
+"model": "models/weapons/cs16/xm1014/cs16_xm1014.vmdl",
+"skin": 3,
+"group": "gold",
+"picture": "img/shop/gun_cs16_xm1014_3.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "MP5 Navy: As issued",
+"gun": "cs16_mp5",
+"gun_name": "MP5 Navy",
+"skin_name": "As issued",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_mp5sd",
+"sold": false,
+"model": "models/weapons/cs16/mp5/cs16_mp5.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_cs16_mp5_0.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csmp5a",
+"name": "MP5 Navy: Old Radio",
+"gun": "cs16_mp5",
+"gun_name": "MP5 Navy",
+"skin_name": "Old Radio",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_mp5sd",
+"sold": true,
+"model": "models/weapons/cs16/mp5/cs16_mp5.vmdl",
+"skin": 1,
+"group": "a",
+"picture": "img/shop/gun_cs16_mp5_1.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csmp5b",
+"name": "MP5 Navy: Busy Bee",
+"gun": "cs16_mp5",
+"gun_name": "MP5 Navy",
+"skin_name": "Busy Bee",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_mp5sd",
+"sold": true,
+"model": "models/weapons/cs16/mp5/cs16_mp5.vmdl",
+"skin": 2,
+"group": "b",
+"picture": "img/shop/gun_cs16_mp5_2.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csmp5gold",
+"name": "MP5 Navy: Gold",
+"gun": "cs16_mp5",
+"gun_name": "MP5 Navy",
+"skin_name": "Gold",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_mp5sd",
+"sold": true,
+"model": "models/weapons/cs16/mp5/cs16_mp5.vmdl",
+"skin": 3,
+"group": "gold",
+"picture": "img/shop/gun_cs16_mp5_3.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "TMP: As issued",
+"gun": "cs16_tmp",
+"gun_name": "TMP",
+"skin_name": "As issued",
+"maps": [
+"cs16"
+],
+"side": "ct",
+"weapon": "weapon_mp9",
+"sold": false,
+"model": "models/weapons/cs16/tmp/cs16_tmp.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_cs16_tmp_0.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "cstmpa",
+"name": "TMP: Deep Diver",
+"gun": "cs16_tmp",
+"gun_name": "TMP",
+"skin_name": "Deep Diver",
+"maps": [
+"cs16"
+],
+"side": "ct",
+"weapon": "weapon_mp9",
+"sold": true,
+"model": "models/weapons/cs16/tmp/cs16_tmp.vmdl",
+"skin": 1,
+"group": "a",
+"picture": "img/shop/gun_cs16_tmp_1.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "cstmpb",
+"name": "TMP: Leaf Eater",
+"gun": "cs16_tmp",
+"gun_name": "TMP",
+"skin_name": "Leaf Eater",
+"maps": [
+"cs16"
+],
+"side": "ct",
+"weapon": "weapon_mp9",
+"sold": true,
+"model": "models/weapons/cs16/tmp/cs16_tmp.vmdl",
+"skin": 2,
+"group": "b",
+"picture": "img/shop/gun_cs16_tmp_2.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "cstmpgold",
+"name": "TMP: Gold",
+"gun": "cs16_tmp",
+"gun_name": "TMP",
+"skin_name": "Gold",
+"maps": [
+"cs16"
+],
+"side": "ct",
+"weapon": "weapon_mp9",
+"sold": true,
+"model": "models/weapons/cs16/tmp/cs16_tmp.vmdl",
+"skin": 3,
+"group": "gold",
+"picture": "img/shop/gun_cs16_tmp_3.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "MAC-10: As issued",
+"gun": "cs16_mac10",
+"gun_name": "MAC-10",
+"skin_name": "As issued",
+"maps": [
+"cs16"
+],
+"side": "t",
+"weapon": "weapon_mac10",
+"sold": false,
+"model": "models/weapons/cs16/mac10/cs16_mac10.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_cs16_mac10_0.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csmac10a",
+"name": "MAC-10: Mix Tape",
+"gun": "cs16_mac10",
+"gun_name": "MAC-10",
+"skin_name": "Mix Tape",
+"maps": [
+"cs16"
+],
+"side": "t",
+"weapon": "weapon_mac10",
+"sold": true,
+"model": "models/weapons/cs16/mac10/cs16_mac10.vmdl",
+"skin": 1,
+"group": "a",
+"picture": "img/shop/gun_cs16_mac10_1.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csmac10b",
+"name": "MAC-10: Carrot Thief",
+"gun": "cs16_mac10",
+"gun_name": "MAC-10",
+"skin_name": "Carrot Thief",
+"maps": [
+"cs16"
+],
+"side": "t",
+"weapon": "weapon_mac10",
+"sold": true,
+"model": "models/weapons/cs16/mac10/cs16_mac10.vmdl",
+"skin": 2,
+"group": "b",
+"picture": "img/shop/gun_cs16_mac10_2.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csmac10gold",
+"name": "MAC-10: Gold",
+"gun": "cs16_mac10",
+"gun_name": "MAC-10",
+"skin_name": "Gold",
+"maps": [
+"cs16"
+],
+"side": "t",
+"weapon": "weapon_mac10",
+"sold": true,
+"model": "models/weapons/cs16/mac10/cs16_mac10.vmdl",
+"skin": 3,
+"group": "gold",
+"picture": "img/shop/gun_cs16_mac10_3.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "UMP45: As issued",
+"gun": "cs16_ump45",
+"gun_name": "UMP45",
+"skin_name": "As issued",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_ump45",
+"sold": false,
+"model": "models/weapons/cs16/ump45/cs16_ump45.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_cs16_ump45_0.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csump45a",
+"name": "UMP45: Office Hours",
+"gun": "cs16_ump45",
+"gun_name": "UMP45",
+"skin_name": "Office Hours",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_ump45",
+"sold": true,
+"model": "models/weapons/cs16/ump45/cs16_ump45.vmdl",
+"skin": 1,
+"group": "a",
+"picture": "img/shop/gun_cs16_ump45_1.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csump45b",
+"name": "UMP45: Dairy Cow",
+"gun": "cs16_ump45",
+"gun_name": "UMP45",
+"skin_name": "Dairy Cow",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_ump45",
+"sold": true,
+"model": "models/weapons/cs16/ump45/cs16_ump45.vmdl",
+"skin": 2,
+"group": "b",
+"picture": "img/shop/gun_cs16_ump45_2.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csump45gold",
+"name": "UMP45: Gold",
+"gun": "cs16_ump45",
+"gun_name": "UMP45",
+"skin_name": "Gold",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_ump45",
+"sold": true,
+"model": "models/weapons/cs16/ump45/cs16_ump45.vmdl",
+"skin": 3,
+"group": "gold",
+"picture": "img/shop/gun_cs16_ump45_3.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "P90: As issued",
+"gun": "cs16_p90",
+"gun_name": "P90",
+"skin_name": "As issued",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_p90",
+"sold": false,
+"model": "models/weapons/cs16/p90/cs16_p90.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_cs16_p90_0.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csp90a",
+"name": "P90: Squeeze Box",
+"gun": "cs16_p90",
+"gun_name": "P90",
+"skin_name": "Squeeze Box",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_p90",
+"sold": true,
+"model": "models/weapons/cs16/p90/cs16_p90.vmdl",
+"skin": 1,
+"group": "a",
+"picture": "img/shop/gun_cs16_p90_1.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csp90b",
+"name": "P90: Blue Whale",
+"gun": "cs16_p90",
+"gun_name": "P90",
+"skin_name": "Blue Whale",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_p90",
+"sold": true,
+"model": "models/weapons/cs16/p90/cs16_p90.vmdl",
+"skin": 2,
+"group": "b",
+"picture": "img/shop/gun_cs16_p90_2.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csp90gold",
+"name": "P90: Gold",
+"gun": "cs16_p90",
+"gun_name": "P90",
+"skin_name": "Gold",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_p90",
+"sold": true,
+"model": "models/weapons/cs16/p90/cs16_p90.vmdl",
+"skin": 3,
+"group": "gold",
+"picture": "img/shop/gun_cs16_p90_3.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "Glock 18: As issued",
+"gun": "cs16_glock18",
+"gun_name": "Glock 18",
+"skin_name": "As issued",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_glock",
+"sold": false,
+"model": "models/weapons/cs16/glock18/cs16_glock18.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_cs16_glock18_0.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csglock18a",
+"name": "Glock 18: Domino",
+"gun": "cs16_glock18",
+"gun_name": "Glock 18",
+"skin_name": "Domino",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_glock",
+"sold": true,
+"model": "models/weapons/cs16/glock18/cs16_glock18.vmdl",
+"skin": 1,
+"group": "a",
+"picture": "img/shop/gun_cs16_glock18_1.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csglock18b",
+"name": "Glock 18: Rubber Duck",
+"gun": "cs16_glock18",
+"gun_name": "Glock 18",
+"skin_name": "Rubber Duck",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_glock",
+"sold": true,
+"model": "models/weapons/cs16/glock18/cs16_glock18.vmdl",
+"skin": 2,
+"group": "b",
+"picture": "img/shop/gun_cs16_glock18_2.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csglock18gold",
+"name": "Glock 18: Gold",
+"gun": "cs16_glock18",
+"gun_name": "Glock 18",
+"skin_name": "Gold",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_glock",
+"sold": true,
+"model": "models/weapons/cs16/glock18/cs16_glock18.vmdl",
+"skin": 3,
+"group": "gold",
+"picture": "img/shop/gun_cs16_glock18_3.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "USP: As issued",
+"gun": "cs16_usp",
+"gun_name": "USP",
+"skin_name": "As issued",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_usp_silencer",
+"sold": false,
+"model": "models/weapons/cs16/usp/cs16_usp.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_cs16_usp_0.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csuspa",
+"name": "USP: Candle End",
+"gun": "cs16_usp",
+"gun_name": "USP",
+"skin_name": "Candle End",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_usp_silencer",
+"sold": true,
+"model": "models/weapons/cs16/usp/cs16_usp.vmdl",
+"skin": 1,
+"group": "a",
+"picture": "img/shop/gun_cs16_usp_1.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csuspb",
+"name": "USP: Barber Shop",
+"gun": "cs16_usp",
+"gun_name": "USP",
+"skin_name": "Barber Shop",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_usp_silencer",
+"sold": true,
+"model": "models/weapons/cs16/usp/cs16_usp.vmdl",
+"skin": 2,
+"group": "b",
+"picture": "img/shop/gun_cs16_usp_2.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csuspgold",
+"name": "USP: Gold",
+"gun": "cs16_usp",
+"gun_name": "USP",
+"skin_name": "Gold",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_usp_silencer",
+"sold": true,
+"model": "models/weapons/cs16/usp/cs16_usp.vmdl",
+"skin": 3,
+"group": "gold",
+"picture": "img/shop/gun_cs16_usp_3.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "USP (P2000): As issued",
+"gun": "cs16_p2000",
+"gun_name": "USP (P2000)",
+"skin_name": "As issued",
+"maps": [
+"cs16"
+],
+"side": "ct",
+"weapon": "weapon_hkp2000",
+"sold": false,
+"model": "models/weapons/cs16/p2000/cs16_p2000.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_cs16_p2000_0.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csuspa",
+"name": "USP (P2000): Candle End",
+"gun": "cs16_p2000",
+"gun_name": "USP (P2000)",
+"skin_name": "Candle End",
+"maps": [
+"cs16"
+],
+"side": "ct",
+"weapon": "weapon_hkp2000",
+"sold": true,
+"model": "models/weapons/cs16/p2000/cs16_p2000.vmdl",
+"skin": 1,
+"group": "a",
+"picture": "img/shop/gun_cs16_p2000_1.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csuspb",
+"name": "USP (P2000): Barber Shop",
+"gun": "cs16_p2000",
+"gun_name": "USP (P2000)",
+"skin_name": "Barber Shop",
+"maps": [
+"cs16"
+],
+"side": "ct",
+"weapon": "weapon_hkp2000",
+"sold": true,
+"model": "models/weapons/cs16/p2000/cs16_p2000.vmdl",
+"skin": 2,
+"group": "b",
+"picture": "img/shop/gun_cs16_p2000_2.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csuspgold",
+"name": "USP (P2000): Gold",
+"gun": "cs16_p2000",
+"gun_name": "USP (P2000)",
+"skin_name": "Gold",
+"maps": [
+"cs16"
+],
+"side": "ct",
+"weapon": "weapon_hkp2000",
+"sold": true,
+"model": "models/weapons/cs16/p2000/cs16_p2000.vmdl",
+"skin": 3,
+"group": "gold",
+"picture": "img/shop/gun_cs16_p2000_3.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "P228: As issued",
+"gun": "cs16_p228",
+"gun_name": "P228",
+"skin_name": "As issued",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_p250",
+"sold": false,
+"model": "models/weapons/cs16/p228/cs16_p228.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_cs16_p228_0.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csp228a",
+"name": "P228: Blue China",
+"gun": "cs16_p228",
+"gun_name": "P228",
+"skin_name": "Blue China",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_p250",
+"sold": true,
+"model": "models/weapons/cs16/p228/cs16_p228.vmdl",
+"skin": 1,
+"group": "a",
+"picture": "img/shop/gun_cs16_p228_1.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csp228b",
+"name": "P228: Old Jeans",
+"gun": "cs16_p228",
+"gun_name": "P228",
+"skin_name": "Old Jeans",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_p250",
+"sold": true,
+"model": "models/weapons/cs16/p228/cs16_p228.vmdl",
+"skin": 2,
+"group": "b",
+"picture": "img/shop/gun_cs16_p228_2.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csp228gold",
+"name": "P228: Gold",
+"gun": "cs16_p228",
+"gun_name": "P228",
+"skin_name": "Gold",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_p250",
+"sold": true,
+"model": "models/weapons/cs16/p228/cs16_p228.vmdl",
+"skin": 3,
+"group": "gold",
+"picture": "img/shop/gun_cs16_p228_3.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "Desert Eagle: As issued",
+"gun": "cs16_deagle",
+"gun_name": "Desert Eagle",
+"skin_name": "As issued",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_deagle",
+"sold": false,
+"model": "models/weapons/cs16/deagle/cs16_deagle.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_cs16_deagle_0.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csdeaglea",
+"name": "Desert Eagle: Extra Hot",
+"gun": "cs16_deagle",
+"gun_name": "Desert Eagle",
+"skin_name": "Extra Hot",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_deagle",
+"sold": true,
+"model": "models/weapons/cs16/deagle/cs16_deagle.vmdl",
+"skin": 1,
+"group": "a",
+"picture": "img/shop/gun_cs16_deagle_1.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csdeagleb",
+"name": "Desert Eagle: Card Sharp",
+"gun": "cs16_deagle",
+"gun_name": "Desert Eagle",
+"skin_name": "Card Sharp",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_deagle",
+"sold": true,
+"model": "models/weapons/cs16/deagle/cs16_deagle.vmdl",
+"skin": 2,
+"group": "b",
+"picture": "img/shop/gun_cs16_deagle_2.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csdeaglegold",
+"name": "Desert Eagle: Gold",
+"gun": "cs16_deagle",
+"gun_name": "Desert Eagle",
+"skin_name": "Gold",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_deagle",
+"sold": true,
+"model": "models/weapons/cs16/deagle/cs16_deagle.vmdl",
+"skin": 3,
+"group": "gold",
+"picture": "img/shop/gun_cs16_deagle_3.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "Five-SeveN: As issued",
+"gun": "cs16_fiveseven",
+"gun_name": "Five-SeveN",
+"skin_name": "As issued",
+"maps": [
+"cs16"
+],
+"side": "ct",
+"weapon": "weapon_fiveseven",
+"sold": false,
+"model": "models/weapons/cs16/fiveseven/cs16_fiveseven.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_cs16_fiveseven_0.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csfivesevena",
+"name": "Five-SeveN: Air Mail",
+"gun": "cs16_fiveseven",
+"gun_name": "Five-SeveN",
+"skin_name": "Air Mail",
+"maps": [
+"cs16"
+],
+"side": "ct",
+"weapon": "weapon_fiveseven",
+"sold": true,
+"model": "models/weapons/cs16/fiveseven/cs16_fiveseven.vmdl",
+"skin": 1,
+"group": "a",
+"picture": "img/shop/gun_cs16_fiveseven_1.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csfivesevenb",
+"name": "Five-SeveN: Toadstool",
+"gun": "cs16_fiveseven",
+"gun_name": "Five-SeveN",
+"skin_name": "Toadstool",
+"maps": [
+"cs16"
+],
+"side": "ct",
+"weapon": "weapon_fiveseven",
+"sold": true,
+"model": "models/weapons/cs16/fiveseven/cs16_fiveseven.vmdl",
+"skin": 2,
+"group": "b",
+"picture": "img/shop/gun_cs16_fiveseven_2.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "csfivesevengold",
+"name": "Five-SeveN: Gold",
+"gun": "cs16_fiveseven",
+"gun_name": "Five-SeveN",
+"skin_name": "Gold",
+"maps": [
+"cs16"
+],
+"side": "ct",
+"weapon": "weapon_fiveseven",
+"sold": true,
+"model": "models/weapons/cs16/fiveseven/cs16_fiveseven.vmdl",
+"skin": 3,
+"group": "gold",
+"picture": "img/shop/gun_cs16_fiveseven_3.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "Dual Elites: As issued",
+"gun": "cs16_elite",
+"gun_name": "Dual Elites",
+"skin_name": "As issued",
+"maps": [
+"cs16"
+],
+"side": "t",
+"weapon": "weapon_elite",
+"sold": false,
+"model": "models/weapons/cs16/elite/cs16_elite.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_cs16_elite_0.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "cselitea",
+"name": "Dual Elites: Nesting Dolls",
+"gun": "cs16_elite",
+"gun_name": "Dual Elites",
+"skin_name": "Nesting Dolls",
+"maps": [
+"cs16"
+],
+"side": "t",
+"weapon": "weapon_elite",
+"sold": true,
+"model": "models/weapons/cs16/elite/cs16_elite.vmdl",
+"skin": 1,
+"group": "a",
+"picture": "img/shop/gun_cs16_elite_1.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "cseliteb",
+"name": "Dual Elites: Two Penguins",
+"gun": "cs16_elite",
+"gun_name": "Dual Elites",
+"skin_name": "Two Penguins",
+"maps": [
+"cs16"
+],
+"side": "t",
+"weapon": "weapon_elite",
+"sold": true,
+"model": "models/weapons/cs16/elite/cs16_elite.vmdl",
+"skin": 2,
+"group": "b",
+"picture": "img/shop/gun_cs16_elite_2.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "cselitegold",
+"name": "Dual Elites: Gold",
+"gun": "cs16_elite",
+"gun_name": "Dual Elites",
+"skin_name": "Gold",
+"maps": [
+"cs16"
+],
+"side": "t",
+"weapon": "weapon_elite",
+"sold": true,
+"model": "models/weapons/cs16/elite/cs16_elite.vmdl",
+"skin": 3,
+"group": "gold",
+"picture": "img/shop/gun_cs16_elite_3.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "1.6 knife (CT): As issued",
+"gun": "cs16_knife",
+"gun_name": "1.6 knife (CT)",
+"skin_name": "As issued",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_knife",
+"sold": false,
+"model": "models/weapons/cs16/knife/cs16_knife.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_cs16_knife_0.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "1.6 knife (T): As issued",
+"gun": "cs16_knife_t",
+"gun_name": "1.6 knife (T)",
+"skin_name": "As issued",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_knife_t",
+"sold": false,
+"model": "models/weapons/cs16/knife_t/cs16_knife_t.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_cs16_knife_t_0.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "HE grenade: As issued",
+"gun": "cs16_hegrenade",
+"gun_name": "HE grenade",
+"skin_name": "As issued",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_hegrenade",
+"sold": false,
+"model": "models/weapons/cs16/hegrenade/cs16_hegrenade.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_cs16_hegrenade_0.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "Flashbang: As issued",
+"gun": "cs16_flashbang",
+"gun_name": "Flashbang",
+"skin_name": "As issued",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_flashbang",
+"sold": false,
+"model": "models/weapons/cs16/flashbang/cs16_flashbang.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_cs16_flashbang_0.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "Smoke grenade: As issued",
+"gun": "cs16_smokegrenade",
+"gun_name": "Smoke grenade",
+"skin_name": "As issued",
+"maps": [
+"cs16"
+],
+"side": "",
+"weapon": "weapon_smokegrenade",
+"sold": false,
+"model": "models/weapons/cs16/smokegrenade/cs16_smokegrenade.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_cs16_smokegrenade_0.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "C4: As issued",
+"gun": "cs16_c4",
+"gun_name": "C4",
+"skin_name": "As issued",
+"maps": [
+"cs16"
+],
+"side": "t",
+"weapon": "weapon_c4",
+"sold": false,
+"model": "models/weapons/cs16/c4/cs16_c4.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_cs16_c4_0.jpg",
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "Rocket launcher, West: As issued",
+"gun": "cf_at_w_hand",
+"gun_name": "Rocket launcher, West",
+"skin_name": "As issued",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"sold": false,
+"model": "models/cf/cf_at_w/cf_at_w_hand.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_cf_at_w_hand_0.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "Rocket launcher, East: As issued",
+"gun": "cf_at_e_hand",
+"gun_name": "Rocket launcher, East",
+"skin_name": "As issued",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"sold": false,
+"model": "models/cf/cf_at_e/cf_at_e_hand.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_cf_at_e_hand_0.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "gun",
+"id": "",
+"name": "Repair torch: As issued",
+"gun": "cf_torch_hand",
+"gun_name": "Repair torch",
+"skin_name": "As issued",
+"maps": [
+"coldfront"
+],
+"side": "",
+"sold": false,
+"model": "models/cf/cf_torch/cf_torch_hand.vmdl",
+"skin": 0,
+"group": "default",
+"picture": "img/shop/gun_cf_torch_hand_0.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "tank",
+"id": "",
+"name": "Tank West: Three-colour",
+"shop_name": "",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"sold": false,
+"model": "models/coldfront/cf_tank_w/cf_tank_w_hull.vmdl",
+"skin": 0,
+"group": "default",
+"skin_damaged": 2,
+"track_skin": 0,
+"parts": [
+{
+"model": "models/coldfront/cf_tank_w/cf_tank_w_hull.vmdl",
+"at": [
+0.0,
+0.0,
+0.0
+],
+"skin": 0
+},
+{
+"model": "models/coldfront/cf_tank_w/cf_tank_w_turret.vmdl",
+"at": [
+5.0,
+0.0,
+62.0
+],
+"skin": 0
+},
+{
+"model": "models/coldfront/cf_tank_w/cf_tank_w_barrel.vmdl",
+"at": [
+53.0,
+0.0,
+80.0
+],
+"skin": 0
+},
+{
+"model": "models/coldfront/cf_tank_w/cf_tank_w_roof_mg.vmdl",
+"at": [
+11.0,
+18.0,
+118.0
+],
+"skin": 0
+},
+{
+"model": "models/coldfront/cf_tank_w/cf_tank_w_track_l.vmdl",
+"at": [
+0.0,
+0.0,
+0.0
+],
+"skin": 0
+},
+{
+"model": "models/coldfront/cf_tank_w/cf_tank_w_track_r.vmdl",
+"at": [
+0.0,
+0.0,
+0.0
+],
+"skin": 0
+}
+],
+"picture": "img/shop/cf_tank_w_0.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "tank",
+"id": "",
+"name": "Tank West: Winter wash",
+"shop_name": "",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"sold": false,
+"model": "models/coldfront/cf_tank_w/cf_tank_w_hull.vmdl",
+"skin": 1,
+"group": "winter",
+"skin_damaged": 3,
+"track_skin": 9,
+"parts": [
+{
+"model": "models/coldfront/cf_tank_w/cf_tank_w_hull.vmdl",
+"at": [
+0.0,
+0.0,
+0.0
+],
+"skin": 1
+},
+{
+"model": "models/coldfront/cf_tank_w/cf_tank_w_turret.vmdl",
+"at": [
+5.0,
+0.0,
+62.0
+],
+"skin": 1
+},
+{
+"model": "models/coldfront/cf_tank_w/cf_tank_w_barrel.vmdl",
+"at": [
+53.0,
+0.0,
+80.0
+],
+"skin": 1
+},
+{
+"model": "models/coldfront/cf_tank_w/cf_tank_w_roof_mg.vmdl",
+"at": [
+11.0,
+18.0,
+118.0
+],
+"skin": 1
+},
+{
+"model": "models/coldfront/cf_tank_w/cf_tank_w_track_l.vmdl",
+"at": [
+0.0,
+0.0,
+0.0
+],
+"skin": 9
+},
+{
+"model": "models/coldfront/cf_tank_w/cf_tank_w_track_r.vmdl",
+"at": [
+0.0,
+0.0,
+0.0
+],
+"skin": 9
+}
+],
+"picture": "img/shop/cf_tank_w_1.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "tank",
+"id": "cfwplain",
+"name": "Tank West: Plain olive",
+"shop_name": "Tank paint: plain olive",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"sold": true,
+"model": "models/coldfront/cf_tank_w/cf_tank_w_hull.vmdl",
+"skin": 4,
+"group": "plain",
+"skin_damaged": 5,
+"track_skin": 0,
+"parts": [
+{
+"model": "models/coldfront/cf_tank_w/cf_tank_w_hull.vmdl",
+"at": [
+0.0,
+0.0,
+0.0
+],
+"skin": 4
+},
+{
+"model": "models/coldfront/cf_tank_w/cf_tank_w_turret.vmdl",
+"at": [
+5.0,
+0.0,
+62.0
+],
+"skin": 4
+},
+{
+"model": "models/coldfront/cf_tank_w/cf_tank_w_barrel.vmdl",
+"at": [
+53.0,
+0.0,
+80.0
+],
+"skin": 4
+},
+{
+"model": "models/coldfront/cf_tank_w/cf_tank_w_roof_mg.vmdl",
+"at": [
+11.0,
+18.0,
+118.0
+],
+"skin": 4
+},
+{
+"model": "models/coldfront/cf_tank_w/cf_tank_w_track_l.vmdl",
+"at": [
+0.0,
+0.0,
+0.0
+],
+"skin": 0
+},
+{
+"model": "models/coldfront/cf_tank_w/cf_tank_w_track_r.vmdl",
+"at": [
+0.0,
+0.0,
+0.0
+],
+"skin": 0
+}
+],
+"picture": "img/shop/cf_tank_w_4.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "tank",
+"id": "cfwcity",
+"name": "Tank West: City blocks",
+"shop_name": "Tank paint: city blocks",
+"maps": [
+"coldfront"
+],
+"side": "ct",
+"sold": true,
+"model": "models/coldfront/cf_tank_w/cf_tank_w_hull.vmdl",
+"skin": 6,
+"group": "city",
+"skin_damaged": 7,
+"track_skin": 0,
+"parts": [
+{
+"model": "models/coldfront/cf_tank_w/cf_tank_w_hull.vmdl",
+"at": [
+0.0,
+0.0,
+0.0
+],
+"skin": 6
+},
+{
+"model": "models/coldfront/cf_tank_w/cf_tank_w_turret.vmdl",
+"at": [
+5.0,
+0.0,
+62.0
+],
+"skin": 6
+},
+{
+"model": "models/coldfront/cf_tank_w/cf_tank_w_barrel.vmdl",
+"at": [
+53.0,
+0.0,
+80.0
+],
+"skin": 6
+},
+{
+"model": "models/coldfront/cf_tank_w/cf_tank_w_roof_mg.vmdl",
+"at": [
+11.0,
+18.0,
+118.0
+],
+"skin": 6
+},
+{
+"model": "models/coldfront/cf_tank_w/cf_tank_w_track_l.vmdl",
+"at": [
+0.0,
+0.0,
+0.0
+],
+"skin": 0
+},
+{
+"model": "models/coldfront/cf_tank_w/cf_tank_w_track_r.vmdl",
+"at": [
+0.0,
+0.0,
+0.0
+],
+"skin": 0
+}
+],
+"picture": "img/shop/cf_tank_w_6.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "tank",
+"id": "",
+"name": "Tank East: Three-colour",
+"shop_name": "",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"sold": false,
+"model": "models/coldfront/cf_tank_e/cf_tank_e_hull.vmdl",
+"skin": 0,
+"group": "default",
+"skin_damaged": 2,
+"track_skin": 0,
+"parts": [
+{
+"model": "models/coldfront/cf_tank_e/cf_tank_e_hull.vmdl",
+"at": [
+0.0,
+0.0,
+0.0
+],
+"skin": 0
+},
+{
+"model": "models/coldfront/cf_tank_e/cf_tank_e_turret.vmdl",
+"at": [
+5.0,
+0.0,
+62.0
+],
+"skin": 0
+},
+{
+"model": "models/coldfront/cf_tank_e/cf_tank_e_barrel.vmdl",
+"at": [
+53.0,
+0.0,
+80.0
+],
+"skin": 0
+},
+{
+"model": "models/coldfront/cf_tank_e/cf_tank_e_roof_mg.vmdl",
+"at": [
+11.0,
+-18.0,
+121.0
+],
+"skin": 0
+},
+{
+"model": "models/coldfront/cf_tank_e/cf_tank_e_track_l.vmdl",
+"at": [
+0.0,
+0.0,
+0.0
+],
+"skin": 0
+},
+{
+"model": "models/coldfront/cf_tank_e/cf_tank_e_track_r.vmdl",
+"at": [
+0.0,
+0.0,
+0.0
+],
+"skin": 0
+}
+],
+"picture": "img/shop/cf_tank_e_0.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "tank",
+"id": "",
+"name": "Tank East: Winter wash",
+"shop_name": "",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"sold": false,
+"model": "models/coldfront/cf_tank_e/cf_tank_e_hull.vmdl",
+"skin": 1,
+"group": "winter",
+"skin_damaged": 3,
+"track_skin": 9,
+"parts": [
+{
+"model": "models/coldfront/cf_tank_e/cf_tank_e_hull.vmdl",
+"at": [
+0.0,
+0.0,
+0.0
+],
+"skin": 1
+},
+{
+"model": "models/coldfront/cf_tank_e/cf_tank_e_turret.vmdl",
+"at": [
+5.0,
+0.0,
+62.0
+],
+"skin": 1
+},
+{
+"model": "models/coldfront/cf_tank_e/cf_tank_e_barrel.vmdl",
+"at": [
+53.0,
+0.0,
+80.0
+],
+"skin": 1
+},
+{
+"model": "models/coldfront/cf_tank_e/cf_tank_e_roof_mg.vmdl",
+"at": [
+11.0,
+-18.0,
+121.0
+],
+"skin": 1
+},
+{
+"model": "models/coldfront/cf_tank_e/cf_tank_e_track_l.vmdl",
+"at": [
+0.0,
+0.0,
+0.0
+],
+"skin": 9
+},
+{
+"model": "models/coldfront/cf_tank_e/cf_tank_e_track_r.vmdl",
+"at": [
+0.0,
+0.0,
+0.0
+],
+"skin": 9
+}
+],
+"picture": "img/shop/cf_tank_e_1.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "tank",
+"id": "cfeplain",
+"name": "Tank East: Plain green",
+"shop_name": "Tank paint: plain green",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"sold": true,
+"model": "models/coldfront/cf_tank_e/cf_tank_e_hull.vmdl",
+"skin": 4,
+"group": "plain",
+"skin_damaged": 5,
+"track_skin": 0,
+"parts": [
+{
+"model": "models/coldfront/cf_tank_e/cf_tank_e_hull.vmdl",
+"at": [
+0.0,
+0.0,
+0.0
+],
+"skin": 4
+},
+{
+"model": "models/coldfront/cf_tank_e/cf_tank_e_turret.vmdl",
+"at": [
+5.0,
+0.0,
+62.0
+],
+"skin": 4
+},
+{
+"model": "models/coldfront/cf_tank_e/cf_tank_e_barrel.vmdl",
+"at": [
+53.0,
+0.0,
+80.0
+],
+"skin": 4
+},
+{
+"model": "models/coldfront/cf_tank_e/cf_tank_e_roof_mg.vmdl",
+"at": [
+11.0,
+-18.0,
+121.0
+],
+"skin": 4
+},
+{
+"model": "models/coldfront/cf_tank_e/cf_tank_e_track_l.vmdl",
+"at": [
+0.0,
+0.0,
+0.0
+],
+"skin": 0
+},
+{
+"model": "models/coldfront/cf_tank_e/cf_tank_e_track_r.vmdl",
+"at": [
+0.0,
+0.0,
+0.0
+],
+"skin": 0
+}
+],
+"picture": "img/shop/cf_tank_e_4.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "tank",
+"id": "cfeparade",
+"name": "Tank East: Parade green",
+"shop_name": "Tank paint: parade green",
+"maps": [
+"coldfront"
+],
+"side": "t",
+"sold": true,
+"model": "models/coldfront/cf_tank_e/cf_tank_e_hull.vmdl",
+"skin": 6,
+"group": "parade",
+"skin_damaged": 7,
+"track_skin": 18,
+"parts": [
+{
+"model": "models/coldfront/cf_tank_e/cf_tank_e_hull.vmdl",
+"at": [
+0.0,
+0.0,
+0.0
+],
+"skin": 6
+},
+{
+"model": "models/coldfront/cf_tank_e/cf_tank_e_turret.vmdl",
+"at": [
+5.0,
+0.0,
+62.0
+],
+"skin": 6
+},
+{
+"model": "models/coldfront/cf_tank_e/cf_tank_e_barrel.vmdl",
+"at": [
+53.0,
+0.0,
+80.0
+],
+"skin": 6
+},
+{
+"model": "models/coldfront/cf_tank_e/cf_tank_e_roof_mg.vmdl",
+"at": [
+11.0,
+-18.0,
+121.0
+],
+"skin": 6
+},
+{
+"model": "models/coldfront/cf_tank_e/cf_tank_e_track_l.vmdl",
+"at": [
+0.0,
+0.0,
+0.0
+],
+"skin": 18
+},
+{
+"model": "models/coldfront/cf_tank_e/cf_tank_e_track_r.vmdl",
+"at": [
+0.0,
+0.0,
+0.0
+],
+"skin": 18
+}
+],
+"picture": "img/shop/cf_tank_e_6.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "colour",
+"id": "carred",
+"name": "Car colour: Red",
+"maps": [
+"racer"
+],
+"side": "t",
+"sold": true,
+"model": "",
+"skin": null,
+"group": "t_red",
+"colour": "#EB2D28",
+"picture": "img/shop/racer_colours.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "colour",
+"id": "carcrimson",
+"name": "Car colour: Crimson",
+"maps": [
+"racer"
+],
+"side": "t",
+"sold": true,
+"model": "",
+"skin": null,
+"group": "t_crimson",
+"colour": "#C81446",
+"picture": "img/shop/racer_colours.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "colour",
+"id": "carcoral",
+"name": "Car colour: Coral",
+"maps": [
+"racer"
+],
+"side": "t",
+"sold": true,
+"model": "",
+"skin": null,
+"group": "t_coral",
+"colour": "#FF7D6E",
+"picture": "img/shop/racer_colours.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "colour",
+"id": "carrose",
+"name": "Car colour: Rose",
+"maps": [
+"racer"
+],
+"side": "t",
+"sold": true,
+"model": "",
+"skin": null,
+"group": "t_rose",
+"colour": "#FF5A96",
+"picture": "img/shop/racer_colours.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "colour",
+"id": "carmaroon",
+"name": "Car colour: Maroon",
+"maps": [
+"racer"
+],
+"side": "t",
+"sold": true,
+"model": "",
+"skin": null,
+"group": "t_maroon",
+"colour": "#8C1E28",
+"picture": "img/shop/racer_colours.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "colour",
+"id": "carnavy",
+"name": "Car colour: Navy",
+"maps": [
+"racer"
+],
+"side": "ct",
+"sold": true,
+"model": "",
+"skin": null,
+"group": "ct_navy",
+"colour": "#2846BE",
+"picture": "img/shop/racer_colours.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "colour",
+"id": "carcyan",
+"name": "Car colour: Cyan",
+"maps": [
+"racer"
+],
+"side": "ct",
+"sold": true,
+"model": "",
+"skin": null,
+"group": "ct_cyan",
+"colour": "#28D2FF",
+"picture": "img/shop/racer_colours.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "colour",
+"id": "carteal",
+"name": "Car colour: Teal",
+"maps": [
+"racer"
+],
+"side": "ct",
+"sold": true,
+"model": "",
+"skin": null,
+"group": "ct_teal",
+"colour": "#1EBEB9",
+"picture": "img/shop/racer_colours.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "colour",
+"id": "carindigo",
+"name": "Car colour: Indigo",
+"maps": [
+"racer"
+],
+"side": "ct",
+"sold": true,
+"model": "",
+"skin": null,
+"group": "ct_indigo",
+"colour": "#6E55FF",
+"picture": "img/shop/racer_colours.jpg",
+"made_from": "made for these maps"
+},
+{
+"kind": "colour",
+"id": "carice",
+"name": "Car colour: Ice",
+"maps": [
+"racer"
+],
+"side": "ct",
+"sold": true,
+"model": "",
+"skin": null,
+"group": "ct_ice",
+"colour": "#AFD7FF",
+"picture": "img/shop/racer_colours.jpg",
+"made_from": "made for these maps"
+}
+]

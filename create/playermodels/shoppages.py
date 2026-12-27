@@ -1,0 +1,84 @@
+"""The gallery pages of the server shop's looks: SHOP.md (uniforms, tank paints, car colours) and GUNS.md (every gun with every skin).
+
+usage: python shoppages.py            reads shop_looks.json next to it, pictures in img/shop/
+
+shop_looks.json: one line per look: shop id (empty: not sold), name, map, side, model path, skin number and material group, picture,
+what it was made from. The uniform pictures are cs2view.py's and fpview.py's, the guns and tanks are drawn with
+projects/coldfront-cs2/models/tanks/tankgl.py. No model files here. AI-generated (Claude) for skink52.
+"""
+import html, json, os
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+MAPS = (('monsoon', 'Monsoon'), ('trench', 'Trench Warfare'), ('coldfront', 'Coldfront'), ('cs16', 'The CS 1.6 maps (dust2, train, nuke)'))
+SIDE = {'t': 'T', 'ct': 'CT', '': 'both sides'}
+COLS = 4
+e = html.escape
+
+
+def sid(r): return '<code>%s</code>' % e(r['id']) if r['id'] else 'not sold'
+
+
+def write(name, lines):
+    open(os.path.join(HERE, name), 'w', encoding='utf-8', newline='\n').write('\n'.join(lines).rstrip() + '\n')
+    print(name, os.path.getsize(os.path.join(HERE, name)), 'bytes')
+
+
+def uniforms(rs):
+    out = ['<table>']
+    for i in range(0, len(rs), COLS):
+        out.append('<tr>')
+        for r in rs[i:i + COLS]:
+            out.append('<td align="center" valign="bottom"><a href="%s" title="play: the model running"><img src="%s" height="190" alt="%s"></a><br><sub><a href="%s">poses and arms</a></sub><br>'
+                       '<b>%s</b><br><sub>%s, %s<br><code>%s</code><br>from: %s</sub></td>' % (r['run'], r['picture'], e(r['name']), r['poses'], e(r['name']), SIDE[r['side']], sid(r), e(r['model'].split('/')[-1]), e(r['made_from']) + ('<br>' + e(r['remark']) if r.get('remark') else '')))
+        out.append('</tr>')
+    return out + ['</table>', '']
+
+
+def main():
+    looks = json.load(open(os.path.join(HERE, 'shop_looks.json'), encoding='utf-8'))
+    of = lambda k, m=None: [r for r in looks if r['kind'] == k and (m is None or m in r['maps'])]
+    note = ['The model files are not in this repo. Drawn with our own renderer on the graphics card, not in CS2: light and shine differ in the game.', '']
+    out = ['# Shop gallery: uniforms, tank paints, car colours', '',
+           'AI-generated (Claude) for skink52. The looks of the warfare maps\' and racers\' shop. The guns: [GUNS.md](GUNS.md). All other player models: [GALLERY.md](GALLERY.md).', '',
+           'Click a picture to play the model running. "poses and arms": CS2\'s own poses (crouch walk, look up, look down, head and shoulders), and its first-person arms '
+           '(rifle, pistol, knife; weapon not drawn; "CS2 arms": the model keeps those of the game). Under each name: the side, the shop id, the model\'s name, and the Workshop item it was made from. '
+           '"not sold": a class soldier of the map.', ''] + note
+    maps = [m for m in MAPS if of('uniform', m[0])]
+    out += ['**On this page:** ' + ' · '.join(['[%s](#%s)' % (n, m) for m, n in maps] + ['[Tank paints](#tanks)', '[Car colours](#cars)']), '']
+    for m, n in maps:
+        rs = of('uniform', m)
+        out += ['<h2 id="%s">%s</h2>' % (m, n), '']
+        if m == 'trench': out += ['The class soldiers of this map are the Battlefield 1 soldiers `bf1_uk_*` and `bf1gw_*` in [GALLERY.md](GALLERY.md).', '']
+        for t, q in (('In the shop', [r for r in rs if r['id']]), ('Class soldiers', [r for r in rs if not r['id']])):
+            if q: out += ['### %s: %s (%d)' % (n, t.lower(), len(q)), ''] + uniforms(q)
+    out += ['<h2 id="tanks">Tank paints (Coldfront)</h2>', '', 'Our own two tanks. The number is the skin number of hull, turret, barrel and roof gun. "not sold": the map gives it by itself.', '', '<table>']
+    tk = of('tank')
+    for side in ('ct', 't'):
+        out.append('<tr>' + ''.join('<td align="center" valign="bottom"><a href="%s"><img src="%s" width="230" alt="%s"></a><br><b>%s</b><br><sub>%s, %s, skin %d</sub></td>'
+                                    % (r['picture'], r['picture'], e(r['name']), e(r['name'].split(': ')[1]), SIDE[r['side']], sid(r), r['skin']) for r in tk if r['side'] == side) + '</tr>')
+    out += ['</table>', '', '<h2 id="cars">Car colours (the racers)</h2>', '', '| Colour | Shop id | Side |', '|---|---|---|']
+    out += ['| %s | `%s` | %s |' % (r['name'].split(': ')[-1], r['id'], SIDE[r['side']]) for r in of('colour')]
+    out += ['', '<img src="img/shop/racer_colours.jpg" width="700" alt="The ten car colours on the four cars">', '']
+    write('SHOP.md', out)
+
+    maps = [m for m in MAPS if of('gun', m[0])]
+    out = ['# Gun gallery: the maps\' own guns and their skins', '',
+           'AI-generated (Claude) for skink52. A picture per gun and skin, with the skin number and the shop id. Uniforms, tanks and car colours: [SHOP.md](SHOP.md). Player models: [GALLERY.md](GALLERY.md).', ''] + note
+    out += ['The guns of the three warfare maps were modelled for them; those of the CS 1.6 maps are Counter-Strike 1.6\'s (Valve), converted. The skins are new designs.', '',
+            '**On this page:** ' + ' · '.join('[%s](#%s)' % (n, m) for m, n in maps), '']
+    for m, n in maps:
+        guns = {}
+        for r in of('gun', m): guns.setdefault(r['gun'], []).append(r)
+        out += ['<h2 id="%s">%s</h2>' % (m, n), '', '<table>']
+        single = []
+        for g, rs in guns.items():
+            cell = lambda r, t: '<td align="center"><a href="%s"><img src="%s" width="220" alt="%s"></a><br><b>%s</b><br><sub>%s</sub></td>' % (r['picture'], r['picture'], e(r['name']), e(t), ('%d: %s' % (r['skin'], sid(r))) if r['skin'] else '0: free')
+            if len(rs) == 1: single.append(cell(rs[0], rs[0]['gun_name'])); continue
+            out.append('<tr><td colspan="4"><b>%s</b> <sub>%s</sub></td></tr>' % (e(rs[0]['gun_name']), SIDE[rs[0]['side']]))
+            out.append('<tr>' + ''.join(cell(r, r['skin_name']) for r in rs) + '</tr>')
+        if single: out.append('<tr><td colspan="4"><b>Without skins</b></td></tr>')
+        out += ['<tr>' + ''.join(single[i:i + 4]) + '</tr>' for i in range(0, len(single), 4)] + ['</table>', '']
+    write('GUNS.md', out)
+
+
+if __name__ == '__main__': main()
