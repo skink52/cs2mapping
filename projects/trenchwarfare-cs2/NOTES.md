@@ -11,7 +11,7 @@ Read this first when resuming. Newest state at the top.
 
 ## Resume here: the build of 28 December 2026 is in the addon, pruned and seen in CS2
 
-Script version in the hello line: `1 1.2`. Not uploaded yet, nothing pushed until skink52 has seen it and likes it. Sheet for them: [docs/PLAYTEST_27DEC_NIGHT.md](docs/PLAYTEST_27DEC_NIGHT.md). The script is frozen but for faults.
+Script version in the hello line: `1 1.2`. **Uploaded on 28 December 2026, 01:19** (Workshop item 3849075473, 1,592 MB; the tools only upload as Public, skink52 sets it to Unlisted by hand). Nothing pushed until skink52 has seen it and likes it. Sheet for them: [docs/PLAYTEST_27DEC_NIGHT.md](docs/PLAYTEST_27DEC_NIGHT.md). The script is frozen but for faults.
 - **In-game verified** (hidden desktop, one player; the uniforms on a second, driven player on a test server): the mine's rooms on the British half and four on the German; the charge: laid in 10 s, count from 10, blast, the man inside dies and comes back, mortars out, +5, "New charge in"; all 19 shop uniforms standing, front and side, four of them crouched; the hello line; no error of the script in the console, 0.15 to 0.33 ms a tick; no missing file of ours.
 - **Not checked:** sound, many players, frame rate, the real server plugin, the uniforms running and dead.
 - **Fault found and mended in this look:** `mp_respawn_on_death_t/ct` are yes/no settings; `Console.GetConvarNumber` gives nothing for them and prints an error with its stack. The script then could not see that the mode config had put them back to 0. Now `ROUNDCFG.BOOL` reads them with `GetConvarBoolean`; on the test server's console: "mp_respawn_on_death_t was 0: set to 1". Only the script was compiled again (it is a loose file, not in the map's vpk).
