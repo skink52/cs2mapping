@@ -152,3 +152,7 @@ Whole rounds of the script on `data/layout_blockout.json` through `tools/export_
 **Bots (skink52, 23 Dec, all maps):** none by default, no "fill until n players" logic, no chat command (players who are not moderators could use it). The nav mesh stays; the server adds bots with `bot_add` or `bot_quota`, the map never adds or kicks one. The script looks once at each round start whether bots are in the game (`game.bots`) and runs their roles in that round or not. The gunship's own cover fire and the AA need no bot and stay.
 
 **Chat words (skink52, 23 Dec, all maps):** the script never answers a `!` word it does not know and shows no `!help`: players use those words for the server's plugins. Our four shortcuts stay; each also has a key or a menu.
+
+**Ten more points for Coldfront (skink52, 27 Dec):** "keep working on coldfront since it seems you'll have spare time. it can have another 10%. I'd like you to focus on interestint, logical, solid walkways sightlines and having good chokepoints and flanks, as well as visual appeal of props and the world - remember the quality bar, and that props made out of blocks/meshes fall far below. details like frost kn windows and windows that are breakable etc."
+**Motorbikes, to explore (skink52, 27 Dec):** "2 a side at any given point, can be destroyed, woukd need to have correct poses, support a driver and passenger? that way the map opens up a bit?" and "be able to show the right skins in 3rd person". Not decided: a lab test first.
+**Flags (skink52, 28 Dec):** "we want smooth flag anims too like on monsoom".
