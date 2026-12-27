@@ -19,7 +19,7 @@ let ENTFILE = null;
 for (const a of args.slice(1)) { const i = a.indexOf('='); if (i < 0 && a.endsWith('.json')) ENTFILE = a; else kv.set(i < 0 ? a : a.slice(0, i), i < 0 ? '1' : a.slice(i + 1)); }
 const opt = (k, d) => (kv.has(k) ? kv.get(k) : d);
 const on = (k) => kv.has(k) && kv.get(k) !== '0';
-const KNOWN = 'hooks save savemax cmdnow panelids hudcopies packbytes hudclasses namesby players seconds seed round warm trace calls held churn silent norespawn warmup unassigned resetfirst hudwipe maskall autoents models hud css inputs noinputs fire chat scenario';
+const KNOWN = 'hooks save savemax cmdnow panelids hudcopies packbytes hudclasses namesby players seconds seed round warm trace calls held churn silent norespawn warmup unassigned resetfirst hudwipe barejoin maskall autoents models hud css inputs noinputs fire chat scenario';
 for (const k of kv.keys()) if (!KNOWN.split(' ').includes(k)) console.log('warning: unknown option ' + k);
 
 const SCRIPT = path.resolve(args[0]);
@@ -429,9 +429,11 @@ function respawn(c) {
 function connect(slot, bot, team, silent) {
   const old = players[slot];
   if (old && old._ok) { old.connected = false; if (old.pawn) removeEnt(old.pawn); removeEnt(old); }   // the slot changes hands: the old controller is gone
+  // CS2 calls OnPlayerConnect for a bot before his controller exists: `player` is undefined (seen in CS2, 27 Dec 2026, cs2mapTTT). For people nobody has looked: option barejoin does the same to them
+  if (!silent && (bot || on('barejoin'))) { players[slot] = undefined; fire('OnPlayerConnect', { player: undefined }); }
   const c = add(new Controller(slot, bot)); c._team = team; players[slot] = c;
   if (team >= 2) { c.pawn = add(new Pawn(c)); revive(c.pawn); }
-  if (!silent) { fire('OnPlayerConnect', { player: c }); fire('OnPlayerActivate', { player: c }); if (c.pawn) fire('OnPlayerReset', { player: c.pawn }); }
+  if (!silent) { if (!bot && !on('barejoin')) fire('OnPlayerConnect', { player: c }); fire('OnPlayerActivate', { player: c }); if (c.pawn) fire('OnPlayerReset', { player: c.pawn }); }
   return c;
 }
 function disconnect(c) {
@@ -820,7 +822,7 @@ await new Promise(setImmediate); await new Promise(setImmediate);
 // ---------------------------------------------------------------- report
 const top = (o, n = 15) => Object.entries(o).sort((x, y) => y[1] - x[1]).slice(0, n).map(([k, v]) => k + ' x' + v).join(', ');
 const ins = Object.keys(inputs);
-const scen = ['held', 'churn', 'silent', 'norespawn', 'warmup', 'unassigned', 'resetfirst', 'hudwipe', 'maskall', 'autoents'].filter(on);
+const scen = ['held', 'churn', 'silent', 'norespawn', 'warmup', 'unassigned', 'resetfirst', 'hudwipe', 'barejoin', 'maskall', 'autoents'].filter(on);
 console.log(`ran ${(ran / 64).toFixed(0)}s with ${PLAYERS} players${scen.length ? ' [' + scen.join(' ') + ']' : ''}; hooks: ${Object.keys(hooks).join(', ') || 'none'}; ${ins.length} script inputs${ins.length ? ' (' + ins.slice(0, 12).join(', ') + (ins.length > 12 ? ', ...' : '') + ')' : ''}`);
 console.log('Instance calls:', top(stats.calls) || 'none');
 console.log('EntFire:', top(stats.fired) || 'none');

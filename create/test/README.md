@@ -70,6 +70,7 @@ These are the multiplayer edge cases that have broken script games on real serve
 | `unassigned` | Every other human starts with no team and no pawn (the team menu at map load). Anyone still unassigned at 10 s picks a team. |
 | `resetfirst` | On team changes `OnPlayerReset` fires before `OnPlayerTeamChanged`, with the new team already set (a CS2 ordering seen on servers). |
 | `hudwipe` | Churn, and a joining client drops every HUD change sent before it picks a team. |
+| `barejoin` | `OnPlayerConnect` has no `player` for people either (for bots it never has one, see Engine behaviour). For people nobody has seen yet which it is. |
 | `maskall` | `IsInputPressed(A \| B)` means A and B both held. The default is either of them; CS2's real behaviour is unconfirmed (see cs_script-notes). |
 
 ### Scenario files
@@ -128,7 +129,7 @@ With `models=`, a missing model throws.
 - **Save data**: memory only, unless `save=<file>`. `SetSaveData` past `savemax` throws.
 - **ServerCommand** sets cvars (and starts `mp_restartgame`) at the end of the tick, after the think and `QueueAfterThinks`; a read in the same
   tick gives the old value. This is inferred, Untested in CS2. `Console.SetConvar` is immediate (synchronous, reported by patch-note mirrors of the 22 Oct 2026 update). `cmdnow` restores the old behaviour.
-- **Players**: `OnPlayerConnect` → `OnPlayerActivate` → `OnPlayerReset`. A pawn is kept across lives, just as CS2 keeps it.
+- **Players**: `OnPlayerConnect` → `OnPlayerActivate` → `OnPlayerReset`. For a bot `OnPlayerConnect` comes before his controller exists: `player` is undefined, and the slot has no controller yet (seen in CS2, 27 Dec 2026). A pawn is kept across lives, just as CS2 keeps it.
   `JoinTeam` (and churn swaps) kill the pawn and fire `OnPlayerTeamChanged({ player: pawn, oldTeam })`; the player respawns 1 s later.
   `GetAllPlayerControllers` includes disconnected players; `GetPlayerController(slot)` doesn't.
 - **Damage**: `TakeDamage` on a pawn runs `OnBeforePlayerDamage`/`OnModifyPlayerDamage` (`abort` and changed `damage`/flags are honoured,

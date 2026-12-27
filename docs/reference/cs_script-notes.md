@@ -243,6 +243,9 @@ They apply just as well to port scripts. Methods are from Valve's `point_script.
 - Respawn only in some phases (prep/warmup): flip `mp_respawn_on_death_t/ct` from script per phase (cs2mapTTT).
 - Round winner without an `info_map_parameters`: `mp_default_team_winner_no_objective 2|3`, `mp_ignore_round_win_conditions 0`, `SetRoundRemainingTime(1)` (cs2mapTTT fallback, unverified).
 - A slot can change hands with no disconnect event: compare the controller object per slot each tick and reset per-player state when it changes (cs2mapTTT).
+- **`OnPlayerConnect` can come without a `player`**, although the typings promise one: for a bot CS2 fires it before the controller exists (seen in CS2, 27 Dec 2026: 14 bots of 14, the exception stood one line above
+  `ClientPutInServer create new player controller [name]`). For people nobody has looked yet: check there too. Don't build on this event: start a player's state at the first moment with a controller, whichever comes
+  first (`OnPlayerActivate`, `OnPlayerReset`, the next think), in one function all of them call, and let it throw away what the slot's last holder left (`claim` / `forget` in cs2mapTTT's `ttt.js`). The mock does the same to bots; `barejoin` does it to everybody.
 - After `TakeDamage`, check `victim.IsAlive()`; if the victim survived, log once that a scripted kill was blocked (plugin or damage settings)
   (Space Racer). Space Racer kills with `CSDamageTypes.VEHICLE` (killfeed icon unverified).
 - `Instance.OnPlayerKill` also fires for deaths the script didn't cause (admin slay, world): update the game's own state there too (Hellmatch).
