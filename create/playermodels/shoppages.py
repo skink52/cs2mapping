@@ -83,10 +83,10 @@ def main():
 
     out = ['# Weapon gallery', '',
            'AI-generated (Claude) for skink52. A picture of every weapon skin of the shop, transparent, 800 x 1200: click one for the full size. '
-           'Under each: the skin, its shop id and its price as delivered (a server can change it). **Unlock** = the gun itself, as issued, where a player has to buy it in the match (Monsoon\'s armory). '
+           'Under each: the skin, its shop id and its price as delivered (a server can change it). '
            'All guns as issued, with skin numbers: [GUNS.md](GUNS.md). Uniforms, tanks and car colours: [SHOP.md](SHOP.md).', ''] + note
     shown = [m for m in maps if any('portrait' in r for r in of('gun', m[0]))]
-    out += ['**On this page:** ' + ' · '.join('[%s](#%s)' % (n, m) for m, n in shown), '']
+    out += ['**On this page:** ' + ' · '.join(['[%s](#%s)' % (n, m) for m, n in shown] + ['[Round upgrades (not shop items)](#round-upgrades)']), '']
     for m, n in shown:
         guns = {}
         for r in of('gun', m):
@@ -96,7 +96,11 @@ def main():
             both = ' (also on the P2000)' if rs[0]['gun'] == 'cs16_usp' else ''
             out += ['### %s%s' % (e(rs[0]['gun_name'], quote=False), both), '', '<table><tr>' + ''.join(
                 '<td align="center"><a href="%s"><img src="%s" width="200" alt="%s"></a><br><b>%s</b><br><sub>%s</sub></td>' % (
-                    r['portrait'], r['portrait'], e(r['name']), e(r['skin_name']), '%s · %s' % (sid(r), format(r['price'], ',')) if r['id'] else '<b>unlock</b> (%s)' % e(r['unlock'])) for r in rs) + '</tr></table>', '']
+                    r['portrait'], r['portrait'], e(r['name']), e(r['skin_name']), '%s · %s' % (sid(r), format(r['price'], ','))) for r in rs) + '</tr></table>', '']
+    up = [r for r in looks if 'round_upgrade' in r]
+    out += ['<h2 id="round-upgrades">Round upgrades (not shop items)</h2>', '', 'Better guns that a player earns or buys with round points inside a round; they are gone afterwards and do not belong in the server\'s shop.', '', '<table>']
+    out += ['<tr>' + ''.join('<td align="center"><a href="%s"><img src="%s" width="140" alt="%s"></a><br><b>%s</b><br><sub>%s<br>%s</sub></td>' % (
+        r['upgrade_picture'], r['upgrade_picture'], e(r['gun_name']), e(r['gun_name']), dict(MAPS)[r['maps'][0]], e(r['round_upgrade'])) for r in up[i:i + 6]) + '</tr>' for i in range(0, len(up), 6)] + ['</table>', '']
     write('WEAPONS.md', out)
 
 

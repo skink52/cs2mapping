@@ -1914,8 +1914,8 @@
 "group": "default",
 "picture": "img/shop/gun_akm_0.jpg",
 "made_from": "made for these maps",
-"unlock": "armory: rifle",
-"portrait": "img/guns/portrait/monsoon_akm_0.webp"
+"round_upgrade": "bought with round points in the armory",
+"upgrade_picture": "img/guns/round_upgrades/monsoon_akm_0.webp"
 },
 {
 "kind": "gun",
@@ -1998,8 +1998,8 @@
 "group": "default",
 "picture": "img/shop/gun_m16a1_0.jpg",
 "made_from": "made for these maps",
-"unlock": "armory: rifle",
-"portrait": "img/guns/portrait/monsoon_m16a1_0.webp"
+"round_upgrade": "bought with round points in the armory",
+"upgrade_picture": "img/guns/round_upgrades/monsoon_m16a1_0.webp"
 },
 {
 "kind": "gun",
@@ -2082,8 +2082,8 @@
 "group": "default",
 "picture": "img/shop/gun_xm177e2_0.jpg",
 "made_from": "made for these maps",
-"unlock": "armory: rifle",
-"portrait": "img/guns/portrait/monsoon_xm177e2_0.webp"
+"round_upgrade": "bought with round points in the armory",
+"upgrade_picture": "img/guns/round_upgrades/monsoon_xm177e2_0.webp"
 },
 {
 "kind": "gun",
@@ -2494,8 +2494,8 @@
 "group": "default",
 "picture": "img/shop/gun_m40_0.jpg",
 "made_from": "made for these maps",
-"unlock": "armory: awp",
-"portrait": "img/guns/portrait/monsoon_m40_0.webp"
+"round_upgrade": "bought with round points in the armory",
+"upgrade_picture": "img/guns/round_upgrades/monsoon_m40_0.webp"
 },
 {
 "kind": "gun",
@@ -2578,8 +2578,8 @@
 "group": "default",
 "picture": "img/shop/gun_vz54_0.jpg",
 "made_from": "made for these maps",
-"unlock": "armory: awp",
-"portrait": "img/guns/portrait/monsoon_vz54_0.webp"
+"round_upgrade": "bought with round points in the armory",
+"upgrade_picture": "img/guns/round_upgrades/monsoon_vz54_0.webp"
 },
 {
 "kind": "gun",
@@ -3317,7 +3317,9 @@
 "skin": 0,
 "group": "default",
 "picture": "img/shop/gun_mondragon_m1908_0.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"round_upgrade": "after 3 kills in one life",
+"upgrade_picture": "img/guns/round_upgrades/trench_mondragon_m1908_0.webp"
 },
 {
 "kind": "gun",
@@ -3399,7 +3401,9 @@
 "skin": 0,
 "group": "default",
 "picture": "img/shop/gun_winchester_1907_0.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"round_upgrade": "after 3 kills in one life",
+"upgrade_picture": "img/guns/round_upgrades/trench_winchester_1907_0.webp"
 },
 {
 "kind": "gun",
@@ -3645,7 +3649,9 @@
 "skin": 0,
 "group": "default",
 "picture": "img/shop/gun_mpi_km_0.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"round_upgrade": "reward for a streak of 5",
+"upgrade_picture": "img/guns/round_upgrades/coldfront_mpi_km_0.webp"
 },
 {
 "kind": "gun",
@@ -3727,7 +3733,9 @@
 "skin": 0,
 "group": "default",
 "picture": "img/shop/gun_g41_0.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"round_upgrade": "reward for a streak of 5",
+"upgrade_picture": "img/guns/round_upgrades/coldfront_g41_0.webp"
 },
 {
 "kind": "gun",
@@ -4137,7 +4145,9 @@
 "skin": 0,
 "group": "default",
 "picture": "img/shop/gun_l96a1_0.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"round_upgrade": "reward for a streak of 5",
+"upgrade_picture": "img/guns/round_upgrades/coldfront_l96a1_0.webp"
 },
 {
 "kind": "gun",
@@ -4219,7 +4229,9 @@
 "skin": 0,
 "group": "default",
 "picture": "img/shop/gun_ssg82_0.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"round_upgrade": "reward for a streak of 5",
+"upgrade_picture": "img/guns/round_upgrades/coldfront_ssg82_0.webp"
 },
 {
 "kind": "gun",
