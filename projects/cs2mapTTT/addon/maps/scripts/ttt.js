@@ -1,7 +1,7 @@
 // ttt.js: Trouble in Terrorist Town for any CS2 map, one cs_script. AI-generated (Claude), MIT. github.com/skink52/cs2mapping/tree/main/projects/cs2mapTTT
 import { Instance, Entities, Console, GameRules, CSPlayerPawn, CSPlayerController, CustomHudLayout, PointTemplate, BaseModelEntity, CSGearSlot, CSWeaponType, CSInputs, CSDamageFlags, CSDamageTypes, CSRoundEndReason, CSMoveType } from "cs_script/point_script";
 
-const VERSION = "1.2.2";          // said in the console and in the hello to a server plugin; raise it with every build that is uploaded
+const VERSION = "1.2.3";          // said in the console and in the hello to a server plugin; raise it with every build that is uploaded
 const CONFIG = {
     SERVER_WAIT: 3,               // seconds after the map loads before TTT starts, so a server-side TTT plugin can switch this script off first
                                   // (it sends this point_script RunScriptInput "ttt:server" or "ttt_server"; players can't, ent_fire needs sv_cheats)
@@ -125,7 +125,8 @@ class PState {
         this.hud = new Map();         // what this player has of his own on the HUD ("panel#class", "panel.variable")
         this.hudWait = new Map();     // what had no room: the tick to try it again
         this.loadoutAt = 0;
-        this.ctrl = null;
+        this.ctrl = null;             // whose state this is: the controller (claim)
+        this.bot = false;
         this.hold = null;
         this.holdStall = 0;
         this.alpha = 255;
@@ -713,7 +714,7 @@ function startActive() {
     const nD = cands.length >= CONFIG.DETECTIVE_MIN_PLAYERS ? Math.max(1, Math.floor(cands.length * CONFIG.DETECTIVE_RATIO)) : 0;
     const hasHud = !!findHud();
     cands.forEach((c, i) => {
-        const p = st(c.GetPlayerSlot()); p.name = clean(c.GetPlayerName()); p.ctrl = c;
+        const p = claim(c); p.name = clean(c.GetPlayerName());
         p.role = i < nT ? R_TRA : i < nT + nD ? R_DET : R_INN;
         p.credits = p.role === R_TRA ? CONFIG.TRAITOR_CREDITS : p.role === R_DET ? CONFIG.DETECTIVE_CREDITS : 0;
         const pawn = c.GetPlayerPawn();
@@ -1366,18 +1367,45 @@ function restoreKarma(p) {
     if (k === undefined) return;
     savedKarma.delete(p.name); p.karma = k; p.karmaBase = k;
 }
-Instance.OnPlayerConnect(({ player }) => { if (!live()) return; const s = player.GetPlayerSlot(); players.delete(s); boardAt = 0; const p = st(s); p.name = clean(player.GetPlayerName()); restoreKarma(p); });
-Instance.OnPlayerActivate(({ player }) => {
-    if (!live()) return;
-    const s = player.GetPlayerSlot(), p = st(s); p.name = clean(player.GetPlayerName()); resetHud(s);
-    if (CONFIG.TRY_HIDE_KILLFEED) Console.ClientCommand(s, "cl_drawhud_force_deathnotices -1");
+// Who holds a slot now? Every way in goes through claim(): the first event or tick with a controller. CS2 calls OnPlayerConnect for a bot before his controller exists, `player` is undefined then (seen in CS2,
+// 27 Dec 2026, 14 bots of 14; for people nobody has looked), and a slot can change hands with no event at all: whoever is new starts fresh, with the karma he left with if he has been here.
+function forget(slot) {
+    const q = players.get(slot);
+    if (q && q.hold) drop(q, null);
+    if (q && q.name && q.karma < CONFIG.KARMA_START) savedKarma.set(q.name, q.karma);
+    players.delete(slot); hudPack.free(slot); boardAt = 0;
+    killQueue = killQueue.filter((s) => s !== slot);
+    for (const b of bodies) if (b.killerSlot === slot) b.killerSlot = -1;
+    for (const [id, s] of mapState.owner) if (s === slot) mapState.owner.delete(id);
+    for (const p of players.values()) { if (p.trackSlot === slot) { p.trackSlot = -1; p.trackUntil = 0; } if (p.lastHit && p.lastHit.slot === slot) p.lastHit.slot = -1; }
+}
+function claim(c) {
+    const s = c.GetPlayerSlot(), old = players.get(s);
+    if (!old || old.ctrl !== c) { const L = liveControllers(); if (!L.includes(c)) c = L.find((x) => x.GetPlayerSlot() === s) || c; }      // (compared as think() gets them: an event may hand over another object for the same controller)
+    const bot = c.IsBot(); if (old && old.ctrl === c && old.bot === bot) return old;
+    const other = !!old && !!old.ctrl;
+    if (other) forget(s);
+    const p = st(s); p.ctrl = c; p.bot = bot; p.name = clean(c.GetPlayerName()); restoreKarma(p); boardAt = 0;
+    if (phase === P_ACTIVE && !p.role && isAlive(s)) p.role = R_INN;
+    if (other) resetHud(s);
+    return p;
+}
+Instance.OnPlayerConnect(({ player }) => {
+    if (!live() || !player) return;
+    if (players.has(player.GetPlayerSlot())) forget(player.GetPlayerSlot());
+    claim(player);
 });
-Instance.OnPlayerDisconnect(({ playerSlot }) => { if (!live()) return; const q = players.get(playerSlot); if (q && q.hold) drop(q, null); if (q && q.name && q.karma < CONFIG.KARMA_START) savedKarma.set(q.name, q.karma); players.delete(playerSlot); hudPack.free(playerSlot); boardAt = 0; for (const b of bodies) if (b.killerSlot === playerSlot) b.killerSlot = -1; });
+Instance.OnPlayerActivate(({ player }) => {
+    if (!live() || !player) return;
+    const p = claim(player); p.name = clean(player.GetPlayerName()); restoreKarma(p); resetHud(p.slot);
+    if (CONFIG.TRY_HIDE_KILLFEED) Console.ClientCommand(p.slot, "cl_drawhud_force_deathnotices -1");
+});
+Instance.OnPlayerDisconnect(({ playerSlot }) => { if (live()) forget(playerSlot); });
 Instance.OnPlayerReset(({ player }) => {
     if (!live()) return;
     const s = slotOf(player);
     if (s < 0) return;
-    const p = st(s); p.frozen = false; p.shopOpen = false; p.shopReady = false; p.pendingKill = false;
+    const c = player.GetPlayerController(), p = c ? claim(c) : st(s); p.frozen = false; p.shopOpen = false; p.shopReady = false; p.pendingKill = false;
     if (p.hold) drop(p, null);
     if (p.scaled) { p.scaled = false; try { player.SetModelScale(1); } catch (e) { } }
     try { p.name = clean(player.GetPlayerController().GetPlayerName()); } catch (e) { }
@@ -1437,15 +1465,7 @@ function think() {
         if (h) { hudShort = false; hudShare(); if (CONFIG.SCOREBOARD) drawBoard(); }
         for (const c of cs) {
             try {
-                let p = st(c.GetPlayerSlot());
-                if (p.ctrl !== c) {
-                    if (p.ctrl) {
-                        if (p.name && p.karma < CONFIG.KARMA_START) savedKarma.set(p.name, p.karma);
-                        p = new PState(p.slot); players.set(p.slot, p); boardAt = 0; resetHud(p.slot);
-                    }
-                    p.ctrl = c; p.name = clean(c.GetPlayerName()); restoreKarma(p);
-                    if (phase === P_ACTIVE && !p.role && isAlive(p.slot)) p.role = R_INN;
-                }
+                const p = claim(c);
                 const pawn = c.GetPlayerPawn();
                 const alive = !!pawn && pawn.IsValid() && pawn.IsAlive();
                 if (alive) {
