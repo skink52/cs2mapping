@@ -477,7 +477,7 @@ function tkAim(v, dt) {
     if (p.bot) aim = D.ai && D.ai.aim; else {
       const e = eyeOf(r.pawn), c = v.seats[0].cam; if (!D.eB || e.pitch !== D.eP || e.yaw !== D.eY) { D.eP = e.pitch; D.eY = e.yaw; D.eB = angleBasis({ pitch: e.pitch, yaw: e.yaw, roll: 0 }); }
       const B = D.eB, dir = B.f, u = B.u, q = tkClip(v, c, B), back = c.back * q, lift = c.lift * q, cam = v3(D.camX - dir.x * back + u.x * lift, D.camY - dir.y * back + u.y * lift, D.camZ + c.pivot.z - dir.z * back + u.z * lift), from = vadd(cam, dir, back); D.eye = e; D.cam = cam; afkLook(p, e);
-      if (D.aimAt < 0 || ((TICK + D.n) & 1) === 0) { D.aimAt = TICK; const end = vadd(from, dir, 7000), tr = trace("gun", { start: from, end, ignoreEntity: ignoreFor(from, end, v.ent.hull), ignorePlayers: true }); let d = tr && tr.didHit ? tr.fraction * 7000 : 7000; const h = vehHit(from, vadd(from, dir, d), { team: 0, skip: v, r: 0 }); if (h) d *= h.t; D.aimD = d; }
+      if (D.aimAt < 0 || ((TICK + D.n) & 1) === 0) { D.aimAt = TICK; const end = vadd(from, dir, 7000), tr = glTrace("gun", { start: from, end, ignoreEntity: ignoreFor(from, end, v.ent.hull), ignorePlayers: true }); let d = tr && tr.didHit ? tr.fraction * 7000 : 7000; const h = vehHit(from, vadd(from, dir, d), { team: 0, skip: v, r: 0 }); if (h) d *= h.t; D.aimD = d; }
       aim = vadd(from, dir, D.aimD);
     }
   }
@@ -490,7 +490,7 @@ function tkDrop(d) { const G = CONFIG.TANK.GUN, t = d / G.V; return 0.5 * G.G * 
 function tkMark(v) {
   const D = v.data, m = TC.muzzle(D.V), d = clampN(!D.aim ? 2000 : D.S.onAim ? dist3(m.pos, D.aim) : 7000, 400, 7000), n = SHED < 4 ? Math.min(4, Math.ceil(d / 1600)) : 0, at = (x) => { const q = vadd(m.pos, m.dir, x); q.z -= tkDrop(x); return q; };
   let a = m.trunnion; for (let k = 0; k <= n && n; k++) {
-    const b = k ? at(d * k / n) : m.pos, tr = trace("gun", { start: a, end: b, ignoreEntity: ignoreFor(a, b, v.ent.hull), ignorePlayers: true }), h = vehHit(a, b, { team: 0, skip: v, r: 0 }), t = Math.min(tr && tr.didHit ? tr.fraction : 2, h ? h.t : 2);
+    const b = k ? at(d * k / n) : m.pos, tr = glTrace("gun", { start: a, end: b, ignoreEntity: ignoreFor(a, b, v.ent.hull), ignorePlayers: true }), h = vehHit(a, b, { team: 0, skip: v, r: 0 }), t = Math.min(tr && tr.didHit ? tr.fraction : 2, h ? h.t : 2);
     if (t <= 1) return vadd(a, vsub(b, a), t); a = b;
   }
   return at(d);
@@ -509,7 +509,7 @@ PJ.kind.shell = {
 function tkFire(v, p) {
   const G = tkGun(), D = v.data, m = TC.muzzle(D.V), B = [m.trunnion, m.pos]; let from = m.pos;
   // the barrel is long: with its end inside a wall or another hull the round goes off there
-  const tr = trace("gun", { start: B[0], end: B[1], ignoreEntity: ignoreFor(B[0], B[1], v.ent.hull), ignorePlayers: true }); if ((tr && tr.didHit) || vehHit(B[0], B[1], { team: 0, skip: v, r: 0 })) from = m.trunnion;
+  const tr = glTrace("gun", { start: B[0], end: B[1], ignoreEntity: ignoreFor(B[0], B[1], v.ent.hull), ignorePlayers: true }, true); if ((tr && tr.didHit) || vehHit(B[0], B[1], { team: 0, skip: v, r: 0 })) from = m.trunnion;
   const inB = inBase(p, v.pose.pos), pj = pjFire({ kind: "shell", pos: from, dir: m.dir, by: p.slot, team: v.team, owner: v, show: m.pos, tag: { from: v.pose.pos, base: inB } }); if (!pj) return false;
   D.load = G.RELOAD * tankUp(v, "reload"); D.reload = TNOW + D.load; D.clack = D.reload - 1; p.safe.until = -1; p.fightAt = TNOW; bump("tankShots");
   if (CONFIG.TANK.FX.KICK > 0 && SHED < 4) D.kick = { at: TNOW, dir: m.dir, lean: !tkMenBy(v) };
@@ -655,7 +655,7 @@ function tkAiShoot(v, p, A) {
   const D = v.data, K = CONFIG.TANK.AI; A.fire = false;
   if (TNOW >= A.look) {
     A.look = TNOW + 0.5; const from = vadd(TC.turretPose(D.V).pos, v3(0, 0, 1), 40); let t = null, bd = K.RANGE;
-    for (const q of tkAll) if (vehAlive(q) && q.team !== v.team && vehCrew(q)) { const d = dist3(q.pose.pos, v.pose.pos); if (d < bd) { const c = vadd(q.pose.pos, v3(0, 0, 1), 50), tr = trace("ai", { start: from, end: c, ignoreEntity: ignoreFor(from, c, v.ent.hull), ignorePlayers: true }); if (tr && (!tr.didHit || tr.fraction > 0.97)) { bd = d; t = { v: q }; } } }
+    for (const q of tkAll) if (vehAlive(q) && q.team !== v.team && vehCrew(q)) { const d = dist3(q.pose.pos, v.pose.pos); if (d < bd) { const c = vadd(q.pose.pos, v3(0, 0, 1), 50), tr = glTrace("ai", { start: from, end: c, ignoreEntity: ignoreFor(from, c, v.ent.hull), ignorePlayers: true }); if (tr && (!tr.didHit || tr.fraction > 0.97)) { bd = d; t = { v: q }; } } }
     if (!t) { const r = aiPickTarget(from, D.S.yaw + D.S.tyaw, 180, CONFIG.TANK.TURRET.UP, CONFIG.TANK.TURRET.DOWN, v.team, K.RANGE); if (r && dist2(r.pos, v.pose.pos) > 320) t = { r }; }
     if (!t !== !A.tgt || (t && A.tgt && (t.v !== A.tgt.v || t.r !== A.tgt.r))) A.since = TNOW; A.tgt = t;
   }

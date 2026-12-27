@@ -156,7 +156,7 @@ def under(j):
 
 def write(C, b, n, q, r, pl, key, main='shell'):
     """shell, dormer roofs and model of one piece"""
-    st = state(C); st['used'].update(r['used']); name = ('cf_house_%s%s' % (b['id'], '_%d' % n if n else '')).lower(); k = '' if not n else str(n)
+    st = state(C); name = ('cf_house_%s%s' % (b['id'], '_%d' % n if n else '')).lower(); r = __import__('town_front').tones(name, r); st['used'].update(r['used']); k = '' if not n else str(n)
     put(C, r['shell'], pl, 'world', '%s/%s%s' % (key, main, k))
     put(C, [g for t, j in r['extra'] if t != 'heap' for g in (j, under(j))], pl, 'detail', key + '/dormers' + k); put(C, [j for t, j in r['extra'] if t == 'heap'], pl, 'deco', key + '/rubble' + k)
     tr = [m.tris() + r['glass'].tris() for m in r['trim']]; row = dict(id=name, kind=r['info']['facade'], shell=sum(len(f) - 2 for j in r['shell'] for f in j['faces']), extra=sum(len(f) - 2 for t, j in r['extra'] for f in j['faces']), trim=tr,
@@ -200,9 +200,11 @@ def opened(C, i, H, extra=None):
         if lost: C.bad.append('%s: openings on a wall the kit does not have' % key)
         a = dict(q['args'], eave=h, exact=ex, storeys=st, inner=[(1.0, H.STOREY - H.SLAB), (H.STOREY, lid)] if b.get('upper') else [(1.0, lid)], upper=bool(b.get('upper')), enterable=True, bare=True, ground_windows=None, step=8.0,
             jetty_max=JETTY, wonk=0.0, foot=24.0, deck=deck, no_blind=lk['typ'] == 'barn')
+        hide = getattr(C, 'stair_hides', {}).get(b['id'], {})
+        if any(k in hide for k in at): a['clear'] = {w: hide[k] for k, w in at.items() if k in hide}
         if not H.flat(b): a['ridge'] = C.core.roof_ridge(b, C.core.np.array(p))
         write(C, b, n, q, make(C, b['id'], a), pl, key)
-    if lk.get('sign'):
+    if lk.get('sign') and not __import__('town_front').signed(b['id']):      # the trade signs of town_front.py hang there already
         sd = max((s for s in sds if any(t[4] == 'way' for t in by.get(s.k, []))), key=lambda s: s.wide); d = next(t for t in by[sd.k] if t[4] == 'way')
         H.hanging_sign(K, sd, min(max(d[0] + d[1] / 2 + 26, 12), sd.L - 12), 122.0, lk['rng'])
     if extra: extra(C, K, b, p, z, h, lk, sds, by)
@@ -235,7 +237,7 @@ def finish(C):
     for f in os.listdir(mdl):
         if f.startswith('cf_house_') and f not in want: os.remove(mdl + '/' + f)                        # only the kit's own old ones, before the new ones: file names here know no capitals
     for name, r in st['models']: ex.write_model(OUT, ex.REL, name + '_trim', r['trim'], r['glass'], [])
-    if os.path.isdir(OUT + '/textures'): ex.materials(OUT, st['used'])
+    if os.path.isdir(OUT + '/textures'): ex.materials(OUT, st['used']); __import__('town_front').tones_out(OUT, ex.MREL)      # four kinds of light behind the lit windows
     else: C.note('RED house pictures are missing: run the build.py of the kit once (out folder %s)' % OUT)
     L = sorted('%s/%s' % (ex.MREL, f) for f in os.listdir('%s/%s' % (OUT, ex.MREL)) if f.endswith('.vmat')) + sorted('%s/%s' % (ex.REL, f) for f in want if f.endswith('.vmdl'))
     open(OUT + '/compile_list.txt', 'w', newline='\n').write('\n'.join(L) + '\n'); json.dump(st['rows'], open(OUT + '/houses.json', 'w'), indent=0)

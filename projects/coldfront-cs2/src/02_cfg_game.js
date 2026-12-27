@@ -10,7 +10,9 @@ CONFIG.FLAGS = {
   SMALL: 20, SMALL_IDS: ["b", "c", "d"],      // fewer players than SMALL: only these flags play
   GROW_WAIT: 20,                // s with SMALL or more players before the outer flags open in a running battle (they never close before the round ends)
   ATTACK_R: 1500,               // "under attack" stands in the middle of the screen for men this near; the others read it in the feed
-  POSES: 9, POSE_RATE: 6, POSE_INPUT: "SetIdleAnimationNotLooping",      // the cloth on the pole
+  // the cloth, a prop of its own (cf_flagcloth_<id>, tools/flag_models.py; sizes at scale 1, a smaller mast shrinks them): TOP = its middle above the foot of the mast when hoisted, TRAVEL = how far it comes
+  // down, FOLLOW = how tightly it follows the capture (1/s), MAX = u/s, FOOT = the colours change this near to the lowest place, EPS = nearer than this it rests
+  CLOTH: { TOP: 433, TRAVEL: 190, FOLLOW: 4, MAX: 110, FOOT: 4, EPS: 0.05 },
 };
 // BLEED = tickets a minute for each flag above 2 the enemy holds, for each player a side: fixed, no bonus for the leader (test/sim_balance.mjs)
 CONFIG.TICKETS = { BASE: 80, PER: 22, DEATH: 1, BLEED_FROM: 3, BLEED: 0.56, LOW: [100, 50, 25], LAST: 50,

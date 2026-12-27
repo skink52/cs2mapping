@@ -22,7 +22,7 @@ function msFoot(p, pawn, r) {
   const dt = Math.min(0.2, TNOW - M.at), was = M.state; M.at = TNOW;
   if (!v) { M.state = "off"; M.t = 0; M.frac = 0; M.pip = null; M.see = false; if (was === "lock" && !h.fixed) laClip(p, pawn, 0); if (p.hudp.sightOn) drawSight(p, null); return; }
   const e = eyeOf(pawn), eye = v3(r.pos.x, r.pos.y, r.pos.z + 62), at = gsPose(TNOW).pos, d = vsub(at, eye), n = vlen(d) || 1, near = n <= C.RANGE && n >= C.MIN && vdot(d, dirOf(e)) / n >= MS_COS;
-  if (near && ((TICK + p.slot) % C.EVERY) < C.SIGHT_EVERY) { const tr = trace("ai", { start: eye, end: at, ignoreEntity: ignoreFor(eye, at), ignorePlayers: true }); if (tr) M.see = !tr.didHit || tr.fraction > 0.97; } else if (!near) M.see = false;
+  if (near && ((TICK + p.slot) % C.EVERY) < C.SIGHT_EVERY) { const tr = glTrace("ai", { start: eye, end: at, ignoreEntity: ignoreFor(eye, at), ignorePlayers: true }); if (tr) M.see = !tr.didHit || tr.fraction > 0.97; } else if (!near) M.see = false;
   if (near && M.see) { M.badAt = 0; M.t = Math.min(C.LOCK, M.t + dt); M.state = M.t >= C.LOCK - 1e-6 ? "lock" : "seek"; }
   else if (M.state !== "off") { if (!M.badAt) M.badAt = TNOW; if (TNOW - M.badAt >= C.LOSE) { M.state = "off"; M.t = 0; } }
   M.frac = M.t / C.LOCK; M.pip = at;

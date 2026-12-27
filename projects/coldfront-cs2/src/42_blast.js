@@ -12,7 +12,7 @@ const blastable = (r, o) => r.alive && !!r.pawn && r.p.deployed && r.team !== o.
 function blastMan(o, r, from, dmg) {
   if (blastTick !== TICK) { blastTick = TICK; blastUsed = 0; }
   if (blastUsed >= CONFIG.BLAST.TRACES) return false;
-  const to = v3(r.pos.x, r.pos.y, r.pos.z + 40), tr = trace("cover", { start: from, end: to, ignoreEntity: ignoreFor(from, to), ignorePlayers: true }); if (!tr) return false;
+  const to = v3(r.pos.x, r.pos.y, r.pos.z + 40), tr = glTrace("cover", { start: from, end: to, ignoreEntity: ignoreFor(from, to), ignorePlayers: true }); if (!tr) return false;
   blastUsed++;
   if (tr.didHit && tr.fraction < 0.97) dmg *= o.cover === undefined ? CONFIG.BLAST.COVER : o.cover;
   if (dmg >= 1) hurt(r.pawn, dmg, creditOf(o.by, o.team), CSDamageTypes.BLAST, o.src);
@@ -28,7 +28,7 @@ function boxDist(b, pos) { const q = toLocal(b.o, b.B, pos); let s = 0; for (let
 function blast(o) {
   /** @type {any[]} */ const hits = [];
   const B = CONFIG.BLAST, r0 = o.r0 || 0, r1 = Math.max(o.r1 || 0, r0 + 1), edge = o.edge || 0, n = o.normal || v3(0, 0, 1), from = vadd(o.pos, n, B.LIFT);
-  bump("blasts");
+  bump("blasts"); glBlast(o.pos, r1);
   for (const r of roster) {
     if (!blastable(r, o)) continue;
     const d = manDist(r, o.pos); if (d >= r1 || safeFrom(r.pos, o.src, o.team)) continue;

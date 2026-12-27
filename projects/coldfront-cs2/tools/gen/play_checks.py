@@ -4,7 +4,7 @@ Every check takes C after the build and gives (name, ok, value, detail) like the
 import json, math, os, re
 import numpy as np
 import ctx as X
-import light, play, play_clips, play_nav, play_sky, play_sound
+import light, play, play_clips, play_nav, play_sky, play_sound, town_way
 import shapes as S
 
 SOLID = ('world', 'detail')
@@ -99,7 +99,8 @@ def roofs(C):
     for q, a, b, tag in C.clipped:
         B = S.bounds(q); [have.setdefault((i, j), []).append((q, a, b)) for i in range(int((B[0] - 16) // 256), int((B[2] + 16) // 256) + 1)
                 for j in range(int((B[1] - 16) // 256), int((B[3] + 16) // 256) + 1)]
-    near = lambda x, y: have.get((int(x // 256), int(y // 256)), ()); over = lambda x, y, z: any(a <= z + 2 and b >= z + 150 and S.dist(x, y, q) < 2 for q, a, b in near(x, y))
+    decks = [(town_way.plan(w), w['floor'] - 24.0) for w in C.d.get('sky_ways', [])] + [(S.ccw(C.core.poly_of(q)), (float(q['z']) if 'z' in q else C.surf(*S.centre(C.core.poly_of(q))) + q['clear']) - 1.5) for q in C.d['canopies'] if q['id'].startswith('gate_room')]; lid = lambda x, y, z: min([z + 150] + [f for q, f in decks if f > z and S.dist(x, y, q) < 24])      # under a covered way the clip fills all there is
+    near = lambda x, y: have.get((int(x // 256), int(y // 256)), ()); over = lambda x, y, z: any(a <= z + 2 and b >= lid(x, y, z) and S.dist(x, y, q) < 2 for q, a, b in near(x, y))
     bad = []; n = 0
     for q, a, _, tag in play_clips.tops(C):
         n += 1; pts = [S.centre(q)] + [((p[0] * 3 + S.centre(q)[0]) / 4, (p[1] * 3 + S.centre(q)[1]) / 4) for p in q]
@@ -124,7 +125,7 @@ def stairs(C):
             e = np.interp(r * i, a, [top[q] for q in a]) - (z0 + h * (i + 1))
             if not -.6 < e < h + .6: bad.append('%s step %d: %+.1f' % (k, i + 1, e)); break
         if h > 18: bad.append('%s: steps of %.1f' % (k, h))
-    want = sum(1 for b in C.d['buildings'] if b.get('enter') and b.get('upper') and b['inside']['stair']['form'] == 'straight') + len(C.cellar['wells'])
+    want = sum(1 for b in C.d['buildings'] if b.get('enter') and b.get('upper') and b['inside']['stair']['form'] == 'straight') + len(C.cellar['wells']) + len(C.d.get('outer_stairs', []))
     yield 'ramp clips on the straight stairs', not bad and len(C.ramps) == want, '%d of %d' % (len(C.ramps) - len(bad), want), short(bad)
 
 

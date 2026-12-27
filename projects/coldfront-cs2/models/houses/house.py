@@ -337,13 +337,15 @@ def open_window(c, fr, o, H, masonry, T):
     c.parts.append(dict(kind='window', wall=H['wall'], storey=H['storey'], s=[a, b], z=[lo, hi], cell='open'))
 
 
-def open_door(c, fr, o, H, T):
-    a, b, lo, hi = o['s0'], o['s1'], o['z0'], o['z1']; reveal(c, fr, o, T, *H['rev'](True), 20.0)
+def open_door(c, fr, o, H, T, wood=False):
+    a, b, lo, hi = o['s0'], o['s1'], o['z0'], o['z1']; base = lo if lo > 40 else 0.0; wood = wood and base > 0      # an upper door ends at its own floor, and the posts of a framed storey are its frame
+    reveal(c, fr, o, T, *H['rev'](True), 20.0)
     if c.lod < 2:
-        surround(c, fr, a, b, 0.0, hi, 6.0, 1.8, 'stone', a)
-        c.box(fr(a - 9, hi + 6.2, -.2), fr.s * (b - a + 18), fr.n * 6, Z * 5, 'stone', 'xXYzZ' if c.lod == 0 else 'YZ')
-        ring(c, Frame(fr(b, 0, -T)[:2], fr(a, 0, -T)[:2]), -5, b - a + 5, 0.0, hi + 5, 5, -.2, 1.0, strip='paint_g', outer=-.3, inner=False, bottom=False)
-    c.parts.append(dict(kind='door', wall=H['wall'], s=[a, b], z=[0, hi], steps=0, open=True, note='empty doorway: hang a leaf or leave it open'))
+        if not wood:
+            surround(c, fr, a, b, base, hi, 6.0, 1.8, 'stone', a)
+            c.box(fr(a - 9, hi + 6.2, -.2), fr.s * (b - a + 18), fr.n * 6, Z * 5, 'stone', 'xXYzZ' if c.lod == 0 else 'YZ')
+        ring(c, Frame(fr(b, 0, -T)[:2], fr(a, 0, -T)[:2]), -5, b - a + 5, base, hi + 5, 5, -.2, 1.0, strip='paint_g', outer=-.3, inner=False, bottom=False)
+    c.parts.append(dict(kind='door', wall=H['wall'], s=[a, b], z=[base, hi], steps=0, open=True, note='empty doorway: hang a leaf or leave it open'))
 
 
 def sill(c, fr, a, b, z, dep, H, masonry):

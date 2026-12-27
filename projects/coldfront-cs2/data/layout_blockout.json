@@ -8,7 +8,9 @@
   "05:47. The church clock stops. The mill, the market front, the inn and the bakery stand. The bakery oven is still lit.",
   "For the dressing: scorch the walls that face north-north-east, throw loose rubble to the south-south-west. Both burnt tanks point down the axis; shell holes run along both lanes."
  ],
- "targets": {},
+ "targets": {
+  "full_houses": 0.7
+ },
  "buildings": [
   {
    "id": "N1",
@@ -46,17 +48,24 @@
    "inside": {
     "stair": {
      "at": [
-      -810,
-      404
+      -806.7,
+      445.6
      ],
      "size": [
-      208,
-      56
+      162.1,
+      99.8
      ],
-     "yaw": 116,
-     "form": "straight",
+     "yaw": 116.0,
+     "form": "winder",
      "rise": 144,
-     "steps": "12 u up, 16 u deep, 56 wide"
+     "foot": [
+      -785.2,
+      365.9
+     ],
+     "steps": "9 u up, 12 u deep, 60 clear",
+     "turn": "right",
+     "before": 9,
+     "tread": 10.38
     },
     "hole": "stair footprint, rail 44 u on the open sides",
     "first_floor": 144,
@@ -135,17 +144,25 @@
    "inside": {
     "stair": {
      "at": [
-      -1185,
-      45
+      -1183.3,
+      49.9
      ],
      "size": [
-      104,
-      104
+      109.4,
+      96.3
      ],
-     "yaw": 0,
-     "form": "winding",
+     "yaw": 180.0,
+     "form": "winder",
      "rise": 144,
-     "steps": "12 u up, 16 u deep, 56 wide"
+     "foot": [
+      -1128.6,
+      69.5
+     ],
+     "steps": "13 u up, 13 u deep, 50 clear",
+     "turn": "left",
+     "before": 4,
+     "tread": 13.1,
+     "risers": 11
     },
     "hole": "stair footprint, rail 44 u on the open sides",
     "first_floor": 144,
@@ -1714,17 +1731,25 @@
    "inside": {
     "stair": {
      "at": [
-      1159,
-      -45
+      1183.3,
+      -49.9
      ],
      "size": [
-      104,
-      104
+      109.4,
+      96.3
      ],
-     "yaw": 0,
-     "form": "winding",
+     "yaw": 0.0,
+     "form": "winder",
      "rise": 144,
-     "steps": "12 u up, 16 u deep, 56 wide"
+     "foot": [
+      1128.6,
+      -69.5
+     ],
+     "steps": "13 u up, 13 u deep, 50 clear",
+     "turn": "left",
+     "before": 4,
+     "tread": 13.1,
+     "risers": 11
     },
     "hole": "stair footprint, rail 44 u on the open sides",
     "first_floor": 144,
@@ -1769,17 +1794,24 @@
    "inside": {
     "stair": {
      "at": [
-      1095,
-      -233
+      1100.4,
+      -278.1
      ],
      "size": [
-      208,
-      56
+      133.4,
+      133.4
      ],
-     "yaw": 84.0,
-     "form": "straight",
+     "yaw": 264.0,
+     "form": "winder",
      "rise": 144,
-     "steps": "12 u up, 16 u deep, 56 wide"
+     "foot": [
+      1075.1,
+      -208.3
+     ],
+     "steps": "9 u up, 12 u deep, 60 clear",
+     "turn": "left",
+     "before": 6,
+     "tread": 10.8
     },
     "hole": "stair footprint, rail 44 u on the open sides",
     "first_floor": 144,
@@ -1824,17 +1856,24 @@
    "inside": {
     "stair": {
      "at": [
-      807,
-      -486
+      782.6,
+      -514.6
      ],
      "size": [
-      208,
-      56
+      164.6,
+      116.6
      ],
-     "yaw": 102,
-     "form": "straight",
+     "yaw": 282.0,
+     "form": "winder",
      "rise": 144,
-     "steps": "12 u up, 16 u deep, 56 wide"
+     "foot": [
+      789.0,
+      -429.1
+     ],
+     "steps": "9 u up, 12 u deep, 60 clear",
+     "turn": "right",
+     "before": 8,
+     "tread": 12.0
     },
     "hole": "stair footprint, rail 44 u on the open sides",
     "first_floor": 144,
@@ -3130,17 +3169,22 @@
    "inside": {
     "stair": {
      "at": [
-      -597,
-      -745
+      -738.6,
+      -712.4
      ],
      "size": [
-      208,
-      56
+      162.0,
+      68.6
      ],
-     "yaw": 47.900000000000006,
+     "yaw": 137.9,
      "form": "straight",
      "rise": 144,
-     "steps": "12 u up, 16 u deep, 56 wide"
+     "foot": [
+      -678.5,
+      -766.7
+     ],
+     "steps": "9 u up, 12 u deep, 60 clear",
+     "tread": 10.8
     },
     "hole": "stair footprint, rail 44 u on the open sides",
     "first_floor": 144,
@@ -3168,34 +3212,117 @@
   },
   {
    "id": "O1",
+   "h": 320,
+   "roof": "gable",
+   "ridge": 140,
+   "note": "corner house: weaver's; a covered way leads from its upper floor over the ring road into the west gate room",
+   "state": "whole",
    "box": [
-    -1960,
-    -190,
+    -2020,
+    -200,
     -1662,
     100
    ],
-   "h": 300,
-   "roof": "gable",
-   "ridge": 160,
-   "note": "corner house, closed since layout change 1",
-   "state": "whole"
+   "enter": true,
+   "upper": true,
+   "windows": "auto",
+   "doors": [
+    [
+     -1770,
+     -200,
+     80,
+     104
+    ],
+    [
+     -2020,
+     -90,
+     80,
+     104
+    ]
+   ],
+   "inside": {
+    "stair": {
+     "at": [
+      -1844.0,
+      53.7
+     ],
+     "size": [
+      180.0,
+      68.6
+     ],
+     "yaw": 180.0,
+     "form": "straight",
+     "rise": 144,
+     "foot": [
+      -1754.0,
+      53.7
+     ],
+     "steps": "9 u up, 12 u deep, 60 clear",
+     "tread": 12.0
+    },
+    "hole": "stair footprint, rail 44 u on the open sides",
+    "first_floor": 144,
+    "walls": "one cross wall beside the stair, opening 80 u, 12 u thick",
+    "rooms": 2,
+    "floor": "floor joists over the whole plan; dressed only where a window looks out"
+   }
   },
   {
    "id": "O1e",
-   "at": [
-    1815,
-    25
+   "h": 320,
+   "roof": "gable",
+   "ridge": 140,
+   "note": "customs agent's house: a covered way leads from its upper floor over the ring road into the east gate room",
+   "state": "whole",
+   "box": [
+    1662,
+    -100,
+    2020,
+    200
    ],
-   "size": [
-    280,
-    330
+   "enter": true,
+   "upper": true,
+   "windows": "auto",
+   "doors": [
+    [
+     1770,
+     200,
+     80,
+     104
+    ],
+    [
+     2020,
+     90,
+     80,
+     104
+    ]
    ],
-   "yaw": 0,
-   "h": 340,
-   "roof": "hip",
-   "ridge": 154,
-   "note": "customs agent's house, closed since layout change 1",
-   "state": "whole"
+   "inside": {
+    "stair": {
+     "at": [
+      1844.0,
+      -53.7
+     ],
+     "size": [
+      180.0,
+      68.6
+     ],
+     "yaw": 0.0,
+     "form": "straight",
+     "rise": 144,
+     "foot": [
+      1754.0,
+      -53.7
+     ],
+     "steps": "9 u up, 12 u deep, 60 clear",
+     "tread": 12.0
+    },
+    "hole": "stair footprint, rail 44 u on the open sides",
+    "first_floor": 144,
+    "walls": "one cross wall beside the stair, opening 80 u, 12 u thick",
+    "rooms": 2,
+    "floor": "floor joists over the whole plan; dressed only where a window looks out"
+   }
   },
   {
    "id": "O2",
@@ -5194,11 +5321,6 @@
      48
     ],
     [
-     2092.0,
-     1660,
-     48
-    ],
-    [
      2428.0,
      1660,
      48
@@ -5209,24 +5331,39 @@
    "inside": {
     "stair": {
      "at": [
-      2077,
-      1594
+      2234.0,
+      1526.3
      ],
      "size": [
-      208,
-      56
+      180.0,
+      68.6
      ],
-     "yaw": 0,
+     "yaw": 0.0,
      "form": "straight",
      "rise": 144,
-     "steps": "12 u up, 16 u deep, 56 wide"
+     "foot": [
+      2144.0,
+      1526.3
+     ],
+     "steps": "9 u up, 12 u deep, 60 clear",
+     "tread": 12.0
     },
     "hole": "stair footprint, rail 44 u on the open sides",
     "first_floor": 144,
     "walls": "one cross wall beside the stair, opening 80 u, 12 u thick",
     "rooms": 2,
     "floor": "floor joists over the whole plan; dressed only where a window looks out"
-   }
+   },
+   "upper_shut": [
+    [
+     2580,
+     1570
+    ],
+    [
+     2260,
+     1680
+    ]
+   ]
   },
   {
    "id": "E_garage",
@@ -5355,17 +5492,24 @@
    "inside": {
     "stair": {
      "at": [
-      -2267,
-      -794
+      -2262.3,
+      -792.3
      ],
      "size": [
-      208,
-      56
+      200.6,
+      80.6
      ],
-     "yaw": 0,
-     "form": "straight",
+     "yaw": 0.0,
+     "form": "winder",
      "rise": 144,
-     "steps": "12 u up, 16 u deep, 56 wide"
+     "foot": [
+      -2362.6,
+      -786.3
+     ],
+     "steps": "9 u up, 12 u deep, 60 clear",
+     "turn": "right",
+     "before": 11,
+     "tread": 12.0
     },
     "hole": "stair footprint, rail 44 u on the open sides",
     "first_floor": 144,
@@ -5542,17 +5686,22 @@
    "inside": {
     "stair": {
      "at": [
-      -2149,
-      1570
+      -2143.7,
+      1567.0
      ],
      "size": [
-      208,
-      56
+      162.0,
+      68.6
      ],
-     "yaw": 90,
+     "yaw": 90.0,
      "form": "straight",
      "rise": 144,
-     "steps": "12 u up, 16 u deep, 56 wide"
+     "foot": [
+      -2143.7,
+      1486.0
+     ],
+     "steps": "9 u up, 12 u deep, 60 clear",
+     "tread": 10.8
     },
     "hole": "stair footprint, rail 44 u on the open sides",
     "first_floor": 144,
@@ -6196,6 +6345,141 @@
     ],
     "rubble": []
    }
+  },
+  {
+   "id": "fork_w",
+   "box": [
+    -3060,
+    -2350,
+    -2780,
+    -2140
+   ],
+   "h": 200,
+   "roof": "gable",
+   "ridge": 90,
+   "note": "beet weigh house of the estate: weighbridge between two doors",
+   "enter": true,
+   "doors": [
+    [
+     -3060,
+     -2215,
+     96,
+     112
+    ],
+    [
+     -2780,
+     -2280,
+     96,
+     112
+    ]
+   ],
+   "windows": "auto",
+   "upper": false,
+   "state": "whole"
+  },
+  {
+   "id": "fork_e",
+   "box": [
+    2780,
+    2140,
+    3060,
+    2350
+   ],
+   "h": 200,
+   "roof": "flat",
+   "note": "fuel station of the border troops: pump room and store",
+   "enter": true,
+   "doors": [
+    [
+     3060,
+     2215,
+     96,
+     112
+    ],
+    [
+     2780,
+     2280,
+     96,
+     112
+    ]
+   ],
+   "windows": "auto",
+   "upper": false,
+   "state": "whole"
+  },
+  {
+   "id": "works_s",
+   "box": [
+    -200,
+    -2100,
+    90,
+    -1830
+   ],
+   "h": 210,
+   "roof": "gable",
+   "ridge": 100,
+   "note": "stonemason's works: saw bench, half-cut kerbs, open on three sides",
+   "enter": true,
+   "doors": [
+    [
+     -200,
+     -1985,
+     110,
+     120
+    ],
+    [
+     90,
+     -1895,
+     110,
+     120
+    ],
+    [
+     20,
+     -1830,
+     110,
+     120
+    ]
+   ],
+   "windows": "auto",
+   "upper": false,
+   "state": "whole"
+  },
+  {
+   "id": "works_n",
+   "box": [
+    -90,
+    1830,
+    200,
+    2100
+   ],
+   "h": 210,
+   "roof": "gable",
+   "ridge": 100,
+   "note": "brickworks: drying floor, racks of raw bricks, open on three sides",
+   "enter": true,
+   "doors": [
+    [
+     200,
+     1985,
+     110,
+     120
+    ],
+    [
+     -90,
+     1895,
+     110,
+     120
+    ],
+    [
+     -20,
+     1830,
+     110,
+     120
+    ]
+   ],
+   "windows": "auto",
+   "upper": false,
+   "state": "whole"
   }
  ],
  "canopies": [
@@ -6588,14 +6872,38 @@
    "id": "net_E_e2",
    "box": [
     1940,
-    1664,
+    1738,
     2210,
-    1775
+    1849
    ],
    "clear": 132,
    "t": 10,
    "world": false,
    "note": "camouflage net on poles"
+  },
+  {
+   "id": "gate_room_way_w",
+   "box": [
+    -1662,
+    -194,
+    -1240,
+    -66
+   ],
+   "clear": 140,
+   "t": 176,
+   "note": "covered way over the ring road, floor at 156"
+  },
+  {
+   "id": "gate_room_way_e",
+   "box": [
+    1240,
+    66,
+    1662,
+    194
+   ],
+   "clear": 140,
+   "t": 176,
+   "note": "covered way over the ring road, floor at 156"
   }
  ],
  "walls": [
@@ -7665,8 +7973,8 @@
    "id": "f_fork",
    "line": [
     [
-     -3000,
-     -2350
+     -2772,
+     -2150
     ],
     [
      -2700,
@@ -7677,13 +7985,7 @@
      -1770
     ]
    ],
-   "gaps": [
-    [
-     -2790,
-     -2070,
-     130
-    ]
-   ],
+   "gaps": [],
    "h": 96,
    "t": 48,
    "note": "earth bank faced with field stone, 96 u solid core, thorn hedge on top"
@@ -7692,8 +7994,8 @@
    "id": "f_fork_e",
    "line": [
     [
-     3000,
-     2350
+     2772,
+     2150
     ],
     [
      2700,
@@ -7704,13 +8006,7 @@
      1770
     ]
    ],
-   "gaps": [
-    [
-     2790,
-     2070,
-     130
-    ]
-   ],
+   "gaps": [],
    "h": 140,
    "t": 18,
    "note": "concrete panel wall"
@@ -7746,29 +8042,6 @@
    "h": 124,
    "t": 48,
    "note": "earth bank faced with field stone, 96 u solid core, thorn hedge on top"
-  },
-  {
-   "id": "f_o4",
-   "line": [
-    [
-     -60,
-     -1960
-    ],
-    [
-     -60,
-     -2240
-    ]
-   ],
-   "gaps": [
-    [
-     -60,
-     -2080,
-     120
-    ]
-   ],
-   "h": 140,
-   "t": 18,
-   "note": "garden wall"
   },
   {
    "id": "f_mid_e",
@@ -8634,8 +8907,8 @@
      250
     ],
     [
-     1667,
-     241
+     1845,
+     250
     ]
    ],
    "h": 124,
@@ -10071,6 +10344,220 @@
    "h": 134,
    "t": 20,
    "note": "yard wall in front of a deploy group"
+  },
+  {
+   "id": "w3_s2",
+   "line": [
+    [
+     80,
+     -2222
+    ],
+    [
+     -147,
+     -2226
+    ]
+   ],
+   "h": 124,
+   "t": 18,
+   "note": "concrete panel wall"
+  },
+  {
+   "id": "w3_s2_e",
+   "line": [
+    [
+     -80,
+     2222
+    ],
+    [
+     147,
+     2226
+    ]
+   ],
+   "h": 124,
+   "t": 18,
+   "note": "field wall of dry stone"
+  },
+  {
+   "id": "w3_n",
+   "line": [
+    [
+     -328,
+     -2628
+    ],
+    [
+     -440,
+     -2618
+    ]
+   ],
+   "h": 110,
+   "t": 18,
+   "note": "cemetery wall"
+  },
+  {
+   "id": "w3_n_e",
+   "line": [
+    [
+     328,
+     2628
+    ],
+    [
+     440,
+     2618
+    ]
+   ],
+   "h": 110,
+   "t": 18,
+   "note": "cemetery wall"
+  },
+  {
+   "id": "orchard_e",
+   "line": [
+    [
+     2100,
+     -2170
+    ],
+    [
+     1905,
+     -2205
+    ],
+    [
+     1640,
+     -2245
+    ]
+   ],
+   "gaps": [
+    [
+     1975,
+     -2192,
+     110
+    ]
+   ],
+   "h": 124,
+   "t": 18,
+   "note": "concrete panel wall"
+  },
+  {
+   "id": "orchard",
+   "line": [
+    [
+     -2100,
+     2170
+    ],
+    [
+     -1905,
+     2205
+    ],
+    [
+     -1640,
+     2245
+    ]
+   ],
+   "gaps": [
+    [
+     -1975,
+     2192,
+     110
+    ]
+   ],
+   "h": 124,
+   "t": 18,
+   "note": "orchard wall of field stone"
+  },
+  {
+   "id": "gun_bank_a_e",
+   "line": [
+    [
+     1740,
+     -2480
+    ],
+    [
+     1722,
+     -2400
+    ],
+    [
+     1665,
+     -2345
+    ]
+   ],
+   "h": 78,
+   "t": 40,
+   "note": "sandbags on an earth bank"
+  },
+  {
+   "id": "gun_bank_a",
+   "line": [
+    [
+     -1740,
+     2480
+    ],
+    [
+     -1722,
+     2400
+    ],
+    [
+     -1665,
+     2345
+    ]
+   ],
+   "h": 78,
+   "t": 40,
+   "note": "sandbags on an earth bank"
+  },
+  {
+   "id": "gun_bank_b_e",
+   "line": [
+    [
+     1535,
+     -2345
+    ],
+    [
+     1478,
+     -2400
+    ],
+    [
+     1455,
+     -2480
+    ],
+    [
+     1478,
+     -2560
+    ],
+    [
+     1540,
+     -2620
+    ]
+   ],
+   "h": 78,
+   "t": 40,
+   "note": "sandbags on an earth bank"
+  },
+  {
+   "id": "gun_bank_b",
+   "line": [
+    [
+     -1535,
+     2345
+    ],
+    [
+     -1478,
+     2400
+    ],
+    [
+     -1455,
+     2480
+    ],
+    [
+     -1478,
+     2560
+    ],
+    [
+     -1540,
+     2620
+    ]
+   ],
+   "h": 78,
+   "t": 40,
+   "note": "sandbags on an earth bank"
   }
  ],
  "embankments": [
@@ -10777,7 +11264,7 @@
    ],
    "yaw": 0,
    "h": 60,
-   "kind": "stall"
+   "kind": "stall, boxes on long cases"
   },
   {
    "id": "c4",
@@ -10791,7 +11278,7 @@
    ],
    "yaw": 0,
    "h": 60,
-   "kind": "stall"
+   "kind": "stall, boxes on long cases"
   },
   {
    "id": "c5",
@@ -10805,7 +11292,7 @@
    ],
    "yaw": 8,
    "h": 60,
-   "kind": "stall"
+   "kind": "stall, boxes on long cases"
   },
   {
    "id": "c6",
@@ -10819,7 +11306,7 @@
    ],
    "yaw": 8,
    "h": 60,
-   "kind": "stall, crates of apples"
+   "kind": "stall, boxes on long cases"
   },
   {
    "id": "c7",
@@ -10833,7 +11320,7 @@
    ],
    "yaw": 8,
    "h": 60,
-   "kind": "stall"
+   "kind": "stall, boxes on long cases"
   },
   {
    "id": "c8",
@@ -11407,7 +11894,7 @@
    ],
    "yaw": 90,
    "h": 60,
-   "kind": "gravestones and yew"
+   "kind": "gravestones"
   },
   {
    "id": "c60",
@@ -11421,7 +11908,7 @@
    ],
    "yaw": 90,
    "h": 60,
-   "kind": "gravestones and yew"
+   "kind": "gravestones"
   },
   {
    "id": "c61",
@@ -11435,7 +11922,7 @@
    ],
    "yaw": 90,
    "h": 60,
-   "kind": "gravestones and yew"
+   "kind": "gravestones"
   },
   {
    "id": "c62",
@@ -11449,7 +11936,7 @@
    ],
    "yaw": 90,
    "h": 60,
-   "kind": "gravestones and yew"
+   "kind": "gravestones"
   },
   {
    "id": "c63",
@@ -11463,7 +11950,7 @@
    ],
    "yaw": 90,
    "h": 60,
-   "kind": "gravestones and yew"
+   "kind": "gravestones"
   },
   {
    "id": "c64",
@@ -11519,7 +12006,7 @@
    ],
    "yaw": 90,
    "h": 90,
-   "kind": "rail stack"
+   "kind": "sleeper stack"
   },
   {
    "id": "c69",
@@ -11533,7 +12020,7 @@
    ],
    "yaw": 90,
    "h": 90,
-   "kind": "rail stack"
+   "kind": "sleeper stack"
   },
   {
    "id": "c70",
@@ -11631,7 +12118,7 @@
    ],
    "yaw": 0,
    "h": 110,
-   "kind": "combine harvester"
+   "kind": "wheel loader, shovel raised"
   },
   {
    "id": "c77",
@@ -11826,7 +12313,7 @@
     70
    ],
    "yaw": 90,
-   "h": 80,
+   "h": 120,
    "kind": "boulders"
   },
   {
@@ -11956,34 +12443,6 @@
    "kind": "sleeper wall"
   },
   {
-   "id": "c107",
-   "at": [
-    -2850,
-    -2240
-   ],
-   "size": [
-    150,
-    70
-   ],
-   "yaw": 40,
-   "h": 60,
-   "kind": "hay bales"
-  },
-  {
-   "id": "c108",
-   "at": [
-    2850,
-    2240
-   ],
-   "size": [
-    150,
-    70
-   ],
-   "yaw": 40,
-   "h": 60,
-   "kind": "cable drums"
-  },
-  {
    "id": "c110",
    "at": [
     2560,
@@ -12008,8 +12467,8 @@
     70
    ],
    "yaw": 80,
-   "h": 70,
-   "kind": "hay bales"
+   "h": 120,
+   "kind": "straw bales, stacked"
   },
   {
    "id": "c112",
@@ -12022,8 +12481,8 @@
     70
    ],
    "yaw": 80,
-   "h": 70,
-   "kind": "pipe stack"
+   "h": 120,
+   "kind": "stacked wall panels"
   },
   {
    "id": "c113",
@@ -12050,8 +12509,8 @@
     60
    ],
    "yaw": 0,
-   "h": 70,
-   "kind": "beet trailer"
+   "h": 120,
+   "kind": "beet trailer, loaded with straw bales"
   },
   {
    "id": "c115",
@@ -12064,8 +12523,8 @@
     60
    ],
    "yaw": 0,
-   "h": 70,
-   "kind": "farm trailer"
+   "h": 120,
+   "kind": "farm trailer, load under a sheet"
   },
   {
    "id": "c116",
@@ -12078,8 +12537,8 @@
     60
    ],
    "yaw": 0,
-   "h": 70,
-   "kind": "cold frames"
+   "h": 120,
+   "kind": "hay wagon, loaded"
   },
   {
    "id": "c117",
@@ -12093,12 +12552,12 @@
    ],
    "yaw": 0,
    "h": 70,
-   "kind": "cart"
+   "kind": "cart, load under a sheet"
   },
   {
    "id": "c120",
    "at": [
-    330,
+    348,
     2060
    ],
    "size": [
@@ -12134,8 +12593,8 @@
     70
    ],
    "yaw": 100,
-   "h": 90,
-   "kind": "coal cart"
+   "h": 120,
+   "kind": "farm trailer, load under a sheet"
   },
   {
    "id": "c123",
@@ -12233,7 +12692,7 @@
    ],
    "yaw": 40,
    "h": 70,
-   "kind": "orchard ladder cart"
+   "kind": "cart, load under a sheet"
   },
   {
    "id": "c140",
@@ -12372,7 +12831,7 @@
     56
    ],
    "yaw": 40,
-   "h": 80,
+   "h": 120,
    "kind": "sleeper stack"
   },
   {
@@ -12400,7 +12859,7 @@
     60
    ],
    "yaw": 15,
-   "h": 64,
+   "h": 120,
    "kind": "sleeper stack"
   },
   {
@@ -12471,7 +12930,7 @@
    ],
    "yaw": 54,
    "h": 130,
-   "kind": "wayside cross and yew"
+   "kind": "wayside cross"
   },
   {
    "id": "c168",
@@ -12597,7 +13056,7 @@
    ],
    "yaw": 179,
    "h": 130,
-   "kind": "wayside cross and yew"
+   "kind": "wayside cross"
   },
   {
    "id": "c180",
@@ -12610,8 +13069,8 @@
     60
    ],
    "yaw": 179,
-   "h": 52,
-   "kind": "paving slabs, stacked"
+   "h": 120,
+   "kind": "stacked wall panels"
   },
   {
    "id": "c181",
@@ -12624,8 +13083,8 @@
     56
    ],
    "yaw": 177,
-   "h": 50,
-   "kind": "milk ramp"
+   "h": 120,
+   "kind": "straw bales, stacked"
   },
   {
    "id": "c182",
@@ -12680,8 +13139,8 @@
     56
    ],
    "yaw": 150,
-   "h": 52,
-   "kind": "stacked kerbs"
+   "h": 120,
+   "kind": "firewood stack under a roof"
   },
   {
    "id": "c186",
@@ -12694,8 +13153,8 @@
     50
    ],
    "yaw": 150,
-   "h": 48,
-   "kind": "border posts, laid down"
+   "h": 120,
+   "kind": "border posts, laid down in a rack"
   },
   {
    "id": "c187",
@@ -12708,8 +13167,8 @@
     56
    ],
    "yaw": 64,
-   "h": 52,
-   "kind": "stacked kerbs"
+   "h": 120,
+   "kind": "crates and tarpaulin, tall"
   },
   {
    "id": "c188",
@@ -12722,8 +13181,8 @@
     60
    ],
    "yaw": 64,
-   "h": 52,
-   "kind": "paving slabs, stacked"
+   "h": 120,
+   "kind": "crates and tarpaulin, tall"
   },
   {
    "id": "c189",
@@ -12778,8 +13237,8 @@
     70
    ],
    "yaw": 161,
-   "h": 70,
-   "kind": "concrete pipes"
+   "h": 120,
+   "kind": "stacked wall panels"
   },
   {
    "id": "c193",
@@ -12792,7 +13251,7 @@
     48
    ],
    "yaw": 161,
-   "h": 112,
+   "h": 120,
    "kind": "telephone box"
   },
   {
@@ -12876,8 +13335,8 @@
     46
    ],
    "yaw": 139,
-   "h": 62,
-   "kind": "pollard stump and bench"
+   "h": 120,
+   "kind": "firewood stack under a roof"
   },
   {
    "id": "c200",
@@ -12890,7 +13349,7 @@
     56
    ],
    "yaw": 139,
-   "h": 118,
+   "h": 120,
    "kind": "waiting shelter, concrete"
   },
   {
@@ -12918,8 +13377,8 @@
     50
    ],
    "yaw": 53,
-   "h": 46,
-   "kind": "grit box"
+   "h": 120,
+   "kind": "crates and tarpaulin, tall"
   },
   {
    "id": "c204",
@@ -12932,8 +13391,8 @@
     56
    ],
    "yaw": 53,
-   "h": 60,
-   "kind": "pallets"
+   "h": 120,
+   "kind": "sleeper stack"
   },
   {
    "id": "c205",
@@ -12946,8 +13405,8 @@
     56
    ],
    "yaw": 150,
-   "h": 56,
-   "kind": "hand cart"
+   "h": 120,
+   "kind": "sleeper stack"
   },
   {
    "id": "c206",
@@ -12960,8 +13419,8 @@
     70
    ],
    "yaw": 150,
-   "h": 66,
-   "kind": "cable drum"
+   "h": 120,
+   "kind": "crates and tarpaulin, tall"
   },
   {
    "id": "c207",
@@ -13002,8 +13461,8 @@
     64
    ],
    "yaw": 8,
-   "h": 60,
-   "kind": "well head"
+   "h": 120,
+   "kind": "crates and tarpaulin, tall"
   },
   {
    "id": "c211",
@@ -13017,7 +13476,7 @@
    ],
    "yaw": 139,
    "h": 130,
-   "kind": "wayside cross and yew"
+   "kind": "wayside cross"
   },
   {
    "id": "c212",
@@ -13044,8 +13503,8 @@
     50
    ],
    "yaw": 150,
-   "h": 80,
-   "kind": "firewood stack"
+   "h": 120,
+   "kind": "firewood stack under a roof"
   },
   {
    "id": "c214",
@@ -13058,8 +13517,8 @@
     50
    ],
    "yaw": 150,
-   "h": 46,
-   "kind": "grit box"
+   "h": 120,
+   "kind": "crates and tarpaulin, tall"
   },
   {
    "id": "c215",
@@ -13128,8 +13587,8 @@
     56
    ],
    "yaw": 0,
-   "h": 64,
-   "kind": "sandbag wall"
+   "h": 120,
+   "kind": "sandbag wall, two high"
   },
   {
    "id": "c220",
@@ -13185,7 +13644,7 @@
    ],
    "yaw": 0,
    "h": 64,
-   "kind": "field cart"
+   "kind": "cart, load under a sheet"
   },
   {
    "id": "c224",
@@ -13366,8 +13825,8 @@
     46
    ],
    "yaw": 95,
-   "h": 62,
-   "kind": "concrete block, road closed"
+   "h": 120,
+   "kind": "concrete blocks, three high, road closed"
   },
   {
    "id": "c256",
@@ -13380,8 +13839,8 @@
     46
    ],
    "yaw": 95,
-   "h": 62,
-   "kind": "concrete block, road closed"
+   "h": 120,
+   "kind": "concrete blocks, three high, road closed"
   },
   {
    "id": "c257",
@@ -13394,8 +13853,8 @@
     46
    ],
    "yaw": 95,
-   "h": 62,
-   "kind": "concrete block, road closed"
+   "h": 120,
+   "kind": "concrete blocks, three high, road closed"
   },
   {
    "id": "c258",
@@ -13409,7 +13868,7 @@
    ],
    "yaw": 28,
    "h": 124,
-   "kind": "excavator, bucket on the ground"
+   "kind": "wheel loader, shovel raised"
   },
   {
    "id": "c259",
@@ -13550,6 +14009,202 @@
    "yaw": -104,
    "h": 105,
    "kind": "burnt-out tank of the column"
+  },
+  {
+   "id": "v1",
+   "at": [
+    -2303,
+    -2345
+   ],
+   "size": [
+    104,
+    44
+   ],
+   "yaw": 55,
+   "h": 70,
+   "kind": "firewood stack"
+  },
+  {
+   "id": "v1e",
+   "at": [
+    2303,
+    2345
+   ],
+   "size": [
+    104,
+    44
+   ],
+   "yaw": 55,
+   "h": 70,
+   "kind": "crates and tarpaulin"
+  },
+  {
+   "id": "v2",
+   "at": [
+    -1512,
+    -2044
+   ],
+   "size": [
+    104,
+    44
+   ],
+   "yaw": 11,
+   "h": 70,
+   "kind": "straw bales, stacked"
+  },
+  {
+   "id": "v2e",
+   "at": [
+    1512,
+    2044
+   ],
+   "size": [
+    104,
+    44
+   ],
+   "yaw": 11,
+   "h": 70,
+   "kind": "sandbag wall"
+  },
+  {
+   "id": "v3",
+   "at": [
+    -2846,
+    -174
+   ],
+   "size": [
+    104,
+    44
+   ],
+   "yaw": -51,
+   "h": 70,
+   "kind": "firewood stack"
+  },
+  {
+   "id": "v3e",
+   "at": [
+    2846,
+    174
+   ],
+   "size": [
+    104,
+    44
+   ],
+   "yaw": -51,
+   "h": 70,
+   "kind": "crates and tarpaulin"
+  },
+  {
+   "id": "v4",
+   "at": [
+    -3690,
+    -1845
+   ],
+   "size": [
+    104,
+    44
+   ],
+   "yaw": 133,
+   "h": 70,
+   "kind": "straw bales, stacked"
+  },
+  {
+   "id": "v4e",
+   "at": [
+    3690,
+    1845
+   ],
+   "size": [
+    104,
+    44
+   ],
+   "yaw": 133,
+   "h": 70,
+   "kind": "sandbag wall"
+  },
+  {
+   "id": "v5",
+   "at": [
+    -3566,
+    -653
+   ],
+   "size": [
+    104,
+    44
+   ],
+   "yaw": 85,
+   "h": 70,
+   "kind": "firewood stack"
+  },
+  {
+   "id": "v5e",
+   "at": [
+    3566,
+    653
+   ],
+   "size": [
+    104,
+    44
+   ],
+   "yaw": 85,
+   "h": 70,
+   "kind": "crates and tarpaulin"
+  },
+  {
+   "id": "v6",
+   "at": [
+    -2528,
+    1609
+   ],
+   "size": [
+    104,
+    44
+   ],
+   "yaw": 32,
+   "h": 70,
+   "kind": "straw bales, stacked"
+  },
+  {
+   "id": "v6e",
+   "at": [
+    2528,
+    -1609
+   ],
+   "size": [
+    104,
+    44
+   ],
+   "yaw": 32,
+   "h": 70,
+   "kind": "sandbag wall"
+  },
+  {
+   "id": "mouth_w",
+   "at": [
+    -3008,
+    -2925
+   ],
+   "size": [
+    112,
+    54
+   ],
+   "yaw": 0,
+   "h": 120,
+   "kind": "hay wagon, loaded"
+  },
+  {
+   "id": "mouth_e",
+   "at": [
+    3008,
+    2925
+   ],
+   "size": [
+    112,
+    54
+   ],
+   "yaw": 0,
+   "h": 120,
+   "kind": "stacked wall panels"
   }
  ],
  "props": [
@@ -17987,8 +18642,8 @@
      "side": "e",
      "group": 2,
      "at": [
-      2184,
-      1684
+      2070,
+      1610
      ],
      "yaw": -75
     },
@@ -17996,8 +18651,8 @@
      "side": "e",
      "group": 2,
      "at": [
-      2100,
-      1692
+      2510,
+      1600
      ],
      "yaw": -66
     },
@@ -18005,8 +18660,8 @@
      "side": "e",
      "group": 2,
      "at": [
-      2140,
-      1748
+      2450,
+      1610
      ],
      "yaw": -73
     }
@@ -20738,13 +21393,6 @@
    "ceil": 276,
    "windows": [
     [
-     -1245,
-     -130,
-     60,
-     180,
-     55
-    ],
-    [
      -1055,
      -130,
      24,
@@ -20754,7 +21402,8 @@
    ],
    "exits": [
     "gate_w stair",
-    "W2 outer stair, 56 wide, down to the lane inside the wall"
+    "W2 outer stair, 56 wide, down to the lane inside the wall",
+    "covered way over the ring road"
    ],
    "note": "64 u doors, sill 40 u"
   },
@@ -20770,13 +21419,6 @@
    "ceil": 276,
    "windows": [
     [
-     1245,
-     130,
-     60,
-     0,
-     55
-    ],
-    [
      1055,
      130,
      24,
@@ -20786,7 +21428,8 @@
    ],
    "exits": [
     "gate_e stair",
-    "E2 outer stair, 56 wide, down to the lane inside the wall"
+    "E2 outer stair, 56 wide, down to the lane inside the wall",
+    "covered way over the ring road"
    ],
    "note": "64 u doors, sill 40 u"
   }
@@ -26204,5 +26847,131 @@
    }
   ],
   "note": "everything else is NONAV (tool material on the ground). Bots walk here only; men walk everywhere"
- }
+ },
+ "sky_ways": [
+  {
+   "id": "way_w",
+   "house": "O1",
+   "room": "gate_room_w",
+   "from": [
+    -1662,
+    -130
+   ],
+   "to": [
+    -1240,
+    -130
+   ],
+   "w": 128,
+   "floor": 156,
+   "note": "covered footbridge, two half screens inside; tanks pass under it"
+  },
+  {
+   "id": "way_e",
+   "house": "O1e",
+   "room": "gate_room_e",
+   "from": [
+    1662,
+    130
+   ],
+   "to": [
+    1240,
+    130
+   ],
+   "w": 128,
+   "floor": 156,
+   "note": "covered footbridge, two half screens inside; tanks pass under it"
+  }
+ ],
+ "outer_stairs": [
+  {
+   "id": "up_N1",
+   "house": "N1",
+   "door": [
+    -513.6,
+    456.1
+   ],
+   "dir": 1,
+   "w": 64,
+   "note": "to the guest rooms of the inn, from the yard"
+  },
+  {
+   "id": "up_S1",
+   "house": "S1",
+   "door": [
+    810.7,
+    -308.5
+   ],
+   "dir": -1,
+   "w": 64,
+   "note": "to the doctor's flat"
+  },
+  {
+   "id": "up_B1",
+   "house": "B1",
+   "door": [
+    -619.6,
+    -831.2
+   ],
+   "dir": 1,
+   "w": 64,
+   "note": "to the clerks' office"
+  },
+  {
+   "id": "up_E_hall",
+   "house": "E_hall",
+   "door": [
+    1998,
+    1660
+   ],
+   "dir": -1,
+   "w": 64,
+   "note": "fire stair of the barracks"
+  },
+  {
+   "id": "up_A_house",
+   "house": "A_house",
+   "door": [
+    -2368,
+    -740
+   ],
+   "dir": -1,
+   "w": 64,
+   "note": "servants' stair of the manor"
+  },
+  {
+   "id": "up_B_mill",
+   "house": "B_mill",
+   "door": [
+    -2143,
+    1370
+   ],
+   "dir": -1,
+   "w": 64,
+   "note": "to the grain loft"
+  }
+ ],
+ "breaches": [
+  {
+   "id": "breach_e",
+   "houses": [
+    "gate_e",
+    "E1"
+   ],
+   "at": [
+    [
+     1094,
+     -110
+    ],
+    [
+     1094,
+     -115.6
+    ]
+   ],
+   "w": 56,
+   "note": "knocked through by the defenders: bakery, gate tower, footbridge and corner house are one way under cover"
+  }
+ ],
+ "notes": [
+  "full_houses 0.70: four small houses more (weigh house, fuel station, two works) for chokes in the base mouths and on the bare slopes"
+ ]
 }

@@ -10,6 +10,7 @@ import math
 import numpy as np
 import shapes as S
 import ground_mesh as M, ground_look as LK, ground_rail as RL, ground_bridge as BR, ground_far as FA, ground_vault as VA, ground_dress as DR, ground_break as BK
+import props_out as PO
 
 GROUNDS = {'farm_yard': 'yard', 'mill_quay': 'sett', 'market': 'market', 'alleys': 'sett', 'rail_yard': 'ballast', 'crossing': 'slab', 'gate_street_w': 'sett', 'gate_street_e': 'sett',
     'base_w': 'base', 'base_e': 'slab'}
@@ -81,7 +82,7 @@ def kerbs(C, roads):
                 if len(run) > 2 and S.cum(run)[-1] > 120:
                     z = [C.surf(*c) for c in run]; key = 'kerb/%s_%s%d' % (r['id'], side, k)
                     top = [c + KERB_H for c in z]; top[0], top[-1] = z[0] - .6, z[-1] - .6                        # the last stone at each end runs into the ground
-                    C.mesh(S.ribbon(run, KERB_W, [c - 10 for c in z], top, 'g_kerb'), 'detail', key); k += 1; n += 1
+                    PO.kerb(C, run, z, key, KERB_H, KERB_W) or C.mesh(S.ribbon(run, KERB_W, [c - 10 for c in z], top, 'g_kerb'), 'detail', key); k += 1; n += 1
                 run = []
     C.note('kerbs: %d runs' % n)
 
@@ -106,3 +107,4 @@ def build(C):
     for p in C.R.sharp: RL.pit(C, p)
     RL.build(C, RL.rails(C)); kerbs(C, roads); FA.vista(C); VA.build(C)
     if not C.quick: BK.dress(C, roads); DR.build(C)
+    if LK.SNOW: import winter; winter.ground(C)

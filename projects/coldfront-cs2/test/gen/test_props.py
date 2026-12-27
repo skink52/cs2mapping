@@ -1,6 +1,7 @@
 """test_props.py: every stock model the generated map uses, and every one the rooms may use: is it in CS2, and do its materials have all their textures?
 
   python test/gen/test_props.py [<generated .vmap> ...]        seconds; only reads (the game's pak01 and core)
+Materials and textures lie under materials/ and under models/ (Valve's newer props): both are read (28 Dec 2026).
 Why: CS2 ships models whose textures are gone (radiator01a, tv_monitor01_static): pink and black in the game, and neither the compiler nor the generator says a word (v15, 25 Dec 2026).
 AI-generated (Claude) for skink52."""
 import json, os, re, sys
@@ -28,8 +29,8 @@ def main():
             if m.startswith(OURS) or who == 'the map': own += 1
             else: bad.append('%s: %s is not in the game' % (who, m))
             continue
-        for a in sorted({x.decode().lower() for x in re.findall(rb'materials/[\w/.\-]+?\.vmat', get(m + '_c'))}):
-            if a not in seen: seen[a] = ['no such material'] if not has(a + '_c') else sorted({t for t in (x.decode().lower() for x in re.findall(rb'materials/[\w/.\-]+?\.vtex', get(a + '_c'))) if not has(t + '_c')})
+        for a in sorted({x.decode().lower() for x in re.findall(rb'(?<!/)(?:materials|models)/[\w/.\- ]+?\.vmat', get(m + '_c'))}):
+            if a not in seen: seen[a] = ['no such material'] if not has(a + '_c') else sorted({t for t in (x.decode().lower() for x in re.findall(rb'(?<!/)(?:materials|models)/[\w/.\- ]+?\.vtex', get(a + '_c'))) if not has(t + '_c')})
             if seen[a]: bad.append('%s: %s: %s: %s' % (who, m, a, ', '.join(seen[a])))
     print('  %-4s textures of %d models, %d materials (%d models are not stock)' % ('FAIL' if bad else 'ok', len(want) - own, len(seen), own)); print('\n'.join('       ' + b for b in bad)); return bool(bad)
 

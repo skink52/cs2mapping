@@ -6,7 +6,7 @@
 How the blends fit together: wild_grass_1 is layer A of field, dirt, cobble yard; dirt_ground_2 is layer A of mud. A cell changes its material only where both sides show the shared layer,
 so open ground has no seams. Roads, plots and yards end on a real edge instead. Paint x = layer B, y = layer C, z = wetness (gotchas: keep it 0 unless meant), tint = colour.
 Texture facts are read from the install; how it looks lit in CS2 is not checked. AI-generated (Claude) for skink52."""
-import math
+import math, os
 import numpy as np
 from scipy import ndimage as ndi
 import noise as N
@@ -14,6 +14,9 @@ import ctx as X
 import shapes as S
 import ground_mesh as M
 import ground_own as GO
+
+SNOW = int(os.environ.get('COLDFRONT_SNOW', '1'))
+thin = lambda x, y: math.sin(x * .0071 + 1.3) + math.sin(y * .0093 - x * .0031) > .55                      # one stretch in three: earth over the edge of a road, where snow does not hide it      # 1 = winter: snow on the ground, roofs and tops (winter_mats.py, winter.py; needs --own --look full). 0 = the map without, exactly as before
 
 O, IT, TR2, CH = 'materials/de_overpass/', 'materials/cs_italy/', 'materials/de_train/hr_train_s2/', 'materials/de_cache/'
 MATS_G = {
@@ -102,6 +105,10 @@ class Look:
         self.tone = 1 + .17 * self.n1 + .15 * self.n2 + .05 * self.n3; self.warm = .05 * fbm(1500, 7, 3); self.solid = solid; self.damp = np.clip(1 - rel / 120, 0, 1)
         self.rel = rel; low = sheet.astype(np.float32) - ndi.gaussian_filter(sheet.astype(np.float32), 9)                      # under the mean of the ground round it: water stands here
         self.puddle = ss(.02, .30, self.n2 - .45 * self.n3 - .10 * low) * (1 - ss(.05, .12, steep)); self.quay = (1 - ss(60, 190, rel)) * (rel > 4)
+        self.low = low; self.steep = steep; self.snow = None
+        if SNOW:
+            import winter
+            if winter.on(C): self.snow = winter.Cover(self, near)
 
     def at(self, A, x, y):
         x, y = np.asarray(x, float), np.asarray(y, float); u = np.clip((x - self.x0) / self.c - .5, 0, A.shape[1] - 1.001); v = np.clip((y - self.y0) / self.c - .5, 0, A.shape[0] - 1.001)
@@ -119,14 +126,14 @@ class Look:
         """texture place of a corner, in pictures. Free ground: the world's axes; plots: their own direction; roads: along the line"""
         m = q.cls; T = X.MATS[m][1]
         if self.C.look == 'grey': g = X.GREY[X.MATS[m][2]]; T = 40.0 * g[2]
-        if isinstance(q.fr, M.Strip):
+        if isinstance(q.fr, M.Strip) and (not self.snow or m in ('g_sett', 'g_slab')):                    # with snow only stones and slabs follow the road: in a bend the inner side squeezes the picture
             s, t = q.fr.st(p)
             if self.C.look == 'grey': return s / T, -t / T
             if m == 'g_sett': return -t / T, -s / T                                                      # rows of stones across the street
             if m == 'g_slab': return t / T, s / (1.5 * T)                                                # slabs of 300 x 300, joints square to the road
             if m == 'g_asph': return s / T, -t / T
             return s / T, -t / T
-        a = math.radians(q.fr or 0.0); c, s = math.cos(a), math.sin(a); return (p[0] * c + p[1] * s) / T, (p[0] * s - p[1] * c) / T
+        a = 0.0 if isinstance(q.fr, M.Strip) else math.radians(q.fr or 0.0); c, s = math.cos(a), math.sin(a); return (p[0] * c + p[1] * s) / T, (p[0] * s - p[1] * c) / T
 
     # ------------------------------------------------ paint
     def paint(self, pieces):
@@ -164,6 +171,9 @@ class Look:
             if c == 'dirt': w3 = own * .5 * np.maximum(1 - ss(4, 30, g['road']), 1 - ss(6, 40, g['foot'])) * ss(-.1, .35, g['wear']) * w; wet = own * .35 * pud * ss(.8, 1, w)
             if c == 'ballast' and own: w3 = np.where(hh > 0, .0, .5 * ss(.1, .5, g['wear']) * (1 - ss(20, 120, g['rim'])))
             if c == 'salt': w = g['salt']; w3 = np.clip(g['salt'] * 1.6 - .8, 0, 1); tone = tone * (.62 + .38 * ss(0, .5, w))
+            tint = col[None] * tone[:, None] * (1 + g['warm'][:, None] * np.array([1, 0, -1]))
+            if self.snow: w3, wet, tint = self.snow.paint(c, x[m], y[m], g, tt, hh, w3, wet, tint)
             w = np.clip(w, 0, 1); B[m, 0] = w; B[m, 1] = np.clip(w3, 0, 1); B[m, 2] = np.clip(wet, 0, 1)
-            T[m, :3] = np.clip(col[None] * tone[:, None] * (1 + g['warm'][:, None] * np.array([1, 0, -1])), .2, 1)
+            T[m, :3] = np.clip(tint, .2, 1)
+            if self.snow and CLS[c][0] in self.snow.GROUND: self.snow.keep(CLS[c][0], x[m], y[m], B[m], T[m])
         return B.round(3), T.round(3)

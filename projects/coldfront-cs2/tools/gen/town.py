@@ -7,7 +7,7 @@ Simple first body in plain boxes. What the builder adds is listed in PLAN.md sec
 import math, re
 import numpy as np
 import shapes as S
-import town_parts as T, town_mats, town_own, town_house as H, town_marks as M, town_walls as W, town_cover as O, town_yard as Y
+import town_parts as T, town_mats, town_own, town_way, town_house as H, town_marks as M, town_walls as W, town_cover as O, town_yard as Y
 
 WALL, STOREY, SLAB = 12.0, 144.0, 12.0                   # wall of an open house, floor to floor, floor thickness
 SILL, HEAD, UP_SILL, UP_HEAD = 44.0, 92.0, 36.0, 96.0    # windows: ground floor as tools/layout_core sees them, upper floor over its own floor
@@ -148,13 +148,16 @@ def gate_doors(C):
 
 
 def build(C):
-    C.gate_doors = gate_doors(C); cellar(C)
+    C.gate_doors = gate_doors(C); C.way_doors = town_way.doors(C); cellar(C)
     for i, b in enumerate(C.d['buildings']): (H.ruin if b.get('state') == 'ruin' else M.SPECIAL.get(b['id']) or (H.opened if b.get('enter') else H.closed))(C, i)
     for r in C.d['rooms']: M.gate_room(C, r)
+    town_way.build(C)
     for i, b in enumerate(C.d['buildings']):
         if 'sluice' in b.get('note', ''): M.wheel_at_mill(C, i)
     Y.oven(C, next(i for i, b in enumerate(C.d['buildings']) if b['id'] == Y.OVEN['house']))
     W.walls(C); O.cover(C); O.railcars(C); O.booths(C); M.landmarks(C); M.canopies(C); W.posts(C); M.trees(C); W.edge(C)
     import town_rooms; town_rooms.furnish(C)
     import town_lamps; town_lamps.light(C)      # last of the houses: it goes round furniture, stairs and cross walls
+    import town_front; town_front.build(C)      # pipes, sills, doorsteps, signs, stores under the outside stairs: what hangs on and stands before the fronts
     if C.own and not C.quick: town_own.finish(C)
+    import winter; winter.town(C)

@@ -643,7 +643,7 @@ Missing `grid`, `tanks`, `aa`, `racks` or `orbit` switches that system off with 
 | `cf_hud`, `cf_hud_2` .. `cf_hud_8` | custom_hud_layout | 8 | |
 | `cf_params` | info_map_parameters | 1 | |
 | `cf_spawn_<s>_n`, `cf_lobby_<s>_n`, `cf_flagspawn_<f>_n` | info_target | 16+, 32, 8 | positions; also in LAYOUT, which wins |
-| `cf_flag_<f>`, `cf_pole_<f>` | info_target, prop_dynamic | 5 each | |
+| `cf_flag_<f>`, `cf_pole_<f>`, `cf_flagcloth_<f>` | info_target, prop_dynamic, prop_dynamic | 5 each | the cloth travels on its mast (`src/60_conquest.js`); without it only the mast's skin changes |
 | `cf_tank_<s><1-2>_hull` | by `LAB.HULL_FORM` | 4 | |
 | `cf_tank_<s><1-2>_turret`, `_barrel`, `_roof_mg`, `_track_l`, `_track_r` | prop_dynamic, not solid | 20 | turret solid only if the lab asks |
 | `cf_tank_<s><1-2>_wreck` | prop_dynamic | 4 | parked below the map |

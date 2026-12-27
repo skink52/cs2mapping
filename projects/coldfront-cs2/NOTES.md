@@ -2,13 +2,33 @@
 
 AI-generated (Claude) for skink52. Third warfare map: 64 players, five flags, 1-2 tanks a side, a gunship with a gunner that can be shot down.
 
-## Resume here (28 Dec 2026, 00:30)
-**Off the back burner** (skink52, 27 Dec: "keep working on coldfront ... it can have another 10%": walkways, sightlines, chokes and flanks first, then looks: real models for block pieces, frost on windows, panes that break). Budget: stop at 65 % of the weekly allowance, balance at 60 %.
-- **Plan A (paths) is measured and drawn, sent to skink52, not built.** Pictures `D:/work/warfare3/plan/COLDFRONT_1_today.jpg`, `COLDFRONT_2_planned.jpg`; the changes as data `data/layout_change_3.json` (form in `play_measure.change`). Measure: `bash D:/work/warfare3/plan/measure.sh <vmap> <name> data/layout_blockout.json <changes.json>` (1.5 min, processor only), compare with `plan/cmp.py a0 a4`, draw with `plan/pic.py`.
-- To build: 1 weigh house / fuel station in the base mouths, 2 brickworks / mason's works, 3 covered footbridge from O1 / O1e to the gate rooms (deck 156, 140 clear below; the clip over `ring_out_0` must end under the deck), 4 orchard wall and gun bank, 5 tall real models for 30 low covers + 6 verge pieces a side, 6 outer track (`plan/bike_tracks.json`), 7 the straight stairs of N1, E1, S1, B1, E_hall, A_house: the foot has 13 u to the wall, a man must jump (64 u needed).
-- **Part B reports** (nothing built): `D:/work/warfare3/look2/glass_report.md`, `own_pieces.md`, `winter_kit.md`. `test/gen/test_props.py` finds only `materials/...` names: 51 of 119 models unchecked by it (checked by hand: none missing).
-- **Motorbikes** (skink52: "explore"): `D:/work/warfare3/plan/MOTORBIKES.md`. Feasible; whether our uniforms sit on a riding skeleton needs a 20-minute lab test first.
-- **Flags:** ours still move in 9 steps (`drawPole`); skink52 wants Monsoon's smooth cloth: `mv_flagcloth_*`, `tickCloths` in monsoon `src/60_conquest.js`, models by its `mv_flag_anim.py`.
+## Resume here (28 Dec 2026, 06:50)
+
+**State 28 Dec 06:50**: trial `full3` is green (58 of 58 layout checks, 28 of 28 ways walked, every mesh sound); all 1,181 new files and the market as a map of its own compile (`look2/cut/cutgo.py`, addons mg_cfcut17 and mg_cfcut18);
+tests: play 69, town 36, props, shapes, script (simulated), `hud64` for an hour with nothing refused. Known: `mock all` 1 of 582 (full10), `test_flags` 2 of 62 (a tank pushes one man onto another in a dense crowd; a guard against it left men inside the hull, so it was taken out).
+- Frame rate, market cut-out: median 284 -> 229, worst 229 -> 183. skink52: acceptable. Frame time falls for minutes after a start: compare only inside one session, after a warm-up.
+- `winter.py`: caps on short wall ends ran slanting down the wall; fixed after trial 3, so generate once more before the full build.
+- All builders finished: fronts (`models/facade/`, `tools/gen/town_front.py`, 66 houses, 190k triangles near), rooms, stairs, outside models, snow (`winter*.py`, +67k triangles), bare trees (`winter_trees.py`), bot-route-free lab.
+- One command for a full trial: `sh /d/work/warfare3/layout3/full.sh <name>` -> layout check, install, restage (`own_addon.py`), generation, checks, `walk_ways.py`; output `F:/CS2Offload/coldfront_work_20261228/<name>`. Only when nobody edits the generator.
+- Snow yard in CS2: `sh /d/work/warfare3/look2/snowlab/yard.sh` (compile 3 to 8 min, pictures 2 min), sheets with `look2/lab/ys.py`. Yardstick `look2/lab/s_cbble.jpg`.
+- Learned: "Compute Approach areas" (bot routes) is one core and silent: 22 min on v17, not a hang; give the map lot a limit of 90 min. A mesh corner no face uses is a fault for check_mesh: `ctx._no_lone` drops them for every builder. `play_clips.tops()` guards must leave out stair landings, breaches and furniture (`inside()`); only a FULL map shows such faults, `--only town` has no clips. The sky is named by env_sky only: a stage by material names misses it. No bot joins a map without bot routes.
+- Before the full build: one more generation, magenta search, own review.
+
+**Lab map mg_cflab seen in CS2, 28 Dec 01:33 to 01:51** (sheets in the work folder `look2/lab/s_*.jpg`; driver `look_lab.py`, `look2/lab/live.sh`, steps1 to 4):
+- Riders work in all seven ways: figures bonemerged on a carrier, SetModel on the figure keeps the seat (way a is enough). Not tested: a person at the bar, death while riding.
+- Panes: input Break, damage, pistol, knife, grenade break them; all back after `mp_restartgame`; 50 at once: worst tick 15.6 ms. Bots break panes by themselves.
+- Flag cloth: waves, skins and scale right. Seen from its fly end it seems to stand above the mast: perspective only.
+- Snow kit: hard-edged white slabs and streaks along one axis: with the winter helper. The paint of cf_out_* is white without `rendercolor`.
+
+**Off the back burner** (skink52, 27 Dec: 10 points of the weekly allowance; report at 60 %, stop at 65 %). Nothing below is compiled or seen in CS2 yet; everything is simulated.
+- **Layout change 3 is in `data/layout_blockout.json`** (made by `D:/work/warfare3/layout3/make.py`, checked by `town.sh` there: evaluation 58 / 58, then the town, then the walk): four small houses more (fork_w/e, works_s/n), open corner houses O1 / O1e, covered footbridges (`sky_ways`), six outside stairs (`outer_stairs`), a breach bakery to gate tower (`breaches`), 11 rebuilt inner stairs (v17's could not be climbed in most houses), higher covers. Code: `tools/gen/town_way.py`.
+- **Walk test:** `python tools/walk_ways.py map.vmap`: all ways pass; `up_E_hall` only fails in a town-only map, which has no ground there: try it on the full one.
+- **Rule** (skink52): no post, flight or landing before a window or door; every stair leads to a height worth the climb (table and picture: COLDFRONT_HEIGHTS.md, COLDFRONT_4_heights.jpg in the group's notes folder; `tools/heights.py`).
+- **Season: December 1987, deep winter** (skink52): 55 to 65 % white with real depth. W8 is to be greyed or off sale then.
+- **Built, waiting for the lab:** panes (`tools/gen/glass.py`, `src/44_glass.js`, `models/glass`), flags with loose cloth (`tools/flag_models.py`), rider test for motorbikes. Lab: `sh D:/work/warfare3/look2/glass/lab_go.sh go` (addon mg_cflab, about 30 min; only in a slot of the coordinator's). It holds private uniforms: never upload it.
+- **Builders at work:** winter, rooms, outside cover, house fronts. Reviewed list of details: `D:/work/warfare3/look2/front/details.md`.
+- **Pictures without the graphics card:** `test/gen/view_cpu.py`; single houses in a minute: `D:/work/warfare3/layout3/qpic.py`.
+- Then: full generation, frame rate against v17, `hud64`, the full build only on "Coldfront: go", with v18's uniforms (E5 sandier, W6 badge right).
 
 ## Earlier state (27 Dec 2026, 15:30)
 **On the back burner** (skink52: first the other maps; Coldfront not seen in person yet). Only the hooks for the manager package were finished: [docs/SERVER_HOOKS.md](docs/SERVER_HOOKS.md), frozen, `test/hooks_frozen.json`, `node test/test_hooks.mjs`. **Later builds may add to them, not change them.**

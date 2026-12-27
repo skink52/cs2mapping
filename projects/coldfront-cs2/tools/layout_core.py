@@ -148,7 +148,7 @@ SOLID = {   # defaults per list: h, thickness, see-through, foot / tank may pass
 LISTS = ('buildings', 'walls', 'fences', 'hedges', 'embankments', 'railcars', 'cover', 'props', 'landmarks', 'roads', 'water', 'bridges', 'passages', 'canopies', 'trees',
          'woods', 'bollards', 'blocked', 'flags', 'tank_parks', 'repair', 'tank_routes', 'river_parts', 'aa', 'racks', 'foot_routes', 'links', 'story')
 OTHER = ('name', 'war', 'boundary', 'datum', 'terrain', 'bases', 'orbit', 'targets', 'mirror', 'notes', 'version', 'author', 'max_z',
-         'shell', 'edge', 'border', 'grounds', 'lamps', 'crash', 'portals', 'rooms', 'nav', 'light', 'vault', 'vista', 'uniforms')      # read by layout_extra.py, the draw tool, the generator and the script
+         'shell', 'edge', 'border', 'grounds', 'lamps', 'crash', 'portals', 'rooms', 'nav', 'light', 'vault', 'vista', 'uniforms', 'sky_ways', 'outer_stairs', 'breaches')      # read by layout_extra.py, the draw tool, the generator and the script
 
 
 class Layout:
@@ -486,6 +486,7 @@ def gl():
     """one shared OpenGL 4.3 context, or None"""
     if not _CTX[1]:
         _CTX[1] = True
+        if os.environ.get('NO_GPU'): return None                     # another program has the graphics card: sight rays run on the processor (numba)
         try:
             import moderngl
             _CTX[0] = moderngl.create_standalone_context(require=430)
@@ -514,7 +515,10 @@ class Sight:
         return out
 
     def _cpu(self, P, Q, M, n):
-        """samples every 4 u; for tests and machines without the GPU path"""
+        """the same cell walk as the GPU's, on a few threads; without numba samples every 4 u"""
+        try: import sight_cpu
+        except ImportError: sight_cpu = None
+        if sight_cpu: return sight_cpu.run(self.F, float(self.R.x0), float(self.R.y0), float(self.R.cell), np.ascontiguousarray(P, float), np.ascontiguousarray(Q, float), M, n)
         R = self.R; out = np.ones(n, bool)
         for s in range(0, n, 20000):
             i = np.arange(s, min(n, s + 20000)); a = P[i // M] if M else P[i]; b = Q[i % M] if M else Q[i]; d = b - a; ln = np.linalg.norm(d, axis=1)[:, None]; k = int(np.ceil(ln.max() / 4)) + 1

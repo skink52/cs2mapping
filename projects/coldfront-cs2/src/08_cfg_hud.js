@@ -2,10 +2,10 @@
 CONFIG.HUD = {
   BUDGET: 64,                   // calls a tick for the whole server; WARN_MAX of them for warnings
   WARN_MAX: 32, AGE: 16,        // a write that waited AGE ticks moves up one level
-  // one layout copy is packed into about 16 KB for all its players; past that the server crashes. BYTES = where the script stops by its own count:
+  // one layout copy holds 98,304 bytes for all its players (measured 27 Dec 2026); past that the server crashes. BYTES = where the script stops by its own count:
   // every id and class name once (+ STR each), CLASS a class entry, TEXT a text that was ever set, and its letters. A class entry (slot, panel, class) stays until the map changes, whether it is off, reset or its
   // man has left (read from CS2's files, mg_monsoon 26 Dec 2026). Cosmetic texts stop at SOFT x BYTES, and the sight's marks then keep to steps they have used; hidden panels lose their texts at TRIM x BYTES
-  COPIES: 32, BYTES: 12500, STR: 2, CLASS: 5, TEXT: 6, SOFT: 0.8, TRIM: 0.6,
+  COPIES: 32, BYTES: 40000, STR: 2, CLASS: 5, TEXT: 6, SOFT: 0.8, TRIM: 0.6,
   READY: 4, BACKOFF: 3, BACKOFF_MAX: 60,
   GUARD: 1.0, ROOT: 10,         // s between guard passes per player; s between repeats of the root state
   // FOCAL px per unit of view tangent at 90 degrees; marks sit on a grid of STEP px, NX columns and NY rows each way; past EDGE they become arrows; STALE s without a redraw = off

@@ -108,6 +108,8 @@ def build(C):
         z = max(z, max(C.ground(x, y) for x in np.linspace(q[0], q[2], 9) for y in np.linspace(q[1], q[3], 9)) + 72)
         C.nav_up.append((b['id'], q, z)); box(q, z, 1500, 'nav/up/' + b['id'])
     for r in C.d['rooms']: q = S.bounds(C.core.poly_of(r)); C.nav_up.append((r['id'], q, r['floor'] - 8)); box(q, r['floor'] - 8, 1500, 'nav/up/' + r['id'])
+    import town_way
+    for k, q, z in town_way.no_nav(C): C.nav_up += [(k, q, z)] * (not k.startswith('up_')); box(q, z, 1500, 'nav/up/' + k)      # covered ways and outer stairs: men only, like the first floors they lead to
     C.nav_est = e = estimate(C)
     C.note('nav: %d seeds, %d NONAV boxes on the ground, %d over roofs and first floors; about %d walkable cells of 16 u left = %d areas (stop 13,500), %.0f %% in one piece' % (
         n, len(C.nav_rects), len(C.nav_up), e['cells'], e['areas'], 100 * e['share']))

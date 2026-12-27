@@ -179,7 +179,7 @@ function laTrigger(p, pawn, via) {
   const no = (why, text) => { bump("no_" + why); toast(p, text, 1.2); if (!h.fixed) laClip(p, pawn, h.kind === "aa" && msLock(p).state !== "lock" ? 0 : 1); return false; };
   const L = h.kind === "aa" ? msLock(p) : null; if (L && L.state !== "lock") return no("lock", !msFor(p.team) ? "NO AIRCRAFT" : msHurts() ? "NO LOCK" : "NO TARGET");
   let eye; try { eye = pawn.GetEyePosition(); } catch (e) { return false; }
-  const dir = dirOf(eyeOf(pawn)), tip = vadd(eye, dir, C.NOSE), nose = trace("gun", { start: eye, end: tip, ignoreEntity: ignoreFor(eye, tip, pawn), ignorePlayers: true });
+  const dir = dirOf(eyeOf(pawn)), tip = vadd(eye, dir, C.NOSE), nose = glTrace("gun", { start: eye, end: tip, ignoreEntity: ignoreFor(eye, tip, pawn), ignorePlayers: true });
   if (nose && nose.didHit) return no("nose", "TOO CLOSE");
   if (!laLaunch(p, pawn, h.kind, h.cls, eye, dir, h.make)) return no("full", "NOT NOW");
   p.safe.until = -1; p.fightAt = TNOW;
@@ -205,7 +205,7 @@ function laBackblast(p, pawn, eye, dir) {
     const d = vsub(v3(r.pos.x, r.pos.y, r.pos.z + 50), eye), n = vlen(d); if (n > K.LEN || n < 1 || vdot(d, back) / n < cos) continue;
     bump("backblasts"); hurt(r.pawn, K.DMG, by, CSDamageTypes.BLAST, "rocket");
   }
-  const wall = vadd(eye, back, K.WALL), w = trace("gun", { start: eye, end: wall, ignoreEntity: ignoreFor(eye, wall, pawn), ignorePlayers: true });
+  const wall = vadd(eye, back, K.WALL), w = glTrace("gun", { start: eye, end: wall, ignoreEntity: ignoreFor(eye, wall, pawn), ignorePlayers: true }, true);
   if (w && w.didHit) hurt(pawn, K.SELF, undefined, CSDamageTypes.BLAST, "rocket");
 }
 PJ.kind.rocket = {
@@ -231,7 +231,7 @@ function laHitVeh(pj, h, q) {
 const laBot = { at: { 2: 0, 3: 0 }, aa: { 2: 0, 3: 0 }, men: new Map() };
 function laFireFor(p, pawn, dir, kind) {
   let eye; try { eye = pawn.GetEyePosition(); pawn.SetEyeAngles(angOf(dir)); } catch (e) { return false; }
-  const tip = vadd(eye, dir, CONFIG.LAUNCHER.NOSE), nose = trace("gun", { start: eye, end: tip, ignoreEntity: ignoreFor(eye, tip, pawn), ignorePlayers: true }); if (nose && nose.didHit) return false;
+  const tip = vadd(eye, dir, CONFIG.LAUNCHER.NOSE), nose = glTrace("gun", { start: eye, end: tip, ignoreEntity: ignoreFor(eye, tip, pawn), ignorePlayers: true }); if (nose && nose.didHit) return false;
   if (!laLaunch(p, pawn, kind || "at", "rack", eye, dir, sideOf(p.team))) return false;
   p.safe.until = -1; p.fightAt = TNOW;
   return true;
@@ -240,7 +240,7 @@ function laBotTick(r) {
   const B = CONFIG.LAUNCHER.BOT, p = r.p; if (!B.ON || p.seat || TNOW < p.deployedAt + 3) return;
   let m = laBot.men.get(r.slot); if (!m) laBot.men.set(r.slot, m = { at: 0, v: null, since: 0 });
   if (TNOW < m.at) return;
-  const eye = v3(r.pos.x, r.pos.y, r.pos.z + 62), see = (to) => { const t = trace("ai", { start: eye, end: to, ignoreEntity: ignoreFor(eye, to), ignorePlayers: true }); return !!t && (!t.didHit || t.fraction > 0.97); };
+  const eye = v3(r.pos.x, r.pos.y, r.pos.z + 62), see = (to) => { const t = glTrace("ai", { start: eye, end: to, ignoreEntity: ignoreFor(eye, to), ignorePlayers: true }); return !!t && (!t.didHit || t.fraction > 0.97); };
   if (gsNow && gsNow.team !== r.team && TNOW >= laBot.aa[r.team] && msOpen()) {
     const at = gsPose(TNOW).pos, d = dist3(at, eye);
     if (d < CONFIG.MISSILE.RANGE && !gsFlares() && !inSafe(r.team, r.pos) && see(at) && laFireFor(p, r.pawn, vscale(vsub(at, eye), 1 / d), "aa")) { m.at = TNOW + B.AIR_MAN; laBot.aa[r.team] = TNOW + B.AIR_GAP * (0.8 + Math.random() * 0.4); return; }

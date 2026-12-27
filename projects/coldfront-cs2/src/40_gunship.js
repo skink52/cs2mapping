@@ -338,7 +338,7 @@ function gsPick(S, E, keep) {                    // the man it already shoots at
     if (c > bn) { bn = c; best = r; }
   }
   if (!best) return null;
-  const c = v3(best.pos.x, best.pos.y, best.pos.z + 40), tr = trace("ai", { start: E.o, end: c, ignoreEntity: ignoreFor(E.o, c), ignorePlayers: true });
+  const c = v3(best.pos.x, best.pos.y, best.pos.z + 40), tr = glTrace("ai", { start: E.o, end: c, ignoreEntity: ignoreFor(E.o, c), ignorePlayers: true });
   return !tr || (tr.didHit && tr.fraction < 0.98) ? null : { r: best, n: bn };
 }
 function gsCrew(S, dt) {

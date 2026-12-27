@@ -34,7 +34,7 @@ def wanted(C):
         w.update({'cf_gunship_%s_%s' % (s, q): DYN for q in ('body', 'prop1', 'prop2', 'prop3', 'prop4', 'guns', 'wreck_tail', 'wreck_wing', 'wreck_engine')})
     w.update({'cf_gunship_cam': TGT, 'cf_gunship_smoke': FX, 'cf_gunship_fire': FX}); w.update({'cf_gunship_flare_%d' % i: FX for i in range(1, 7)})
     for f in d['flags']:
-        i = f['id'].lower(); w.update({'cf_flag_' + i: TGT, 'cf_pole_' + i: DYN}); w.update({'cf_flagspawn_%s_%d' % (i, k + 1): TGT for k in range(len(f['spawns']))})
+        i = f['id'].lower(); w.update({'cf_flag_' + i: TGT, 'cf_pole_' + i: DYN, 'cf_flagcloth_' + i: DYN}); w.update({'cf_flagspawn_%s_%d' % (i, k + 1): TGT for k in range(len(f['spawns']))})
     for i in range(1, len(d['aa']) + 1): w.update({'cf_aa_%d_%s' % (i, q): DYN for q in ('base', 'mount', 'guns', 'belt')}); w['cf_aa_%d_lamp' % i] = 'light_omni2'
     w.update({'cf_%s_%s' % (l['id'], k): 'light_omni2' for l in d['lamps'] for k in ('amber', 'red')})
     ids = [r['id'] for r in d['racks']]; ex = X.PROJECT + '/out/real/layout.json'
@@ -65,8 +65,14 @@ def counts(C):
         ('rail cars', len(d['railcars']), r'railcars/[^/]+/0$'), ('roofs over places', len(d['canopies']) - 2, r'canopy/[^/]+$'),
                          ('gate rooms', len(d['rooms']), r'town/gate_room_./floor$'), ('trees', sum(1 for q in C.R.items if q['kind'] == 'tree'), r'tree/\d+$'), ('bridges',
                              len(d['bridges']), r'bridge/[^/]+/deck$'), ('edge clips', len(d['edge']), r'clip/edge/\d+$'), ('stairs down', 4, r'cellar/[^/]+/stair$')):
-        got = sum(1 for q in k if re.match(pre, q))
-        if got != n: bad.append('%s %d of %d' % (name, got, n))
+        got = sum(1 for q in k if re.match(pre, q)); sec, lead = dict(walls=('walls', 'wall/'), cover=('cover', 'cover/')).get(name, (None, None))
+        if sec:                                          # a model may stand there instead of the block: any key of its own counts, and what is missing is named
+            miss = sorted({q['id'] for q in d[sec]} - {q[len(lead):].split('/')[0] for q in k if q.startswith(lead)})
+            if miss: bad.append('%s missing: %s' % (name, ' '.join(miss)))
+        elif name == 'roofs over places':
+            miss = sorted({q['id'] for q in d['canopies'] if not q['id'].startswith('gate_room')} - {q.split('/')[1] for q in k if q.startswith('canopy/')})
+            if miss: bad.append('roofs missing: %s' % ' '.join(miss))
+        elif got != n: bad.append('%s %d of %d' % (name, got, n))
     yield 'counts against the layout', not bad, 'all' if not bad else len(bad), short(bad)
 
 
@@ -183,7 +189,7 @@ def files(C, vmaps):
     vis = [c for c in mesh if not any(m.startswith(X.T) for m in c.get('meshData').get('materials') or [])]; net = sum(n for k, n in cls.items() if k not in SERVER_ONLY)
     got = {'static props': cls['prop_static'], 'world meshes': len(vis), 'networked entities': net, 'materials': len(mats)}
     for k, (aim, stop) in BUDGET.items(): yield 'budget: ' + k, False if got[k] > stop else None if got[k] > aim else True, '%d (aim %d, stop %d)' % (got[k], aim, stop), ''
-    yield 'entities under 4,000', len(ents) < 4000, len(ents), short(['%s %d' % q for q in cls.most_common(12)], 12)
+    live = len(ents) - cls['prop_static']; yield 'entities under 4,000 (static props are baked into the world)', live < 4000, '%d and %d static props' % (live, cls['prop_static']), short(['%s %d' % q for q in cls.most_common(12)], 12)
     miss = sorted(m for m in mats | {X.G.props_of(c).get('model') or '' for c in ents} - {''} if m not in C.pak)
     yield 'materials and models in the install', not miss or C.own, '%d missing' % len(miss), short(miss)
     lo, hi = np.array(C.shell[:3]), np.array(C.shell[3:]); out = []

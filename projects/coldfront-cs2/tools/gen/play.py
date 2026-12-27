@@ -90,7 +90,20 @@ def lobby(C):
 
 
 # ---------------------------------------------------------------- places on the map
-POLE = 525.0                                              # height of the stock flagpole
+POLE = 525.0                                              # height of the flagpole, the stock one's and ours
+CLOTH = dict(low=243.0, fly=202.0, sway=46.0, down=95.0, up=62.0)      # our cloth at scale 1 (tools/flag_models.py): its middle at the low place = CONFIG.FLAGS.CLOTH TOP - TRAVEL (src/02_cfg_game.js), and what it sweeps
+
+
+def cloth_yaw(C, q, z, k, i):
+    """which way the cloth of a flag flies: along +x, away from the west wind, or as little off it as walls, lamps and tree crowns allow"""
+    lo, hi = z + (CLOTH['low'] - CLOTH['down']) * k, z + POLE * k; best = None
+    for n in range(19):
+        yaw = (n + 1) // 2 * 10 * (1 if n % 2 else -1); a = math.radians(yaw); P = lambda x, y: (q[0] + (x * math.cos(a) - y * math.sin(a)) * k, q[1] + (x * math.sin(a) + y * math.cos(a)) * k)
+        s = [P(8, -6), P(CLOTH['fly'], -CLOTH['sway']), P(CLOTH['fly'], CLOTH['sway']), P(8, 6)]; t = C.hits(s, lo, hi, skip=('flag pole ' + i,))
+        t += ['crown of ' + str(o['o'].get('id', 'a tree')) for o in C.R.items if o['kind'] == 'tree' and C.surf(*o['at']) + o['h'] > lo and S.dist(*o['at'], s) < .9 * o['r']]
+        if not t: return yaw
+        if best is None or len(t) < best[0]: best = (len(t), yaw, t)
+    C.note('flag %s: its cloth flies through %s' % (i.upper(), ', '.join(best[2][:3]))); return best[1]
 
 
 def marks(C):
@@ -101,8 +114,15 @@ def marks(C):
         q, yaw = b['spawns'][0], b['spawn_yaws'][0]; C.ent(CLS[SIDES[side]], (*q, C.stand(*q) + 4), (0, yaw, 0), key='base/%s/nav_start' % side, enabled='1', priority='9')
     for f in C.d['flags']:
         i = f['id'].lower(); C.ent('info_target', (*f['at'], C.surf(*f['at']) + 4), name='cf_flag_' + i); q = f.get('pole', f['at']); up = len(q) > 2; q, z = q[:2], q[2] if up else C.surf(*q[:2])      # a pole with a height of its own stands on a roof
-        e = C.dyn('cf_pole_' + i, 'pole', (*q, z)); k = max(.55, min(1.0, f.get('pole_h', POLE) / POLE)); e.attr('scales')[2] = (k,) * 3      # on a roof smaller, but not so small that the cloth cannot be read
-        if not up: C.block(S.ngon(q, 12, 8), z - 8, z + 160, 'clip', 'clip', 'flag/%s/clip' % i, tag='flag pole ' + i)
+        k = max(.55, min(1.0, f.get('pole_h', POLE) / POLE)); own = {'pole', 'pole_roof', 'pole_cloth'} <= C.ours      # on a roof smaller, but not so small that the cloth cannot be read
+        if own:                                           # mast and cloth are two props: the script moves the cloth (src/60_conquest.js) and reads the size from its scale
+            yaw = cloth_yaw(C, q, z, k, i); e = C.dyn('cf_pole_' + i, 'pole_roof' if up else 'pole', (*q, z), (0, yaw, 0), solid='6'); e.attr('scales')[2] = (k,) * 3
+            e = C.dyn('cf_flagcloth_' + i, 'pole_cloth', (*q, z + CLOTH['low'] * k), (0, yaw, 0), IdleAnim='fly', IdleAnimationLoopMode='ANIM_LOOP_MODE_LOOPING'); e.attr('scales')[2] = (k,) * 3
+            if not up:                                    # the step of the stone, then the block and the mast
+                C.block(S.ngon(q, 22 * k, 8, math.pi / 8), z - 8, z + 12 * k, 'clip', 'clip', 'flag/%s/step' % i, tag='flag pole ' + i); C.block(S.ngon(q, 14 * k, 8, math.pi / 8), z - 8, z + POLE * k, 'clip', 'clip', 'flag/%s/clip' % i, tag='flag pole ' + i)
+        else:
+            e = C.dyn('cf_pole_' + i, 'pole', (*q, z)); e.attr('scales')[2] = (k,) * 3
+            if not up: C.block(S.ngon(q, 12, 8), z - 8, z + 160, 'clip', 'clip', 'flag/%s/clip' % i, tag='flag pole ' + i)
         for n, s in enumerate(f['spawns']): C.ent('info_target', (*s['at'], C.stand(*s['at']) + 4), (0, s['yaw'], 0), 'cf_flagspawn_%s_%d' % (i, n + 1))
     for n, c in enumerate(C.d['crash']): C.ent('info_target', (*c['at'], C.surf(*c['at'])), name='cf_crash_%d' % (n + 1))
 
@@ -291,4 +311,4 @@ def fall(C):
 
 
 def build(C):
-    store = Store(C); lobby(C); marks(C); machines(C, store); racks(C); lamps(C); halls(C); pools(C, store); fall(C); play_clips.build(C); play_nav.build(C); play_sound.build(C); crash_ground(C)
+    store = Store(C); lobby(C); marks(C); machines(C, store); racks(C); lamps(C); halls(C); pools(C, store); fall(C); play_clips.build(C); play_nav.build(C); play_sound.build(C); crash_ground(C); import winter; winter.play(C); import glass; glass.build(C)

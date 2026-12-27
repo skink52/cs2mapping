@@ -32,8 +32,15 @@ def sky_name(C):
     return play_sky.own_sky(C) if C.look == 'full' else X.SKYNAME
 
 
+def winter_light(C, L):
+    """a snow sky: weak, cool, soft sun; more and bluer light from the sky; paler haze (its distances stay: play_checks.py holds them to the plan). The layout's numbers stay as they are for ground_look.SNOW = 0. Assumed until seen"""
+    import ground_look
+    if not ground_look.SNOW or C.look != 'full': return L
+    return dict(L, sun=dict(L['sun'], colour='#f1f1ee', lux_like=.85, soft=24), sky=dict(L['sky'], colour='#aebccc', strength=1.2), fog_colour='#b4bec7')
+
+
 def sun_and_sky(C):
-    L = C.d['light']; z = 3900
+    L = winter_light(C, C.d['light']); z = 3900
     # directlight 1 = baked only
     C.ent('light_environment', (0, 0, z), sun_angles(C), 'cf_sun', copy=True, color=rgb(L['sun']['colour']), brightness=L['sun']['lux_like'], castshadows='1', directlight='1',
         skycolor=rgb(L['sky']['colour']), skyintensity=L['sky']['strength'], fog='1', fogstrength='0.6', angulardiameter=L['sun']['soft'])
@@ -200,7 +207,7 @@ def build(C):
 def build_sky(C):
     """mg_coldfront_3dskybox.vmap: the far ground, woods, the white mountain. Sizes are world / 16 round the sky camera at the origin"""
     import make_skybox as MS
-    L = C.d['light']; k = 1 / SKY_K; D = X.G.open_map(X.TEMPLATE, C.out + '/content'); X.vmaplib.rng.seed(1337)
+    L = winter_light(C, C.d['light']); k = 1 / SKY_K; D = X.G.open_map(X.TEMPLATE, C.out + '/content'); X.vmaplib.rng.seed(1337)
     C._old = {id(e) for e in X.vmaplib.walk(D.root, set())}; X.vmaplib.keys_used.clear(); C.map = D; X.vmaplib.new_children[:] = []; MS.ensure_skybox_map(D, X.GROUP)
     play_sky.build(C, k)
     C.ent('light_environment', (0, 0, 280), sun_angles(C), 'cf_sky_sun', copy=True, color=rgb(L['sun']['colour']), brightness=L['sun']['lux_like'], directlight='1',

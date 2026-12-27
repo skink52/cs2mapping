@@ -24,7 +24,7 @@ def mid(a, b): return (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
 class Marks:
     """pieces of the ground's own faces under a quad, a little higher, with texture places of their own"""
     def __init__(self, C):
-        self.C = C; T = C.sheet; self.B = M.Bins(); self.out = {}; self.n = {}
+        self.C = C; T = C.sheet; self.B = M.Bins(); self.out = {}; self.n = {}; self.tr = []
         for q, k in T.kept: v = [(T.V[i][0], T.V[i][1], T.Z[i] - T.deep.get(i, 0.0)) for i in k]; self.B.put(S.bounds([c[:2] for c in v]), (v, q.z))
 
     def quad(self, kind, p, uv, skip=()):
@@ -51,13 +51,27 @@ class Marks:
         A, B = S.offsets(pts, half)
         for i in range(len(pts) - 1):
             if keep and not keep(*mid(pts[i], pts[i + 1])): continue
+            if kind == 'w_tracks': self.tr.append((A[i], A[i + 1], B[i + 1], B[i], st[i], st[i + 1], along, across, skip, id(ln))); self.n[kind] = self.n.get(kind, 0) + 1; continue
             self.quad(kind, [B[i], B[i + 1], A[i + 1], A[i]], [(st[i] / along, across[0]), (st[i + 1] / along, across[0]), (st[i + 1] / along, across[1]), (st[i] / along, across[1])], skip); self.n[kind] = self.n.get(kind, 0) + 1
+
+    def fade(self, off):
+        """tank tracks in snow are laid last: none where a drift or a ridge lies, and the first and last piece of each run fades out (upper row of the picture)"""
+        q = [t for t in self.tr if not (off and off([(t[0][0] + t[2][0]) / 2, (t[0][1] + t[2][1]) / 2]))]; self.tr = []
+        cut = [not k or q[k - 1][9] != q[k][9] or abs(q[k - 1][5] - q[k][4]) > 1 for k in range(len(q))] + [True]; a = 0; pos = []
+        for k in range(len(q)):
+            if cut[k]: a = k; b = next(j for j in range(k + 1, len(q) + 1) if cut[j])
+            pos.append((k - a, b - 1 - k))                                                    # pieces before and behind it in its run
+        for (a0, a1, b1, b0, s0, s1, al, ac, skip, line), (i, j) in zip(q, pos):
+            if i + j < 3: continue                                                             # shorter than two ends
+            u, v = (s0 / al, s1 / al), ac
+            if min(i, j) < 2: u = (.375 - .1875 * i, .1875 - .1875 * i) if i < 2 else (.1875 - .1875 * j, .375 - .1875 * j); v = (ac[0] - .33, ac[1] - .33)         # both ends fade over 96 u
+            self.quad('w_tracks', [b0, b1, a1, a0], [(u[0], v[0]), (u[1], v[0]), (u[1], v[1]), (u[0], v[1])], skip)
 
     def patch(self, kind, at, size, yaw, skip=()):
         p = S.rect(at, (size, size), yaw); self.quad(kind, p, [(0, 1), (1, 1), (1, 0), (0, 0)], skip); self.n[kind] = self.n.get(kind, 0) + 1
 
-    def write(self):
-        f = 0
+    def write(self, off=None):
+        f = 0; self.fade(off)
         for (kind, i, j), (v, q, uv) in sorted(self.out.items()):
             if q: M.write(self.C, v, q, [kind] * len(q), uv, None, 'mark/%s_%d,%d' % (kind, i, j), layer='deco'); f += sum(len(k) - 2 for k in q)
         self.C.note('ground marks: ' + ', '.join('%s %d' % k for k in sorted(self.n.items())) + '; %d meshes, %d triangles' % (len(self.out), f))
@@ -65,44 +79,61 @@ class Marks:
 
 def marks(C):
     K = Marks(C); L = C.gl; d = C.d; r = C.rng('marks'); hard = ('sett', 'market', 'asphalt', 'slab', 'base', 'line'); bd = d['boundary']; free = lambda x, y: C.R.water[int((y - C.R.y0) / 8), int((x - C.R.x0) / 8)] < C.surf(x, y) - 4
+    snow = L.snow and 'w_tracks' in X.MATS
     for t in d['tank_routes']:                                                                # two treads 112 u apart over open ground; on stone only what they carry along
         ln = [q[:2] for q in t['line']]
-        for e in (-56, 56): K.strip('d_tracks', S.offsets(ln, e)[0], 26, 128, (.29, .71), hard, keep=free)
+        for e in (-56, 56): K.strip('w_tracks' if snow else 'd_tracks', S.offsets(ln, e)[0], 21 if snow else 26, 256 if snow else 128, (.336, .664) if snow else (.29, .71), hard, keep=free)
     roads = {q['id']: q for q in d['roads']}
     for q in d['roads']:                                                                      # tyres carry earth onto the hard roads near every lane and yard
         if q['surface'] not in ('asphalt', 'slab', 'cobble'): continue
         ln = [k[:2] for k in q['line']]; soft = [o for o in d['roads'] if o['surface'] in ('dirt', 'gravel')]
         def near(x, y): return free(x, y) and any(S.arc([k[:2] for k in o['line']], (x, y))[1] < 620 for o in soft) or any(math.dist((x, y), b['at']) < 1500 for b in d['bases'].values())
-        for e in (-78, 78): K.strip('d_tyres', S.offsets(ln, e)[0], 48, 128, (.0, 1.0), ('field', 'dirt', 'mud', 'lane', 'ditch', 'plough', 'stubble', 'crop'), step=64, keep=near)
+        for e in (-78, 78): K.strip('w_tyres' if snow else 'd_tyres', S.offsets(ln, e)[0], 48, 512 if snow else 128, (.0, 1.0), ('field', 'dirt', 'mud', 'lane', 'ditch', 'plough', 'stubble', 'crop'), step=64, keep=near)
     for q in d['tank_parks'] + d['repair']:
         for _ in range(3): K.patch('d_oil', (q['at'][0] + r.uniform(-90, 90), q['at'][1] + r.uniform(-60, 60)), r.uniform(44, 96), r.uniform(0, 360))
     if 'd_edge' in X.MATS:                                                                    # where a yard, a street or a road ends, earth lies over the line
         for g in d['grounds']:
             if len(g['poly']) > 2 and g['id'] in ('farm_yard', 'mill_quay', 'market', 'alleys', 'rail_yard', 'crossing', 'gate_street_w', 'gate_street_e', 'base_w', 'base_e'):
-                p = [tuple(map(float, k)) for k in g['poly']]; K.strip('d_edge', p + p[:1], 40, 192, (0, 1), ('line',), step=64, keep=free)
+                p = [tuple(map(float, k)) for k in g['poly']]; K.strip('d_edge', p + p[:1], 40, 192, (0, 1), ('line',), step=64, keep=(lambda x, y: free(x, y) and LK.thin(x, y)) if snow else free)
         for q in d['roads']:
             if q['surface'] not in ('asphalt', 'slab', 'cobble'): continue
             ln = [k[:2] for k in q['line']]
-            for e in (-1, 1): K.strip('d_edge', S.offsets(ln, e * (q['w'] / 2 + 5))[0], 34, 192, (0, 1), ('line', 'market'), step=64, keep=lambda x, y: free(x, y) and float(L.at(L.rim, x, y)) > 40)
+            for e in (-1, 1): K.strip('d_edge', S.offsets(ln, e * (q['w'] / 2 + 5))[0], 34, 192, (0, 1), ('line', 'market'), step=64, keep=lambda x, y: free(x, y) and float(L.at(L.rim, x, y)) > 40 and (not snow or LK.thin(x, y)))
     ruins = [S.centre(C.core.poly_of(b)) for b in d['buildings'] if b.get('state') == 'ruin']; done = []
+    if snow: import winter; winter.steps(C, K, free)                                              # boot prints along the foot routes
     def leaves(x, y, s):
         if not S.inside(x, y, bd) or not free(x, y) or any(math.dist((x, y), q) < 330 for q in ruins) or any(math.dist((x, y), q) < 150 for q in done): return
-        done.append((x, y)); K.patch('d_leaves', (x, y), s, r.uniform(0, 360), ('ballast',))
+        done.append((x, y))
+        if snow: return                                                                      # they lie under the snow; a few brown ones at the walls below
+        K.patch('d_leaves', (x, y), s, r.uniform(0, 360), ('ballast',))
     import town_marks as TM
     for t in (q for q in C.R.items if q['kind'] == 'tree' and not TM.burnt(C, q['at'])):                                   # under each tree and downwind of it (the wind comes from the west)
         x, y = t['at']; leaves(x + r.uniform(-30, 40), y + r.uniform(-30, 30), 256); leaves(x + r.uniform(150, 230), y + r.uniform(-60, 60), 230)
     for w in d['walls']:                                                                      # drifts at the foot of hedges and field walls
         if w['h'] < 110 and S.cum([q[:2] for q in w['line']])[-1] > 160 and r.random() < .45: x, y = S.at_s([q[:2] for q in w['line']], S.cum([q[:2] for q in w['line']])[-1] * r.uniform(.25, .75)); leaves(x, y, 210)
-    K.write()
+    if snow and 'w_leaves' in X.MATS:
+        for w in d['walls']:
+            ln = [q[:2] for q in w['line']]; T_ = S.cum(ln)[-1]
+            if T_ > 160 and r.random() < .16: x, y = S.at_s(ln, T_ * r.uniform(.2, .8)); K.patch('w_leaves', (x, y), 120, r.uniform(0, 360), ('ballast',))
+    if snow: L.snow.marks = K                                                                 # winter.ground() writes them when the drifts lie
+    else: K.write()
 
 
 def plants(C):
+    global DRY, TALL, STRIP, SHORT
+    L = C.gl; keep_ = (DRY, TALL, STRIP, SHORT)
+    if L.snow: DRY = ((*DRY[0][:4], '206 196 184'),); TALL = ((*TALL[0][:4], '150 112 80'),); STRIP = SHORT = DRY                # December: the green weeds and the short grass are gone, dry stalks stand out of the snow, brown and thin
+    try: plants_(C, 520 if L.snow else PLANTS)
+    finally: DRY, TALL, STRIP, SHORT = keep_
+
+
+def plants_(C, most):
     L = C.gl; d = C.d; r = C.rng('plants'); n, tris, full = {}, 0, 0; seen = {}; flags = [(f['at'], f['r']) for f in d['flags']]; spawns = [s['at'] for f in d['flags'] for s in f['spawns']]; bases = [b['poly'] for b in d['bases'].values()]; inn = [S.ccw(C.core.poly_of(b)) for b in d['buildings'] if b.get('state') != 'ruin']
     at = lambda A, x, y: float(L.at(A, x, y))
     def put(what, x, y, yaw, h, wall=False):
         """h = wanted height. A strip at a wall's foot lies along it; everything else is turned by chance"""
         nonlocal tris, full
-        if sum(n.values()) >= PLANTS: full += 1; return
+        if sum(n.values()) >= most: full += 1; return
         if not S.inside(x, y, d['boundary']) or at(L.road, x, y) < 16 or at(L.foot, x, y) < 40 or at(L.track, x, y) < 105 or (not wall and at(L.solid, x, y) < 10) or any(math.dist((x, y), a) < q * .8 for a, q in flags): return
         if any(math.dist((x, y), a) < 70 for a in spawns) or any(S.inside(x, y, p) for p in bases + inn) or C.R.water[int((y - C.R.y0) / 8), int((x - C.R.x0) / 8)] > C.surf(x, y) - 3: return
         c = (int(x // 40), int(y // 40))
@@ -114,12 +145,12 @@ def plants(C):
         if FADE: X.G.props_of(e).set('fademindist', '%g' % FADE[0]); X.G.props_of(e).set('fademaxdist', '%g' % FADE[1])
         k = m[0].split('/')[-1][:-5]; n[k] = n.get(k, 0) + 1; tris += m[3]
     for w in d['walls']:                                                                       # feet of hedges, field walls, fences: strips on both sides, taller stuff here and there
-        ln = [tuple(q[:2]) for q in w['line']]; T = S.cum(ln)[-1]; s = r.uniform(20, 90)
+        ln = [tuple(q[:2]) for q in w['line']]; T = S.cum(ln)[-1]; s = r.uniform(20, 90); far_ = 3.0 if L.snow else 1.0
         while s < T - 10:
             (x, y), (x2, y2) = S.at_s(ln, s), S.at_s(ln, min(T, s + 8)); a = math.degrees(math.atan2(y2 - y, x2 - x)); e = r.choice((-1, 1)) * (w['t'] / 2 + r.uniform(4, 9)); q = (x - math.sin(math.radians(a)) * e, y + math.cos(math.radians(a)) * e)
             soft = at(L.rim, *q) > 0 and not any(g['poly'] and S.inside(*q, g['poly']) for g in d['grounds'] if g['id'] in ('market', 'alleys', 'mill_quay', 'crossing', 'gate_street_w', 'gate_street_e')); u = r.random()
             if soft: put(STRIP if u < .62 else DRY if u < .84 else TALL, *q, a - 90 + (0 if u < .62 else r.uniform(0, 360)), 8 if u < .62 else r.uniform(14, 24) if u < .84 else r.uniform(20, PLANT_H), u < .62)
-            s += r.uniform(80, 210)
+            s += r.uniform(80, 210) * far_
     for p, cls, yaw in C.gl_plots:                                                             # the unploughed strip between two fields
         if not S.inside(*S.centre(p), d['boundary']): continue
         for a, b in zip(p, p[1:] + p[:1]):

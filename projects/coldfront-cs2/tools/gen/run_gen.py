@@ -40,7 +40,7 @@ def main():
     for q in PLANS: M[q].plan(C)
     say('plan: %d holes, %d kept-clear places' % (len(C.holes), len(C.keep)))
     for i, q in enumerate(go): t = time.time(); n = dict(C.stats); M[q].build(C); say('pass %d of %d %-6s %5.1f s  %s' % (i + 1, len(go), q, time.time() - t, sums(C.stats, n)))
-    vmaps = [C.finish()]; C.main = dict(names=dict(C.names), keys=set(C._n), stats=dict(C.stats)); C.world_json(); say('written ' + vmaps[0])
+    vmaps = [C.finish()]; C.main = dict(names=dict(C.names), keys=set(C._n) | getattr(C, 'prop_keys', set()), stats=dict(C.stats)); C.world_json(); say('written ' + vmaps[0])
     if not a.no_sky and not only: C.names, C._n = {}, {}; vmaps.append(M['light'].build_sky(C)); say('written ' + vmaps[-1])
     for n in C.notes: say('note: ' + n)
     red = 0; own = own_names(C, vmaps)

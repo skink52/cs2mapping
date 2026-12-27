@@ -88,7 +88,7 @@ def house(footprint, eave, roof, seed=1, side='west', doors=(), enterable=False,
     -> dict(body, trim=[lod meshes], glass, parts, hulls, info)"""
     if state == 'damaged' and not damage: damage = float(key_rng(seed, 'state').uniform(.45, .9))
     L, W = float(footprint[0]), float(footprint[1]); H = cfg(footprint, eave, roof, seed, side, facade, tint, free, kw); r = key_rng(seed, 'plan')
-    H['rooms'] = (1 + (1 if upper else 0)) if enterable else 0; H['stair'] = stair; H['damage'] = float(damage); H['scorch'], H['holes'] = scorch, holes; H['mix'] = kw.get('mix', True); H['passage'] = passage; H['door_cell'] = kw.get('door_cell'); H['exact'], H['inner'], H['foot'], H['gnd'], H['bare'], H['no_blind'], H['deck'] = kw.get('exact'), kw.get('inner'), kw.get('foot'), kw.get('gnd'), kw.get('bare'), kw.get('no_blind'), kw.get('deck', 14.0); axis = kw.get('ridge_axis') or ('x' if L >= W else 'y'); span = min(L, W) if axis == ('x' if L >= W else 'y') else max(L, W); ridge = ridge or span * .45
+    H['rooms'] = (1 + (1 if upper else 0)) if enterable else 0; H['stair'] = stair; H['damage'] = float(damage); H['scorch'], H['holes'] = scorch, holes; H['mix'] = kw.get('mix', True); H['passage'] = passage; H['door_cell'] = kw.get('door_cell'); H['exact'], H['inner'], H['foot'], H['gnd'], H['bare'], H['no_blind'], H['deck'], H['clear'] = kw.get('exact'), kw.get('inner'), kw.get('foot'), kw.get('gnd'), kw.get('bare'), kw.get('no_blind'), kw.get('deck', 14.0), kw.get('clear') or {}; axis = kw.get('ridge_axis') or ('x' if L >= W else 'y'); span = min(L, W) if axis == ('x' if L >= W else 'y') else max(L, W); ridge = ridge or span * .45
     if not H['exact'] and enterable and doors and max(d[3] for d in doors) > (first_floor or 144.0) - 10 and (eave > first_floor + 60 or upper): first_floor = max(d[3] for d in doors) + 14
     if not H['exact'] and upper and enterable and eave < (first_floor or 144.0) + 86: raise ValueError('eave %.0f leaves no room for an upper floor at %.0f' % (eave, first_floor or 144.0))
     H['depth'] = (W, L); party = [f < 12 for f in free]; z = plan_storeys(eave, (first_floor or 144.0) if enterable else None, upper and enterable, None if kw.get('floors') == 'even' else key_rng(seed, 'floors')); z = [float(q) for q in kw.get('storeys') or z]; n = len(z) - 1; gables = {'x': (1, 3), 'y': (0, 2)}[axis] if roof == 'gable' else ()
@@ -215,6 +215,7 @@ def exact_ops(H, ops, w, z, n, party):
         g = [dict(kind='door', s0=s - wd / 2, s1=s + wd / 2, z0=0.5 if k == 0 else float(max(lo, z[k])), z1=float(hi), open=True) if kd == 'way' else dict(kind='win', s0=s - wd / 2, s1=s + wd / 2, z0=float(lo), z1=float(hi), cell='open') for s, wd, lo, hi, kd in given if z[k] - 100 <= lo < z[k + 1] - 20 and (k == 0) == (lo < z[1] - 20)]
         old = [] if H.get('no_blind') or party[w] else [q for q in ops[k, w] if q['kind'] == 'win']
         for q in old:
+            if any(j == k and q['s1'] > a and q['s0'] < b for j, a, b in H['clear'].get(w, [])): continue      # behind an outer stair a builder leaves the wall whole
             if all(q['s1'] < o['s0'] - 14 or q['s0'] > o['s1'] + 14 for o in g): g.append(dict(q, cell='shut', mock=True, shutters=False))
         ops[k, w] = g
 
@@ -256,7 +257,7 @@ def shell(c, H, FR, J, z, n, ops, party, gables, R, rect, C4, eave, facade, fron
             room = k < H['rooms']; lod_ = c.lod
             if lod_ == 0 and (c.eco >= 6 and (not ground or w != front) or c.eco == 5 and (k >= 2 or w != front and not ground)): c.lod = 1      # a very large house: flat relief away from the eye
             for q in o:
-                if room and not q.get('mock'): (open_window(c, fr, q, H, not tf, WALL) if q['kind'] == 'win' else open_door(c, fr, q, H, WALL) if q['kind'] == 'door' else bad_kind(q))
+                if room and not q.get('mock'): (open_window(c, fr, q, H, not tf, WALL) if q['kind'] == 'win' else open_door(c, fr, q, H, WALL, tf) if q['kind'] == 'door' else bad_kind(q))
                 else: opening(c, fr, q, H, not tf)
             if tf:
                 timber_band(c, fr, fr.W, z[k], z[k + 1], o, H); j = J[k, w] - J[k - 1, w]

@@ -61,12 +61,12 @@ def paint():
     mid(d, w, 60, 'Gasthaus', font('georgiai', 42)); mid(d, w, 108, 'Zum Salzgrafen', font('georgiab', 60), (110, 40, 30)); mid(d, w, 200, 'Speisekarte', font('georgiai', 44))
     table(d, 70, w - 70, 280, 52, [('Soljanka', '2,40'), ('Linsensuppe', '2,10'), ('Sülze mit Bratkartoffeln', '5,20'), ('Schnitzel, Rotkohl', '7,80'), ('Forelle aus dem Mühlbach', '9,50'), ('Käsebrot', '2,60')], font('georgia', 31))
     d.line((w * .3, 620, w * .7, 620), fill=(110, 40, 30), width=3); table(d, 70, w - 70, 650, 52, [('Helles vom Faß 0,4', '1,90'), ('Korn 2 cl', '1,20'), ('Kaffee, Kännchen', '3,00')], font('georgia', 31)); mid(d, w, 830, 'Donnerstag Ruhetag', font('georgiai', 32)); done('menu', im)
-    # October 1987 begins on a Thursday
+    # December 1987 begins on a Tuesday; the war came on the 22nd
     im, d, w, h = sheet('calendar', (236, 230, 214)); d.rectangle((0, 0, w, h * .44), fill=(92, 118, 134)); d.polygon([(0, h * .44), (0, h * .33), (w * .3, h * .16), (w * .52, h * .3), (w * .7, h * .22), (w, h * .36), (w, h * .44)], fill=(214, 216, 212))
-    d.rectangle((0, h * .39, w, h * .44), fill=(86, 82, 54)); mid(d, w, h * .455, 'Oktober 1987', font('georgiab', 62), (130, 40, 32)); f = font('arialbd', 40)
+    d.rectangle((0, h * .39, w, h * .44), fill=(86, 82, 54)); mid(d, w, h * .455, 'Dezember 1987', font('georgiab', 62), (130, 40, 32)); f = font('arialbd', 40)
     for k, t in enumerate('Mo Di Mi Do Fr Sa So'.split()): d.text((w * (k + .5) / 7, h * .56), t, font=font('arial', 34), fill=(90, 90, 90), anchor='ma')
     for n in range(1, 32):
-        k = n + 2; x, y = w * (k % 7 + .5) / 7, h * (.625 + .07 * (k // 7)); d.text((x, y), str(n), font=f, fill=(170, 40, 32) if k % 7 == 6 else INK, anchor='ma')
+        k = n; x, y = w * (k % 7 + .5) / 7, h * (.625 + .07 * (k // 7)); d.text((x, y), str(n), font=f, fill=(170, 40, 32) if k % 7 == 6 else INK, anchor='ma')
         if n < 22: d.line((x - 20, y + 38, x + 20, y + 4), fill=(60, 80, 150), width=4)
     done('calendar', im, .3)
     # baker's prices, chalk on a black board

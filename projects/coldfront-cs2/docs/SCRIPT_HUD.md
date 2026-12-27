@@ -25,7 +25,9 @@ place, and coarse and fine step glide at the same even speed (0.06 s, sent 16 ti
 
 ## How full is a layout copy
 
-One `custom_hud_layout` is packed into about 16 KB for all its players (IRONFRAME's box, 24 Nov 2026); past that the server crashes. **32 copies, `slot % 32`, so 2 people a copy at 64** (8 until v15).
+One `custom_hud_layout` holds **98,304 bytes** for all its players, past that the server crashes; about 480 KB in all layouts together is safe for somebody who joins (measured on a server, 27 Dec 2026, `create/test/hud64.mjs`).
+The 16 KB believed until then were wrong. **32 copies, `slot % 32`, so 2 people a copy at 64**; the script stops itself at `BYTES` 40,000. With 64 people for an hour the fullest copy holds 8.1 KB, all together 195 KB, nothing refused (28 Dec, simulated).
+The table below was made with the old limit of 12.5 KB.
 
 **A class entry (slot, panel, class) is never freed** while the map runs: off, `ResetForPlayer` or another man on the slot only changes its value (read from CS2's files for mg_monsoon, 26 Dec 2026).
 Until then the script believed that a reset empties a man's share, and its count was too low. Now `70_hudq.js` counts every entry that ever was (`hqSeen`): id and class names once (length + 2), 5 B a class entry
@@ -40,7 +42,7 @@ Simulated with 64 people for 45 minutes, crews in all vehicles, a man leaving ev
 | 24 | 10.6 to 10.9 KB | 3,000 to 3,800, from minute 25 on |
 | **32** | **9.3 to 9.9 KB** | 0 and 18 |
 
-The limit is `BYTES` 12.5 KB. Past 60 % hidden panels lose their texts; past 80 % cosmetic texts wait and the sight's marks keep to the nearest step they have used before (`hqStep`), which costs nothing new;
+The limit is `BYTES`. Past 60 % hidden panels lose their texts; past 80 % cosmetic texts wait and the sight's marks keep to the nearest step they have used before (`hqStep`), which costs nothing new;
 at the limit only warnings and shrinking writes go out. The layout has 166 panels, so a client holds about 5,300; what that costs was not measured. If it must become smaller: send the strip at the top
 (flags, tickets, clock: about 140 entries a man, the same for everybody) with `SetHasClass` once a copy.
 

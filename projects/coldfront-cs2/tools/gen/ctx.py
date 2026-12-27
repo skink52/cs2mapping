@@ -57,7 +57,22 @@ SHELL_ = 'models/generic/ammo_artillery_01/ammo_artillery_small_01.vmdl'
 APC, MISSILE = 'models/props/de_inferno/hr_i/inferno_apc/inferno_apc.vmdl', 'models/generic/missile_01/missile_01.vmdl'
 PLANE = 'models/vehicles/airplane_medium_01/airplane_medium_01_landed.vmdl'
 TURRET = 'models/vehicles/tank_monument_01/tank_monument_01_turret.vmdl'              # hull and turret as in the lab map
-MODELS = {'pole': (OWN + 'cf_pole.vmdl', 'models/props_fairgrounds/fairgrounds_flagpole01.vmdl'), 'tree': ('models/foliage/trees/maple/maple_01/maple_tree_01.vmdl',) * 2}
+_POLE = 'models/props_fairgrounds/fairgrounds_flagpole01.vmdl'                       # our flag (tools/flag_models.py) is a mast, one for roofs and a loose cloth: play.py takes all three or none. The stand-in has its cloth on it
+def _no_lone(old):
+    """vmesh.polymesh_open without corners that no face uses: one of them can hang the compiler's map load, and check_mesh calls the mesh bad. Every builder goes through here"""
+    def f(verts, faces, face_mats, *a, **k):
+        used = sorted({int(i) for q in faces for i in q})
+        if len(used) < len(verts):
+            new = {o: i for i, o in enumerate(used)}; verts = [verts[o] for o in used]; faces = [[new[int(i)] for i in q] for q in faces]
+            for n in ('paint', 'tint'):
+                if k.get(n) is not None: k[n] = np.asarray(k[n])[used]
+        return old(verts, faces, face_mats, *a, **k)
+    f.no_lone = 1; return f
+
+
+if not hasattr(vmesh.polymesh_open, 'no_lone'): vmesh.polymesh_open = _no_lone(vmesh.polymesh_open)
+
+MODELS = {'pole': (OWN + 'cf_flag/cf_flag_mast.vmdl', _POLE), 'pole_roof': (OWN + 'cf_flag/cf_flag_roof.vmdl', _POLE), 'pole_cloth': (OWN + 'cf_flag/cf_flag_cloth.vmdl', _POLE), 'tree': ('models/foliage/trees/maple/maple_01/maple_tree_01.vmdl',) * 2}
 for _q, _m in dict(shell=SHELL_, mine=DRUM, tracer=SHELL_, crate=BOX).items(): MODELS[_q] = (OWN + 'cf_%s.vmdl' % _q, _m)
 MODELS['rack'] = (OWN2 + 'cf_rack/cf_rack_rack.vmdl', BOX)
 for _s in 'we':
@@ -106,7 +121,7 @@ def polite():
 
 def load_raster(path, log):
     """the 8 u raster of tools/layout_core.py, kept in <gen>/cache so that a run does not wait for the layout tools' one slot"""
-    core = PROJECT + '/tools/layout_core.py'; key = sha(path, core, REPO + '/create/movement.py'); base = '%s/cache/raster_%s' % (GEN, key); fresh = os.path.exists(base + '.pkl')
+    core = PROJECT + '/tools/layout_core.py'; key = sha(path, core, REPO + '/create/movement.py'); keep = os.environ.get('CF_RASTERS', 'F:/CS2Offload/coldfront_work_20261228/raster_cache'); keep = keep if os.path.isdir(keep) else GEN + '/cache'; base = '%s/raster_%s' % (keep, key); fresh = os.path.exists(base + '.pkl')
     if fresh: os.environ['COLDFRONT_SLOT_HELD'] = '1'                  # nothing heavy follows: only the helper functions of the module are used
     import layout_core as LC
     if fresh: polite()
@@ -114,7 +129,7 @@ def load_raster(path, log):
     if not fresh:
         t = time.time(); R = LC.Raster(L); d2 = json.loads(json.dumps(L.d)); d2['terrain']['plateaus'] = [p for p in d2['terrain'].get('plateaus', []) if p.get('blend', 256) >= 16]
         R2 = LC.Raster(LC.Layout(d2))
-        os.makedirs(GEN + '/cache', exist_ok=True); A = {k: getattr(R, k) for k in FIELDS if k not in 'XY'}; A['sheet'] = R2.ground
+        os.makedirs(keep, exist_ok=True); A = {k: getattr(R, k) for k in FIELDS if k not in 'XY'}; A['sheet'] = R2.ground
         np.savez(base + '.npz', **A)
         with open(base + '.pkl', 'wb') as f:
             pickle.dump(dict(x0=float(R.x0), y0=float(R.y0), cell=R.cell, nx=R.nx, ny=R.ny, bz=R.bz, items=R.items, windows=R.windows,
@@ -312,6 +327,7 @@ class Ctx:
         model = self.model(model) if model in MODELS else model; assert model in self.pak or self.own, 'no such model: ' + model
         e = self.ent('prop_static', at, (tilt[0], yaw, tilt[1]), None, key or 'prop/' + model.split('/')[-1][:-5], model=model, solid=solid, bakelighting='1' if bake else '0', skin='default',
             **kv)
+        self.__dict__.setdefault('prop_keys', set()).add(key or '')                                     # for the checks: a boulder has no mesh of its own
         if scale != 1.0: e.attr('scales')[2] = (scale,) * 3 if np.isscalar(scale) else tuple(scale)
         return e
 

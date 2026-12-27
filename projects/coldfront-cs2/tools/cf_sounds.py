@@ -20,7 +20,7 @@ MIX = dict.fromkeys(('tankfire', 'mgfire', 'aafire', 'g25', 'g40', 'g105', 'rock
 FLAT = dict(cap_w=(U + 'armsrace_level_up', .4), cap_e=(U + 'armsrace_level_up_e', .4), draw=(U + 'deathmatch_end', .4), go=(U + 'bonus_alert_start', .5), last=(U + 'counter_beep_done', .5), prep=(U + 'counter_beep', .4),
     win_w=(U + 'armsrace_become_leader_team', .5), win_e=(U + 'armsrace_become_leader_match', .5))
 # loops in the world -> (sound, volume, pitch, range)
-AMB = dict(canvas=(A + 'wind/office_outside_flag_lp_02', .5, .8, 700), crows=('ambient/anubis/anubis_bird_long_01', .3, .7, 1800), drain=('ambient/anubis/anubis_riverlap', .5, 1.1, 600), drip=(A + 'water/amb_water_drip_01', .5, 1, 400),
+AMB = dict(canvas=(A + 'wind/office_outside_flag_lp_02', .5, .8, 700), drain=('ambient/anubis/anubis_riverlap', .5, 1.1, 600), drip=(A + 'water/amb_water_drip_01', .5, 1, 400),
     halyard=(A + 'wind/flag_and_rope_loop', .6, 1, 800), mill_wheel=('ambient/anubis/anubis_waterfall_01', .5, .9, 1100), oven=(W + 'molotov/fire_loop_1', .35, .8, 450), phone=('ambient/cache/cache_phone_03', .4, 1, 600),
     radio=('ambient/inferno/inferno_radio_01', .3, .95, 500), river=('ambient/canals/ambience_canals_water_lap_01', .5, .9, 1200), steam=(A + 'gas/steam_loop_01', .4, .9, 700), transformer=(A + 'energy/power_transformer_loop_1', .4, 1, 600),
     vault_drip=(A + 'water/distant_drip1', .6, .9, 1200), weir=('ambient/aztec2/swamp_waterfall', .6, 1, 1500), wind_metal=('ambient/cbble/metal_creak_heavy_01', .4, 1, 900), wind_tower=(A + 'tones/tunnel_wind_loop', .4, 1, 700))
@@ -38,6 +38,8 @@ def main():
         if tab[k][0]: ev['cf.' + k] = E.event_3d('cf.' + k, f(s), tab[k][1], v, p, extra=['mixgroup = "%s"' % MIX[k]] if k in MIX else ())
     for k, (s, v) in FLAT.items(): ev['cf.' + k] = E.event_music_flat('cf.' + k, f(s), v)
     for k, (s, v, p, r) in AMB.items(): ev['cf.amb.' + k] = E.event_3d('cf.amb.' + k, f(s), r, v, p)
+    ev['cf.amb.crows'] = E._event('cf.amb.crows', ['base = "amb.intermittent.randomAroundPlayer.base"', 'volume = 0.35', 'randomize_position_min_radius = 900.0', 'randomize_position_max_radius = 2200.0',
+        'retrigger_interval_min = 18.0', 'retrigger_interval_max = 55.0', 'pitch_random_min = 0.94', 'pitch_random_max = 1.04', 'vsnd_files_track_01 =', '['] + ['\t"%s",' % f('ambient/cache/cache_crow_%02d' % i) for i in range(1, 8)] + [']'])      # crows are what is left of the birds in December
     for k, (s, v) in SCAPE.items(): ev['cf.amb.scape_' + k] = E.event_music_flat('cf.amb.scape_' + k, f(s), v)
     ev['cf.tank_loop'] = E.event_3d('cf.tank_loop', f(A + 'vehicles/tankidle2'), 2600, .8, .85)
     ev['cf.tank_burn'] = E.event_3d('cf.tank_burn', f(W + 'molotov/fire_loop_1'), 1600, .7, .8)      # a burning tank or wreck

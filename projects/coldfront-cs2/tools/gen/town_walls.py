@@ -8,6 +8,8 @@ import math, re
 import shapes as S
 import town_parts as T
 import town_yard as Y
+import props_out as P_OUT
+import ground_look as LK
 from town_parts import Kit
 from town_cover import Fr, hedgehog, tri
 
@@ -56,15 +58,26 @@ def wall_run(C, key, line, h, t, look, mat, gaps=(), layer=None, tag=None, wire=
     for a, b in ns:
         pts, g, lo, _ = run(line, a, b, C, t); w = t / 2
         for i, p in enumerate(S.ribbon_parts(pts, t)): C.solid(p, min(lo[i], lo[i + 1]) - 24, min(g[i], g[i + 1]) + h, tag or key, 'world' if layer == 'world' else 'detail')
-        if look == 'bags': sacks(K, C, line, a, b, h, t, r); continue
+        if look == 'bags':
+            if not P_OUT.bagline(C, key, line, a, b, h, t): sacks(K, C, line, a, b, h, t, r); continue
+            if t > 34: P_OUT.bank(C, '%s_%d' % (key, int(a)), pts, w, h - 36) or K.add('detail', sweep(pts, g, [(w, -20), (w * .99, 8), (w * .86, h - 40), (w * .7, h - 31), (-w * .7, h - 31), (-w * .86, h - 40), (-w * .99, 8), (-w, -20)], 'earth'))          # the bank under them
+            C.mesh(S.ribbon(pts, t, [q - 20 for q in lo], [q + h for q in g], 'clip'), 'clip', key + '/clip'); continue
+        if look == 'mound' and mat == 'straw' and LK.SNOW and P_OUT.ready(C):                       # bales of straw as models instead of a smooth heap with a straw picture
+            for i, (f, l, up, d) in enumerate(P_OUT.frames(C, line, a, b, 150.0)): P_OUT.Slot(C, f, '%s/bales%d_%d' % (key, int(a), i)).tile('bales', l - 2, t, h + up, turn=180 * (i % 2), most=1, tiers=1)
+            C.mesh(S.ribbon(pts, t, [q - 20 for q in lo], [q + h for q in g], 'clip'), 'clip', key + '/clip'); continue
         if look == 'mound':
             K.add(layer, sweep(pts, g, [(w, -20), (w * .98, h * .35), (w * .7, h * .8), (w * .25, h), (-w * .25, h), (-w * .7, h * .8), (-w * .98, h * .35), (-w, -20)], mat))
             C.mesh(S.ribbon(pts, t, [q - 20 for q in lo], [q + h for q in g], 'clip'), 'clip', key + '/clip'); continue
-        if look == 'logs': logs(K, C, line, a, b, h, t, r, layer, tag); C.mesh(S.ribbon(pts, t, [q - 20 for q in lo], [q + h for q in g], 'clip'), 'clip', key + '/clip'); continue
+        if look == 'logs': P_OUT.loglines(C, key, line, a, b, h, t) or logs(K, C, line, a, b, h, t, r, layer, tag); C.mesh(S.ribbon(pts, t, [q - 20 for q in lo], [q + h for q in g], 'clip'), 'clip', key + '/clip'); continue
         if look == 'grid':
             K.add(layer, *[sweep(pts, g, [(w, z), (w, z + 7), (-w, z + 7), (-w, z)], 'iron') for z in (8, h - 7)])
             K.add(layer, *[Fr(q, y, C.surf(*q)).bx(0, 0, -20, 4, 4, h + 18, 'iron') for q, y, s in along(line, a, b, 11)])
             C.mesh(S.ribbon(pts, t, [q - 20 for q in lo], [q + h for q in g], 'clip'), 'clip', key + '/clip'); continue
+        cut = P_OUT.panels(C, K, key, line, a, b, h, t, look == 'slalom') if look in ('panel', 'slalom') else None
+        if cut is not None:                                             # real panels: of the wall itself only a thin core stays, inside them
+            K.add(layer, S.ribbon(pts, t * .36, [q - 24 for q in lo], [q + h - cut for q in g], mat, None)); C.mesh(S.ribbon(pts, t, [q - 20 for q in lo], [q + h for q in g], 'clip'), 'clip', key + '/clip')
+            if wire and not P_OUT.barbs(C, key, line, a, b, h): wire_top(K, C, line, a, b, h)
+            continue
         K.add(layer, S.ribbon(pts, t, [q - 24 for q in lo], [q + h for q in g], mat, None))
         if look == 'plain': continue
         if look == 'border':                                            # segments with a pipe on top, joints every 60
@@ -131,9 +144,9 @@ def hedge(K, C, line, a, b, h, t, r):
     for k in range(n - 1):
         for i in range(6): j = (i + 1) % 6; p, q, x, y = k * 6 + i, k * 6 + j, (k + 1) * 6 + j, (k + 1) * 6 + i; f += [[p, q, x], [p, x, y]]
     f += [[5, 4, 3, 2, 1, 0], [(n - 1) * 6 + i for i in range(6)]]; K.add('trim', Y.out(V, f, ['meadow'] * len(f)))
-    if C.look == 'full':                                                             # blades: the short grass of the verges, no taller than 9 u over the strip
+    if C.look == 'full' and not (LK.SNOW and C.own):                                 # under snow none; else blades: the short grass of the verges, no taller than 9 u over the strip
         for i in range(1, n - 1, 3):
-            (x, y), k = pts[i], r.uniform(.5, .72); C.prop('models/props/de_nuke/hr_nuke/foliage/short_grass_01.vmdl', (x, y, C.surf(x, y) + h + 1.5), r.uniform(0, 360), k, '%s/turf%d_%d' % (K.key, int(a), i), '0', disableshadows='1', rendercolor='%d %d %d' % tuple(int(v * r.uniform(.86, 1)) for v in (206, 190, 146)))
+            (x, y), k = pts[i], r.uniform(.5, .72); C.prop('models/props/de_nuke/hr_nuke/foliage/short_grass_01.vmdl', (x, y, C.surf(x, y) + h + 1.5), r.uniform(0, 360), k, '%s/turf%d_%d' % (K.key, int(a), i), '0', disableshadows='1', rendercolor='%d %d %d' % tuple(int(v * r.uniform(.86, 1)) for v in ((214, 216, 212) if LK.SNOW and C.own else (206, 190, 146))))
 
 
 def wire_top(K, C, line, a, b, h):
@@ -200,7 +213,8 @@ def posts(C):
         for k, q in enumerate(C.core.resample(o['line'], o['gap'])[0]):
             q = (float(q[0]), float(q[1])); z = C.surf(*q); p = S.rect(q, (w, w), 45 if hog else 0); C.solid(p, z - 12, z + 48, o['id'], 'detail')
             C.mesh(S.prism(p, z - 12, z + 48, 'clip'), 'clip', 'post/%s/%d' % (o['id'], k)); r = C.rng('town/%s/%d' % (o['id'], k)); f = Fr(q, r.uniform(0, 120) if hog else 0.0, z)
-            if hog: hedgehog(K, f, 56, 62, r=r)
+            if hog: P_OUT.hog(C, q, z, r.uniform(0, 120), 'post/%s/%d/m' % (o['id'], k)) or hedgehog(K, f, 56, 62, r=r)
             elif rail: K.add('detail', f.bx(0, 0, -20, 20, 20, 28, 'concrete'), f.bx(0, 0, 8, 13, 5, 44, 'iron'), f.bx(0, 0, 8, 4, 13, 44, 'iron'))
+            elif P_OUT.bollard(C, q, z, 'post/%s/%d/m' % (o['id'], k)): pass
             else: K.add('detail', T.loft([[(*c, z + y) for c in S.ngon(q, x, 8)] for y, x in ((-16, 12), (40, 10), (48, 6))], ['ashlar'] * 8, ('ashlar', 'ashlar')))
         K.write()

@@ -156,3 +156,14 @@ Whole rounds of the script on `data/layout_blockout.json` through `tools/export_
 **Ten more points for Coldfront (skink52, 27 Dec):** "keep working on coldfront since it seems you'll have spare time. it can have another 10%. I'd like you to focus on interestint, logical, solid walkways sightlines and having good chokepoints and flanks, as well as visual appeal of props and the world - remember the quality bar, and that props made out of blocks/meshes fall far below. details like frost kn windows and windows that are breakable etc."
 **Motorbikes, to explore (skink52, 27 Dec):** "2 a side at any given point, can be destroyed, woukd need to have correct poses, support a driver and passenger? that way the map opens up a bit?" and "be able to show the right skins in 3rd person". Not decided: a lab test first.
 **Flags (skink52, 28 Dec):** "we want smooth flag anims too like on monsoom".
+
+## skink52's words, 27 and 28 Dec 2026
+- "yes deep winter. make sure the staircases lead ti some elevation thats useful too". The year stays 1987, the month becomes December.
+- "pole from staircase blocking a window": nothing of a stair stands before a window or door.
+- "the houses are lacking depth and detail; no down pipes, no windowsills, nothing at ground level or to take away from the square meshes. detail needs to be brought up a bar, and logical placement reinforced when doing so"
+- "the stairs would probably have things like firewood stored beneath them - you should have a reviewed thinking of possible details to add"
+- Motorbikes, two a side, driver and passenger with their own uniforms: the rider test in the lab decides.
+- "we want smooth flag anims too like on monsoom"
+- Frame rate of the winter market (28 Dec, cut-out without script and HUD, no bots, 1280x720: v17 284 median and 229 worst, now 229 and 183): "thats fine, 183fps at slowest view is acceptable". No cut that anybody can see. The full map will be lower (v17 whole: 127 worst); told so.
+- Test addons mg_cfcut17, mg_cfcut18, mg_cfsnow, mg_cflab: "remove them once the full build is done" (28 Dec).
+- Motorbikes (28 Dec): "build both bikes yourself like the tanks." Two models of our own, one a side; work may run in parallel.

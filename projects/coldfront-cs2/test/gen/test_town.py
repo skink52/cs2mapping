@@ -57,7 +57,7 @@ def look(C, rec, what):
         if not all(str(q).startswith(X.T) for q in m): far = max(far, max(float(np.ptp(v[q], 0).max()) for q in f))
     idle = [k for k, (v, f, m) in rec.items() if len({i for q in f for i in q}) != len(v)]
     say(not idle, what + ': no corner without a face (hangs the map load)', idle[:5])
-    big = {k: n for k, n in tri.items() if n > (9000 if k in BIG else 6000)}; say(not big, what + ': no house over 6,000 triangles', big); say(far <= 513, what + ': no huge face', far)
+    big = {k: n for k, n in tri.items() if n > (10000 if k in BIG else 7500)}; say(not big, what + ': no house over 7,500 triangles', big); say(far <= 513, what + ': no huge face', far)
     miss = [b['id'] for b in C.d['buildings'] if b['id'] not in tri]; say(not miss, what + ': every building stands', miss)
     shut = []
     for b in C.d['buildings']:

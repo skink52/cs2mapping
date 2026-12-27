@@ -39,7 +39,7 @@ function pjFire(o) {
   const pj = { id: ++PJ.seq, kind: o.kind, K, pos: o.pos, dir: o.dir, vel: vscale(o.dir, K.v0 || 0), by: o.by, team: o.team, owner: o.owner, to: o.to, at: o.at || 0, tag: o.tag, born: TNOW,
     until: TNOW + (K.life || 5), ent: undefined, ei: 0, cosmetic: !!o.cosmetic, hit: null, ignore: o.ignore || null, noAir: false, burst: false, prox: null, lit: false };
   if (K.move === "timed") {                      // the one trace is taken now: a roof in the way takes the round
-    const tr = trace("proj", { start: pj.pos, end: pj.to, ignoreEntity: ignoreFor(pj.pos, pj.to), ignorePlayers: true });
+    const tr = glTrace("proj", { start: pj.pos, end: pj.to, ignoreEntity: ignoreFor(pj.pos, pj.to), ignorePlayers: true }, true);
     if (tr && tr.didHit) pj.to = tr.end;
   } else if (K.move === "line") { const r = K.solve ? K.solve(pj) : null; pj.at = r ? r.at : TNOW + (K.life || 1); pj.hit = r && r.hit ? r : null; }
   if (K.ents) {
@@ -64,7 +64,7 @@ function pjFirst(pj, p0, p1, t0, t1) {
   const K = pj.K; let t = 2, hit = null;
   if (K.veh !== false) { const h = vehHit(p0, p1, { team: 0, skip: pj.owner, r: K.r || 0 }); if (h) { t = h.t; hit = { kind: "veh", v: h.v, face: pjPlate(h, pj.dir), part: h.part, pos: h.point, normal: h.normal }; } }
   if (K.air !== false && !pj.noAir) { const g = gsHit(p0, p1, t0, t1); if (g && g.t < t) { t = g.t; hit = { kind: "gunship", key: g.key, pos: vadd(p0, vsub(p1, p0), g.t), normal: vscale(pj.dir, -1) }; } }
-  const tr = trace("proj", { start: p0, end: p1, ignoreEntity: ignoreFor(p0, p1, pj.ignore), ignorePlayers: K.men === false, traceHitboxes: K.men !== false });
+  const tr = glTrace("proj", { start: p0, end: p1, ignoreEntity: ignoreFor(p0, p1, pj.ignore), ignorePlayers: K.men === false, traceHitboxes: K.men !== false }, true);
   if (tr && tr.didHit && tr.fraction < t) {
     const w = tr.hitEntity ? toPawn(tr.hitEntity) : undefined;
     hit = w ? { kind: "man", pawn: w, slot: slotOfPawn(w), pos: tr.end, normal: tr.normal } : pjSky(tr) ? { kind: "sky", pos: tr.end, normal: tr.normal } : { kind: "world", ent: tr.hitEntity, pos: tr.end, normal: tr.normal };

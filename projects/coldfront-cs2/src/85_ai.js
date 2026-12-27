@@ -84,7 +84,7 @@ function aiPickTarget(origin, yaw, cone, up, down, team, range) {
     bd = d; best = r;
   }
   if (!best) return null;
-  const c = v3(best.pos.x, best.pos.y, best.pos.z + 40), tr = trace("ai", { start: origin, end: c, ignoreEntity: ignoreFor(origin, c), ignorePlayers: true });
+  const c = v3(best.pos.x, best.pos.y, best.pos.z + 40), tr = glTrace("ai", { start: origin, end: c, ignoreEntity: ignoreFor(origin, c), ignorePlayers: true });
   return !tr || (tr.didHit && tr.fraction < 0.97) ? null : best;
 }
 // reaction time after a new target, bursts with pauses. state = any object kept per gun: { next, tgt, since }

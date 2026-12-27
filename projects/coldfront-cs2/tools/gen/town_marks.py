@@ -5,8 +5,8 @@ columns, roofs over places, watchtower, water tower, chimneys, headframes, trees
   gate_room, canopies, landmarks, trees, wheel_at_mill   called by town.build
 Heights from the layout; anything put here on top of it is said in a C.note. AI-generated (Claude) for skink52."""
 import math, re
-import shapes as S
-import town_house as H, town_parts as T
+import shapes as S, ground_look as LK
+import props_in, props_out as P_OUT, town_house as H, town_parts as T
 from town_parts import Side, Kit, Roof
 from town_cover import Fr, tri
 
@@ -27,6 +27,9 @@ def gate_room(C, r):
     for w in r['windows']: k, s = H.on_edge(p, w); ops.setdefault(k, []).append([s, float(w[2]), 40.0, 88.0, 'open'])
     for d in C.gate_doors:
         if d['room'] == r['id']: k, s = H.on_edge(p, (d['x'], d['y'])); ops.setdefault(k, []).append([s, 64.0, -9.0, 104.0, 'way'])
+    ways = set()
+    for d in getattr(C, 'way_doors', ()):                             # the covered way over the ring road (town_way.py)
+        if d.get('room') == r['id']: k, s = H.on_edge(p, (d['x'], d['y'])); ops.setdefault(k, []).append([s, d['w'], -9.0, 104.0, 'way']); ways.add(k)
     k, s = H.on_edge(p, door); L = math.dist(p[k - 1], p[k]); s = min(max(s, 40.0), L - 40.0)
     for o in ops.get(k, []):                                          # the slit stands where the outer door has to be: it moves along the wall
         if abs(o[0] - s) < (o[1] + 56) / 2 + 6: o[0] = s + math.copysign((o[1] + 56) / 2 + 8, o[0] - s); moved.append(o)
@@ -35,7 +38,7 @@ def gate_room(C, r):
             round(abs(moved[0][0] - H.on_edge(p, min(r['windows'], key=lambda w: w[2]))[1]))))
     ops.setdefault(k, []).append([s, 56.0, -9.0, 100.0, 'way'])
     for k in range(4):
-        sd = Side(p[k - 1], p[k], f); l = sorted(ops.get(k, [])); o = [t[:4] for t in l]; street = l and any(t[4] == 'open' for t in l) or k == H.on_edge(p, door)[0]
+        sd = Side(p[k - 1], p[k], f); l = sorted(ops.get(k, [])); o = [t[:4] for t in l]; street = l and any(t[4] == 'open' for t in l) or k in ways or k == H.on_edge(p, door)[0]
         shp, parts = T.slab(sd, 12, under - f, top - f, o, wall, 'inside', q[k - 1], q[k], True); K.add('world', shp)
         for a, u, v in parts: C.solid(a, u, v, r['id'])
         for t in l:
@@ -110,12 +113,30 @@ def seats(C, b, z):
     out = []
     for x in range(-120, 230, 78):
         for y in (560, 740):
-            p = S.rect((x, y), (22, 118))
+            p = S.rect((x, y), (28, 118))
             if C.may_dress(S.grow(p, 8), 80, z + 1) or any(math.dist((x, y), d[:2]) < 120 for d in b['doors']) or any(S.touch(S.grow(w['poly'], 44), p) for w in C.cellar['wells']):
                 continue
+            C.solid(p, z, z + 46, 'pew', 'detail')
+            if props_in.ready(C):                                     # the game's own bench, a little longer and less deep; one stands askew, a bundle is left on another
+                k = (x + 120) // 78; skew = 4 if (k, y) == (2, 740) else 0; C.prop('models/props/de_inferno/bench_wood_new.vmdl', (x + .25, y, z), 180 + skew, (.74, 1.2, 1.08), 'church/pew%d_%d' % (k, y)); C._count('town/pews'); continue
             f = Fr((x, y), 90, z)
             out.append([f.bx(0, 0, 1, 118, 20, 17, 'planks_d'), f.bx(0, 8, 18, 118, 4, 28, 'planks_d'), f.bx(-57, 0, 18, 4, 20, 22, 'timber'), f.bx(57, 0, 18, 4, 20, 22, 'timber')])
-            C.solid(p, z, z + 46, 'pew', 'detail')
+    return out + altar(C, b, z)
+
+
+def altar(C, b, z):
+    """the altar against the east wall of the choir (18 deep: the way round the cellar stair stays 46 wide), the hymn board, and what the families left who slept here until this morning"""
+    if not props_in.ready(C): return []
+    import room_sets as Q
+    f = Fr((449, 650), 90, z); C.solid(S.rect((449, 650), (18, 72)), z, z + 42, 'altar', 'detail'); out = [[f.bx(0, -1, 0, 66, 15, 4, 'ashlar'), f.bx(0, -.5, 4, 56, 13, 32, 'ashlar'), f.bx(0, 0, 36, 68, 16, 2, 'sill'), f.bx(0, 0, 38, 72, 18, 4, 'sill'), f.bx(0, 6.3, 10, 40, 1.2, 20, 'plaster'),
+        f.bx(0, -7.4, 42, 62, 2.6, 28, 'planks_d'), f.bx(0, -6.6, 70, 66, 4.2, 3, 'timber'), f.bx(0, -6.6, 42, 66, 4, 2.4, 'timber'), f.bx(0, -6.4, 73, 3, 3, 40, 'timber'), f.bx(0, -6.4, 98, 24, 3, 3, 'timber')] + [f.bx(x, -6.6, 44.4, 3, 4, 25.6, 'timber') for x in (-31.5, -10.5, 10.5, 31.5)] + [f.bx(0, .8, 42, 44, 17.4, .4, 'white'), f.bx(0, 9.2, 30, 44, .4, 12.4, 'white')]]
+    def put(name, x, y, h, yaw=0.0, scale=1.0, tilt=(0.0, 0.0)):
+        lo, hi, _ = Q.facts()[name]; a = math.radians(yaw); mx, my = (lo[0] + hi[0]) / 2 * scale, (lo[1] + hi[1]) / 2 * scale; C.prop('models/%s.vmdl' % Q.PROPS[name][0], (x - mx * math.cos(a) + my * math.sin(a), y - mx * math.sin(a) - my * math.cos(a), z + h - lo[2] * scale), yaw, scale, 'church/' + name, '0', tilt=tilt, disableshadows='1')
+    put('candles', 449, 628, 42.4, 20); put('candles', 449, 673, 42, 200); put('papers', 446, 648, 42.6, 85)
+    for x in range(-150, 60, 20):                                         # two mattresses by the north wall, a lantern, a pot, a toy box of a child
+        p = S.rect((x, 838), (112, 52))
+        if C.may_dress(p, 30, z + 1): continue
+        put('mattress', x - 28, 840, 0, 90); put('mattress', x + 28, 836, 0, 84); put('pillow', x - 28, 856, 9, 95); put('lantern', x, 846, 0, 30); put('pot', x + 1, 818, 0, 10); put('filebox', x + 50, 852, 0, 70, .7); C.reserve(p, 'church beds'); C._count('town/church beds'); break
     return out
 
 
@@ -223,7 +244,10 @@ def canopies(C):
         if o['id'] == 'rathaus': town_hall(C, o); continue
         p = S.ccw(C.core.poly_of(o)); z = float(o['z']) if 'z' in o else C.ground(*C.core.centroid(C.core.np.array(p))) + o['clear']; t = float(o.get('t', 12))
         K = Kit(C, 'canopy/' + o['id'], Side(p[0], p[1]).u); C.solid(p, z, z + t, o['id'])
-        if o['id'].startswith('net_'): net(C, K, o, p, z, t); continue
+        if o['id'].startswith('net_'):
+            if P_OUT.net(C, K, o, p, z, t): pillars(C, K, dict(o), p, z, 5.0, 'planks'); K.write()
+            else: net(C, K, o, p, z, t)
+            continue
         note = o.get('note', ''); big = t > 40; roof = 'r_tin' if S.centre(p)[0] > 0 else 'r_brown'; parts = S.convex_parts(p)
         T.mesh(C, S.prisms(parts, z + (3 if not big else 0), z + t, 'fascia' if not big else 'siding', roof if not big else 'r_felt', 'boards'), 'world' if t >= 100 else 'detail',
             'canopy/' + o['id'])
@@ -266,7 +290,7 @@ def pillars(C, K, o, p, z, w, mat):
             if mat == 'iron':                                                              # rolled steel in grey-green paint on a grey footing, rust where the wet stands
                 e = min(w, 10.0); q = S.rect(c, (e, e), f.yaw); K.add('detail', *[f.bx(0, k * (e / 2 - .9), 5, e, 1.8, z - g - 5, 'steel', 'u') for k in (-1, 1)], f.bx(0, 0, 5, 2, e - 3.6, z - g - 5, 'steel', 'tu'))
                 K.add('trim', f.bx(0, 0, -12, e + 9, e + 9, 15, 'concrete', 'u'), f.bx(0, 0, 3, e + 3.4, e + 3.4, 2.4, 'iron', 'u'), *[f.bx(0, k * (e / 2 - .9), 5.4, e + .5, 2.3, 15 + 5 * (n % 3), 'iron', 'u') for k in (-1, 1)], f.bx(0, 0, z - g - 6, e + 3, e + 3, 5, 'steel', 't'))
-            else: K.add('detail', f.bx(0, 0, -16, w, w, z - g + 16, mat)); K.add('trim', f.bx(0, 0, -4, w + 8, w + 8, 9, 'concrete'))
+            elif not P_OUT.post(C, K, f, w, z - g, mat, n): K.add('detail', f.bx(0, 0, -16, w, w, z - g + 16, mat)); K.add('trim', f.bx(0, 0, -4, w + 8, w + 8, 9, 'concrete'))
             C.solid(q, g - 16, z, o['id'] + ' post', 'detail'); done.append(c); n += 1; break
     if n < 2: C.note('%s: %d posts only, no free ground under its edge' % (o['id'], n))
 
@@ -413,6 +437,10 @@ TREE = {'gold': ((PO + 'adult_01.vmdl', 358, 55, 'Fall', '255 236 205'), (PO + '
     'small': ((FO + 'tree_small_beech_02.vmdl', 236, 66, 'default', '255 200 118'), (FO + 'tree_small_beech_03.vmdl', 189, 52, 'default', '255 182 110')),
     'dark': ((FO + 'cedar_tree_small_03.vmdl', 343, 70, 'default', '168 196 178'),),
     'burnt': ((PO + 'adult_01.vmdl', 358, 55, 'Winter', '74 68 64'), (PO + 'adult_02.vmdl', 587, 72, 'Winter', '84 78 72'))}
+# winter (ground_look.SNOW): every broad-leaved tree is bare. Our own crowns with snow on the limbs (winter_trees.py, 1,900 to 2,400 triangles near, stock materials), the poplars' bare skin for the birches, a frosted cedar
+WT = 'models/coldfront/winter/cf_w_tree_'; BARE = '206 204 208'
+WINTER = {'gold': ((PO + 'adult_01.vmdl', 358, 55, 'Winter', '214 212 214'), (PO + 'adult_02.vmdl', 587, 72, 'Winter', '208 206 210')), 'ash': ((WT + 'ash.vmdl', 470, 140, 'default', BARE), (WT + 'broad_b.vmdl', 400, 152, 'default', BARE)),
+    'russet': ((WT + 'broad_a.vmdl', 400, 165, 'default', BARE), (WT + 'broad_b.vmdl', 400, 152, 'default', BARE)), 'small': ((WT + 'orchard.vmdl', 240, 124, 'default', BARE),), 'dark': ((FO + 'cedar_tree_small_03.vmdl', 343, 70, 'default', '206 220 218'),), 'burnt': TREE['burnt'], 'slim': ((WT + 'slim.vmdl', 400, 88, 'default', BARE),)}
 KINDS = (('spruce', 'dark'), ('orchard', 'small'), ('birch|willow|ash|plane', 'gold'), ('', 'russet'))
 BURNT = 330.0                                                                                   # a tree this near to a burnt-out house burned with it
 
@@ -428,12 +456,13 @@ def trees(C):
     H_ = [H.house(C, i) for i in range(len(C.d['buildings']))]; n = {}
     for k, t in enumerate(q for q in C.R.items if q['kind'] == 'tree'):
         (x, y), h, R = t['at'], t['h'], t['r']; z = C.surf(x, y); key = 'tree/%d' % k; r = C.rng(key); far = min([1e6] + [S.dist(x, y, p) for _, p, _ in H_])
-        burnt = min([1e6] + [S.dist(x, y, p) for b, p, _ in H_ if b.get('state') == 'ruin']) < BURNT; what = 'burnt' if burnt else next(v for q, v in KINDS if re.search(q, t['o'].get('id', '')))
+        snow = LK.SNOW and C.own and bool(__import__('winter_mats').DATA); burnt = min([1e6] + [S.dist(x, y, p) for b, p, _ in H_ if b.get('state') == 'ruin']) < BURNT; what = 'burnt' if burnt else next(v for q, v in KINDS if re.search(q, t['o'].get('id', '')))
+        TR = WINTER if snow else TREE; what = 'ash' if snow and re.search('willow|ash|plane', t['o'].get('id', '')) and not burnt else what
         C.solid(S.ngon((x, y), 12, 8), z - 16, z + .45 * h, 'tree', 'detail'); T.mesh(C, S.prism(S.ngon((x, y), 12, 8), z - 16, z + 140, 'clip'), 'clip', key)
         if C.look == 'grey': stand_in(C, key, (x, y), z, h, R, r, burnt, far); continue
-        q = min(TREE[what], key=lambda q: abs(math.log(h / q[1]))) if r.random() < .7 else r.choice(TREE[what])
-        if q[2] * h / q[1] > far + 12 and not burnt: what = 'gold'; q = TREE[what][0]
-        s = min(1.45, h * r.uniform(.94, 1.06) / q[1]); n[what] = n.get(what, 0) + 1; assert q[0] in C.pak, q[0]
+        q = min(TR[what], key=lambda q: abs(math.log(h / q[1]))) if r.random() < .7 else r.choice(TR[what])
+        if q[2] * h / q[1] > far + 12 and not burnt: what = 'slim' if snow and what != 'gold' and 88 * h / 400 < far + 12 else 'gold'; q = TR[what][0]
+        s = min(1.45, h * r.uniform(.94, 1.06) / q[1]); n[what] = n.get(what, 0) + 1; assert q[0] in C.pak or q[0].startswith(WT), q[0]
         C.ent('prop_static', (x, y, z - 3 * s), (0, r.uniform(0, 360), 0), None, key + '/prop', model=q[0], solid='6', bakelighting='0', skin=q[3], rendercolor=q[4]).attr('scales')[2] = (s,) * 3
     if n: C.note('trees: ' + ', '.join('%s %d' % q for q in sorted(n.items())))
 

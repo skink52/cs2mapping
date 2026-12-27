@@ -144,11 +144,14 @@ def slab(sd, t, z0, z1, ops, mat, inner=None, q0=None, q1=None, cap=False, marks
 
 # ---------------------------------------------------------------- things on a wall
 def window(sd, s, w, z0, z1, mat='frame', back=8.0, bars=(1, 1), glass=None, sill='sill', open_=False):
-    """casing, bars and sill in a recess. back = depth of the recess; open_ = only the casing (men shoot through)"""
-    k = '' if open_ else 'b'
-    o = [sd.box(s - w / 2, s - w / 2 + 3.5, -back + 1, -back + 4.5, z0, z1, mat, k + 'tul'), sd.box(s + w / 2 - 3.5, s + w / 2, -back + 1, -back + 4.5, z0, z1, mat, k + 'tur'),
-        sd.box(s - w / 2 + 3.5, s + w / 2 - 3.5, -back + 1, -back + 4.5, z1 - 3.5, z1, mat, k + 'tlr'), sd.box(s - w / 2 + 3.5, s + w / 2 - 3.5, -back + 1, -back + 4.5, z0,
-            z0 + 3.5, mat, k + 'ulr')]
+    """casing, bars and sill in a recess. back = depth of the recess; open_ = only a slim casing (men shoot through): where glass.py sets a frame it disappears inside that one"""
+    if open_:
+        e, d0, d1 = 2.6, -back + 2.1, -back + 5.9; o = [sd.box(s - w / 2, s - w / 2 + e, d0, d1, z0, z1, mat, 'tul'), sd.box(s + w / 2 - e, s + w / 2, d0, d1, z0, z1, mat, 'tur'),
+            sd.box(s - w / 2 + e, s + w / 2 - e, d0, d1, z1 - e, z1, mat, 'tlr'), sd.box(s - w / 2 + e, s + w / 2 - e, d0, d1, z0, z0 + e, mat, 'ulr')]
+    else:
+        o = [sd.box(s - w / 2, s - w / 2 + 3.5, -back + 1, -back + 4.5, z0, z1, mat, 'btul'), sd.box(s + w / 2 - 3.5, s + w / 2, -back + 1, -back + 4.5, z0, z1, mat, 'btur'),
+            sd.box(s - w / 2 + 3.5, s + w / 2 - 3.5, -back + 1, -back + 4.5, z1 - 3.5, z1, mat, 'btlr'), sd.box(s - w / 2 + 3.5, s + w / 2 - 3.5, -back + 1, -back + 4.5, z0,
+                z0 + 3.5, mat, 'bulr')]
     if not open_:
         x0, x1 = s - w / 2 + 3.5, s + w / 2 - 3.5; y = z0 + (z1 - z0) * 0.68; nx, nz = bars
         for i in range(1, nx + 1): c = x0 + (x1 - x0) * i / (nx + 1); o.append(sd.box(c - 1.75, c + 1.75, -back + 1, -back + 4, z0 + 3.5, z1 - 3.5, mat, 'btu'))
@@ -347,7 +350,7 @@ class Roof:
         else:
             h = w * 0.55; e = w / 2 + 7; back_ = min((tall + h) / self.k + 6, t0 - 2)
             def lid(d): return [sd.P(s - e, d, z1 - 7), sd.P(s + e, d, z1 - 7), sd.P(s + e, d, z1 - 3), sd.P(s, d, z1 + h), sd.P(s - e, d, z1 - 3)]
-            o.append(loft([lid(d0 + 7), lid(d0 - back_)], ['boards', 'fascia', mat, mat, 'fascia'], (wall, mat)))
+            o.append(loft([lid(d0 - back_), lid(d0 + 7)], ['boards', 'fascia', mat, mat, 'fascia'], (mat, wall)))
         return o, flat_window(sd, s, w - 18, z0 + 12, z1 - 9, d0, frame, glass, (1, 0))
 
     def chimney(self, s, t, a=26.0, b=26.0, up=30.0, mat='brick_r', pots=1):

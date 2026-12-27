@@ -172,7 +172,8 @@ def shade(yaw, pitch, C):
     n = fbm(X_ * s * 1.1, Y * s * 1.1, 3.0, 5, seed=81)
     sun = L['sun']; sy, sp = math.radians(sun['yaw']), math.radians(abs(sun['pitch'])); dot = X_ * math.cos(sy) * math.cos(sp) + Y * math.sin(sy) * math.cos(sp) + Z * math.sin(sp)
     v = 1.02 + .10 * n + .16 * np.clip(dot, 0, 1) ** 6 + .05 * np.clip(1 - pitch / 14.0, 0, 1); d = np.abs((yaw - BANK[0] + 180) % 360 - 180); e = fbm(yaw / 26.0, pitch / 5.0, 1.0, 4, seed=82)
-    side = 1 - np.clip((d - BANK[1] * .55) / (BANK[1] * .45), 0, 1); up = 1 - np.clip((pitch - BANK[2] * (.72 + .5 * e)) / 7.0, 0, 1); w = (side * side * (3 - 2 * side)) * (up * up * (3 - 2 * up))
+    f = fbm(yaw / 60.0, pitch / 3.0, 2.0, 5, seed=83); side = np.clip((BANK[1] * 1.9 + 40 * (f - .5) - d) / (BANK[1] * 1.7), 0, 1); side = side * side * (3 - 2 * side)      # the bank thins out into streaks: with one height it stood there with an upright edge
+    up = 1 - np.clip((pitch - BANK[2] * (.25 + .6 * e + .5 * f) * (.35 + .65 * side)) / 16.0, 0, 1); w = up * up * (3 - 2 * up) * np.clip(side * 1.5, 0, 1) * (.8 + .2 * f)
     c = day * v[..., None]; return np.clip(c * (1 - w[..., None]) + bank * (.90 + .12 * n[..., None]) * w[..., None], 0, 1)
 
 

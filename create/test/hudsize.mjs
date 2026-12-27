@@ -4,7 +4,7 @@
 //   ever   every panel id and class name once (letters + 2), 4.1 bytes for each (player, panel, class) that was ever set, also off again, and 6 + its letters for each text. THIS is what CS2 packs (measured on a
 //          Windows server, 27 Dec 2026: 23,200 entries hold, 24,000 crash, whether they are on or off again: 3.93 to 4.06 bytes each; an emptied text costs next to nothing). create/hudpack.js counts 5, on the safe side
 //   now    what is on: 4 bytes a class, 2 + its letters a text. The budgets of older scripts count so; it does not see the danger
-//   all    "ever" of all layout entities together: 480 KB was fine for somebody who joins, at 960 KB his screen stayed empty, at 1,920 KB he was thrown out
+//   all    "ever" of all layout entities that exist at one time, together (the most in the run): 480 KB was fine for somebody who joins, at 960 KB his screen stayed empty, at 1,920 KB he was thrown out
 // options: env=NAME      the environment variable the mock reads the script's path from (otherwise {script} in the command)
 //          humans        nobody is a bot (IsBot is false for all)
 //          names=31      every player's name filled up to so many letters
@@ -59,10 +59,12 @@ function inside(OPT) {
   const G = 'GetAllPlayerControllers' in Instance ? Instance.GetAllPlayerControllers : () => []; if ('GetAllPlayerControllers' in Instance) Instance.GetAllPlayerControllers = function () { const r = G.call(this); for (const c of r) if (c) player(c); return r; };
   const G1 = Instance.GetPlayerController; Instance.GetPlayerController = function (s) { const c = G1.call(this, s); if (c) player(c); return c; };
   const row = () => { const L = [...lay.values()], sum = (k) => Math.round(L.reduce((a, l) => a + l[k], 0)); return [Math.round(tick / 64), Math.max(0, ...L.map((l) => l.ever)), Math.max(0, ...L.map((l) => l.now)), sum('ever'), sum('now')]; }; peak.rows = [];
-  const st = Instance.SetThink; Instance.SetThink = function (f) { return st.call(this, () => { if (OPT.rows && tick && tick % (OPT.rows * 64) === 0) peak.rows.push(row()); if (!(tick++ & 31)) for (const c of G.call(Instance)) if (c) player(c); return f(); }); };
+  // a new round makes the layouts anew: what a joining player gets is only what is there at that moment
+  const there = () => { let n = 0; for (const [e, l] of lay) if (e.valid !== undefined ? e.valid : !e.IsValid || e.IsValid()) n += l.ever; if (n > allMax) allMax = n; }; let allMax = 0;
+  const st = Instance.SetThink; Instance.SetThink = function (f) { return st.call(this, () => { if (!(tick & 255)) there(); if (OPT.rows && tick && tick % (OPT.rows * 64) === 0) peak.rows.push(row()); if (!(tick++ & 31)) for (const c of G.call(Instance)) if (c) player(c); return f(); }); };
   const proc = Instance.GetGameTime.constructor('return globalThis.process')();
   proc.on('exit', () => { const l = peak.lay; if (l) { const by = {}, add = (p, n) => { p = p.replace(/\d+$/, '#'); by[p] = (by[p] || 0) + n; }; for (const q of l.cls) add(q.split('|')[1], 4.1); for (const [q, n] of l.txt) add(q.split('|')[1], 6 + n); let t = 0; for (const x of [...l.ids, ...l.names]) t += x.length + 2; by['ids and names'] = t; peak.parts = by; }
-    peak.all = row()[3]; if (OPT.rows) peak.rows.push(row()); delete peak.lay; proc.stdout.write('\nHUDSIZE ' + JSON.stringify({ ...peak, layouts: lay.size, refused: globalThis.__hudRefused ? globalThis.__hudRefused() : undefined, ticks: tick, end: [...lay.values()].map((x) => x.ever).sort((a, b) => b - a).slice(0, 3) }) + '\n'); });
+    there(); peak.all = Math.round(allMax); if (OPT.rows) peak.rows.push(row()); delete peak.lay; proc.stdout.write('\nHUDSIZE ' + JSON.stringify({ ...peak, layouts: lay.size, refused: globalThis.__hudRefused ? globalThis.__hudRefused() : undefined, ticks: tick, end: [...lay.values()].map((x) => x.ever).sort((a, b) => b - a).slice(0, 3) }) + '\n'); });
 }
 
 const A = process.argv.slice(2), cut = A.indexOf('--'); if (cut < 1) { console.log('usage: node hudsize.mjs <script.js> [option=value ...] -- <mock command>'); process.exit(2); }

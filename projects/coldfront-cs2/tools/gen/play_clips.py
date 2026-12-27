@@ -25,19 +25,41 @@ def edge(C):
             else: C.mesh(S.prism(q, z, TOP, mat), 'clip', key % i)
 
 
+def split(p, box, d, least=2.0):
+    """[(part, d inside the box, None outside)] of a convex outline cut along the four sides of an upright box; parts thinner than `least` go to their neighbour"""
+    out = []
+    for ax, lim, keep in ((0, box[0], 1), (0, box[2], -1), (1, box[1], 1), (1, box[3], -1)):
+        a, b = [], []
+        for u, v in zip(p, [*p[1:], p[0]]):
+            f, g = keep * (u[ax] - lim), keep * (v[ax] - lim); (a if f >= 0 else b).append(tuple(u))
+            if f * g < 0: t = f / (f - g); m = (u[0] + (v[0] - u[0]) * t, u[1] + (v[1] - u[1]) * t); a.append(m); b.append(m)
+        deep = max([keep * (lim - q[ax]) for q in b], default=0)
+        if len(b) >= 3 and deep >= least and len(a) >= 3: out.append((S.ccw(b), None)); p = a
+        elif len(a) < 3: return out + [(S.ccw(p), None)]
+    return out + [(S.ccw(p), d)]
+
+
 def tops(C):
     """[(plan, z of the top, z of the clip's end, tag)]: every house roof, every roof over a place, and every other solid with a top over 96 u that nothing stands on"""
     out = []; ids = {}
     for i, b in enumerate(C.d['buildings']):
         ids[b['id']] = b.get('roof') != 'none' and b.get('state') != 'ruin'
         if ids[b['id']]: out += [(q, float(C.R.bz[i]) + b['h'], TOP, b['id']) for q in S.convex_parts(C.core.poly_of(b))]
+    ways = {o['id'] for k in ('outer_stairs', 'breaches') for o in C.d.get(k, ())}
+    def inside(tag):                                   # furniture, rails and cross walls under a roof, landings of outer stairs, floors of breaches: ways, not wall tops. A stair's little roof is a top
+        own, _, part = tag.partition(' '); return bool(part) and ids.get(own) or own in ways and part != 'roof'
     for c in C.d['canopies']:
         p = S.ccw(C.core.poly_of(c)); z = lid(C, c, p); out += [(q, z, TOP, c['id']) for q in S.convex_parts(p)]; ids[c['id']] = True
     for p, z0, z1, tag, kind in C.solids:
-        if kind == 'clip' or ids.get(tag) or any(w in tag.lower() for w in FREE) or not S.convex(S.ccw(p)): continue
+        if kind == 'clip' or ids.get(tag) or inside(tag) or any(w in tag.lower() for w in FREE) or not S.convex(S.ccw(p)): continue
         c = S.centre(p)
         if z1 - max(C.surf(*q) for q in [*p, c]) < OVER or C.hit(*c, z1 + 2, z1 + 40, 1, ('world', 'detail')): continue
-        out.append((S.ccw(p), z1, z1 + WALL_UP, tag))
+        # a wall under a covered way: its clip ends below the floor there, and only there; beside it the wall is guarded to the full height
+        parts = [(S.ccw(p), None)]
+        for q in C.d['canopies']:
+            if not q['id'].startswith('gate_room') or not S.touch(S.ccw(p), S.ccw(C.core.poly_of(q))): continue
+            d, box = float(q['z']) if 'z' in q else C.surf(*c) + q['clear'], S.bounds(C.core.poly_of(q)); parts = [r for g, old in parts for r in ([(g, old)] if old is not None else split(g, box, d))]
+        out += [(g, z1, z1 + WALL_UP if d is None else max(z1 + 1, min(z1 + WALL_UP, d - 1)), tag) for g, d in parts]
     return out
 
 
@@ -70,16 +92,28 @@ def flights(C):
     for i, b in enumerate(C.d['buildings']):
         st = (b.get('inside') or {}).get('stair')
         if not (b.get('enter') and b.get('upper') and st and st['form'] == 'straight'): continue
-        z = float(C.R.bz[i]); a = math.radians(st['yaw']); u = math.cos(a) * st['size'][0] / 2, math.sin(a) * st['size'][0] / 2; at = st['at']
-        out.append((b['id'], (at[0] - u[0], at[1] - u[1]), (at[0] + u[0], at[1] + u[1]), st['size'][1], z + 1, z + town.STOREY, 12))
+        z = float(C.R.bz[i]); out += [(b['id'], *l) for l in S.stair_plan(st, z + 1, z + town.STOREY)['legs']]
     for w in C.cellar['wells']:
         n = math.ceil((w['top'] - town.DEEP) / town.RISE); d = math.dist(w['low'], w['high']); t = min(1.0, n * w.get('tread', town.TREAD) / d)
         out.append((w['id'], tuple(w['high'][k] + (w['low'][k] - w['high'][k]) * t for k in (0, 1)), tuple(w['high']), w['w'], town.DEEP, w['top'], n))
+    import town_way
+    return out + town_way.flights(C)
+
+
+def turned(C):
+    """the two straight parts of every stair that turns on wedge steps; the wedge steps themselves are walked as they are (9 u each)"""
+    import town
+    out = []
+    for i, b in enumerate(C.d['buildings']):
+        st = (b.get('inside') or {}).get('stair')
+        if not (b.get('enter') and b.get('upper') and st and st['form'] == 'winder'): continue
+        z = float(C.R.bz[i]); out += [('%s/%d' % (b['id'], n), *l) for n, l in enumerate(S.stair_plan(st, z + 1, z + town.STOREY)['legs'])]
     return out
 
 
 def ramps(C):
     C.ramps = flights(C)
+    for k, lo, hi, w, z0, z1, n in turned(C): C.mesh(ramp(lo, hi, w - 1, z0, z1, n), 'clip', 'clip/stair/' + k)
     for k, lo, hi, w, z0, z1, n in C.ramps: C.mesh(ramp(lo, hi, w - 1, z0, z1, n), 'clip', 'clip/stair/' + k)
 
 

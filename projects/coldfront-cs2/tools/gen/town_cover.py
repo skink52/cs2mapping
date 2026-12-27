@@ -8,6 +8,7 @@ import math, re
 import shapes as S
 import town_parts as T
 import town_yard as Y
+import props_out as P_OUT
 from town_parts import Side, Kit, Roof
 
 VEH, TRN, HATCH = 'models/vehicles/', 'models/props/de_train/', 'models/props/de_dust/hr_dust/dust_vehicles/dust_hatchback_'
@@ -492,11 +493,13 @@ def cover(C):
             fn = next(f for k, f in KIND if re.search(k, note)); q = room(C, at, yaw, L, W, .6); f = Fr(Fr(at, yaw, z).at((q[0] + q[1]) / 2, (q[2] + q[3]) / 2), yaw, z)
             word = re.sub(r'[,\d].*', '', note); f.var = nth.get(word, 0); nth[word] = f.var + 1; l, w = q[1] - q[0], q[3] - q[2]
             if l * w < L * W * .9: C.note('cover %s (%s): a wall runs through its slot, %d x %d u left of %d x %d' % (oid, word, l, w, L, W))
-            K = Kit(C, key, f.u, 50.0); fn(K, f, float(l), float(w), h, r, note, C)
-            K.write({'detail': '0'} if fn in FREE else None)
+            real = P_OUT.put(C, note, f, float(l), float(w), h, key)       # models where there are any (props_out.py), else the piece built here
+            if not real: K = Kit(C, key, f.u, 50.0); fn(K, f, float(l), float(w), h, r, note, C); K.write({'detail': '0'} if fn in FREE else None)
+            elif fn in FREE and fn is not Y.rocks: fn = cover               # a model in the place of a piece men walked on gets the clip box as well
             if fn is column: C.solid(p, lo - 8, z + h, o['id'], 'world')
         if fn not in FREE: C.mesh(S.prism(p, lo - 8, z + h, 'clip'), 'clip', key + '/0')
         if fn not in (shelter, column): C.solid(p, lo - 8, z + h, o['id'], 'detail')
+    P_OUT.details(C); P_OUT.details2(C)
 
 
 def tub(K, f, L, W, h, r, mat='saltw'):
@@ -525,14 +528,14 @@ def railcars(C):
         if 'coach' in note: vehicle(C, key, 'coach', at, o['yaw'], z)
         elif 'hopper' in note: vehicle(C, key, 'hopper', at, o['yaw'], z)
         elif 'freight' in note: vehicle(C, key, r.choice(('freight_a', 'freight_b')), at, o['yaw'], z)
-        elif 'locomotive' in note: engine(K, f, L, W, h, r)
-        else: n = 3 if 'three' in note else 1; [tub(K, Fr(f.at((k - (n - 1) / 2) * L / n, 0), o['yaw'], z), L / n, W, h, r) for k in range(n)]
+        elif 'locomotive' in note: P_OUT.engine(C, f, L, W, h, key) or engine(K, f, L, W, h, r)
+        elif not P_OUT.tubs(C, f, L, W, h, key): n = 3 if 'three' in note else 1; [tub(K, Fr(f.at((k - (n - 1) / 2) * L / n, 0), o['yaw'], z), L / n, W, h, r) for k in range(n)]
         K.write(); C.mesh(S.prism(p, lo - 8, z + h, 'clip'), 'clip', key + '/0'); C.solid(p, lo - 8, z + h, o['id'], 'world' if o.get('world') else 'detail')
 
 
 def booths(C):
     for o in C.d['props']:
         p, lo, z = slot(C, o); f = Fr(S.centre(p), o.get('yaw', 0.0), z); K = Kit(C, 'props/' + o['id'], f.u); r = C.rng('town/props/' + o['id'])
-        booth(K, f, *map(float, o['size']), float(o['h']), r, o.get('kind', ''), C, 'red', 'e_grey'); K.write()
+        if not P_OUT.booth(C, f, *map(float, o['size']), float(o['h']), 'props/' + o['id']): booth(K, f, *map(float, o['size']), float(o['h']), r, o.get('kind', ''), C, 'red', 'e_grey'); K.write()
         C.mesh(S.prism(p, min(lo, z) - 8, z + o['h'], 'clip'), 'clip', 'props/' + o['id'] + '/0')
         C.solid(p, min(lo, z) - 8, z + o['h'], o['id'], 'world' if o.get('world') else 'detail')

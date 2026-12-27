@@ -23,6 +23,12 @@ SOURCES = {'houses': (WORK + '/own/houses/out', 'addon'), 'gunships': (WORK + '/
            'guns': (WORK + '/own/guns/out', 'addon'),                                        # our own guns, skins and the last word on weapons.vdata: models/guns/cf_guns.py writes them
            'ember': (WORK + '/own/ember/out', 'addon'),                                     # the coals in the bakery's oven: tools/gen/ember.py paints them
            'notices': (WORK + '/own/notices/out', 'addon'),                                 # menu, calendar, notices on the walls inside: tools/gen/notices.py paints them
+           'glass': ('F:/CS2Offload/coldfront_partb_20261228/glass/addon', 'addon'),       # frosted breakable panes, their frames and ice teeth: models/glass/build.py writes them
+           'winter': ('F:/CS2Offload/coldfront_partb_20261228/winter/addon', 'addon'),     # snow: tools/gen/winter_mats.py writes it
+           'inside': ('F:/CS2Offload/coldfront_partb_20261228/inside/addon', 'addon'),     # furniture: tools/make_props_in.py writes it
+           'outside': ('F:/CS2Offload/coldfront_partb_20261228/outside/addon', 'addon'),   # carts, stacks, booths, walls' tops: tools/make_props.py writes them
+           'front': ('F:/CS2Offload/coldfront_work_20261228/front/addon', 'addon'),        # what hangs on the house fronts and lies under the outside stairs: tools/gen/town_front.py writes it
+           'flags': (WORK + '/own/flags/out', 'addon'),                                     # masts and waving cloths of the five flags: tools/flag_models.py writes them
            'fx': (WORK + '/fx/final', 'addon'),                                              # the tank gun's particles: fx/final/tank_fx.py writes them
            'burn': (WORK + '/fx/burn', 'addon'),                                             # smoke, fire and explosion of a hit tank: models/tanks/burn_fx.py writes them
            'ground': (WORK + '/own/ground/out', 'addon'), 'ui': (WORK + '/own/ui/addon', 'addon')}

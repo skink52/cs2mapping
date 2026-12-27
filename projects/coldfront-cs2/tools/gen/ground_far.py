@@ -160,8 +160,9 @@ NEAR_WOOD = 1500.0                                       # u from the play line:
 
 def wood(C, key, p, r):
     """spruces: the stock conifer of the map's own trees in the front rows that face the play area, whole cones along the other edges, inside one cone each, close enough to hide the ground"""
-    from town_marks import TREE
-    bd = C.d['boundary']; stock = TREE['dark'][0] if C.look != 'grey' else None; props = 0
+    from town_marks import TREE, WINTER
+    import ground_look as LK
+    bd = C.d['boundary']; stock = (WINTER if LK.SNOW and C.own else TREE)['dark'][0] if C.look != 'grey' else None; props = 0
     sh = C.shell; p = S.grow(p, -60); b = S.bounds(p); T = []; n = 118.0; row = 0; y = b[1]
     while y < b[3]:
         for i in range(int((b[2] - b[0]) / n) + 1):

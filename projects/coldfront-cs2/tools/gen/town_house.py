@@ -9,6 +9,7 @@ import math, re, sys
 import shapes as S
 import town_parts as T
 import town_own as O
+import props_in as I
 from town_parts import Side, Kit, Roof
 
 SKIN, WALL, STOREY, SLAB = 8.0, 12.0, 144.0, 12.0
@@ -373,11 +374,20 @@ def given(C, i, b, p):
     for o in w:
         k, s = on_edge(p, o)
         if all(abs(s - q[0]) > (q[1] + o[2]) / 2 + 9 for q in by.get(k, []) if q[2] < HEAD): put(o[0], o[1], o[2], SILL, HEAD, 'open')
+    import town_way; hide = {}
+    for at, s0, s1, floor in (town_way.behind(C, b['id']) if C.d.get('outer_stairs') else ()):
+        k, s = on_edge(p, at); hide.setdefault(k, []).append((floor, s + s0, s + s1))
+    for k, s0, s1 in I.behind(b, p, by, C.R.bz[i]): hide.setdefault(k, []).append((0, s0, s1))      # windows our own closed stair stands before
+    C.stair_hides = getattr(C, 'stair_hides', {}); C.stair_hides[b['id']] = hide
+    for k, q in hide.items(): by[k] = [o for o in by.get(k, []) if o[4] == 'way' or not any(f == 0 and o[0] + o[1] / 2 > a and o[0] - o[1] / 2 < c for f, a, c in q)]
     if b.get('upper'):
         for x, y, _, k in C.R.windows:
             if k == i: put(x, y, 48, STOREY + UP_SILL, STOREY + UP_HEAD, 'open')
     for g in C.gate_doors:
         if g['house'] == b['id']: put(g['x'], g['y'], 64, g['floor'] - C.R.bz[i], g['floor'] - C.R.bz[i] + 104, 'way')
+    for g in getattr(C, 'way_doors', ()):                             # the covered way over the ring road leaves from the upper floor
+        if g.get('house') != b['id']: continue
+        k, s = on_edge(p, (g['x'], g['y'])); by[k] = [o for o in by.get(k, []) if o[2] < STOREY - 30 or abs(o[0] - s) > (o[1] + g['w']) / 2 + 9]; put(g['x'], g['y'], g['w'], STOREY + g.get('sill', 0.0), STOREY + 104, 'way')
     return {k: sorted(v) for k, v in by.items()}
 
 
@@ -445,22 +455,17 @@ def floors(C, K, b, p, q, z, by, key, lk):
     C.inner = getattr(C, 'inner', []); room = dict(id=b['id'], p=p, q=q, by=by, base=z, z=(z + 1,), high=(lid_of(b) - 1,), wells=wells, ends=[tuple(w['high'][k] + (w['high'][k] - w['low'][k]) / math.dist(w['high'], w['low']) * 26 for k in (0, 1)) for w in C.cellar['wells'] if w['id'] == 'cellar_' + b['id']])
     if b['id'] != 'church': C.inner.append(room)                      # town_rooms.py furnishes them when the town stands; the church has its pews
     if not up: return
-    hole = S.ccw(S.rect(st['at'], st['size'], st['yaw']))
-    K.add('world', *[S.prism(r, z + STOREY - SLAB, z + STOREY, 'floor_w', None, 'boards') for t in S.convex_parts(q) for r in S.minus_all(t, [hole])])
+    pl = S.stair_plan(st, z + 1, z + STOREY); holes = pl['holes']; J = I.Joinery(b['id'])
+    K.add('world', *[S.prism(r, z + STOREY - SLAB, z + STOREY, 'floor_w', None, 'boards') for t in S.convex_parts(q) for r in S.minus_all(t, holes)])
     C.floor(q, z + STOREY, b['id'] + ' upper')
-    a = math.radians(st['yaw']); L, W = st['size'][0] / 2, st['size'][1] / 2; u = (math.cos(a), math.sin(a)); at = st['at']
-    T.mesh(C, S.stair((at[0] - u[0] * L, at[1] - u[1] * L), (at[0] + u[0] * L, at[1] + u[1] * L), 2 * W, z, z + STOREY, 'boards',
-        steps=12) if st['form'] == 'straight' else S.turn_stair(at, st['size'], st['yaw'],
-        z - 8, z + STOREY, 'boards')[0], 'world', key + '/stair'); C.solid(hole, z, z + STOREY, b['id'] + ' stair', 'detail')
-    for k in range(4):                                                # rails: not where the stair arrives, not where a wall stands anyway
-        s = Side(hole[k - 1], hole[k], z); m = s.at(s.L / 2, 0); a0, a1 = 0.0, s.L
-        if not S.inside(*s.at(s.L / 2, 12), q): continue
-        if (m[0] - at[0]) * u[0] + (m[1] - at[1]) * u[1] > L - 2:
-            if st['form'] == 'straight': continue
-            c = s.at(0, 0); a0, a1 = (s.L / 2, s.L) if (c[0] - at[0]) * -u[1] + (c[1] - at[1]) * u[0] < 0 else (0.0, s.L / 2)      # the last step of a turning stair ends here
-        K.add('detail', s.box(a0, a1, 0, 3, STOREY - 4, STOREY + 44, 'planks', '')); K.add('trim', s.box(a0 - 1, a1 + 1, -1, 4, STOREY + 44, STOREY + 47, 'timber', ''))
-        C.solid(s.solid(a0, a1, 0, 3), z + STOREY, z + STOREY + 44, b['id'] + ' rail', 'detail')
-    room.update(z=(z + 1, z + STOREY), high=(STOREY - SLAB - 1, lid_of(b) - STOREY), stair=st, hole=hole, cross=cross_wall(C, K, b, q, z, st, wells, by, p, u, L, W))
+    a = math.radians(st['yaw']); L, W = st['size'][0] / 2, st['size'][1] / 2; u = (math.cos(a), math.sin(a)); at = st['at']; I.stairs(J, pl, q, z + 1)
+    for h in pl['body']: C.solid(h, z, z + STOREY, b['id'] + ' stair', 'detail')
+    for c, d, m in pl['rims']:                                        # rail round the hole: not where the stair arrives, not where a wall stands anyway
+        if not S.inside((c[0] + d[0]) / 2 - m[0] * 12, (c[1] + d[1]) / 2 - m[1] * 12, q): continue
+        I.fascia(J, c, d, z + STOREY - SLAB, z + STOREY, m); e, f = [(x[0] - m[0] * 2.4, x[1] - m[1] * 2.4) for x in (c, d)]; I.rail(J, e, f, z + STOREY, m)
+        C.solid(S.strip(e, f, 3), z + STOREY, z + STOREY + 44, b['id'] + ' rail', 'detail')
+    J.write(C, 'detail', key + '/stair')
+    room.update(z=(z + 1, z + STOREY), high=(STOREY - SLAB - 1, lid_of(b) - STOREY), stair=st, holes=holes, body=pl['body'], foot=pl['foot'], top=pl['top'], cross=cross_wall(C, K, b, q, z, st, wells, by, p, u, L, W))
 
 
 def seg(x, y, a, b):
@@ -482,13 +487,16 @@ def cross_wall(C, K, b, q, z, st, wells, by, p, u, L, W):
         keep = [S.grow(C.keep[k][0], -14) if C.keep[k][1] == 'walk' else C.keep[k][0] for k in C._near(C._khash, S.bounds(whole)) if S.touch(whole, C.keep[k][0])]
         for way in sorted([s0 + 40, s1 - 40] + [s0 + 48 + 8 * k for k in range(int((s1 - s0 - 96) / 8) + 1)],
                 key=lambda q: abs(q + L + 46)):      # first choice: at the foot of the stair
-            f = [(a, e) for a, e in ((0.0, way - 40 - s0), (way + 40 - s0, s1 - s0)) if e - a > 6]
+            end = L; pocket = s1 - end; cuts = [(way - s0, 80.0)]                 # the room behind the high end of the stair gets a way of its own: nothing is walled in
+            if pocket > 40 and way + 40 < end: w2 = min(80.0, pocket - 6); cuts.append((min(s1 - 3 - w2 / 2, end + max(w2 / 2 + 3, pocket / 2)) - s0, w2))
+            ks = [0.0] + [v for c_, w_ in cuts for v in (c_ - w_ / 2, c_ + w_ / 2)] + [s1 - s0]; f = [(a, e) for a, e in zip(ks[::2], ks[1::2]) if e - a > 6]
             if sum(e - a for a, e in f) < 90 or any(S.touch(sd.solid(a, e, -t / 2, t / 2), k) for a, e in f for k in keep): continue
             if any(seg(x, y, sd.at(a, 0), sd.at(e, 0)) < (w / 2 + 14 if k == 'way' else w / 2 + 4) for a, e in f for x, y, w, k in ops): continue
-            w = Side(sd.at(0, t / 2), sd.at(sd.L, t / 2), z); s, parts = T.slab(w, t, 0, STOREY - SLAB, [(way - s0, 80.0, -20.0, 108.0)], 'inside', 'inside'); K.add('detail', s)
+            w = Side(sd.at(0, t / 2), sd.at(sd.L, t / 2), z); s, parts = T.slab(w, t, 0, STOREY - SLAB, [(c_, w_, -20.0, 108.0) for c_, w_ in cuts], 'inside', 'inside'); K.add('detail', s)
             C._count('town/cross walls')
             for d, x, y in parts: C.solid(d, x, y, b['id'] + ' cross wall', 'detail')
-            K.add('trim', T.casing(w, way - s0, 80, 1, 108, 'frame', 6, 1.6)); return A, B, sd.at(way - s0, 0), t      # for town_rooms.py
+            for c_, w_ in cuts: K.add('trim', T.casing(w, c_, w_, 1, 108, 'frame', 6, 1.6))
+            return A, B, sd.at(way - s0, 0), t, [(sd.at(c_, 0), w_) for c_, w_ in cuts]      # for town_rooms.py
 
 
 def clip_line(o, u, q):
