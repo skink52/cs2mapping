@@ -2,7 +2,12 @@
 
 Newest first. Each entry is the text pasted into the Workshop item's change notes when that build is uploaded.
 
-## Not uploaded yet (0.2.3-ze)
+## Not uploaded yet (0.2.5-ze)
+- Fixed: Survival rounds with two or more arenas ended as a draw 2 minutes after the first arena was done. Every arena now has its full 8 minutes, and won arenas count.
+- Survival rounds have room for everybody: up to 64 players.
+- Fixed: leaving and rejoining gave you new lives in a Survival round; changing team ended your round.
+- Fixed: !watch typed between rounds, or being marked idle, left you in the empty lobby.
+- The map's first round is never a Survival round, also when the server started empty.
 - Fixed: on a full server some players waited over a minute for their HUD.
 
 ## 27 Dec 2026 (0.2.2-ze)
@@ -11,14 +16,14 @@ Newest first. Each entry is the text pasted into the Workshop item's change note
 - Fixed: after a few late respawns kills no longer counted in the killfeed.
 - The loading screens show the new command, and the level names on the overview no longer run into each other.
 
-## 16 Dec 2026 (not yet uploaded)
+## 16 Dec 2026
 - Demons: you rise as a random demon each life (imp, flesh worm or deadflare), never the same one twice in a row; no more
   class choice while dead.
 - A demon-mask status face while you are a demon.
 - Fewer demons appear in places they can't reach the humans from (behind walls, or parts of the level and the finale arena
   that aren't open yet).
 
-## First release (not yet uploaded)
+## First release
 - Hellmatch ZE: zombie escape in one CS2 map. T and CT each run their own copy of the same Freedoom level; hold the zones,
   kill the guardian, hold the exit.
 - Escape finale: the team that escapes is teleported into a small deathmatch arena (FreeDM's Issues of Claveria) with its

@@ -41,7 +41,8 @@ class RoundManager {
     this.modeKey = null;
     this.modeHistory = [];
     this.mapHistory = [];
-    this.people = new Map();      // slot -> { slot, name, csTeam, bot, arena, player, status, lastActive, afk }
+    this.people = new Map();
+    this.outNames = new Map();   // who had his one entry in a round: name -> round number      // slot -> { slot, name, csTeam, bot, arena, player, status, lastActive, afk }
     this.events = [];
     this.roundNumber = 0;
   }
@@ -54,9 +55,12 @@ class RoundManager {
     if (!pe) {
       pe = { slot, name, csTeam, bot: !!bot, arena: null, player: null, status: 'none', lastActive: this.time, afk: false, spec: null };
       this.people.set(slot, pe);
+      if (this.outNames.get(this.outKey(pe)) === this.roundNumber) pe.outRound = this.roundNumber;      // back in the same round: no fresh lives
     } else { pe.name = name; pe.csTeam = csTeam; pe.bot = !!bot; }
     return pe;
   }
+
+  outKey(pe) { return (pe.bot ? 'b:' : 'h:') + pe.name; }
 
   removePerson(slot) {
     const pe = this.people.get(slot);
@@ -299,7 +303,7 @@ class RoundManager {
       }
       // one life per round: whoever leaves a one-life arena can't take a bot's place until the next round
       // one life per round; Boss Battle: one entry per round (leaving and rejoining would hand out fresh lives)
-      if (a.mode && (!a.mode.respawn || a.coop)) pe.outRound = this.roundNumber;
+      if (a.mode && (!a.mode.respawn || a.coop)) { pe.outRound = this.roundNumber; this.outNames.set(this.outKey(pe), this.roundNumber); }      // (by name too: leaving the server deletes `pe`)
       a.removePlayer(pe.slot);
       this.events.push({ type: 'leave', person: pe, arena: a, why });
     }
@@ -508,14 +512,7 @@ class RoundManager {
     }
     // elimination rounds have their own clock so a hiding last player can't stall the round
     if (!winner && !a.mode.respawn && this.cfg.elimTimeLimitTics && a.time > this.cfg.elimTimeLimitTics) {
-      if (a.teamsActive) {
-        const alive = [0, 0], hp = [0, 0];
-        for (const p of active) if (p.playerstate === 'live') { alive[p.team]++; hp[p.team] += p.health; }
-        winner = { team: alive[0] !== alive[1] ? (alive[0] > alive[1] ? 0 : 1) : hp[0] !== hp[1] ? (hp[0] > hp[1] ? 0 : 1) : -1, timeout: true };
-      } else {
-        const alive = active.filter((p) => p.playerstate === 'live').sort((x, y) => y.health - x.health);
-        winner = { player: alive.length && (alive.length === 1 || alive[0].health > alive[1].health) ? alive[0] : null, timeout: true };
-      }
+      winner = this.lifeLeader(a);
     }
     if (winner) this.finishArena(a, winner);
   }
@@ -543,21 +540,29 @@ class RoundManager {
     this.events.push({ type: 'arenaEnd', arena: a, result: a.result });
   }
 
+  // a one-life arena out of time: the side with more people alive, then with more health; alone the one with the most health; equal is a draw
+  lifeLeader(a) {
+    const live = Array.from(a.players.values()).filter((p) => !p.spectating && p.playerstate === 'live');
+    if (a.teamsActive) {
+      const alive = [0, 0], hp = [0, 0];
+      for (const p of live) { alive[p.team]++; hp[p.team] += p.health; }
+      return { team: alive[0] !== alive[1] ? (alive[0] > alive[1] ? 0 : 1) : hp[0] !== hp[1] ? (hp[0] > hp[1] ? 0 : 1) : -1, timeout: true };
+    }
+    live.sort((x, y) => y.health - x.health);
+    return { player: live.length && (live.length === 1 || live[0].health > live[1].health) ? live[0] : null, timeout: true };
+  }
+
   timeUp() {
     for (const a of this.arenas) {
       if (a.finished) continue;
       const players = Array.from(a.players.values());
       if (a.coop) { this.finishArena(a, this.coopResult(a, !!(a.director && a.director.won), true)); continue; }
+      if (!a.mode.respawn) { this.finishArena(a, this.lifeLeader(a)); continue; }
       if (a.mode.teams) {
-        let s0, s1;
-        if (a.modeKey === 'elim') {
-          s0 = players.filter((p) => p.team === 0 && p.playerstate === 'live' && !p.spectating).length;
-          s1 = players.filter((p) => p.team === 1 && p.playerstate === 'live' && !p.spectating).length;
-        } else { s0 = a.teamScore[0]; s1 = a.teamScore[1]; }
+        const s0 = a.teamScore[0], s1 = a.teamScore[1];
         this.finishArena(a, { team: s0 > s1 ? 0 : s1 > s0 ? 1 : -1, timeout: true });
       } else {
-        const pool = a.modeKey === 'lms' ? players.filter((p) => p.playerstate === 'live' && !p.spectating) : players;
-        const top = pool.slice().sort((x, y) => y.frags - x.frags);
+        const top = players.slice().sort((x, y) => y.frags - x.frags);
         const tie = top.length > 1 && top[0].frags === top[1].frags && a.modeKey === 'ffa';
         this.finishArena(a, { player: tie ? null : top[0] || null, timeout: true });
       }

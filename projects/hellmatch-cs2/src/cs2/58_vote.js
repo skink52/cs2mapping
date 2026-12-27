@@ -77,7 +77,7 @@ function voteDrop(slot) {
   if (!vote || !vote.open) return;
   const old = vote.choice.get(slot);
   if (old) { vote.totals[old] -= voteWeight(slot); vote.choice.delete(slot); }
-  vote.pawns.delete(slot);
+  vote.pawns.delete(slot); vote.weights.delete(slot);      // (the next one on this slot votes with his own weight)
 }
 
 function voteClose() {

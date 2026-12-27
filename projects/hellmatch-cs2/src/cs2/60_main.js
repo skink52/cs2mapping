@@ -45,12 +45,16 @@ function buildCfg() {
 
 function cvars(list) { if (CONFIG.APPLY_CVARS) for (const c of list) Instance.ServerCommand(c); }
 
+// the map's own settings: at the start, once more 2 s later and at every round (a server's mode cfg may run after the map's start and undo them)
+let cvarsAt = 0;
+function mapCvars() { cvars(CONFIG.CVARS_ALWAYS); }
+
 function init() {
   rm = new RoundManager(LEVELS, buildCfg());
   findPropTemplate();
   hud();
   scanPeople(true);
-  cvars(CONFIG.CVARS_ALWAYS);
+  mapCvars(); cvarsAt = Instance.GetGameTime() + 2;
   ready = true;
   lastTime = Instance.GetGameTime();
   startAt = lastTime + 1;
@@ -212,7 +216,7 @@ function cleanupRound(entitiesGone) {
     if (entitiesGone) { v.props.clear(); v.movers = []; v.anchors = null; }
     else { v.destroy(); if (v.anchors) v.anchors.release(); }
   }
-  views.clear();
+  views.clear(); centerMsgs.clear();
   for (const slot of Array.from(parked.keys())) unpark(slot);
   if (entitiesGone) { freeProps.length = 0; propTemplate = undefined; hudCopiesValid = false; boothEnt = undefined; soundEnts.clear(); }
   rm.endRoundCleanup();
@@ -690,6 +694,7 @@ function think() {
   const now = Instance.GetGameTime();
   try {
     guard("say", flushSays);
+    if (cvarsAt && now >= cvarsAt) { cvarsAt = 0; guard("cvars", mapCvars); }
     let dt = now - lastTime;
     lastTime = now;
     if (!(dt > 0) || dt > 0.25) dt = 1 / 64;
@@ -723,7 +728,7 @@ Instance.OnRoundStart(() => guard("roundstart", () => {
   hudGuard.soon(Instance.GetGameTime());
   if (phase !== "lobby") cleanupRound(true);
   startAt = Instance.GetGameTime() + 0.5;
-  cvars(["mp_ignore_round_win_conditions 1"]);
+  cvars(["mp_ignore_round_win_conditions 1"]); mapCvars();
   cvars(CONFIG.RESPAWN_CVARS_ON.slice(2));   // (the wave times; whether CS2 respawns at all is the mode's: startRound)
 }));
 Instance.OnRoundEnd((ev) => guard("roundend", () => {
@@ -742,9 +747,11 @@ Instance.OnScriptInput("selfhide_off", () => guard("selfhide", () => setSelfHide
 Instance.OnScriptInput("hudflip", () => guard("hudflip", hudFlip));   // test: 30_hud.js
 // someone not in a game during a running round goes into one (or watches, if there's no place): their pawn is parked
 function placeLateJoiner(pe, needAlive) {
-  if (phase !== "running" || pe.status !== "none" || pe.afk || (pe.csTeam !== 2 && pe.csTeam !== 3)) return;
+  if (phase !== "running" || pe.status !== "none" || (pe.csTeam !== 2 && pe.csTeam !== 3)) return;
   const pawn = pawnOf(pe.slot);
   if (!pawn || (needAlive && !guard("alive", () => pawn.IsAlive()))) return;
+  // !watch or idle: he watches the arenas. The angle he has now is the start, or the first look at it would count as moving the mouse
+  if (pe.afk) { rm.spectate(pe); const pk = park(pe.slot); if (pk) pk.lastYaw = normAngle(pawn.GetEyeAngles().yaw); return; }
   if (rm.lateJoin(pe)) { park(pe.slot); if (pe.player && pe.player.mo) faceView(pe.slot, pe.player.mo.angle); }
   else if (pe.status === "spectating") park(pe.slot);
 }

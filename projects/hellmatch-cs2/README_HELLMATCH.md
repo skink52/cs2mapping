@@ -54,7 +54,7 @@ Everything else is plain props:
 
 - Every arena gets its own random level.
 - Each arena has a small chance (12%) of a weapon start: everyone there spawns and respawns with a pump-action shotgun, double-barrelled shotgun, minigun, missile launcher, polaric energy weapon, ripsaw or (rarely) the SKAG 1337, plus extra ammo, as well as the pistol.
-- When the first arena finishes, the others have 2 more minutes; then the leader wins.
+- When the first arena finishes, the others have 2 more minutes; then the one with the most health wins (last man standing), or the side with more people alive, then with more health (elimination); in the other modes the leader.
 - Someone joining mid-round goes into an arena with room; if every arena is full (or it is a one-life round) they take a bot's place, keeping the bot's team. In one-life rounds that is only for newcomers: anyone who was already in (knocked out, or gone to spectate, AFK or the other team) waits for the next round.
 - Every frag is a real CS2 kill, credited to the killer, so the killfeed, scoreboard and rank plugins count it.
   - In respawn modes the CS2 kill happens about 1 second after the arena death, and CS2 respawns the player.
@@ -62,7 +62,7 @@ Everything else is plain props:
 - When an arena finishes, its players watch the arenas still fighting (so do players knocked out of a one-life round, and anyone who types `!watch`). Mouse 1 / mouse 2 change player, E or Space changes arena. Above the status bar a spectator sees who they are watching and either "TYPE !BACK TO PLAY" or "YOU PLAY NEXT ROUND".
 - The CS2 round ends when every arena is done, or after 10 minutes.
 - Music: the Hellmatch theme (the trailer track) opens the map's first round and its first Boss Battle round (once, if that is the same round), then the round plays the round's pool one track after another: respawn rounds (free for all, team deathmatch) play the longer tracks, one-life rounds play short ones, Boss Battle plays its boss tracks. `MUSIC_OPENER` in the settings: "first+boss" (default), "every" round, "first" round only, or "off". Everyone hears the same track; each player turns it up or down with the **Main Menu Music** volume slider (`snd_menumusic_volume` in the console). The in-game Music slider does not apply: CS2's music sound type looks up per-mode volume settings that don't exist and floods the console, so the map's music is tied to the menu-music setting instead.
-- AFK: after 20 seconds idle you get a warning. At 30 seconds you are moved to spectating and skipped next round until you press a key or type `!back`. Both notices show on that player's own screen, not in chat.
+- AFK: after 20 seconds idle you get a warning. At 30 seconds you are moved to spectating and skipped next round until you type `!back`, or look around while watching. Both notices show on that player's own screen, not in chat.
 - CS2 bots on the server play using the game's own bot AI. `bot_quota 6` fills a test server.
 
 ## Controls
@@ -91,7 +91,7 @@ Open `maps/scripts/freedm.js` and search for `const CONFIG`. The top of that blo
 
 When `APPLY_CVARS` is on, the map sets these:
 - `mp_ignore_round_win_conditions` while arenas are running.
-- `mp_respawn_on_death_t/ct` (on for respawn modes, off for elimination).
+- `mp_respawn_on_death_t/ct` (on: knocked-out players watch the arenas, late joiners take a bot's place).
 - `mp_teammates_are_enemies` (1 in free-for-all rounds so same-side kills aren't teamkills).
 - `mp_respawn_immunitytime 0`, `mp_death_drop_gun 0`, and the buy settings.
 - No money: `mp_playercashawards 0`, `mp_teamcashawards 0`, `mp_startmoney 0`, `mp_maxmoney 0`.

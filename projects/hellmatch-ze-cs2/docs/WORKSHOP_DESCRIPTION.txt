@@ -33,7 +33,7 @@ Chat commands: [b]!help[/b] controls, [b]!hud[/b] status bar size (small, normal
 [h2]Server notes[/h2]
 [list]
 [*]Map: mg_hellescape, game type Custom. Load it by Workshop ID: host_workshop_map <this item's ID>.
-[*]Nothing to install. The map sets its own round rules (no buying or money, freeze time 0, its own round time; respawns are handled by the script). Set APPLY_CVARS to false in maps/scripts/hellescape.js to keep your own config.
+[*]Nothing to install. The map sets its own round rules (no buying or money, freeze time 0, its own round time; respawns are handled by the script).
 [*]Plugins that get in the way: AFK managers, no-respawn, spawn protection, teamkill punishment, anything blocking scripted damage.
 [*]CS2 bots play (bot_quota fills empty slots); up to 64 players.
 [*]SERVER_STATS in the script's settings sends stats to a server stats plugin (mgstat commands; off by default).

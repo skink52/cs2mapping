@@ -4,10 +4,10 @@ A retro 90s-style deathmatch that runs inside one CS2 map. Up to 64 players, spl
 [h2]Server requirements[/h2]
 [list]
 [*]Map: mg_hellmatch. Load it by Workshop ID: host_workshop_map 3821892329. Game type Custom.
-[*]Nothing to install. The map sets its own rules while arenas run: mp_ignore_round_win_conditions, respawn on/off per mode, mp_teammates_are_enemies in free-for-all rounds, buying and money off, radar off. Set APPLY_CVARS to false in maps/scripts/freedm.js to keep your own config instead.
+[*]Nothing to install. The map sets its own rules while arenas run: mp_ignore_round_win_conditions, respawn on, mp_teammates_are_enemies in free-for-all rounds, buying and money off, radar off.
 [*]Plugins that get in the way: AFK managers, no-respawn plugins, spawn protection, teamkill punishment and anything that blocks scripted damage (kills are applied through the map script so the killfeed and scoreboard work).
 [*]CS2 bots play using the game's own bot AI; bot_quota fills empty slots.
-[*]Server load: under 1 ms of script time per tick with 32 players, about 2 to 2.5 ms with 64; the console prints "script time" once a minute so you can check.
+[*]Server load: under 1 ms of script time per tick with 32 players, about 1.4 to 1.9 ms with 64 (simulated); the console prints "script time" once a minute so you can check.
 [*]SERVER_STATS in the script's settings sends monster kills and last man standing wins to a server stats plugin (mgstat commands; off by default).
 [*]Early build. Please report problems in the discussions, with the console lines if you have them.
 [/list]
@@ -18,7 +18,7 @@ A retro 90s-style deathmatch that runs inside one CS2 map. Up to 64 players, spl
 [*]One mode per round, the same in every arena: Free for All, Team Deathmatch (T = red, CT = blue), Team Elimination, Last Man Standing. Players vote for the next one at the end of each round (top fraggers' votes count more, never three of the same in a row)
 [*]Now and then an arena has a few monsters loose in it, or starts everyone with a particular weapon. Wave survival (Boss Battle) now lives in Hellmatch ZE
 [*]Every frag is a real CS2 kill (killfeed, scoreboard, rank plugins); late joiners take a bot's place instead of waiting
-[*]Music: a theme at the start of each round, then original tracks and the levels' own FM soundtrack (the Main Menu Music volume slider controls it, not the in-game Music slider)
+[*]Music: a theme at the start of the map's first round, then original tracks and the levels' own FM soundtrack (the Main Menu Music volume slider controls it, not the in-game Music slider)
 [/list]
 
 [h2]Controls[/h2]

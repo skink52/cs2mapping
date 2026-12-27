@@ -144,4 +144,4 @@ const CONFIG = {
 };
 
 const ZSCALE = 1.2;
-const VERSION = "0.2.4-ze";
+const VERSION = "0.2.5-ze";

@@ -1501,7 +1501,7 @@ class ZeRound extends RoundManager {
     const z = this.zcfg;
     if (!this.survivalLevels().length || z.survival === 'never') return false;
     if (z.survival === 'always') return true;
-    if (!this.roundNumber || this.modeHistory[this.modeHistory.length - 1] === 'boss') return false;   // the map's first round is an escape
+    if (!this.modeHistory.length || this.modeHistory[this.modeHistory.length - 1] === 'boss') return false;   // the map's first round is an escape
     return Math.random() < (z.survivalChance || 0);
   }
   startSurvival() {
@@ -1509,7 +1509,10 @@ class ZeRound extends RoundManager {
     // one arena per survival level at most; RoundManager picks the mode ('boss'), the groups and (pickMap below) the levels
     const save = this.cfg.maxArenas;
     this.cfg.maxArenas = Math.max(1, Math.min(save || 4, this.survivalLevels().length));
-    try { return RoundManager.prototype.startRound.call(this, 'boss'); } finally { this.cfg.maxArenas = save; }
+    // arenas of 16 at most, as long as that leaves nobody out; more than that: arenaMax, everybody plays
+    const max = this.cfg.arenaMax, n = Array.from(this.people.values()).filter((pe) => (pe.csTeam === 2 || pe.csTeam === 3) && !(pe.afk && !pe.bot) && !pe.notReady).length;
+    if (n <= 16 * this.cfg.maxArenas) this.cfg.arenaMax = Math.min(16, max);
+    try { return RoundManager.prototype.startRound.call(this, 'boss'); } finally { this.cfg.maxArenas = save; this.cfg.arenaMax = max; }
   }
   pickMap(players, used, large) {
     if (!this.survival) return super.pickMap(players, used, large);
@@ -2043,6 +2046,7 @@ class ZeRound extends RoundManager {
   }
 
   timeUp() {
+    if (this.survival) return super.timeUp();      // (its arenas have no sides: survivalResult names the winner)
     if (this.zeResult || !this.arenas.length) return;
     const h2 = this.humansAlive(2), h3 = this.humansAlive(3);
     let w = h2 > h3 ? 2 : h3 > h2 ? 3 : 0;

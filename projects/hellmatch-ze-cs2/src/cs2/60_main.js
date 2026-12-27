@@ -40,18 +40,23 @@ function buildCfg() {
   c.ze.survivalChance = S.CHANCE || 0;
   c.monsters = Object.assign({}, c.monsters, { waves: S.WAVES || 5, lives: S.LIVES !== undefined ? S.LIVES : 3, maxAlive: S.MAX_ALIVE || 36, difficulty: S.DIFFICULTY || 1 });
   c.bossTimeLimitTics = (S.SECONDS || 480) * TICRATE;
+  c.finishGraceTics = 0;         // Survival: every arena has its full time, however early another one ends (escape rounds do not use it)
+  c.arenaMax = 22;               // Survival: room for late joiners, 3 x 22 for 64 people; startSurvival sizes the arenas
   return c;
 }
 
 function cvars(list) { if (CONFIG.APPLY_CVARS) for (const c of list) Console.ServerCommand(c); }
+
+// the map's own settings: at the start, once more 2 s later and at every round (a server's mode cfg may run after the map's start and undo them)
+let cvarsAt = 0;
+function mapCvars() { cvars(CONFIG.CVARS_ALWAYS); cvars(CONFIG.CVARS_ROUND); }
 
 function init() {
   rm = new ZeRound(LEVELS, buildCfg());
   findPropTemplate();
   hud();
   scanPeople(true);
-  cvars(CONFIG.CVARS_ALWAYS);
-  cvars(CONFIG.CVARS_ROUND);
+  mapCvars(); cvarsAt = Instance.GetGameTime() + 2;
   ready = true;
   lastTime = Instance.GetGameTime();
   startAt = lastTime + 1;
@@ -117,7 +122,7 @@ function startDoomRound() {
   // everyone respawns in CS2 after a scripted kill (a human comes back as a zombie, a zombie as a zombie); every kill
   // between players is across T and CT (a zombie keeps its CS2 team), so teammates are never enemies
   cvars(CONFIG.RESPAWN_CVARS_ON);
-  cvars(["mp_teammates_are_enemies 0"]);
+  cvars([rm.solo ? "mp_teammates_are_enemies 1" : "mp_teammates_are_enemies 0"]);      // (one side only: demon and human are of one CS2 team)
   // the CS2 round clock: at least ROUND_SECONDS, and a minute above this level's own limit (E1M4 780 s, MAP03 840 s)
   const zeSecs = rm.zeRoundSeconds();
   guard("roundtime", () => GameRules.SetRoundRemainingTime(Math.max(CONFIG.ROUND_SECONDS, zeSecs + 60) + CONFIG.ROUND_SLACK));
@@ -183,7 +188,7 @@ function cleanupRound(entitiesGone) {
     if (entitiesGone) { v.props.clear(); v.movers = []; v.anchors = null; }
     else { v.destroy(); if (v.anchors) v.anchors.release(); }
   }
-  views.clear();
+  views.clear(); centerMsgs.clear();
   for (const slot of Array.from(parked.keys())) unpark(slot);
   if (entitiesGone) { freeProps.length = 0; propTemplate = undefined; hudCopiesValid = false; boothEnt = undefined; soundEnts.clear(); }
   rm.endRoundCleanup();
@@ -784,6 +789,7 @@ function think() {
   const now = Instance.GetGameTime();
   try {
     guard("say", flushSays);
+    if (cvarsAt && now >= cvarsAt) { cvarsAt = 0; guard("cvars", mapCvars); }
     let dt = now - lastTime;
     lastTime = now;
     if (!(dt > 0) || dt > 0.25) dt = 1 / 64;
@@ -817,8 +823,7 @@ Instance.OnRoundStart(() => guard("roundstart", () => {
   hudGuard.soon(Instance.GetGameTime());
   if (phase !== "lobby") cleanupRound(true);
   startAt = Instance.GetGameTime() + 0.5;
-  cvars(["mp_ignore_round_win_conditions 1"]);
-  cvars(CONFIG.CVARS_ROUND);
+  cvars(["mp_ignore_round_win_conditions 1"]); mapCvars();
 }));
 Instance.OnRoundEnd((ev) => guard("roundend", () => {
   if (phase === "running") endDoomRound();
@@ -836,9 +841,11 @@ Instance.OnScriptInput("mgstat_off", () => guard("stats", () => statsSwitch(fals
 Instance.OnScriptInput("hudflip", () => guard("hudflip", hudFlip));   // test: 30_hud.js
 // someone not in a game during a running round goes into one (or watches, if there's no place): their pawn is parked
 function placeLateJoiner(pe, needAlive) {
-  if (phase !== "running" || pe.status !== "none" || pe.afk || (pe.csTeam !== 2 && pe.csTeam !== 3)) return;
+  if (phase !== "running" || pe.status !== "none" || (pe.csTeam !== 2 && pe.csTeam !== 3)) return;
   const pawn = pawnOf(pe.slot);
   if (!pawn || (needAlive && !guard("alive", () => pawn.IsAlive()))) return;
+  // !watch or idle: he watches the arenas. The angle he has now is the start, or the first look at it would count as moving the mouse
+  if (pe.afk) { rm.spectate(pe); const pk = park(pe.slot); if (pk) pk.lastYaw = normAngle(pawn.GetEyeAngles().yaw); return; }
   if (rm.lateJoin(pe)) { park(pe.slot); if (pe.player && pe.player.mo) faceView(pe.slot, pe.player.mo.angle); }
   else if (pe.status === "spectating") park(pe.slot);
 }
@@ -860,7 +867,7 @@ Instance.OnPlayerTeamChanged(({ player }) => guard("team", () => {
   // ZE: a human or zombie who changes CS2 team leaves (a human counts as lost for the old side) and comes back for the
   // new side by the late-join rules (in practice a zombie hunting the other side's humans)
   if (onSide) pe.afk = false;                // (he chose a side, e.g. with a server's !join: he wants to play)
-  const wrongSide = pe.arena && pe.zeSide !== undefined && pe.zeSide !== pe.csTeam;
+  const wrongSide = !rm.survival && pe.arena && pe.zeSide !== undefined && pe.zeSide !== pe.csTeam;
   if (pe.status !== "none" && (!onSide || wrongSide)) { rm.leaveArena(pe, "team change"); unpark(slot); }
   // watching only because there was no place with the old team: try again with the new one
   if (pe.status === "spectating" && !pe.arena && !pe.afk && phase === "running" && rm.canJoin(pe)) pe.status = "none";
