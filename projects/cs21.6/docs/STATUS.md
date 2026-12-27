@@ -12,8 +12,10 @@ AI-generated (Claude) for skink52. Words for how far something was checked follo
 - **How to see what glows:** all lit faces of such a texture carry one flat lightmap colour with a channel at full (`relight.glowing()`), and that colour is the lamp's.
 - **Mend:** `tools/relight.py` (also used by `convert_map.py`): nuke 74 -> 140 lamps, train 19 -> 48, in 1.6's colours; train's `skyintensity` 2 (its open ground had half the sky light of nuke, 1.6 lit it more). Floor cells that are nearly black
   though 1.6 had light: nuke 998 -> 16, train 1,194 -> 1 (calculated from the probes of the old build plus lumens / 4 pi r^2). dust2 has none: no build. The lamp textures shine themselves now (`F_SELF_ILLUM`; one test compile).
-- **Build:** `python D:/work/cs16_light/cs16_light.py check | go | back` (backup, lamps on the .vmap that is there, full build of each map in a folder of its own, checks, then in; nuke took 14 min and train 9 on 7 Dec, nav included). Then
-  `python D:/work/cs16_light/look.py after` for the sheet `before_after.jpg`. To look at in the game: guns and players in the rooms, no over-bright spots under nuke's skylights, train's open yard not too pale.
+- **Build:** `bash /d/work/cs16_light/night.sh` (about 45 minutes, needs the PC): before pictures, `cs16_light.py go`, after pictures, sheet `before_after.jpg`. `cs16_light.py check | go | back [nuke] [train]` alone: backup, lamps on the .vmap
+  that is there, full build of each map in a folder of its own, checks, then in; a map that fails is taken back by itself. Tested on a copy with a stand-in compiler (`test_go.sh`), not yet with the real one. On 7 Dec nuke took 14 min and train 9,
+  nav included. To look at in the game: guns and players in the rooms, no over-bright spots under nuke's skylights, train's open yard not too pale.
+- Pictures from the hidden kit: at some spots nothing below the horizon shows. It looks like the camera ending 64 units low, on the floor itself (the cut is on the same pixel row at every such spot); `look.py` aims 40 units higher.
 - `tools/lightgrid.py` lists 1.6's light against CS2's on every floor cell of a compiled map. The probe atlas order is +x +y **+z** -x -y -z: `probecheck.py` read -y as "up" until today (its sun check was right all along).
 
 **v0.2.3, 27 Dec 2026 (final audit; simulated, not installed yet).** (1) The round rules are sent once more 2 s after the start, and at a round start when something undid them (`mp_playercashawards` not 0); a server owner's own start money stays.
