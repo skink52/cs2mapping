@@ -59,7 +59,8 @@ Shot down but in one piece? The engine is dead, but the rotor still turns: glide
 [*]Map [b]mg_monsoon[/b], game type Custom, up to 64 players. The map sets its own cvars and holds them; a mp_timelimit of 5 (the default) becomes 45, any other value stays yours.
 [*]Before you change to another map: mp_ignore_round_win_conditions 0 and mp_give_player_c4 1.
 [*]Bots: none by default. To add some, use bot_quota_mode normal and any bot_quota except 10.
-[*]Optional: the WarfareMode plugin (CounterStrikeSharp) adds round points. Players spend them on the AKM, M16A1, XM177E2, M40 or vz. 54, grenades or a pilot seat; the scoreboard (TAB) shows them as the score.
+[*]Optional: the WarfareMode plugin (CounterStrikeSharp) adds round points. Players spend them on the AKM, M16A1, XM177E2, M40 or vz. 54, grenades or a pilot seat; the scoreboard (TAB) shows them as the score. They end with the round.
+[*]Players who come for the map alone wear the normal uniforms and carry plain guns. Other uniforms, two camos and gold for the guns exist only where a server's own shop sells them, and stay with the player.
 [*]May conflict: AFK managers that judge by position, noblock / anti-stuck, third-person or FOV changers, loadout givers, spawn protection.
 [/list]
 
