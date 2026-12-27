@@ -5,7 +5,7 @@ player clips, the fall zone, script and HUD entities, bot navigation.
   build(C)  writes it all. Names: docs/SCRIPT_PLAN.md section 13; class and key forms from lab/map/make_map.py (ran in CS2) and monsoon mv_entities.py / make_map.py
 Limits are in play_clips.py, bot navigation in play_nav.py, standing sound in play_sound.py. Models are stock stand-ins, with --own ours (ctx.MODELS); where the
 parts of a tank, a gunship or a gun hang comes from models/*/parts.json. AI-generated (Claude) for skink52."""
-import json, math, re
+import json, math, os, re
 import numpy as np
 import ctx as X
 import own_addon
@@ -36,6 +36,8 @@ def plan(C):
     for r in C.d['racks']: disc(r['at'], 48, r['id'])
     for a in C.d['aa']: disc(a['at'], 90, a['id'])
     for i, p in tanks(C): C.reserve(S.rect(p['at'], (340, 190), p['yaw']), 'tank park ' + i)
+    ex = X.PROJECT + '/out/real/layout.json'                             # the exporter looks for the motorbikes' places (tools/export_layout.py bikes)
+    for b in json.load(open(ex, encoding='utf8')).get('bikes', []) if os.path.exists(ex) else (): C.reserve(S.rect([float(v) for v in b['at'][:2]], (130, 74), float(b['yaw'])), 'bike park ' + b['id'])
     for r in C.d['tank_routes']:
         for a, b in zip(r['line'], r['line'][1:]): C.reserve(S.strip(a, b, 190, 60, 60), 'tank lane ' + r['id'])
     for l in C.d['lamps']: disc(l['at'], 16, l['id'])
@@ -181,6 +183,27 @@ def machines(C, store):
         lamp(C, m + 'lamp', (x, y, z + 120), '255 60 40'); C.solid(S.ngon((x, y), 32, 8), z, z + 60, a['id'], 'detail')
 
 
+RIDER = dict(StartingAnimationLoopMode='ANIM_LOOP_MODE_LOOPING', IdleAnimationLoopMode='ANIM_LOOP_MODE_LOOPING', use_animgraph='0')
+HANG = dict(parentAttachmentName='!bonemerge', useLocalOffset='1', local__origin='0 0 0', local__angles='0 0 0', local__scales='1 1 1', use_animgraph='0')
+
+
+def bikes_on(C): return {'bike_rig', 'bike_hit'} | {'bike_%s_%s' % (s, q) for s in 'we' for q in ('body', 'fork', 'wheel', 'stand')} <= C.ours
+
+
+def bikes(C, store):
+    """two motorbikes a side, in the store under the map: the script parks them (docs/SCRIPT_BIKE.md, table of entities). A figure hangs on an invisible carrier that holds the riding pose"""
+    if not bikes_on(C): C.note('motorbikes: their models are not staged, none in the map'); return
+    U = uniforms()
+    for s in 'we':
+        men = [m for m in U if ('/cf_west_' if s == 'w' else '/cf_east_') in m] or [m for m in U if '/cf%s' % s in m]
+        for i in (1, 2):
+            n = 'cf_bike_%s_%d_' % (s, i); o = (-1500 + 800 * ('we'.index(s) * 2 + i - 1), -500, STORE[2] + 40)
+            for q, r in (('body', 'bike_%s_body' % s), ('hit', 'bike_hit')): kw = dict(HULL); arch = kw.pop('model_archetype'); e = C.dyn(n + q, r, o, **kw); X.G.props_of(e).set('model_archetype', X.dmx.T_STRING, arch)
+            for q, r in (('fork', 'fork'), ('wheel_f', 'wheel'), ('wheel_r', 'wheel'), ('stand', 'stand')): C.dyn(n + q, 'bike_%s_%s' % (s, r), o)
+            for q, a in (('d', 'drive_idle'), ('p', 'ride_idle')): C.dyn(n + 'rig_' + q, 'bike_rig', o, StartingAnim=a, IdleAnim=a, **RIDER); C.dyn(n + 'fig_' + q, men[0], o, parentname=n + 'rig_' + q, **HANG)
+            C.ent('info_target', o, (0, 0, 0), n + 'cam', spawnflags='2'); C.fx(n + 'smoke', 'tankthin', store()); C.snd(n + 'snd', 'cf.bike_loop', store())
+
+
 def lamp(C, name, at, color, reach=500, glass=0.0):
     """a light the script turns on: dynamic, off at the start, no shadows, kept on the server so that Enable reaches it (gsLamps in src/40_gunship.js).
     glass = radius of the bulb the engine draws while the light burns (showlight, FGD "Render the light geometry in the world"), 0 = none"""
@@ -311,4 +334,4 @@ def fall(C):
 
 
 def build(C):
-    store = Store(C); lobby(C); marks(C); machines(C, store); racks(C); lamps(C); halls(C); pools(C, store); fall(C); play_clips.build(C); play_nav.build(C); play_sound.build(C); crash_ground(C); import winter; winter.play(C); import glass; glass.build(C)
+    store = Store(C); lobby(C); marks(C); machines(C, store); bikes(C, store); racks(C); lamps(C); halls(C); pools(C, store); fall(C); play_clips.build(C); play_nav.build(C); play_sound.build(C); crash_ground(C); import winter; winter.play(C); import glass; glass.build(C)

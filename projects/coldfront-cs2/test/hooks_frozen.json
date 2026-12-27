@@ -4,7 +4,7 @@
   "sides": { "t": "EAST", "ct": "WEST" },
   "classes": { "rifleman": { "label": "INFANTRY" }, "sniper": { "label": "SNIPER", "max": 5 }, "support": { "label": "SUPPORT", "max": 4 } },
   "keys": ["rifleman", "sniper", "support", "crew"],
-  "events": ["kill", "gunkill", "killbot", "assist", "capture", "defend", "aircraft", "airassist", "tank", "tankassist", "repair", "resupply", "roundwon"],
+  "events": ["kill", "gunkill", "killbot", "assist", "capture", "defend", "aircraft", "airassist", "tank", "tankassist", "repair", "resupply", "roundwon", "bike", "bikeassist"],
   "killEvents": ["kill", "killbot", "gunkill"],
   "how": ["small", "sniper", "knife", "grenade", "other", "launcher", "aagun", "mine", "tankgun", "tankmg", "runover", "gunship"],
   "ops": { "map": ["hello", "ping", "nomail", "round", "items", "events", "ups"], "player": ["ev", "wear", "skin", "refused", "up"] },

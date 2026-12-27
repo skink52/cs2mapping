@@ -222,7 +222,7 @@ PJ.kind.rocket = {
 function laHitVeh(pj, h, q) {
   const v = h.v; stats["rk_" + h.face] = (stats["rk_" + h.face] || 0) + 1;
   if (!vehFoe(v, pj.team) || !vehAlive(v) || safeFrom(v.pose.pos, "rocket", pj.team)) return;
-  const done = v.kind === "tank" ? tkHurtBy(v, pj.tag || "rack", h.face, pj.by) : vehDamage(v, CONFIG.LAUNCHER.AT.AIR, pj.by, "rocket", h.pos);
+  const done = v.kind === "tank" ? tkHurtBy(v, pj.tag || "rack", h.face, pj.by) : vehDamage(v, v.kind === "bike" ? v.hp : CONFIG.LAUNCHER.AT.AIR, pj.by, "rocket", h.pos);
   if (q && done > 0) toast(q, h.face.toUpperCase(), 1.2);
 }
 

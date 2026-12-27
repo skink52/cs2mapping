@@ -43,6 +43,7 @@ function blast(o) {
     let d = 1e9; for (const b of vehBoxes(v)) d = Math.min(d, boxDist(b, o.pos)); if (d > R || safeFrom(v.pose.pos, o.src, o.team)) continue;
     hits.push({ v, done: typeof K.tank === "number" ? vehDamage(v, K.tank, o.by, o.src, o.pos) : tkHurtBy(v, K.tank, blastFace(v, o.pos), o.by) });
   }
+  for (const v of vehs) { const B1 = vehDef(v).blast; if (B1 && vehAlive(v)) B1(v, o, hits); }      // motorbikes and the men on them
   if (r0 > 0) enBlast(o.pos, r0);
   return hits;
 }

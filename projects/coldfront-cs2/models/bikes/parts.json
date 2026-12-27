@@ -1,0 +1,301 @@
+{
+ "_note": "body space: origin on the ground under the middle between the wheels, +x forward, +y left, +z up, units = inches. The fork model has its origin at steer_pivot and its axes parallel to the body when the bar is straight: turn it about steer_axis.dir (positive = to the left). One wheel model for both wheels, origin at the hub, turns about y (rolling forward: +x goes down). stand: the folded-out side stand in body space, shown only when parked, leaning stand_lean degrees to the left about the ground line. pose_shift: add to the riding poses (their own frame has seat 1 at -7, 0, 31.5) so that they sit on this bike. seat = top of the saddle, foot = middle of the peg, grip = middle of the grip.",
+ "models": {
+  "cf_bike_w": {
+   "wheelbase": 51.0,
+   "wheel_radius": 12.2,
+   "hub_front": [
+    25.5,
+    0.0,
+    12.2
+   ],
+   "hub_rear": [
+    -25.5,
+    0.0,
+    12.2
+   ],
+   "steer_pivot": [
+    13.05,
+    0.0,
+    34.0
+   ],
+   "steer_axis": {
+    "rake_deg": 27.0,
+    "dir": [
+     -0.45399,
+     0.0,
+     0.89101
+    ]
+   },
+   "pose_shift": [
+    -4.0,
+    0,
+    0
+   ],
+   "seat_driver": [
+    -11.0,
+    0.0,
+    31.5
+   ],
+   "seat_passenger": [
+    -26.0,
+    0.0,
+    33.0
+   ],
+   "grip_l": [
+    9.5,
+    14.5,
+    41.5
+   ],
+   "grip_r": [
+    9.5,
+    -14.5,
+    41.5
+   ],
+   "foot_driver_l": [
+    3.0,
+    8.0,
+    10.5
+   ],
+   "foot_driver_r": [
+    3.0,
+    -8.0,
+    10.5
+   ],
+   "foot_passenger_l": [
+    -13.5,
+    8.5,
+    11.5
+   ],
+   "foot_passenger_r": [
+    -13.5,
+    -8.5,
+    11.5
+   ],
+   "exhaust": {
+    "tip": [
+     -35.5,
+     -6.7,
+     11.4
+    ],
+    "direction": [
+     -0.9933,
+     -0.0152,
+     0.1145
+    ]
+   },
+   "smoke": [
+    3.0,
+    0.0,
+    24.0
+   ],
+   "headlamp": [
+    21.3,
+    0.0,
+    35.4
+   ],
+   "stand_lean": 12.0,
+   "skins": {
+    "default": 0,
+    "burnt": 1
+   },
+   "bounds": [
+    [
+     -43.4,
+     -18.48,
+     0.03
+    ],
+    [
+     38.02,
+     18.48,
+     50.16
+    ]
+   ],
+   "hull_half_width": 9.5,
+   "bar_half_width": 18.5,
+   "models": {
+    "body": "models/coldfront/bikes/cf_bike_w_body.vmdl",
+    "fork": "models/coldfront/bikes/cf_bike_w_fork.vmdl",
+    "wheel": "models/coldfront/bikes/cf_bike_w_wheel.vmdl",
+    "stand": "models/coldfront/bikes/cf_bike_w_stand.vmdl"
+   },
+   "triangles": {
+    "body": [
+     8930,
+     2964,
+     765
+    ],
+    "fork": [
+     3916,
+     1157,
+     272
+    ],
+    "wheel": [
+     1860,
+     818,
+     270
+    ],
+    "stand": [
+     130,
+     36,
+     16
+    ],
+    "bike": [
+     16566,
+     5757,
+     1577
+    ]
+   },
+   "texture_mb": 11.9,
+   "texels_per_unit": 17.1
+  },
+  "cf_bike_e": {
+   "wheelbase": 54.4,
+   "wheel_radius": 12.4,
+   "hub_front": [
+    27.2,
+    0.0,
+    12.4
+   ],
+   "hub_rear": [
+    -27.2,
+    0.0,
+    12.4
+   ],
+   "steer_pivot": [
+    14.85,
+    0.0,
+    34.0
+   ],
+   "steer_axis": {
+    "rake_deg": 27.0,
+    "dir": [
+     -0.45399,
+     0.0,
+     0.89101
+    ]
+   },
+   "pose_shift": [
+    -3.0,
+    0,
+    0
+   ],
+   "seat_driver": [
+    -10.0,
+    0.0,
+    31.5
+   ],
+   "seat_passenger": [
+    -25.0,
+    0.0,
+    33.0
+   ],
+   "grip_l": [
+    10.5,
+    14.5,
+    41.5
+   ],
+   "grip_r": [
+    10.5,
+    -14.5,
+    41.5
+   ],
+   "foot_driver_l": [
+    4.0,
+    8.0,
+    10.5
+   ],
+   "foot_driver_r": [
+    4.0,
+    -8.0,
+    10.5
+   ],
+   "foot_passenger_l": [
+    -12.5,
+    8.5,
+    11.5
+   ],
+   "foot_passenger_r": [
+    -12.5,
+    -8.5,
+    11.5
+   ],
+   "exhaust": {
+    "tip": [
+     -39.0,
+     -6.7,
+     9.6
+    ],
+    "direction": [
+     -0.9988,
+     -0.0111,
+     0.0472
+    ]
+   },
+   "smoke": [
+    4.0,
+    0.0,
+    24.0
+   ],
+   "headlamp": [
+    23.5,
+    0.0,
+    35.8
+   ],
+   "stand_lean": 12.0,
+   "skins": {
+    "default": 0,
+    "burnt": 1
+   },
+   "bounds": [
+    [
+     -44.4,
+     -18.48,
+     0.03
+    ],
+    [
+     40.49,
+     18.48,
+     50.56
+    ]
+   ],
+   "hull_half_width": 11.0,
+   "bar_half_width": 18.5,
+   "models": {
+    "body": "models/coldfront/bikes/cf_bike_e_body.vmdl",
+    "fork": "models/coldfront/bikes/cf_bike_e_fork.vmdl",
+    "wheel": "models/coldfront/bikes/cf_bike_e_wheel.vmdl",
+    "stand": "models/coldfront/bikes/cf_bike_e_stand.vmdl"
+   },
+   "triangles": {
+    "body": [
+     8394,
+     2736,
+     762
+    ],
+    "fork": [
+     4124,
+     1246,
+     284
+    ],
+    "wheel": [
+     1776,
+     818,
+     222
+    ],
+    "stand": [
+     130,
+     34,
+     16
+    ],
+    "bike": [
+     16070,
+     5618,
+     1490
+    ]
+   },
+   "texture_mb": 11.9,
+   "texels_per_unit": 15.8
+  }
+ }
+}

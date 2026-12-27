@@ -13,7 +13,7 @@ export function mapOf(file, swap = false) {
   if (swap) {
     const o = { w: "e", e: "w", "": "" }; [L.bases.w, L.bases.e] = [L.bases.e, L.bases.w];
     for (const f of L.flags) for (const q of f.spawns) if (q[4]) q[4] = o[q[4]];
-    for (const l of [L.tanks, L.bays || [], L.racks || []]) for (const q of l) q.side = o[q.side || ""]; for (const q of L.tanks) q.id = q.side + q.id.slice(1);
+    for (const l of [L.tanks, L.bikes || [], L.bays || [], L.racks || []]) for (const q of l) q.side = o[q.side || ""]; for (const q of L.tanks.concat(L.bikes || [])) q.id = q.side + q.id.slice(1);
   }
   return { layout: L, ground, boxes: fs.existsSync(wf) ? JSON.parse(fs.readFileSync(wf, "utf8")).boxes : [] };
 }

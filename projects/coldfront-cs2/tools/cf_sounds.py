@@ -42,6 +42,7 @@ def main():
         'retrigger_interval_min = 18.0', 'retrigger_interval_max = 55.0', 'pitch_random_min = 0.94', 'pitch_random_max = 1.04', 'vsnd_files_track_01 =', '['] + ['\t"%s",' % f('ambient/cache/cache_crow_%02d' % i) for i in range(1, 8)] + [']'])      # crows are what is left of the birds in December
     for k, (s, v) in SCAPE.items(): ev['cf.amb.scape_' + k] = E.event_music_flat('cf.amb.scape_' + k, f(s), v)
     ev['cf.tank_loop'] = E.event_3d('cf.tank_loop', f(A + 'vehicles/tankidle2'), 2600, .8, .85)
+    ev['cf.bike_loop'] = E.event_3d('cf.bike_loop', f(A + 'machines/generator_crude_lp'), 1900, .6, 1.7)      # a small engine, pitched up; not listened to in the game yet
     ev['cf.tank_burn'] = E.event_3d('cf.tank_burn', f(W + 'molotov/fire_loop_1'), 1600, .7, .8)      # a burning tank or wreck
     ev['cf.torch_loop'] = E.event_3d('cf.torch_loop', f(A + 'gas/gas_loop_1'), 900, .5, 1)      # the gas of SUPPORT's torch; `weld` above crackles over it
     pak = ctx.pak_listing(); no = sorted(used - pak); need = json.load(open(a.need, encoding='utf8')); miss = sorted(set(need) - set(ev))

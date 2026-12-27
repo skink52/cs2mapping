@@ -2,7 +2,17 @@
 
 AI-generated (Claude) for skink52. Third warfare map: 64 players, five flags, 1-2 tanks a side, a gunship with a gunner that can be shot down.
 
-## Resume here (28 Dec 2026, 06:50)
+## Resume here (28 Dec 2026, 08:30)
+
+**State 28 Dec 08:30**: trial `full5` (deep snow in the streets, gate piers, motorbikes): 28 of 28 ways walked, 4,131 meshes 0 bad, static props 2,724, world meshes 2,599, networked entities 858, materials 262. Red: only four tiny
+plane overlaps (<= 158 u2, kerbs and leaves; left in) and `cf.bike_loop`, unknown to the check then (added since; `test_play` 69 of 69).
+- **Motorbikes**, 2 a side, own models (`models/bikes/`), driver and passenger, low simulator level, no self-driving (skink52): `docs/SCRIPT_BIKE.md`. `test_bike` 184 of 184 (simulated). Seen in CS2 as still poses in the lab map
+  (`look2/bikes/lab/COLDFRONT_8_bikes_cs2.jpg`); nobody has ridden one yet. `cf.bike_loop` not listened to yet.
+- **Frame cost by group**, market cut-out, no bots, one session (1280x720, `look2/cut/var18.log`): room furniture about 0.7 of 5.0 ms, window glass about 0.3 ms, separate snow meshes nothing measurable. Accepted by skink52: no visible cuts.
+- The bike lab compiles with `--novis`: the sight step ran into the time limit there. `look.sh` does not check that the map is new: look at its date first.
+- After the full build remove mg_cfcut17, mg_cfcut18, mg_cfsnow, mg_cflab (skink52).
+
+## Before that (28 Dec 2026, 06:50)
 
 **State 28 Dec 06:50**: trial `full3` is green (58 of 58 layout checks, 28 of 28 ways walked, every mesh sound); all 1,181 new files and the market as a map of its own compile (`look2/cut/cutgo.py`, addons mg_cfcut17 and mg_cfcut18);
 tests: play 69, town 36, props, shapes, script (simulated), `hud64` for an hour with nothing refused. Known: `mock all` 1 of 582 (full10), `test_flags` 2 of 62 (a tank pushes one man onto another in a dense crowd; a guard against it left men inside the hull, so it was taken out).

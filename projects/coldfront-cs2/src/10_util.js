@@ -239,7 +239,7 @@ function hitscan(o) {
   const end = vadd(o.pos, o.dir, o.range), tr = glTrace("gun", { start: o.pos, end, ignoreEntity: ignoreFor(o.pos, end, o.ignore), traceHitboxes: true }, true);
   let d = tr && tr.didHit ? tr.fraction * o.range : o.range;
   const vh = vehHit(o.pos, vadd(o.pos, o.dir, d), { team: 0, skip: o.skip, r: 0 });
-  if (vh) { d *= vh.t; if (o.veh > 0 && vehFoe(vh.v, o.team)) vehDamage(vh.v, o.veh, o.by, o.src, vh.point); return d; }
+  if (vh) { d *= vh.t; const K = vehDef(vh.v); if (K.shot) { K.shot(vh, o); return d; } if (o.veh > 0 && vehFoe(vh.v, o.team)) vehDamage(vh.v, o.veh, o.by, o.src, vh.point); return d; }
   const gh = gsHit(o.pos, vadd(o.pos, o.dir, d), TNOW, TNOW);
   if (gh) { if (o.air > 0) gsDamage(o.air, o.by, o.src); return d * gh.t; }
   if (tr && tr.didHit && tr.hitEntity) {

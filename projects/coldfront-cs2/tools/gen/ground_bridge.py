@@ -20,6 +20,8 @@ def put(C, shape, layer, key, smooth=None):
     if p: C.bad.append('%s: %s' % (key, p[0])); return
     tint = [(*LK.CLS['sett'][1], 1.0) if k == 'g_sett' else (1.0,) * 4 for q, k in zip(f, m) for _ in q]; blend = [(.3 if k == 'g_sett' else 0.0, 0, 0, 0) for q, k in zip(f, m) for _ in q]
     U = [[(a / T, -c / T) for a, c in q] for q, k in zip(uv, m) for T in [40.0 * X.GREY[X.MATS[k][2]][2] if C.look == 'grey' else X.MATS[k][1]]]
+    import winter; w = 'g_sett' in m and winter.deck(C, v, f, m, U)                      # the deck of a stone bridge lies in snow like the street
+    if w: v, f, m, U, (blend, tint) = w
     M.write(C, v, f, m, U, (blend, tint), key, layer=layer, smooth=smooth)
 
 

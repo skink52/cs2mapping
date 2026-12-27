@@ -181,9 +181,37 @@ def style(C, w):
     return look, mat
 
 
+def gate_foot(C, w):
+    """last piece of the town wall: what is left of a gate. A dressed pier with cap and hinge pins at the end away from the houses, torn stones at the other end, notices on the street side"""
+    import ground_mesh as GM, notices as NO, os
+    p, q = [tuple(map(float, c[:2])) for c in (w['line'][0], w['line'][-1])]; h, t = float(w['h']), float(w['t'])
+    def room(c): return min(min(_seg(c, b[i - 1], b[i]) for i in range(len(b))) for b in ([tuple(k[:2]) for k in C.core.poly_of(o)] for o in C.d['buildings']))
+    if room(q) > room(p): p, q = q, p                                       # p = the street end
+    L = math.dist(p, q); f = Fr(p, math.degrees(math.atan2(q[1] - p[1], q[0] - p[0])), C.surf(*p)); g = Fr(q, f.yaw, C.surf(*q)); K = Kit(C, 'gate/' + w['id'], f.u); r = C.rng('town/gate/' + w['id']); e = t + 9
+    K.add('trim', f.bx(12, 0, -20, 28, e, h + 38, 'ashlar', 'ut'), f.bx(12, 0, -20, 33, e + 5, 34, 'plinth', 'u'), f.bx(12, 0, h - 26, 31, e + 3, 5, 'sill'), f.bx(12, 0, h + 18, 35, e + 7, 6, 'sill', 't'),
+        T.loft([[f.P(12 + a * k, b * k * (e + 7) / 35, h + z) for a, b in ((-17.5, -17.5), (17.5, -17.5), (17.5, 17.5), (-17.5, 17.5))] for z, k in ((24, 1), (33, .3))], ['sill'] * 4, ('sill', 'sill')))
+    for z in (38, h - 44): K.add('trim', f.bx(-2.4, 0, z - 6, 1.0, 5, 15, 'iron'), f.bx(-5.4, 0, z, 6, 2.6, 2.6, 'iron'), f.can(-8.6, 0, z - 1.2, 2.3, 5, 'iron', n=8), f.can(-8.6, 0, z + 3.8, 1.3, 5.5, 'iron', n=8))       # pins the gate hung on
+    s0 = 2.0
+    for k in range(3 if L > 60 else 2): l = r.uniform(13, 17); K.add('trim', g.bx(-s0 - l / 2, r.uniform(-1, 1), h + 1, l, t - 1.5 - k, (24, 15, 9)[k] + r.uniform(-1, 2), 'rubble', 'u')); s0 += l
+    K.write()
+    if not os.path.exists(NO.OUT + '/' + P_OUT.PAPER): return
+    side = 1 if sum(a * b for a, b in zip(f.n, (-p[0], -p[1]))) > 0 else -1    # the face that looks at the market
+    names = {'cl_nw': (('evacuate', 34, 58), ('border', 58, 52)), 'cl_ne': (('customs', 30, 60),), 'cl_sw': (('evacuate', 28, 56),), 'cl_se': (('trains', 32, 52), ('evacuate', 64, 57))}.get(w['id'], ())
+    for i, (n, s1, z0) in enumerate(names):
+        a, b = NO.CELL[n][2:]; u0, v0, u1, v1 = NO.uv(n)
+        if s1 + a > L - 2: continue
+        V = [(*f.at(s1 + x, side * (t / 2 + .3)), C.surf(*f.at(s1 + a / 2, 0)) + z0 + z + (x / a - .5) * r.uniform(-1, 1)) for x, z in ((0, 0), (a, 0), (a, b), (0, b))]; U = [(u0, v1), (u1, v1), (u1, v0), (u0, v0)] if side > 0 else [(u1, v1), (u0, v1), (u0, v0), (u1, v0)]
+        F = [[0, 1, 2, 3]] if side > 0 else [[3, 2, 1, 0]]; GM.write(C, V, F, [P_OUT.PAPER], [[U[k] for k in c] for c in F], None, 'detail/papers/%s%d' % (w['id'], i), layer='deco')
+
+
+def _seg(p, a, b):
+    x, y = b[0] - a[0], b[1] - a[1]; t = max(0.0, min(1.0, ((p[0] - a[0]) * x + (p[1] - a[1]) * y) / max(x * x + y * y, 1e-9))); return math.dist(p, (a[0] + x * t, a[1] + y * t))
+
+
 def walls(C):
     for w in C.d['walls']:
         look, mat = style(C, w); wall_run(C, 'wall/' + w['id'], w['line'], float(w['h']), float(w['t']), look, mat, w.get('gaps', ()), tag=w['id'], wire=w['h'] > 200)
+        if 'last piece' in w.get('note', ''): gate_foot(C, w)
 
 
 def edge(C):

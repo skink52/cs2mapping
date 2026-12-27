@@ -180,7 +180,7 @@ const skinsOf = (team, key) => (CONFIG.SKINS[team][key] || []).filter((m) => cac
 // inside a vehicle: the crew look he bought; else the look he bought for his class stays on; else the gunner's uniform in the gunship, the crew's in a tank.
 // "gunner" is the map's own word: the server's shop knows rifleman, sniper, support and crew only (29_skins.js SKIN_KEYS)
 function skinKey(p) {
-  if (!inHull(p) || (p.wear[p.cls] && !p.wear.crew)) return p.cls; if (p.wear.crew) return "crew";
+  if (!inHull(p) || p.seat.v.kind === "bike" || (p.wear[p.cls] && !p.wear.crew)) return p.cls; if (p.wear.crew) return "crew";
   return p.seat.v.kind === "gunship" && skinsOf(p.team, "gunner").length ? "gunner" : skinsOf(p.team, "crew").length ? "crew" : p.cls;
 }
 function skinFor(p, key) {

@@ -84,6 +84,12 @@ def models(own=(), root=own_addon.OUT):
         M['gunship_' + s] = dict(eye=r1(e['gunner_eye']), guns=[r1(v) for v in gun], fire=r1(e['engine_fire']), fire2=r1(e['engine_fire_2']), smoke=r1(e['smoke']), flares=[r1(v) for v in e['flares']],
                                  **(dict(hit=box[s]) if box else {}), **(dict(skins=len(p['body']['skins']), wing='wing_l', prop='state', station=True) if 'gunships' in own else {}))
         M['aa_' + s] = dict(trunnion=r1(f['trunnion']), muzzle=[f['muzzle'][0]], muzzles=[r1(v) for v in f['muzzles']], seat=r1(f['seat']), sight=r1(f['sight_eye']))
+    try: B = own_addon.parts('bikes')                                 # the motorbikes, once models/bikes/parts.json is there; the script has its own numbers for what is missing
+    except Exception: B = {}
+    for s in 'we':
+        q = B.get('cf_bike_' + s)
+        if q: M['bike_' + s] = dict({k: q[k] for k in ('wheelbase', 'wheel_radius', 'hub_front', 'hub_rear', 'steer_pivot', 'pose_shift', 'seat_driver', 'seat_passenger', 'smoke', 'stand_lean') if k in q}, **(dict(steer_dir=q['steer_axis']['dir']) if 'steer_axis' in q else {}),
+                                    **(dict(exhaust=q['exhaust']['tip']) if 'exhaust' in q else {}), **(dict(burnt=q['skins']['burnt']) if 'burnt' in q.get('skins', {}) else {}))
     if 'launchers' in own:                                            # what a tube looks like on its rack (with its places there), on the ground and in the air, by kind and make
         M['tubes'] = {k + s: dict(rack=A[tube(k, s)]['parts']['racked']['model'], ground=A[tube(k, s)]['parts']['tube']['model'], round=A[tube(k, s)]['parts']['rocket' if k == 'at' else 'missile']['model'],
                                   slots=[r1(q['origin']) + r1(q['angles']) for q in A['cf_rack']['points']['slots'][tube(k, s)][:3]]) for k in ('at', 'aa') for s in 'we'}
@@ -309,6 +315,30 @@ class Export:
                 if d < bd and d <= r and self.clear(q[0] + x, q[1] + y) >= NEED + 8: best, bd = [float(q[0] + x), float(q[1] + y)], d
         return best
 
+    def bikes(self, tanks, bases):
+        """two parking places a side for the motorbikes: free ground in the own base near the tank park, off the tanks' way out, off the deploy points, bike beside bike"""
+        out = []
+        for s in 'we':
+            T = [t for t in tanks if t['side'] == s]; B = bases[s]; poly = np.array(B['zone']['poly'], float)
+            if not T: continue
+            def inside(x, y): p, q = poly, np.roll(poly, 1, 0); return bool(np.sum(((p[:, 1] > y) != (q[:, 1] > y)) & (x < (q[:, 0] - p[:, 0]) * (y - p[:, 1]) / np.where(q[:, 1] == p[:, 1], 1e-9, q[:, 1] - p[:, 1]) + p[:, 0])) % 2)
+            def good(x, y):
+                if not inside(x, y) or self.clear(x, y) < 34: return False
+                z = [float(self.smp(self.hgt, x + a, y + b)[0]) for a in (-40, 0, 40) for b in (-40, 0, 40)]
+                if max(z) - min(z) > 8 or any(math.hypot(x - q[0], y - q[1]) < 110 for q in B['spawns']): return False
+                for t in T:                                                    # not on the pad, and not in the 160 u wide lane 500 u ahead of it
+                    c, n = math.cos(math.radians(t['yaw'])), math.sin(math.radians(t['yaw'])); dx, dy = x - t['at'][0], y - t['at'][1]; u, w = dx * c + dy * n, dy * c - dx * n
+                    if -230 < u < 500 and abs(w) < 130: return False
+                return True
+            yaw = T[0]['yaw']; c, n = math.cos(math.radians(yaw + 90)), math.sin(math.radians(yaw + 90)); m = [sum(t['at'][i] for t in T) / len(T) for i in (0, 1)]; best = None
+            for x in np.arange(poly[:, 0].min(), poly[:, 0].max(), 24):
+                for y in np.arange(poly[:, 1].min(), poly[:, 1].max(), 24):
+                    d = math.hypot(x - m[0], y - m[1]) - min(60.0, max(self.clear(x, y), 0)) * 0.5
+                    if (best is None or d < best[0]) and good(x, y) and good(x + c * 70, y + n * 70): best = (d, x, y)
+            if best is None: self.notes.append('no free ground for the motorbikes of side ' + s); continue
+            for k in (0, 1): out.append(dict(id='%s%d' % (s, k + 1), side=s, at=self.P(best[1] + c * 70 * k, best[2] + n * 70 * k), yaw=yaw))
+        return out
+
     # ---- can a man stand here? his box against every box, a little grown
     def stands(self, x, y, z, pad=0.0):
         for b in self.boxes:
@@ -392,7 +422,7 @@ class Export:
             if it['kind'] in ('building', 'canopy') and it['o'].get('roof') != 'none': p = it['poly']; c, hl, hw, ax = C.obb(p); e = min(hl, hw) if hl < 1.6 * hw else None; roofs.append([round(float(v)) for v in ([c[0] - e, c[1] - e, c[0] + e, c[1] + e] if e else [*p.min(0), *p.max(0)])] + [round(float(it['top']))])
         aa = [dict(id=a['id'], at=P(*a['at']), yaw=a.get('yaw', round(math.degrees(math.atan2(mid[1] - a['at'][1], mid[0] - a['at'][0])))), kind=a.get('kind', 'rh202' if a['at'][0] < 0 else 'zu23'), arc=a.get('arc', [-180, 180])) for a in d['aa']]
         return dict(version=1, map=dict(bounds=self.bounds, poly=[list(map(float, p)) for p in self.L.boundary], lobby_z=lobby_z, park_z=low + 20, sky_z=float(shell.get('top', 6000)), **({'shell': box} if box else {})), datum=self.L.datum,
-                    flags=flags, mirror={a.lower(): b.lower() for a, b in d.get('mirror', {}).items()}, links=[[a.lower(), b.lower()] for a, b in self.L.links], bases=bases, tanks=tanks,
+                    flags=flags, mirror={a.lower(): b.lower() for a, b in d.get('mirror', {}).items()}, links=[[a.lower(), b.lower()] for a, b in self.L.links], bases=bases, tanks=tanks, bikes=self.bikes(tanks, bases),
                     bays=[dict(id=b['id'], at=P(*b['at']), r=float(b.get('bay_r', 140)), side=SIDE[b['side']] if 'side' in b else side(b['id'])) for b in d['repair']],
                     racks=[dict(id=r['id'], at=P(*(own_addon.rack_at(r, d) if 'launchers' in self.own else r['at'])), yaw=r.get('yaw', 0), kind=r.get('kind', 'AT').lower(), side=SIDE[r.get('side', '')], flag=ids.get(r['id'].split('_')[-1], '')) for r in d['racks']],
                     aa=aa, orbit=dict(c=o.get('c', [0, 0]), r=o.get('r', 3200), h=o.get('h', 3200), lap=o.get('lap', 60), dir=o.get('dir', 1)), crash=[P(*c['at']) for c in d.get('crash', [])], wrecks=[self.wrecks(c['at']) for c in d.get('crash', [])],

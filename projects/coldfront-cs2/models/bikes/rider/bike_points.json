@@ -1,0 +1,2 @@
+{"note": "u, bike frame: origin on the ground between the wheels, +X forward, +Y left, +Z up. Half widths in y.",
+ "front": [27, 0, 12.8], "rear": [-25, 0, 12.8], "wheel_r": 12.8, "grip": [13.5, 14.5, 41.5], "seat1": [-7, 0, 31.5], "seat2": [-22, 0, 33], "peg1": [7, 8, 10.5], "peg2": [-9.5, 8.5, 11.5]}

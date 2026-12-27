@@ -29,7 +29,7 @@ export function makeCrews(o = {}) {
     const f = c.tgt; if (f && !f.gone && f.pawn.valid && f.pawn.hp > 0) { const t = [0.45, 1.25, 1.75][D.GS ? D.GS.gun : 0], w = f.pawn.vel; look(p, e, { x: f.pawn.pos.x + w.x * t, y: f.pawn.pos.y + w.y * t, z: f.pawn.pos.z }, miss(c.slot, 0.8, 0.9)); if (s.tick % 192 < 120) p.keys |= KEY.ATTACK; }
     if (D.PJ.list.some((q) => q.kind === "missile" && q.team !== c.team) && every(c, 32) && rnd() < 0.5) p.keys |= KEY.JUMP;
   }
-  function seat(c, p) { const S = D.P(c.slot).seat; if (!S) return; if (S.mount) aagun(c, p, S.mount); else if (S.v.kind === "gunship") airman(c, p, S.v); else if (S.i === 0) driver(c, p, S.v); else gunner(c, p, S.v); }
+  function seat(c, p) { const S = D.P(c.slot).seat; if (!S || (S.v && S.v.kind === "bike")) return; if (S.mount) aagun(c, p, S.mount); else if (S.v.kind === "gunship") airman(c, p, S.v); else if (S.i === 0) driver(c, p, S.v); else gunner(c, p, S.v); }
   // walk to a place and press E there
   function send(c, at, what, ok) { if (!c) return; jobs.set(c.slot, { at, what, ok, end: s.time + 40 }); n[what]++; }
   function pick(team, at, max, ok) { let b = null, bd = max; for (const c of s.ctls) if (alive(c) && c.team === team && !jobs.has(c.slot) && !D.P(c.slot).seat && !D.P(c.slot).held && (!ok || ok(c))) { const d = d2(c.pawn.pos, at); if (d < bd) { bd = d; b = c; } } return b; }

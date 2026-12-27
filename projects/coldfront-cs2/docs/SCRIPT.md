@@ -69,6 +69,7 @@ Balance on the real layout: [SCRIPT_REVIEW_1.md](SCRIPT_REVIEW_1.md), "Balance".
 | `30_vehicle`, `31`-`33` | seats, cameras, exits, damage; tank maths, placing, game |
 | `34_tank_up` | what a server's shop may change on a tank: paint, the driver's upgrades ([SERVER_TANK.md](SERVER_TANK.md)) |
 | `36_tank_burn` | what a hit tank shows: smoke, fire, explosion, the solid burnt hull |
+| `06_cfg_bike`, `37_bike_core`, `38_bike` | the motorbikes: numbers; motion; seats, figures, hits, the passenger's gun ([SCRIPT_BIKE.md](SCRIPT_BIKE.md), `test/test_bike.mjs`) |
 | `40_gunship`, `42_blast`, `43_proj` | aircraft and guns; explosions; one loop for all projectiles |
 | `44_glass` | window panes that break by shots, blasts, knives and men; back each round (`test/test_glass.mjs`) |
 | `45_launcher`, `46_missile`, `47_engineer`, `50_mounted` | tubes and racks; lock and flight; repair, torch, mines, rockets; AA guns |

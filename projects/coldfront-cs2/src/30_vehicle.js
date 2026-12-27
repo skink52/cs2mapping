@@ -218,6 +218,7 @@ function vehKill(v, by, src) {
     if (a && a.team && a.team !== v.team) { stkAdd(a, STK.VEHICLE); srvEvent(a, K.pay.event); }
     for (const [s, d] of v.dmgBy) { const q = players.get(s); if (q && q !== a && q.team !== v.team && d >= v.hpMax * 0.2) srvEvent(q, K.pay.assist); }
   }
+  if (K.eject) K.eject(v, by, src);              // a motorbike throws its riders off: nobody is left aboard
   for (const s of v.seats) {
     if (s.slot < 0) continue;
     const p = players.get(s.slot), pawn = pawnOf(s.slot);

@@ -50,6 +50,7 @@ Only people on a side, only while a battle runs (`roundwon`: at its end). The ma
 | `defend` | on top of the kill: he or the victim within 450 u of an own flag |
 | `aircraft`, `airassist` | the enemy gunship brought down; a fifth or more of its damage, not the last hit |
 | `tank`, `tankassist` | the same for a tank that has a crew, or had one in the last 20 s |
+| `bike`, `bikeassist` | the same for a motorbike (new 28 Dec 2026, simulated; a plugin that does not know them ignores them) |
 | `repair` | a quarter of an own tank's health repaired (only damage by the enemy) |
 | `resupply` | his crate gave ammunition to a teammate who needed it; at most 8 a round |
 | `roundwon` | on the winning side, there for 120 s or more, not AFK |

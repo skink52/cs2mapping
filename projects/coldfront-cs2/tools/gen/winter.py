@@ -32,13 +32,15 @@ CAP = 'g_field'
 
 class Bag:
     """patches of quads, written as one mesh a tile of 1,024 u and material, with paint (x, y, z) and tint"""
-    def __init__(self, C, name, layer='deco'): self.C = C; self.name = name; self.layer = layer; self.G = {}; self.tris = 0; self.n = 0; self.flat = {}
+    def __init__(self, C, name, layer='deco', cell=1024, of=None):
+        """of = another bag: the patches go into its meshes (written by it alone), only the count is this one's own"""
+        self.C = C; self.name = name; self.layer = layer; self.G = of.G if of else {}; self.tris = 0; self.n = 0; self.flat = of.flat if of else {}; self.cell = of.cell if of else cell; self.of = of
 
     def grid(self, mat, P, up=(0, 0, 1), uv=None, paint=(0, 1, 0), tint=WHITE, smooth=70.0):
         """P [n][m] = points; faces look to the side of `up`. uv, paint and tint: one value, or a function of (i, j)"""
-        if mat == 'w_snow': k1 = 192.0 / X.MATS[CAP][1]; u1 = uv; mat = CAP; uv = None if u1 is None else lambda i, j: tuple(q * k1 for q in u1(i, j))
+        if mat == 'w_snow': k1 = 192.0 / X.MATS[CAP][1]; u1 = uv; mat = CAP; smooth = 85.0; uv = None if u1 is None else lambda i, j: tuple(q * k1 for q in u1(i, j))
         n, m = len(P), len(P[0]); a = np.array(P, float); c = a.reshape(-1, 3).mean(0); d1 = a[-1].mean(0) - a[0].mean(0); d2 = a[:, -1].mean(0) - a[:, 0].mean(0); f = np.cross(d1, d2) @ np.array(up, float) < 0
-        T = X.MATS[mat][1]; wet = mat in WM.GROUND; o = self.G.setdefault((mat, wet, int(c[0] // 1024), int(c[1] // 1024), smooth), ([], [], [], [], [])); k = len(o[0]); o[0].extend(tuple(q) for r in P for q in r); call = lambda q, i, j: q(i, j) if callable(q) else q
+        T = X.MATS[mat][1]; wet = mat in WM.GROUND; o = self.G.setdefault((mat, wet, *cell_(c[0], c[1], self.cell), smooth), ([], [], [], [], [])); k = len(o[0]); o[0].extend(tuple(q) for r in P for q in r); call = lambda q, i, j: q(i, j) if callable(q) else q
         if uv is None: uv = lambda i, j: (P[i][j][0] / T, -P[i][j][1] / T)
         for i in range(n - 1):
             for j in range(m - 1):
@@ -51,17 +53,18 @@ class Bag:
 
     def fan(self, mat, ring, uv=None, smooth=70.0):
         """one flat face"""
-        if mat == 'w_snow': k1 = 192.0 / X.MATS[CAP][1]; mat = CAP; uv = uv and [tuple(q * k1 for q in t) for t in uv]
-        T = X.MATS[mat][1]; c = np.mean(ring, 0); o = self.G.setdefault((mat, mat in WM.GROUND, int(c[0] // 1024), int(c[1] // 1024), smooth), ([], [], [], [], [])); k = len(o[0]); o[0].extend(tuple(q) for q in ring); o[1].append(list(range(k, k + len(ring))))
+        if mat == 'w_snow': k1 = 192.0 / X.MATS[CAP][1]; mat = CAP; smooth = 85.0; uv = uv and [tuple(q * k1 for q in t) for t in uv]
+        T = X.MATS[mat][1]; c = np.mean(ring, 0); o = self.G.setdefault((mat, mat in WM.GROUND, *cell_(c[0], c[1], self.cell), smooth), ([], [], [], [], [])); k = len(o[0]); o[0].extend(tuple(q) for q in ring); o[1].append(list(range(k, k + len(ring))))
         o[2].append([(q[0] / T, -q[1] / T) for q in ring] if uv is None else uv); o[3].extend([(0, 1, 0, 0)] * len(ring)); o[4].extend([(*WHITE, 1.0)] * len(ring)); self.tris += len(ring) - 2
 
     def faces(self, mat, V, F, UV, smooth=70.0):
         """one patch from corners and faces; a None in UV = laid flat from above"""
-        if mat == 'w_snow': k1 = 192.0 / X.MATS[CAP][1]; mat = CAP; UV = [t and [tuple(q * k1 for q in e) for e in t] for t in UV]
-        T = X.MATS[mat][1]; c = np.mean(V, 0); o = self.G.setdefault((mat, mat in WM.GROUND, int(c[0] // 1024), int(c[1] // 1024), smooth), ([], [], [], [], [])); k = len(o[0]); o[0].extend(tuple(q) for q in V)
+        if mat == 'w_snow': k1 = 192.0 / X.MATS[CAP][1]; mat = CAP; smooth = 85.0; UV = [t and [tuple(q * k1 for q in e) for e in t] for t in UV]
+        T = X.MATS[mat][1]; c = np.mean(V, 0); o = self.G.setdefault((mat, mat in WM.GROUND, *cell_(c[0], c[1], self.cell), smooth), ([], [], [], [], [])); k = len(o[0]); o[0].extend(tuple(q) for q in V)
         for f, u in zip(F, UV): o[1].append([k + i for i in f]); o[2].append(u or [(V[i][0] / T, -V[i][1] / T) for i in f]); o[3].extend([(0, 1, 0, 0)] * len(f)); o[4].extend([(*WHITE, 1.0)] * len(f)); self.tris += len(f) - 2
 
     def write(self):
+        if self.of: return 0
         for (mat, wet, i, j, sm), (v, f, uv, B, T) in sorted(self.G.items(), key=lambda q: str(q[0])):
             if f: v, f = weld(v, f); M.write(self.C, v, f, [mat] * len(f), uv, (B, T) if wet else None, 'winter/%s/%s_%d,%d' % (self.name, mat, i, j), layer=self.layer, smooth=sm); self.lay() if self.flat else None
         n = len(self.G); self.G = {}; self.flat = {}; return n
@@ -110,7 +113,7 @@ def seam(B, mat, P, rim, inner, m, tint=WHITE, smooth=70.0):
 BODY = []                                                         # where snow with thickness lies: marks of wheels and boots end there
 
 
-def ridge(B, surf, line, w, h, r, mat='g_dirt', step=30.0):
+def ridge(B, surf, line, w, h, r, mat='g_dirt', step=30.0, soft=False):
     """snow pushed aside by ploughs and tracks: line = its middle, the road on the left hand. Lumps, gaps and dirt towards the road"""
     ln = [tuple(map(float, q[:2])) for q in line]; L = S.cum(ln)[-1]; st = S.stations(ln, 0, L, step)
     if L < 60 or len(st) < 3: return
@@ -118,9 +121,12 @@ def ridge(B, surf, line, w, h, r, mat='g_dirt', step=30.0):
     for s, p, a, d in zip(st, pts, A, D):
         k = math.sin(max(0, min(1, s / 60, (L - s) / 60)) * math.pi / 2); o = .22 * g(s); e = h * k * max(.10, min(1.5, .78 + .55 * f(s) + r.uniform(-.24, .24))); wide = .62 + .38 * min(1, e / h); row = []
         for t, y in ((-.14, 0), (0, .05), (.26 + r.uniform(-.05, .05), .84 + r.uniform(-.2, .2)), (.56 + r.uniform(-.08, .08), .80 + r.uniform(-.25, .25)), (1.0, .05), (1.14, 0)): t = .5 + (t - .5) * wide + o; x, z = a[0] + (d[0] - a[0]) * t, a[1] + (d[1] - a[1]) * t; row.append((x, z, surf(x, z) + (e * y + .3 if y else -1.4)))
+        if soft:                                                                              # shovelled heap in a street: long, low, no lumps
+            e = h * k * max(.45, min(1.1, .82 + .22 * f(s))); wide = .74 + .26 * min(1, e / h); o *= .4; row = []
+            for t, y in ((-.14, 0), (0, .06), (.30, .88), (.62, .92), (1.0, .06), (1.14, 0)): t = .5 + (t - .5) * wide + o; x, z = a[0] + (d[0] - a[0]) * t, a[1] + (d[1] - a[1]) * t; row.append((x, z, surf(x, z) + (e * y + .3 if y else -1.4)))
         P.append(row); E.append(d2(s) * .13)
-    share = (0, 0, .84, .98, 0, 0); dirt = (.6, .7, .80, .93, 1, 1); m = B.C.gl.snow.under(*P[len(P) // 2][2][:2])
-    seam(B, m, P, lambda i, j: j in (0, 1, 4, 5) or i in (0, len(P) - 1), [(.3, float(WM.paint_for(m, max(.3, min(1, share[j] + E[i])))), .1 if j == 2 else 0) for i in range(len(P)) for j in range(6)], 6, lambda i, j: tuple(c * min(1, dirt[j] + .5 * E[i]) for c in WHITE), smooth=60)
+    share = (0, 0, .84, .98, 0, 0); dirt = (.86, .88, .92, .97, 1, 1) if soft else (.6, .7, .80, .93, 1, 1); m = B.C.gl.snow.under(*P[len(P) // 2][2][:2])
+    seam(B, m, P, lambda i, j: j in (0, 1, 4, 5) or i in (0, len(P) - 1), [(.3, float(WM.paint_for(m, max(.3, min(1, share[j] + E[i])))), .1 if j == 2 else 0) for i in range(len(P)) for j in range(6)], 6, lambda i, j: tuple(c * min(1, dirt[j] + .5 * E[i]) for c in WHITE))
 
 
 def cap(B, a, b, half, h, r, lee=(1.0, 0.0), over=1.5, step=36.0, round_=True, near=False):
@@ -256,7 +262,12 @@ class Cover:
             if h.get('note') == 'shell hole': warm = np.maximum(warm, 1 - LK.ss(h['r'] * .8, h['r'] * 1.35, np.hypot(X_ - h['at'][0], Y - h['at'][1]) + 36 * L.wear))
         self.warm_ = g(warm, .5); use = np.zeros(sh, 'f4'); pts = [(f['at'], f['r'] * .55) for f in d['flags']] + [(s['at'], 60) for f in d['flags'] for s in f['spawns']] + [(r['at'], 80) for r in d['racks']] + [(s, 60) for b in d['bases'].values() for s in b['spawns']] + [(p['at'], 190) for p in d['tank_parks'] + d['repair']]
         for a, r in pts: use = np.maximum(use, 1 - LK.ss(r * .55, r * 1.25, np.hypot(X_ - a[0], Y - a[1]) + r * .35 * L.n3))
-        self.use = g(use, .5); turn = np.zeros(sh, 'f4'); tp = [(p['at'], 210) for p in d['tank_parks'] + d['repair']]
+        self.use = g(use, .5); aim = [(float(x), float(y)) for q in d['roads'] for x, y in [S.at_s([k[:2] for k in q['line']], s) for s in np.arange(0, S.cum([k[:2] for k in q['line']])[-1], 48.0)]] + [(float(x), float(y)) for q in d['foot_routes'] for x, y in [S.at_s([k[:2] for k in q['line']], s) for s in np.arange(0, S.cum([k[:2] for k in q['line']])[-1], 48.0)]]; way = []
+        for b in d['buildings']:                                                       # trodden: from every door that opens to the next street or footway
+            for q in b.get('doors') or []:
+                w = min(aim, key=lambda p: math.dist(p, q[:2]))
+                if math.dist(w, q[:2]) < 520: way.append([tuple(q[:2]), w])
+        self.path = g(1 - LK.ss(13, 40, near(way, 200.0) + 12 * L.n3), .4) if way else np.zeros(sh, 'f4'); turn = np.zeros(sh, 'f4'); tp = [(p['at'], 210) for p in d['tank_parks'] + d['repair']]
         for t in d['tank_routes']:
             q = [k[:2] for k in t['line']]
             for u, v, w in zip(q, q[1:], q[2:]):
@@ -289,18 +300,19 @@ class Cover:
         if c in ('field', 'crop', 'stubble', 'plough'): s = .88 + .22 * k - .012 * np.clip(at(self.drop), -14, 14)
         elif c in ('dirt', 'mud'): s = (.78 if c == 'dirt' else .46) + .20 * k; wt = np.maximum(wt, .30 * ss(.3, 0, s))
         elif c == 'ditch': s = .80 - .7 * ss(44, 64, edge) + .1 * k; wt = np.maximum(wt, .85 * ss(46, 66, edge))
-        elif c == 'yard': s = .46 + .20 * k; sl = .55; wt = np.maximum(wt, .22)
-        elif c == 'market': s = .24 + .12 * k + .34 * (1 - ss(20, 90, g['solid'])); sl = .75; wt = np.maximum(wt, .30)
-        elif c == 'base': s = .30 + .16 * k + .30 * (1 - ss(20, 90, g['solid'])); sl = .70; wt = np.maximum(wt, .28)
+        elif c == 'yard': s = .66 + .20 * k; sl = .36; wt = np.maximum(wt, .18)
+        elif c == 'market': tr = 1 - ss(34, 100, g['foot'] + 34 * n); s = .86 + .14 * k - .52 * tr + .15 * (1 - ss(20, 90, g['solid'])); sl = .20 + .34 * tr; wt = np.maximum(wt * .5, .20 * tr)                # where nobody drives it stays lying; along the ways of the feet it is trodden
+        elif c == 'base': s = .52 + .18 * k + .26 * (1 - ss(20, 90, g['solid'])); sl = .48; wt = np.maximum(wt, .22)
         elif c == 'ballast': s = .46 + .16 * k; sl = .25
         elif c == 'lane': s = .92 - (.42 + .46 * at(self.turn)) * np.exp(-((tt - 56) / 25) ** 2) - .24 * np.exp(-(tt / 26) ** 2) + .10 * k; sl = .35 * (1 - ss(6, 60, edge)); wt = np.maximum(wt, .45 * np.exp(-((tt - 56) / 24) ** 2))
         else:                                                                          # sett, asphalt, slab: streets. Wheels keep two lines wet and bare, slush lies between and in the gutters
-            wheel = np.exp(-(lane / 31) ** 2); s = np.where(strip, .56 - .60 * wheel + .38 * (1 - ss(10, 58, edge)) + .12 * k, .32 + .15 * k + .26 * (1 - ss(10, 60, g['solid']))); sl = np.where(strip, .60 + .40 * (1 - ss(4, 46, edge)), .72); wt = np.maximum(wt, np.where(strip, .24 + .20 * wheel, .26))
-        s = s + .42 * at(self.lee) * (1 - .6 * sl) - .50 * at(self.wind)
+            wheel = np.exp(-(lane / 27) ** 2); s = np.where(strip, .98 - .92 * wheel + .12 * np.exp(-(tt / 34) ** 2) + .14 * k, .76 + .16 * k + .16 * (1 - ss(10, 60, g['solid']))); sl = np.where(strip, .16 + .44 * wheel, .24); wt = np.maximum(wt * .6, np.where(strip, .06 + .36 * wheel, .10))              # a packed white crown, two dark lines, snow to the kerbs
+        s = s + .42 * at(self.lee) * (1 - .6 * sl) - (.50 if soft else .16) * at(self.wind)
+        if not soft: q = at(self.path); s = s * (1 - .60 * q); sl = np.maximum(sl, .58 * q); wt = np.maximum(wt, .24 * q)
         if soft:
             f, t = g['foot'], at(self.L.track); path = 1 - ss(12, 34, f + 10 * n); tr = np.maximum(np.exp(-(np.abs(t - 56) / 20) ** 2), .35 * (1 - ss(30, 60, t))) * (.16 + .84 * at(self.turn)); s = s * (1 - .92 * path) * (1 - tr) + .14 * np.exp(-((f - 52) / 18) ** 2); wt = np.maximum(wt, np.maximum(.42 * tr, .25 * path)); sl = np.maximum(sl, .5 * path)
             s = np.where(at(self.L.steep) > .55, s * .5, s); wt = np.maximum(wt, .20 * ss(.15, .30, s) * (1 - ss(.94, 1.0, s)))                                 # the ground's hollows are wet where it shows: the dark rim of a bare spot
-        u = at(self.use); s = s * (1 - (.62 if soft else .5) * u); sl = np.maximum(sl, .8 * u); q = at(self.warm_); s = s * (1 - q); wt = np.maximum(wt, .30 * q); r = at(self.roof); s = s * (1 - ss(.45, .9, r)); wt = wt * (1 - r); s = np.clip(s, 0, 1); s = np.where(s < .20, 0, s) if soft else np.where(s < .05, 0, s)
+        u = at(self.use); s = s * (1 - (.62 if soft else .34) * u); sl = np.maximum(sl, (.8 if soft else .5) * u); q = at(self.warm_); s = s * (1 - q); wt = np.maximum(wt, .30 * q); r = at(self.roof); s = s * (1 - ss(.45, .9, r)); wt = wt * (1 - r); s = np.clip(s, 0, 1); s = np.where(s < .20, 0, s) if soft else np.where(s < .05, 0, s)
         v = np.clip(s, 0, 1)[:, None]; tint = tint * (1 - (np.array((-.04, .15, .12))[None] * (1 - v)) * (c in ('field', 'crop', 'meadow'))); clean = tint * (1 - .8 * v) + np.array(WHITE)[None] * .8 * v; self.share = s; return WM.paint_for(key, s), wt, clean * (1 - sl[:, None] * (1 - np.array((.60, .59, .565)))) * (1 - .25 * q[:, None])
 
 
@@ -356,6 +368,52 @@ def waves(C, K, r, B, n, most=170):
         key = L.snow.under(x, y); seam(B, key, P, lambda i, j: j in (0, 1, 5, 6) or i in (0, 1, 6, 7), [(0, 1, 0)] * 56, 7); done.append((x, y)); n['wave'] += 1
 
 
+def deck(C, v, f, m, uv, mat='g_sett'):
+    """top of a stone bridge as the street before and behind it: faces cut across so that two dark wheel lines lie in packed snow -> v, f, m, uv and (paint, tint) by corner; None without snow"""
+    if not on(C) or not getattr(C, 'gl', None) or not C.gl.snow: return None
+    T = np.array(LK.CLS['sett'][1], float); G = LK.N.fbm; v = [tuple(map(float, q)) for q in v]; F, M_, U, B_, T_ = [], [], [], [], []; new = {}
+    for q, k, t in zip(f, m, uv):
+        a = np.array([v[i] for i in q]); up = k == mat and len(q) == 4 and normal(a)[0][2] > .6; w = math.dist(a[0], a[1]) if up else 0.0; cuts = [(0.0, .92), (1.0, .92)]
+        if w > 260: cuts = [((d + w / 2) / w, s) for d, s in ((-w / 2, .96), (-128, .86), (-100, .55), (-74, .06), (-48, .55), (-20, .96), (20, .96), (48, .55), (74, .06), (100, .55), (128, .86), (w / 2, .96))]
+        if not up: F.append(list(q)); M_.append(k); U.append(t); B_ += [(.3 if k == mat else 0.0, 0, 0, 0)] * len(q); T_ += [(*T, 1.0) if k == mat else (1.0,) * 4] * len(q); continue
+        row = []; t = np.array(t, float)
+        for e, s in cuts:
+            for i, j in ((0, 1), (3, 2)):
+                p = a[i] + (a[j] - a[i]) * e; o = tuple(np.round(p, 2)); g = float(G(*np.array([[p[0] / 150], [p[1] / 150], [.37]]), 3, seed=5)[0]); s_ = min(1.0, max(0.0, s + .22 * g)); wt = .42 * (1 - s) if w > 260 else .05
+                row.append((new.setdefault(o, len(v)) if 0 < e < 1 else q[i] if e == 0 else q[j], tuple(t[i] + (t[j] - t[i]) * e), (.3, float(WM.paint_for(mat, s_)), wt, 0), (*(T * (1 - .8 * s_) + np.array(WHITE) * .8 * s_), 1.0)))
+                if 0 < e < 1 and new[o] == len(v): v.append(tuple(map(float, p)))
+        for i in range(0, len(row) - 2, 2):
+            c = [row[i], row[i + 2], row[i + 3], row[i + 1]]; F.append([x[0] for x in c]); M_.append(k); U.append([x[1] for x in c]); B_ += [x[2] for x in c]; T_ += [x[3] for x in c]
+    return v, F, M_, U, (B_, T_)
+
+
+def streets(C, K, r, B, D, n):
+    """town: long low heaps along the edges of the streets and round the corners of the houses; clear of wheels, tank tracks, doors, stairs, ways and flags. Seen only, never touched"""
+    d = C.d; L = C.gl; wheel = L.near([q['line'] for q in d['roads']] + [q['line'] for q in d['tank_routes']], 200.0); at = lambda A, x, y: float(L.at(A, x, y)); n['heap'] = n['corner'] = 0; t0 = B.tris + D.tris
+    shut = [q[:2] for b in d['buildings'] for q in b.get('doors') or []] + [q for o in d['outer_stairs'] for q in STAIR(o)]; far_ = [78.0] * sum(len(b.get('doors') or []) for b in d['buildings']); far_ += [210.0] * (len(shut) - len(far_)); free = lambda x, y: math.hypot(x, y) < 1900 and all(math.dist((x, y), q) > e for q, e in zip(shut, far_))
+    for q in d['roads']:
+        if q['surface'] not in ('asphalt', 'slab', 'cobble'): continue
+        for e in (-1, 1):
+            ln = [tuple(k[:2]) for k in q['line']]; ln = ln if e < 0 else ln[::-1]; gap = wob(r, 4, 260, 900)
+            for t in runs(S.offsets(ln, q['w'] / 2 - 26)[1], lambda x, y: free(x, y) and K.ok(x, y, 14, 58) and at(wheel, x, y) > 126 and at(L.solid, x, y) < 260 and at(L.solid, x, y) > 14 and gap(x + .8 * y) > -.62, 40, 96):
+                ridge(D, C.surf, t, r.uniform(30, 40), r.uniform(6.5, 9.5), r, step=56, soft=True); n['heap'] += 1
+    for b in d['buildings']:
+        if b.get('state') == 'ruin': continue
+        p = S.ccw(C.core.poly_of(b))
+        for u, c, w in zip(p[-1:] + p[:-1], p, p[1:] + p[:1]):
+            a, z = np.subtract(u, c), np.subtract(w, c); la, lz = np.hypot(*a), np.hypot(*z)
+            if min(la, lz) < 110 or a @ z / (la * lz) > .5 or (a[0] * z[1] - a[1] * z[0]) > 0 or r.random() > .62: continue
+            a, z = a / la, z / lz; l1, l2 = r.uniform(46, 84), r.uniform(46, 84); t = [tuple(c + a * l1), tuple(c), tuple(c + z * l2)]; o = -(a + z); o /= max(1e-6, np.hypot(*o))
+            if any(not free(*(np.array(q) + o * 20)) or not K.ok(*(np.array(q) + o * 24), 16, 56) or at(wheel, *(np.array(q) + o * 40)) < 126 for q in t): continue
+            m = c + o * 40; drift(B, C.surf, t, r.uniform(36, 46), r.uniform(7.5, 10.5), r, C.gl.snow.under(*m), step=30, ends=48); n['corner'] += 1
+    C.note('winter: %d heaps along the streets, %d at house corners, %d triangles' % (n['heap'], n['corner'], B.tris + D.tris - t0))
+
+
+def STAIR(o):
+    """places of an outside stair: whatever pairs of numbers its entry has"""
+    return [tuple(v[:2]) for v in o.values() if isinstance(v, list) and len(v) >= 2 and all(isinstance(k, (int, float)) for k in v[:2])] + [tuple(k[:2]) for v in o.values() if isinstance(v, list) and v and isinstance(v[0], list) for k in v if len(k) >= 2]
+
+
 def ground(C):
     """drifts, ploughed ridges, rims of ice"""
     if not on(C) or not getattr(C, 'gl', None) or not C.gl.snow: return
@@ -382,7 +440,7 @@ def ground(C):
         p = S.ccw(S.rect(o['at'], o['size'], o.get('yaw', 0)))
         for a, q in zip(p, p[1:] + p[:1]):
             if math.dist(a, q) > 60: lee(a, q, 0.0, 9, 44, .85, 26, 26)
-    waves(C, K, r, B, n); B.write(); D = Bag(C, 'ridge')
+    waves(C, K, r, B, n); D = Bag(C, 'ridge', of=B); streets(C, K, r, B, D, n)
     for q in d['roads']:                                                                      # what the ploughs and the tanks pushed aside
         for e in (-1, 1):
             ln = [k[:2] for k in q['line']]; ln = ln if e < 0 else ln[::-1]; off = S.offsets(ln, q['w'] / 2 + 13)[1]; gap = wob(r, 4, 200, 700)
@@ -393,7 +451,7 @@ def ground(C):
         for e in (-1, 1):
             q = ln if e < 0 else ln[::-1]; gap = wob(r, 4, 200, 600)
             for t2 in runs(S.offsets(q, 116)[1], lambda x, y: K.ok(x, y, 12, 48, 96, 20) and float(C.gl.at(C.gl.solid, x, y)) > 22 and gap(x - .6 * y) > -.4, 36, 110): ridge(D, C.surf, t2, 30, r.uniform(5, 8), r); n['ridge'] += 1
-    D.write(); I = Bag(C, 'ice')
+    I = Bag(C, 'ice', of=B)
     for w in d['water']:                                                                      # thin ice where the water stands: a torn rim along the banks
         ln = [q[:2] for q in w['line']]; half = w.get('surface_w', w['w']) / 2
         for e in (-1, 1):
@@ -405,7 +463,7 @@ def ground(C):
                     while k > 30 and C.surf(p[0] + u[0] * k, p[1] + u[1] * k) > z + 1: k -= 6                     # the bank itself: where the ground comes out of the water
                     wide = 5 + 15 * min(1, i / 2, (len(t) - 1 - i) / 2) * max(.15, .7 + .6 * f(s[i])); P.append([(p[0] + u[0] * v, p[1] + u[1] * v, z + .35) for v in (k + 16, k - wide * .5, k - wide * r.uniform(.8, 1.2))])
                 if len(P) > 2: I.grid('w_ice', P); n['ice'] += 1
-    L_ = C.gl; b_ = S.bounds(d['boundary']); done = []; P_ = Bag(C, 'puddle')                 # frozen puddles where water stands: grey ice, a white rim that runs out into the ground's own paint
+    L_ = C.gl; b_ = S.bounds(d['boundary']); done = []; P_ = Bag(C, 'puddle', of=B)                 # frozen puddles where water stands: grey ice, a white rim that runs out into the ground's own paint
     for _ in range(26000):
         if len(done) >= 46: break
         x, y = r.uniform(b_[0], b_[2]), r.uniform(b_[1], b_[3])
@@ -416,12 +474,12 @@ def ground(C):
         if max(z_) - min(z_) > 3.0: continue
         z0 = max(z_) + .35; P_.fan('w_ice', [at_(i, 1.0, z0) for i in range(n_)]); Q = [[(lambda q: (q[0], q[1], z0 + .25 if k == .94 else z0 + .3 if k == 1.12 else C.surf(q[0], q[1]) - 1.2))(at_(i, k, 0)) for k in (.94, 1.12, 1.5)] for i in range(n_ + 1)]
         seam(P_, key, Q, lambda i, j: j == 2, [(0, float(WM.paint_for(key, s_)), 0) for i in range(n_ + 1) for s_ in (.92, .97, 1)], 3); done.append((x, y)); n['ice'] += 1
-    n['puddle'] = len(done); C.note('winter: %d frozen puddles, %d triangles' % (len(done), P_.tris)); P_.write()
+    n['puddle'] = len(done); C.note('winter: %d frozen puddles, %d triangles' % (len(done), P_.tris))
     K_ = getattr(C.gl.snow, 'marks', None)                                                    # wheel marks and boot prints, held back until it is known where snow with thickness lies
     if K_:
         from scipy.spatial import cKDTree
         t_ = cKDTree(np.vstack(BODY)) if BODY else None; K_.write((lambda p: t_.query(p)[0] < 36) if t_ else None)
-    I.write(); C.note('winter: %d drifts and %d waves in the open %d triangles, %d ploughed ridges %d, %d rims of ice %d' % (n['drift'], n['wave'], B.tris, n['ridge'], D.tris, n['ice'], I.tris))
+    B.write(); C.note('winter: %d drifts and %d waves in the open %d triangles, %d ploughed ridges %d, %d rims of ice %d' % (n['drift'], n['wave'], B.tris, n['ridge'], D.tris, n['ice'], I.tris))
 
 
 def mid(a, b): return (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
@@ -462,9 +520,9 @@ def foot(C, a, b, out, w=44.0, h=9.0):
     if on(C): C.__dict__.setdefault('winter', []).append(('foot', tuple(map(float, a[:2])), tuple(map(float, b[:2])), tuple(out), w, h))
 
 
-def flush(C, name):
+def flush(C, name, of=None):
     """writes what was registered since the last time (end of town(), end of play())"""
-    L = C.__dict__.pop('winter', []); r = C.rng('winter/' + name); B = Bag(C, name)
+    L = C.__dict__.pop('winter', []); r = C.rng('winter/' + name); B = Bag(C, name, cell=512, of=of)
     if not L: return
     K = Keep(C) if getattr(C, 'gl', None) and C.gl.snow else None
     for q in L:
@@ -485,7 +543,7 @@ def town(C):
     """the finished town once more: roof faces, tops of walls and stacks, window panes and eaves get their snow"""
     if not on(C) or not REC: return
     import noise as N, town_own
-    r = C.rng('winter/town'); D = WM.DATA; back = {D_[0]: k for k, D_ in ((k, X.MATS[k]) for k in WM.TOPS if k in X.MATS)}; nodes = {id(e): k.split('/', 1)[1] for k, e in X.vmaplib.keys_used.items()}; n = dict(roof=0, top=0, small=0, pane=0, eave=0, comb=0, sill=0, cap=0); B = Bag(C, 'cap'); SI = Bag(C, 'sill'); E = Bag(C, 'eave'); chim = {}
+    r = C.rng('winter/town'); D = WM.DATA; back = {D_[0]: k for k, D_ in ((k, X.MATS[k]) for k in WM.TOPS if k in X.MATS)}; nodes = {id(e): k.split('/', 1)[1] for k, e in X.vmaplib.keys_used.items()}; n = dict(roof=0, top=0, small=0, pane=0, eave=0, comb=0, sill=0, cap=0); B = Bag(C, 'cap', cell=512); SI = Bag(C, 'sill', of=B); E = Bag(C, 'eave', of=B); chim = {}; global POOL; POOL = {}
     TT = {k: np.maximum.accumulate(np.array(v)) + np.arange(41) * 1e-6 for k, v in D['table'].items()}; inv = lambda key, s: np.interp(np.clip(s, 0, 1), TT[key], np.linspace(0, 1, 41))
     def nz(P, L=210.0): P = np.asarray(P, float).reshape(-1, 3) / L; return N.fbm(P[:, 0], P[:, 1], P[:, 2] + .4, 3, seed=9)                     # many places at once
     homes = [(b, S.ccw(C.core.poly_of(b))) for b in C.d['buildings']]; lids = [p for b, p in homes if b.get('state') != 'ruin'] + [S.ccw(C.core.poly_of(o)) for o in C.d['canopies']]; tops_ = [float(C.R.bz[i]) + b['h'] for i, (b, p) in enumerate(homes) if b.get('state') != 'ruin'] + [C.ground(*S.centre(S.ccw(C.core.poly_of(o)))) + o['clear'] for o in C.d['canopies']]; seen = {}
@@ -500,7 +558,7 @@ def town(C):
         if e.type != 'CMapMesh' or id(e.get('meshData')) not in REC: continue
         el, v, faces, mats, kw = REC[id(e.get('meshData'))]; key = nodes.get(id(e), 'x'); mk = [('roof' if '/cf_house_b_tile_' in m else 'pane' if '/cf_house_b_glass_' in m else 'top' if m in back else '') for m in mats]
         if not any(mk) or key.startswith(('vault', 'cellar', 'winter', 'vista')): continue
-        V = np.asarray(v, float); out = set(); new = {}; house = key.split('/')[1] if key.startswith('town/') else ''; layer = 'detail' if e.get('visexclude') else 'world'; layer = 'deco' if e.get('physicsType') == 'none' else layer; straw = []; rf = []; allv = None
+        V = np.asarray(v, float); chain = []; out = set(); new = {}; house = key.split('/')[1] if key.startswith('town/') else ''; layer = 'detail' if e.get('visexclude') else 'world'; layer = 'deco' if e.get('physicsType') == 'none' else layer; straw = []; rf = []; allv = None
         for i, kind in enumerate(mk):
             if not kind: continue
             a = V[list(faces[i])]; nn, area = normal(a); c = a.mean(0)
@@ -517,6 +575,8 @@ def town(C):
                 if covered(c[0], c[1], c[2]) or c[2] < C.surf(c[0], c[1]) + 12: continue
                 if k == 'straw' and nn[2] > .45: straw.append(i); continue
                 b = S.bounds(a[:, :2]); L = max(math.dist(a[j][:2], a[j - 1][:2]) for j in range(len(a))); w = area / max(L, 1); roofy = k in ('tile', 'r_red', 'r_brown', 'r_slate', 'r_scale', 'r_eternit', 'r_felt', 'roof_flat', 'r_tin', 'corrugated')
+                if k == 'g_kerb' and len(a) == 4 and nn[2] > .94 and w > 7 and w < 60 and L / w > 1.2 and c[2] - C.surf(c[0], c[1]) < 170 and S.inside(c[0], c[1], C.d['boundary']):               # stones laid one after the other: joined below
+                    q = [(a[j] + a[(j + 1) % 4]) / 2 for j in range(4)]; j = 0 if math.dist(q[0], q[2]) > math.dist(q[1], q[3]) else 1; chain.append((q[j], q[j + 2], w)); continue
                 if nn[2] > .985 and area > 220 and w > 7 and w < 90 and not roofy and len(a) < 9 and k not in ('timber', 'debris') and c[2] - C.surf(c[0], c[1]) < (170 if area > 520 else 80) and S.inside(c[0], c[1], C.d['boundary']) and B.tris < 42000:                 # what lies higher or is small is only painted white
                     if len(a) == 4 and L > 110 and L / w > 2.2:
                         q = [mid(a[j], a[(j + 1) % 4]) for j in range(4)]; j = 0 if math.dist(q[0], q[2]) > math.dist(q[1], q[3]) else 1; p0, p1 = q[j], q[j + 2]; cap(B, (*p0, c[2]), (*p1, c[2]), w / 2, min(7.5, 5.2 + w * .10), r, over=1.5, step=88, near=c[2] - C.surf(c[0], c[1]) < 105)
@@ -524,21 +584,41 @@ def town(C):
                     n['cap'] += 1
                 elif area > 3 and 'w_m_' + k in X.MATS: out.add(i); new.setdefault(('w_m_' + k, area > 9000), []).append((i, nn, None))
                 if len(a) == 4 and area < 2600 and nn[2] > .98 and house and k.startswith('brick'): pass
+        while chain:
+            p0, p1, w = chain.pop(); pts = [p0, p1]; go = True
+            while go:
+                go = False
+                for i, (a, b, w2) in enumerate(chain):
+                    if abs(w2 - w) > 3: continue
+                    for u, x in ((a, b), (b, a)):
+                        if np.linalg.norm(u - pts[-1]) < 3: pts.append(x); go = True
+                        elif np.linalg.norm(u - pts[0]) < 3: pts.insert(0, x); go = True
+                        if go: break
+                    if go: chain.pop(i); break
+            q = [pts[0]]                                                                       # a point every 56 u is enough unless the line bends
+            for i in range(1, len(pts) - 1):
+                u, x = pts[i] - q[-1], pts[i + 1] - pts[i]
+                if np.linalg.norm(u) > 56 or u @ x < .992 * np.linalg.norm(u) * np.linalg.norm(x): q.append(pts[i])
+            q.append(pts[-1]); l = sum(np.linalg.norm(x - u) for u, x in zip(q, q[1:]))
+            if l > 40: bank(B, [tuple(map(float, x)) for x in q], w / 2, min(7.0, 4.6 + w * .10), r, 1.5); n['cap'] += 1; n['chain'] = n.get('chain', 0) + 1
         if straw: shell(B, V, [list(faces[i]) for i in straw], 5.6, r); n['cap'] += 1
         if rf: roof(C, D, r, V, faces, kw, rf, key, layer, inv, nz, house, lit, E, n, town_own)
         if house: stack(V, [f for f, m in zip(faces, mats) if 'cf_m_sill' in m], chim, house)
+        if not out: continue
+        for (m, big), L in list(new.items()):                                          # a few square units of snow are not worth a mesh of their own: such faces stay as they are
+            if m[:4] == 'w_m_' and sum(normal(V[list(faces[i])])[1] for i, _, _ in L) < (700 if m != 'w_m_iron' else 2500): out -= {i for i, _, _ in L}; new.pop((m, big))
         if not out: continue
         for (m, big), L in new.items():
             if m == 'pane': mesh(C, V, [faces[i] for i, _, _ in L], [q for _, _, (q, u) in L], [u for _, _, (q, u) in L], 'winter/pane/' + key.split('town/')[-1], layer); n['pane'] += len(L); continue
             idx = [i for i, _, _ in L]; path, units = X.MATS[m][0], X.MATS[m][1]; vs = [tuple(map(float, q)) for q in V]; fs = [list(faces[i]) for i in idx]; el2 = vmesh.polymesh_open(vs, fs, [mats[i] for i in idx], **part(kw, idx)); uv = texcoords(el2, len(fs)); vv, ff, uu, mm = town_own.split(vs, fs, uv, [m] * len(fs), 128.0) if big else (vs, fs, uv, [m] * len(fs))
             used = np.unique([j for f in ff for j in f]); to = {int(j): k for k, j in enumerate(used)}; vv = [vv[j] for j in used]; ff = [[to[j] for j in f] for f in ff]; pt = np.zeros((len(vv), 4)); q = means(vv, ff)
             s = (.50 + .34 * q[:, 2] + .20 * q[:, 0]) * np.clip((q[:, 2] - .28) / .4, 0, 1) + .42 * nz(vv); pt[:, 0] = inv('top_' + m[4:], s * (.3 if m == 'w_m_debris' else 1))
-            mesh(C, vv, ff, [path] * len(ff), uu, 'winter/top/%s/%s' % (key, m[4:]), layer, paint=pt, smooth=kw.get('smooth')); n['top' if big else 'small'] += len(ff)
+            mesh(C, vv, ff, [path] * len(ff), uu, 'winter/top/%s/%s' % (key, m[4:]), layer if big else 'deco' if layer == 'deco' else 'detail', paint=pt, smooth=None if kw.get('smooth') is None else 60.0); n['top' if big else 'small'] += len(ff)
         rest = [i for i in range(len(faces)) if i not in out]
         if rest: e.attr('meshData')[2] = vmesh.polymesh_open(v, [faces[i] for i in rest], [mats[i] for i in rest], **part(kw, rest))
         else: X.vmaplib.new_children.remove(e); X.vmaplib.keys_used.pop('%s/%s' % (X.GROUP, key), None)
     from scipy.spatial import cKDTree
-    turf = [np.asarray(q[1], float)[sorted({j for f_, m in zip(q[2], q[3]) if m == X.MATS['meadow'][0] for j in f_})] for q in REC.values() if X.MATS['meadow'][0] in q[3]]; turf = np.vstack(turf) if turf else np.zeros((1, 3)); near = cKDTree(turf[:, :2]); n['bank'] = 0; G_ = Bag(C, 'bank')
+    turf = [np.asarray(q[1], float)[sorted({j for f_, m in zip(q[2], q[3]) if m == X.MATS['meadow'][0] for j in f_})] for q in REC.values() if X.MATS['meadow'][0] in q[3]]; turf = np.vstack(turf) if turf else np.zeros((1, 3)); near = cKDTree(turf[:, :2]); n['bank'] = 0; G_ = Bag(C, 'bank', of=B)
     for w in C.d['walls']:
         if w['t'] < 40 or 'bank' not in w.get('note', ''): continue
         ln = [tuple(map(float, q[:2])) for q in w['line']]; run = []
@@ -562,11 +642,11 @@ def town(C):
             if w['t'] > 40: continue
             ln = [tuple(map(float, q[:2])) for q in w['line']]; run = []; top_ = 0.0
             for q in [S.at_s(ln, s_) for s_ in S.stations(ln, 2, S.cum(ln)[-1] - 2, 60.0)] + [None]:
-                i = near.query_ball_point(q, w['t'] / 2 + 8) if q is not None else []; i = [k for k in i if abs(P_[k, 2] - C.surf(*q) - w['h']) < 34]; z = P_[i, 2] if len(i) else np.zeros(1)
+                i = near.query_ball_point(q, w['t'] / 2 + 8) if q is not None else []; i = [k for k in i if abs(P_[k, 2] - C.surf(*q) - w['h']) < 34]; i = [k for k in i if P_[k, 2] > P_[i, 2].max() - 14]; z = P_[i, 2] if len(i) else np.zeros(1)
                 if len(i) > 2 and abs(z.max() - C.surf(*q) - w['h']) < 34 and not covered(*q, z.max()): run.append((*q, float(z.min()))); top_ = max(top_, float(z.max() - z.min())); continue
                 if len(run) > 1: bank(G_, run, w['t'] / 2 + 2.0, 5.5 + min(6.0, top_), r, 1.4); n['cope'] = n.get('cope', 0) + 1
                 run = []; top_ = 0.0
-    C.note('winter: snow on %d field banks and %d copings, %d triangles' % (n['bank'], n.get('cope', 0), G_.tris)); G_.write(); REC.clear(); smoke(C, chim, lit); flush(C, 'more'); B.write(); SI.write(); E.write()
+    C.note('winter: snow on %d field banks and %d copings, %d triangles' % (n['bank'], n.get('cope', 0), G_.tris)); REC.clear(); smoke(C, chim, lit); flush(C, 'more', B); C.note('winter: snow of the town in %d meshes and %d painted ones' % (B.write(), pool(C)))
     C.note('winter: roof faces %(roof)d, painted tops %(top)d and %(small)d small ones, frosted panes %(pane)d, eaves %(eave)d, rows of icicles %(comb)d, sills %(sill)d, caps %(cap)d' % n + '; caps %d, sills %d, eaves %d triangles; caps on %s' % (B.tris, SI.tris, E.tris, n.get('by')))
 
 
@@ -609,14 +689,14 @@ def roof(C, D, r, V, faces, kw, rf, key, layer, inv, nz, house, lit, B, n, town_
     for i in ids:
         f = list(faces[i])
         for a, b in zip(f, f[1:] + f[:1]): k = lambda j: tuple(np.round(V[j], 1)); edges.setdefault(frozenset((k(a), k(b))), []).append((a, b, i))
-    warm = .84 if house in lit else 1.0
-    def share(P, q): q = np.asarray(q, float).reshape(-1, 3); st = q[:, 2]; return np.maximum(0, (np.where(st > .5, .78, .62) + .14 * q[:, 0] + np.where(st > .97, .15, 0)) * warm + .55 * nz(P, 260) + .25 * nz(P, 70))
+    warm = .92 if house in lit else 1.0; import light; a_ = math.radians(light.sun_angles(C)[1]); sun = (-math.cos(a_), -math.sin(a_))                 # towards the sun: the light flies along its yaw
+    def share(P, q): q = np.asarray(q, float).reshape(-1, 3); st = q[:, 2]; f = np.clip((q[:, 0] * sun[0] + q[:, 1] * sun[1]) / .6, -1, 1); away = np.clip(-f, 0, 1); return np.maximum(0, (np.where(st > .5, .84, .68) - .12 * np.clip(f, 0, 1) + .26 * away + np.where(st > .97, .15, 0)) * warm + (.55 - .30 * away) * nz(P, 260) + (.25 - .13 * away) * nz(P, 70))
     for k, L in edges.items():
         if len(L) != 1 or layer == 'deco': continue
         a, b, i = L[0]; q = next(t[2] for t in rf if t[0] == i); p0, p1 = V[a], V[b]; l = math.dist(p0, p1); zs = V[list(faces[i])][:, 2]
         if l < 40 or abs(p0[2] - p1[2]) > .02 * l or p0[2] > zs.min() + 1 or q[2] > .985 or q[2] < .3: continue
         h = math.hypot(q[0], q[1]); o = (q[0] / h, q[1] / h); m = (p0 + p1) / 2; s = float(share(m, q)[0])
-        if s > .30 and B.tris < 15000: eave(B, tuple(p0), tuple(p1), o, h / q[2], r, 4.0 + 1.8 * min(1, s)); n['eave'] += 1
+        if s > .30 and B.tris < 15000: eave(B, tuple(p0), tuple(p1), o, h / q[2], r, 4.2 + 2.4 * min(1, s)); n['eave'] += 1
         if (house in lit or r.random() < .22) and n['comb'] < 60:
             w = min(l - 10, r.uniform(60, 150)); t0 = r.uniform(5, l - w - 4) if l > w + 10 else 5; at = lambda t: tuple(p0[c] + (p1[c] - p0[c]) * t / l + (o[c] * 7.0 if c < 2 else -5.4) for c in range(3)); comb(B, at(t0), at(t0 + w), r, r.uniform(8, 15), 7.0); n['comb'] += 1
     for (s, tint) in sorted({(q[1], q[4]) for q in rf}):
@@ -707,8 +787,31 @@ def bay(C, at=(0.0, 0.0, 0.0), key='snowbay'):
 SMOKE = 'particles/maps/cs_italy/italy_smokestack.vpcf'
 
 
+POOL = None
+
+
+def cell_(x, y, c): c = c if math.hypot(x, y) < 1450 else 1024; return int(x // c) * c, int(y // c) * c              # small cells in the town, large ones outside
+
+
+def pool(C):
+    """the small meshes of town() joined: one for each material, layer and cell of 512 u, instead of one for each piece of each house"""
+    global POOL
+    L, POOL = POOL, None; n = 0
+    for (m, layer, painted, smooth, i, j), (v, f, uv, p) in sorted((L or {}).items(), key=lambda q: str(q[0])): mesh(C, v, f, [m] * len(f), uv, 'winter/town/%s_%s%s_%d,%d' % (m.split('/')[-1][:-5], layer, '' if smooth is None else '%g' % smooth, i, j), layer, p if painted else None, smooth); n += 1
+    return n
+
+
 def mesh(C, v, f, mats, uvs, key, layer, paint=None, smooth=None):
     """faces with ready materials and texture places, paint by corner of the list v"""
+    if POOL is not None:
+        c = np.mean(np.asarray(v, float), 0)
+        for m in sorted(set(mats)):
+            o = POOL.setdefault((m, layer, paint is not None, smooth, *cell_(c[0], c[1], 512)), ([], [], [], [])); ix = [i for i, q in enumerate(mats) if q == m]; to = {}
+            for i in ix:
+                for a in f[i]:
+                    if a not in to: to[a] = len(o[0]); o[0].append(tuple(map(float, v[a]))); o[3].append(tuple(paint[a]) if paint is not None else 0)
+                o[1].append([to[a] for a in f[i]]); o[2].append(uvs[i])
+        return
     p = None if paint is None else np.array([q if len(q) == 4 else (*q, 0) for q in paint], float); el = vmesh.polymesh_open([tuple(round(float(c), 4) for c in q) for q in v], f, mats, uvs=uvs, paint=p, tint=None if paint is None else np.ones((len(v), 4)), smooth=smooth)
     C._count('mesh/' + layer); C._count('faces/' + layer, len(f)); return vmesh.mesh_node(el, X.GROUP, key=C.key(key), **X.LAYERS[layer])
 

@@ -10,6 +10,7 @@ const IN_SETS = {
   driver:  { every: [IN.FORWARD, IN.BACK, IN.LEFT, IN.RIGHT, IN.ATTACK, IN.USE], second: [IN.WALK] },
   mg:      { every: [IN.ATTACK, IN.USE], second: [IN.RELOAD] },
   mount:   { every: [IN.ATTACK, IN.USE], second: [IN.RELOAD] },
+  pillion: { every: [IN.ATTACK, IN.USE], second: [IN.RELOAD] },                                // on the back of a motorbike
   gunner:  { every: [IN.ATTACK, IN.USE, IN.JUMP], second: [IN.LEFT, IN.BACK, IN.RIGHT, IN.ATTACK2] },
 };
 function inRec() { return { set: "", held: 0, pressed: 0, moved: false, want: "", wantTill: 0, warned: 0 }; }
