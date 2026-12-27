@@ -17,6 +17,7 @@ Step by step for one map:
 - Game mode **Custom**. The mapper manages titles and descriptions.
 - Before uploading a **renamed** map, delete the old name's files from content and game.
 - Ports: credit the original mapper in the loading screen text and description ([../porting/conventions.md](../porting/conventions.md)).
+- **Visibility:** the Workshop tools can't upload an item as unlisted; an update of an unlisted map came out public (27 Dec 2026). Set it back on the item's page (Change Visibility) after every upload, then look without a login.
 
 ## Page assets
 
