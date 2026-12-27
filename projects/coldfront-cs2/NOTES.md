@@ -8,7 +8,9 @@ AI-generated (Claude) for skink52. Third warfare map: 64 players, five flags, 1-
 - Changed after trial 5: no ice patches on paving, the two gate piers close to a house stay below its upper windows. Not seen in CS2.
 - Deep snow costs no frame rate (old and new in turns in one session, third round: 5.12 and 4.95 ms; slowest view 172 and 177 fps; `look2/cut/ab.sh 18`). Look at `other_cpu` in the FPS lines first: over 20 % the run is worthless.
 - The processor viewer paints BACK faces pink: under a snow cap that is no missing picture.
-- Before the build: uniform E5 with more sand and its independent review, W8 greyed or off sale, `ship.py` without `--old`, raise `VERSION`.
+- **Uniforms v18 are packed** (28 Dec, `uniforms/ship.py`, then `own_addon.py`): W6 badge right; E5 with more sand and W8 recoloured (dirty light grey, dark hood: no longer lost on snow; he STAYS on sale, same id and path), both passed an independent
+  review with 8 of 10 (`uniforms/review_e5w8/`). W8's jacket was darkened once more after it. Estimated 123 MB compiled, wished 120: measure after the build; first to halve: `nbc_web_*`. The packed state before: `F:/CS2Offload/coldfront_work_20261228/ship_before_e5w8`.
+- `VERSION` is 0.3.0. Nothing is left to do before the build.
 
 ## Trial 5 (28 Dec 2026, 08:30)
 
