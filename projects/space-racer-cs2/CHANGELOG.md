@@ -1,5 +1,9 @@
 # Space Racer changelog
 
+## v0.8.4 (27 Dec 2026; all three titles; simulated, not seen in game)
+
+- When everybody has left a race the chat says "nobody finished". It named the one who had stepped out with `!spec` as the winner; the results board gave him a place too.
+
 ## v0.8.3 (27 Dec 2026; all three titles; simulated, not installed yet)
 
 - **No more false lap records.** Whoever finished a lap, reversed over the line and drove over it again had a "lap" of 3 to 11 seconds, in the chat, on the HUD and for good in the server's statistics. The lap that is taken back now takes its times with it. Test: `node test/lap_test.cjs`.

@@ -1,7 +1,7 @@
 // ttt.js: Trouble in Terrorist Town for any CS2 map, one cs_script. AI-generated (Claude), PolyForm Noncommercial 1.0.0, game servers allowed (see LICENSE). github.com/skink52/cs2mapping/tree/main/projects/cs2mapTTT
 import { Instance, Entities, Console, GameRules, CSPlayerPawn, CSPlayerController, CustomHudLayout, PointTemplate, BaseModelEntity, CSGearSlot, CSWeaponType, CSInputs, CSDamageFlags, CSDamageTypes, CSRoundEndReason, CSMoveType } from "cs_script/point_script";
 
-const VERSION = "1.2.4";          // said in the console and in the hello to a server plugin; raise it with every build that is uploaded
+const VERSION = "1.2.5";          // said in the console and in the hello to a server plugin; raise it with every build that is uploaded
 const CONFIG = {
     SERVER_WAIT: 3,               // seconds after the map loads before TTT starts, so a server-side TTT plugin can switch this script off first
                                   // (it sends this point_script RunScriptInput "ttt:server" or "ttt_server"; players can't, ent_fire needs sv_cheats)
@@ -173,6 +173,8 @@ let dealtTraitors = [];       // their names, for the end of the round: also who
 let traitorLeft = false;
 let waitAnnounced = "";
 let waitAnnouncedAt = -100;
+let waitFor = "";              // "2/3": too few players when the roles were due (looked at again every 5 s): WAITING on the HUD, no clock
+const waiting = () => phase === P_WAIT || (phase === P_PREP && !!waitFor);
 const M_WAIT = 0, M_ON = 1, M_OFF = 2;
 let mode = M_WAIT;            // M_OFF: a server plugin runs TTT on this server, and this script does nothing until the map changes
 let startAt = 0;
@@ -452,18 +454,18 @@ function resetHud(slot) {
 // what everybody has on the HUD now (hudShareSend puts it on the layout once every player's own values are out)
 function hudShare() {
     const left = phaseEnd - now, K = CONFIG.HUD_IN_KILLFEED ? "K" : "", set = (k, v) => { if (share.get(k) !== v) { share.set(k, v); shareDirty = true; } };
-    const role = phase === P_WAIT ? "stWait" : phase === P_PREP ? "stPrep" : "stSpec";      // (a role is never for everybody: it would be what a traitor reads when his own had no room)
+    const role = waiting() ? "stWait" : phase === P_PREP ? "stPrep" : "stSpec";      // (a role is never for everybody: it would be what a traitor reads when his own had no room)
     if (role !== shareRole) { shareRole = role; hudAll = true; hudAllAt = tick; }              // (everybody's own values first, all in this tick)
     set("Ttt#stOn", !hudWide()); set("Ttt#stKF", CONFIG.HUD_IN_KILLFEED); set("Ttt#stTop", CONFIG.COVER_TOPBAR); set("Ttt#stNoNat", false);
     for (const k of ROLE_CLS.concat(["stSpec", "stWait", "stPrep"])) if (k) set("Ttt#" + k, k === role);
     set("ShopBox#stOpen", false); set("Trap#show", false);
     for (let i = 0; i < SHOP_ROWS; i++) { set("Shop" + i + "#stSel", false); set("Shop" + i + "#stOff", false); }      // (a value for everybody also takes it off the screen of who watched a shopper)
-    set(K + "Role.role", phase === P_WAIT ? (GameRules.IsWarmupPeriod() ? "WARMUP" : "WAITING") : phase === P_PREP ? "PREPARING" : "");
-    set(K + "Sub.sub", phase === P_WAIT ? "TTT starts next round" : phase === P_PREP ? "Roles in " + mmss(left) : phase === P_POST ? "Round over" : "Haste " + haste());
+    set(K + "Role.role", waiting() ? (GameRules.IsWarmupPeriod() ? "WARMUP" : "WAITING") : phase === P_PREP ? "PREPARING" : "");
+    set(K + "Sub.sub", phase === P_WAIT ? "TTT starts next round" : waiting() ? "Players " + waitFor : phase === P_PREP ? "Roles in " + mmss(left) : phase === P_POST ? "Round over" : "Haste " + haste());
     set(K + "Info.info", "");
     set("Sb#stSees", false); for (const k of SB_ME) for (let v = 0; v < 3; v++) set("Sb#" + k + v, false);
     set("MsgA.msga", now < globalMsgUntil ? globalMsg : ""); set("MsgB.msgb", now < dealtUntil ? DEALT_MSG : "");
-    if (CONFIG.COVER_TOPBAR) set("TopT.t", phase === P_WAIT ? "WAITING" : phase === P_PREP ? "PREP " + mmss(left) : phase === P_POST ? "ROUND OVER" : "HASTE " + haste());
+    if (CONFIG.COVER_TOPBAR) set("TopT.t", phase === P_WAIT ? "WAITING" : waiting() ? "WAITING " + waitFor : phase === P_PREP ? "PREP " + mmss(left) : phase === P_POST ? "ROUND OVER" : "HASTE " + haste());
     SHOP[R_TRA].forEach((it, i) => set("ShopL" + i + ".row", it.name + "  [" + it.cost + "]"));      // (the box is open only for who shops)
 }
 function hudShareSend() {
@@ -510,6 +512,7 @@ function drawHud(p, c) {
     let roleCls = "stSpec", role = "SPECTATING", sub = "", info = "", track = "";
     const left = phaseEnd - now;
     if (phase === P_WAIT) { roleCls = "stWait"; role = GameRules.IsWarmupPeriod() ? "WARMUP" : "WAITING"; sub = "TTT starts next round"; }
+    else if (waiting()) { roleCls = "stWait"; role = "WAITING"; sub = "Players " + waitFor; }
     else if (phase === P_PREP) { roleCls = "stPrep"; role = "PREPARING"; sub = "Roles in " + mmss(left); }
     else {
         if (alive && p.role) { roleCls = ROLE_CLS[p.role]; role = ROLE_NAME[p.role]; }
@@ -537,7 +540,7 @@ function drawHud(p, c) {
     hudVar(p, K + "Track", "track", track);
     hudVar(p, "MsgB", "msgb", now < p.msgUntil ? p.msg : now < dealtUntil ? DEALT_MSG : "", p.msgMust ? HUDPACK_MUST : less(0.8));
     hudCls(p, "Trap", "show", hudVar(p, "Trap", "trap", now < p.trapUntil ? p.trap : "") && now < p.trapUntil);      // (the box only with its text)
-    if (CONFIG.COVER_TOPBAR) hudVar(p, "TopT", "t", phase === P_WAIT ? "WAITING" : phase === P_PREP ? "PREP " + mmss(left) : phase === P_POST ? "ROUND OVER" : (p.role === R_TRA || !alive ? mmss(left) : "HASTE " + haste()));
+    if (CONFIG.COVER_TOPBAR) hudVar(p, "TopT", "t", phase === P_WAIT ? "WAITING" : waiting() ? "WAITING " + waitFor : phase === P_PREP ? "PREP " + mmss(left) : phase === P_POST ? "ROUND OVER" : (p.role === R_TRA || !alive ? mmss(left) : "HASTE " + haste()));
     if (CONFIG.SCOREBOARD) drawMates(p, alive);
     if (hudWide()) hudCls(p, "Ttt", "stOn", own, HUDPACK_LAST);                     // (last: he sees his copy once everything of his own is on it)
     const items = SHOP[p.role] || [];
@@ -627,7 +630,7 @@ function drawBoard() {
     };
     try {
         const head = []; add(head, "Sb#stOn", "Sb", "stOn", !hudWide(), false); add(head, "Sb#stTwo", "Sb", "stTwo", rows.length > SB_COL, false); add(head, "Sb#stThree", "Sb", "stThree", rows.length > SB_COL * 2, false);
-        add(head, "SbSub.sub", "SbSub", "sub", Instance.GetMapName() + "   " + (phase === P_WAIT ? "waiting for players" : phase === P_PREP ? "preparing" : phase === P_POST ? "round over" : "round in progress"), true); send(head);
+        add(head, "SbSub.sub", "SbSub", "sub", Instance.GetMapName() + "   " + (waiting() ? "waiting for players" : phase === P_PREP ? "preparing" : phase === P_POST ? "round over" : "round in progress"), true); send(head);
         for (let i = 0; i < SB_ROWS; i++) {
             let r = i < n ? rows[i] : undefined;
             if (i === SB_ROWS - 1 && rows.length > SB_ROWS) r = { t: "+" + (rows.length - SB_ROWS + 1) + " more", k: "", s: "", c: "stH3", slot: -1 };
@@ -687,7 +690,7 @@ function announce(text, secs = 7) { globalMsg = wrap(text, 70); globalMsgUntil =
 
 // ------------------------------------------------------------------ rounds
 function onRoundStart() {
-    roundEnded = false; endFallbackAt = 0; bodies = []; heldBy.clear(); killQueue = []; deathsSinceCredit = 0; globalMsgUntil = 0;
+    waitFor = ""; roundEnded = false; endFallbackAt = 0; bodies = []; heldBy.clear(); killQueue = []; deathsSinceCredit = 0; globalMsgUntil = 0;
     for (const p of players.values()) {
         if (p.role) p.karma = Math.min(CONFIG.KARMA_MAX, p.karma + CONFIG.KARMA_ROUND_REGEN + (p.cleanRound ? CONFIG.KARMA_CLEAN_ROUND : 0));
         p.karmaBase = p.karma;
@@ -711,7 +714,7 @@ function startActive() {
     }
     if (cands.length < CONFIG.MIN_PLAYERS) {
         phaseEnd = now + 5;
-        const w = cands.length + "/" + CONFIG.MIN_PLAYERS;
+        const w = waitFor = cands.length + "/" + CONFIG.MIN_PLAYERS;
         if (w !== waitAnnounced || now - waitAnnouncedAt > 60) { waitAnnounced = w; waitAnnouncedAt = now; announce("Waiting for players (" + w + ")", 8); }
         else globalMsgUntil = now + 6;
         return;
@@ -734,7 +737,7 @@ function startActive() {
     });
     dealtUntil = now + 8;
     mapFire("start");
-    phase = P_ACTIVE; activeCap = now + CONFIG.ROUND_TIME; hasteEnd = phaseEnd = Math.min(activeCap, now + CONFIG.HASTE_START); waitAnnounced = "";
+    phase = P_ACTIVE; activeCap = now + CONFIG.ROUND_TIME; hasteEnd = phaseEnd = Math.min(activeCap, now + CONFIG.HASTE_START); waitAnnounced = waitFor = "";
     applyCvars(false);
     GameRules.SetRoundRemainingTime(phaseEnd - now + 20);
     const dets = cands.filter(c => st(c.GetPlayerSlot()).role === R_DET).map(c => st(c.GetPlayerSlot()).name);
@@ -1283,6 +1286,8 @@ function onDeath(pawn, attacker, weapon) {
     let pos;
     try { pos = pawn.GetAbsOrigin(); } catch (e) { pos = { x: 0, y: 0, z: 0 }; }
     const ent = spawnBody(pawn, p.deathModel);
+    // CS2's own ragdoll beside our body: runKills hides it for a death that came as damage. "kill" in the console, a plugin's suicide, a team change or a death after the round come here only
+    if (ent && !p.scaled && CONFIG.HIDE_CLIENT_RAGDOLL) { try { pawn.SetModelScale(0.02); p.scaled = true; } catch (e) { } }
     p.deathModel = "";
     bodies.push({ slot: vs, name: p.name || "someone", role: p.role, pos, ent, time: now, killerSlot: ks, weapon: wname || weaponLabel(hit), found: false, dna: new Set() });
     if (phase !== P_ACTIVE) return;

@@ -447,13 +447,13 @@ function hudResults(hs, slot, arena, me) {
   let ok = true;
   for (let i = 0; i < 8; i++) {
     const c = rows[i], B = RB[i];
-    const pos = c ? r.indexOf(c) + 1 : 0;
+    const pos = c && c.state !== 'withdrawn' ? r.indexOf(c) + 1 : 0;
     let time = '';
     if (c) {
       if (c.finishPos) time = c === win || !win || !win.finishPos ? fmtTime(c.finishTime) : '+' + fmtTime(c.finishTime - win.finishTime);
       else time = c.state === 'wrecked' ? 'WRECKED' : c.state === 'withdrawn' || c.left ? 'OUT' : 'DNF';
     }
-    if (!hudVar(slot, B.p, c ? ordinal(pos) : '')) ok = false;
+    if (!hudVar(slot, B.p, pos ? ordinal(pos) : '')) ok = false;
     if (!hudVar(slot, B.n, c ? capName(c.name, 20) : '')) ok = false;
     if (!hudVar(slot, B.t, time)) ok = false;
     if (!hudSwapK(hs, slot, B.row, B.side, c ? (c.team === 0 ? 'T' : c.team === 1 ? 'CT' : null) : null)) ok = false;

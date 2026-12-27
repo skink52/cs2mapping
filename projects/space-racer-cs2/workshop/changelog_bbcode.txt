@@ -1,11 +1,11 @@
-[h2]v0.8.3[/h2]
+[h2]v0.8.4[/h2]
 [list]
 [*]Up to 64 players: the HUD works on a full server, and it is lighter for your PC.
 [*][b]!shade[/b] picks a shade of your team's colour; a server's shop can sell car colours.
 [*]Fixed: reversing over the finish line gave false lap records.
 [*]Fixed: changing your name threw you out of the race.
 [*]Fixed: parts of another player's HUD stayed on your screen after watching him.
-[*]Withdrawing from a race no longer wins it.
+[*]Withdrawing from a race no longer wins it, or gets a place in the results.
 [/list]
 
 [h2]v0.5.0[/h2]

@@ -33,7 +33,7 @@ export default {
       const alive = !!pw && pw.IsAlive(), see = (panel, v) => api.hudVar(p.slot, panel, v);
       const key = p.slot + '|' + alive + '|' + p.role + '|' + T.phase; if (since.get(p.slot + '') !== key) { since.set(p.slot + '', key); p.__t = api.tick; } if (api.tick - (p.__t || 0) < 24) continue;
       n.checks++;
-      const want = T.phase === WAIT ? /^(WAITING|WARMUP)$/ : T.phase === PREP ? /^PREPARING$/ : new RegExp('^' + (alive && p.role ? NAMES[p.role] : 'SPECTATING') + '$');
+      const want = T.phase === WAIT ? /^(WAITING|WARMUP)$/ : T.phase === PREP ? /^(PREPARING|WAITING)$/ : new RegExp('^' + (alive && p.role ? NAMES[p.role] : 'SPECTATING') + '$');
       if (!want.test(see('KRole', 'role'))) fail(`slot ${p.slot} (${NAMES[p.role]}, ${alive ? 'alive' : 'dead'}, phase ${T.phase}) reads "${see('KRole', 'role')}"`, p.slot);
       if (/You are INNOCENT/i.test(see('MsgB', 'msgb')) && p.role > 1) fail(`slot ${p.slot} (${NAMES[p.role]}) is told: "${see('MsgB', 'msgb')}"`, p.slot);
       const info = see('KInfo', 'info'), told = mates.filter((m) => m && info.includes(m)).length;

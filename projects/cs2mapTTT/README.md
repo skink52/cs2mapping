@@ -2,7 +2,7 @@
 
 > **AI-generated code.** Written by Claude (Anthropic) for skink52. Free for non-commercial use (see Licence). Tested on a mock engine only until the TESTING notes say otherwise.
 
-Version: `VERSION` at the top of `ttt.js` (1.2.4, 27 Dec 2026); raise it with every build that is uploaded. It is in the console and in the hello to a server plugin.
+Version: `VERSION` at the top of `ttt.js` (1.2.5, 27 Dec 2026); raise it with every build that is uploaded. It is in the console and in the hello to a server plugin.
 
 One cs_script (`ttt.js`) plus an optional HUD. No server plugins. Works on any map once the map has a `point_script` pointing at it.
 

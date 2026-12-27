@@ -507,12 +507,13 @@ function onArenaEnd(a, result, now) {
   // (pickShown too: an A / D tap before the next HUD update would otherwise count as browsing and reopen it)
   for (const pe of rm.people.values()) if (pe.arena === a || (pe.spec && pe.spec.arena === a.index)) { pe.pickUntil = 0; pe.pickShown = false; }
   const r = result.ranking;
-  const top = r.slice(0, 3).map((c, i) => `${i + 1}. ${c.name}`).join('  ');
-  sayAll(`${a.track.title}: ${top}`);
+  // (who stepped out of the race has no place; when the last driver leaves the server only they are left)
+  const top = r.filter((c) => c.state !== 'withdrawn').slice(0, 3).map((c, i) => `${i + 1}. ${c.name}`).join('  ');
+  sayAll(`${a.track.title}: ${top || 'nobody finished'}`);
   // results: the board in the middle of everyone's screen (hudResults); your own placing on the bottom line
   for (const c of a.order) {
     const pe = here(c.person);
-    if (!pe || pe.bot) continue;
+    if (!pe || pe.bot || c.state === 'withdrawn') continue;
     const pos = r.indexOf(c) + 1;
     // (38 characters at most, the bottom line's width: "WRECKED - 12TH OF 32 - BEST LAP 0:29.8")
     if (pos > 0) bottom(pe.slot, (c.state === 'wrecked' ? 'WRECKED - ' : c.state === 'dnf' ? 'DNF - ' : 'YOU: ') + ordinal(pos) + ' OF ' + r.length + (c.bestLap ? ' - BEST LAP ' + lapText(c.bestLap) : ''), CONFIG.RESULTS_HOLD + 2);

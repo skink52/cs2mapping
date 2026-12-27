@@ -14,6 +14,8 @@ for o in "ents.json players=12 seconds=400 seed=3" "ents.json players=24 seconds
   echo "== roles $o"; node "$CM/create/test/mock_point_script.mjs" "$T/ttt_state.js" "$D/test/"$o held noinputs=ttt:server,ttt_server hud="$HUD" scenario="$D/test/roles.mjs" | grep -E "^roles|^OK|ERRORS|PROBLEMS|^  " | grep -v "script time" | head -16 | cut -c1-260; done
 # who takes over a slot starts fresh, however CS2 tells it (a bot's OnPlayerConnect has no player; barejoin: nobody's has one)
 for o in "seed=3" "seed=4 barejoin" "seed=5 resetfirst"; do echo "== slots change hands, $o"; node "$CM/create/test/mock_point_script.mjs" "$T/ttt_state.js" "$D/test/ents64.json" players=16 seconds=300 $o held noinputs=ttt:server,ttt_server hud="$HUD" scenario="$D/test/slots.mjs" | grep -E "^slots|^OK|ERRORS|PROBLEMS|^  scenario" | head -12 | cut -c1-260; done
+echo "== a death without a damage event; too few players"; { cat "$JS"; echo 'globalThis.__ttt = { players, get phase() { return phase; }, get bodies() { return bodies; } };'; } > "$T/ttt_deaths.js"
+node "$CM/create/test/mock_point_script.mjs" "$T/ttt_deaths.js" "$T/ents.json" players=4 seconds=400 seed=3 held noinputs=ttt:server,ttt_server hud="$HUD" scenario="$D/test/suicide.mjs" | grep -E "^scenario|^OK|ERRORS|PROBLEMS|^  scenario" | cut -c1-260
 for n in 12 24; do echo "== HUD size, one entity, $n players"; node "$CM/create/test/hudsize.mjs" "$JS" humans watch names=31 press=2048 limit=13500 -- node "$CM/create/test/mock_point_script.mjs" {script} "$T/ents.json" players=$n seconds=600 held churn noinputs=ttt:server,ttt_server || exit 1; done
 node "$CM/create/test/hud64.mjs" "$D" seconds=300 || exit 1
 node "$CM/create/test/hudstuck.mjs" suite="$D/test/hudstuck.json" || exit 1

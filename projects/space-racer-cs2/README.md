@@ -1,6 +1,6 @@
 # Space Racer for CS2
 
-> **State, 27 Dec 2026:** v0.8.3 is the version for the next upload. 0.8.1 was seen in CS2 with bots; what came after it is simulated. On the Workshop: 0.7.4.
+> **State, 27 Dec 2026:** v0.8.4 is the version for the next upload. 0.8.1 was seen in CS2 with bots; what came after it is simulated. On the Workshop: 0.7.4.
 
 A 32-car anti-gravity racing minigame that runs entirely inside one Counter-Strike 2 map as a cs_script, with no
 server plugins. Up to 64 players in two 32-car arenas, four cars with different perks, boost pads, charge
