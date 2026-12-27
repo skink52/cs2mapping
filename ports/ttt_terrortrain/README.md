@@ -4,7 +4,7 @@
 |---|---|
 | Status | Built with the TTT game mode, not tested in game or published |
 | BSP | `ttt_terrortrain_v1_csgo.bsp` |
-| Original | Author not recorded yet |
+| Original | Author unknown; some textures by TopHATTwaffle (skink52, 27 Dec 2026) |
 | Imported | 2026-11-02 |
 | How | [autoport](../../autoport/README.md) (first end-to-end test map) |
 
@@ -28,7 +28,6 @@ Other CS2 ports on the Workshop: `ttt_cs2_terrortrain_v1` ([3363645918](https://
 
 ## Open / to check
 
-- Original author for the loading screen credit (`maps/ttt_terrortrain.txt`).
 - Check the automatic skybox split: 30 nodes moved, box 995 23 -440.5 .. 1362 975 -308.5.
 - 1 texture has no source (WHY MISSING in `maps/ttt_terrortrain_cleanup_report.txt`).
 - Overlay materials not converted: `de_train/train_security_decal_01`, `decals/milswitch001`–`003`. Two `train_security_decal_01` overlays sit on func_doors and won't show.
