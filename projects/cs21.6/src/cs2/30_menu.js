@@ -137,7 +137,7 @@ function menuClick(rec, buttonId) {
   guard('menu', row.act);
 }
 
-// keyboard picking (no cursor mode): W / S move, E picks, R goes back a page (or closes)
+// keyboard picking (no cursor mode): W / S move, E picks, R goes back a page, on the first one it closes the menu
 function menuKeys(rec, pawn) {
   const m = rec.menu;
   if (!m || rec.capture || !m.drawn) return;
@@ -145,7 +145,7 @@ function menuKeys(rec, pawn) {
   else if (pawn.WasInputJustPressed(CSInputs.BACK)) m.sel = (m.sel + 1) % m.rows.length;
   else if (pawn.WasInputJustPressed(CSInputs.USE)) { const row = m.rows[m.sel]; if (row && !row.disabled) guard('menu', row.act); }
   else if (pawn.WasInputJustPressed(CSInputs.RELOAD)) {
-    if (m.kind === 'buy' && m.page !== 'main') menuPage(rec, 'main'); else if (m.kind === 'buy') closeMenu(rec);
+    if (m.kind === 'buy' && m.page !== 'main') menuPage(rec, 'main'); else if (m.kind === 'buy') closeMenu(rec); else chooseClass(rec, null);      // (the class menu: as AUTO-SELECT)
   }
 }
 
@@ -153,6 +153,7 @@ function drawMenu(rec) {
   const s = rec.slot, m = rec.menu;
   hudFlag(s, 'cs_root', 'stMenu', !!m, HUDPACK_MUST);
   hudFlag(s, 'cs_root', 'stKeys', !!m && !CONFIG.MENU_MOUSE, HUDPACK_MUST);
+  hudFlag(s, 'cs_root', 'stClass', !!m && m.kind === 'class', HUDPACK_MUST);
   if (!m) { if (rec.menuDrawn) clearMenu(rec); return; }
   rec.menuDrawn = true;
   let all = hudVar(s, 'cs_mtitle', m.title, HUDPACK_MUST);

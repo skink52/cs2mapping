@@ -203,7 +203,7 @@ function guardEnt(L) {
   return g;
 }
 const hudGuard = new HudGuard(CONFIG.HUD_GUARD, [
-  ...['stOn', 'stRaised', 'stAlive', 'stTimer', 'stMenu', 'stKeys'].map((c) => ['cs_root', c]),
+  ...['stOn', 'stRaised', 'stAlive', 'stTimer', 'stMenu', 'stKeys', 'stClass'].map((c) => ['cs_root', c]),
   ...['cs_amb', 'cs_mdb', 'cs_msgb', 'cs_topb', 'cs_ibuy', 'cs_ic4', 'cs_idef'].map((p) => [p, 'on']),      // (the menu's rows are inside stMenu)
   ...HUD_INIT.map(([key, cls]) => [key.slice(0, key.indexOf('#')), cls, true])], {
   copies: () => (hud() ? hudPack.lays.map((L) => (L.cls.size ? guardEnt(L) : undefined)) : []),

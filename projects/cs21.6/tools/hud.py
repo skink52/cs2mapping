@@ -287,12 +287,14 @@ for i in range(10):
             L('cs_mi%d' % i, 'MInfoText ' + place(x=0, y=246, w=520, h=300))]),
     ], tag='Button'))
     rule('#cs_mh%d' % i, transform='translate3d(%dpx, %dpx, 0px)' % (RW + 36, RY - y))
+hint = place(right=24, y=MH - 42, w=640, h=28)
 menu = P('cs_menu', 'Menu ' + place(center=True, y=150, w=MW, h=MH), [
     L('cs_mtitle', 'MTitle ' + place(x=24, y=18, w=MW - 48, h=40)),
     *rows,
     L('cs_mfoot', 'MFoot ' + place(x=24, y=MH - 46, w=300, h=32)),
-    L(None, 'MHint MHintMouse ' + place(right=24, y=MH - 42, w=640, h=28), text='CLICK A ROW  -  F TO CLOSE'),
-    L(None, 'MHint MHintKeys ' + place(right=24, y=MH - 42, w=640, h=28), text='W / S TO MOVE  -  E TO CHOOSE  -  R TO GO BACK  -  F TO CLOSE'),
+    L(None, 'MHint MHintMouse ' + hint, text='CLICK A ROW  -  E TO CLOSE'),
+    L(None, 'MHint MHintClass ' + hint, text='CLICK A ROW'),      # (the class menu: E is no way out of it)
+    L(None, 'MHint MHintKeys ' + place(right=24, y=MH - 42, w=640, h=28), text='W / S TO MOVE  -  E TO CHOOSE  -  R TO GO BACK OR CLOSE'),
 ])
 rule('.Menu', background_color='#000000c0', border='2px solid #ffa00080', opacity='0')
 rule('.CsRoot.stMenu .Menu', opacity='1')
@@ -312,7 +314,10 @@ rule('.MInfoText', font_size='19px', color='#ffa000')
 rule('.MFoot', font_size='24px', color='#00c000')
 rule('.MHint', font_size='16px', color='#ffa000a0', text_align='right', opacity='0')
 rule('.CsRoot.stMenu .MHintMouse', opacity='1')
+rule('.CsRoot.stMenu.stClass .MHintMouse', opacity='0')
+rule('.CsRoot.stMenu.stClass .MHintClass', opacity='1')
 rule('.CsRoot.stMenu.stKeys .MHintMouse', opacity='0')
+rule('.CsRoot.stMenu.stKeys .MHintClass', opacity='0')
 rule('.CsRoot.stMenu.stKeys .MHintKeys', opacity='1')
 rule('.MPic', background_repeat='no-repeat', background_position='0px 0px')
 for key, (w, h) in PIC.items():
