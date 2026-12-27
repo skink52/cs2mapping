@@ -94,7 +94,7 @@ West stays green, East yellow (the snow sniper is white on purpose; the tank ace
 - **Built, then judged by somebody who did not build them**, up to four rounds. What the numbers missed and eyes found: cloth that opens under a raised arm, straps that sink into the jacket only while aiming, a mask that floats off the cheek from the side, holes in the distance models. Bind pose looks right in all of these.
 - **Look-through is measured**, near and far models apart (`kit/seethrough.py`): the triangle reducer opens loose patches. One closed jacket survives it; patches sewn under an arm do not.
 - Same skeleton, hit boxes, first-person hands and three distance models as the class men; no cloth, no jiggle bones. About 114 MB compiled for all (an estimate; the limit is 120).
-- **In the map:** `tools/own_addon.py` takes `uniforms/addon`; `tools/gen/play.py` hangs one `cf_cache_<n>` prop for each staged one. The script has no list of its own: the plugin announces what is on sale (`src/29_skins.js`). Shop lines: `D:/work/warfare3/uniforms/catalog_lines.json`.
+- **In the map:** `uniforms/ship.py` makes a fixed copy of what the 19 name (`uniforms/ship/addon`), `tools/own_addon.py` takes that; `tools/gen/play.py` hangs one `cf_cache_<n>` prop for each staged one. The script has no list of its own: the plugin announces what is on sale (`src/29_skins.js`). Shop lines: `D:/work/warfare3/uniforms/catalog_lines.json`.
 - Sources: the four items above, and three men of the converted library (`marine_aviator`, `kf_survior_gasmask`, `mgs_tps_soviet_soldier`).
 
 ## Still open
