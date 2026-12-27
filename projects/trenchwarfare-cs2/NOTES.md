@@ -58,7 +58,7 @@ The map before it (both .vpk, content, scripts) is in `F:/CS2Offload/trench_befo
 - **Found in that look and fixed:** the charge's 5 points can put the enemy far enough behind to call his barrage, whose sign wiped the charge's sign at once. The barrage now waits 6 s after a charge (`mineSmall`; in-game verified).
 - **Simulated only:** the enemy mortars being out, the warning to the enemy, cutting the leads, the big mine (`FINISH.ON` is false until skink52 has seen the small charge). **Not seen:** the blast on the ground above the charge room, a mortar shell at the crater (928, -1248), sounds, anything with two players.
 - **Looks to watch:** the outer end of the high drive has a black floor; the break-in and the listening gallery are dark (mended in the next build, above).
-- **Open for skink52:** does the man who blows the charge earn shop credits, as for sabotage by hand (now 5 points, no credits)? Pez only on skink52's yes.
+- **Open for skink52:** does the man who blows the charge earn shop credits, as for sabotage by hand (now 5 points, no credits)?
 
 ## Before that: skink52's notes of 24 December, all in one build (24 Dec 2026; computed and simulated)
 
@@ -68,7 +68,7 @@ the hand is at most 0.21 to 0.41 u in the wood instead of 0.64 to 0.72, seen in 
 Source only, for the next build: the wire along the way to the wood runs out at the trench end (`woods_plan.TAILS`, rendered on the live ground, not built).
 **Next:** 1. faults from skink52's test. 2. The next build: the mines (`apply_project.py <project> --early`; skink52: the 12 benches and timbers may move, open at 20 kills or 150 s: "20/150 sounds good") and the charge rooms (small charge first; the big mine only behind a switch that is off).
 In the same build: the pale peg ends of the field telephone line (`wd_cable` still uses Valve's bright wet boards), 6 wire pieces past the edge, `target_ct` / `target_t` lossless. Radar names: CS2 first draws the whole radar picture as small as the minimap panel (248 px at 1080p, one tap a pixel, no mips) and then enlarges it about 1.68 times (measured by the monsoon session), so more pixels do not help: bigger letters, softened for that reduction;
-the picture stays BGRA8888, one mip, 1024 px. HOLD until skink52 has seen Monsoon's new letters in CS2; then take over monsoon's `tools/radar_map.py` (`hud_view`) and `radar_pick.py`. The Luger stays as it is (skink52). Pez only on skink52's yes.
+the picture stays BGRA8888, one mip, 1024 px. HOLD until skink52 has seen Monsoon's new letters in CS2; then take over monsoon's `tools/radar_map.py` (`hud_view`) and `radar_pick.py`. The Luger stays as it is (skink52).
 **Way to the wood, measured on the live map** (collision shapes, 25 Dec): a body 150 wide gets from the trench to the wood's edge on both sides, 99 (British) and 120 (German) on to the middle; a player is 32. The log breastwork in the lane leaves 164 on the inner side and 33 to 36 on the outer.
 
 Every point of skink52's test of the 23 December build is worked off; an independent review went over each one before the build. What to test is in `docs/PLAYTEST_24DEC_EVENING.md` (short) and `docs/TESTING.md` (all); how each thing works is in the tools' own headers.
