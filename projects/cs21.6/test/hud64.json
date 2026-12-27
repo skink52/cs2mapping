@@ -1,5 +1,5 @@
 {
- "about": "The HUD for 64 players: node ../../create/test/hud64.mjs . (rush: everybody buys in the same tick at every round start and goes through all pages; hudon: everybody has the 1.6 HUD on)",
+ "about": "(No \"cut\" here: a menu sells only once it is on the screen, so with another HUD budget the game itself goes another way, and hudcut.mjs cannot compare the two. Found 27 Dec 2026; the pass before was the old script 0.1.0.) The HUD for 64 players: node ../../create/test/hud64.mjs . (rush: everybody buys in the same tick at every round start and goes through all pages; hudon: everybody has the 1.6 HUD on)",
  "runs": [
   {
    "name": "cs16_dust2, 32 copies",
@@ -9,7 +9,6 @@
     "CS16_OUT": "out/dust2/addon"
    },
    "copies": 32,
-   "cut": "HUD_BUDGET",
    "refused": "hudPack.held+hudPack.refused",
    "cmd": [
     "node",
