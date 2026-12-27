@@ -51,14 +51,20 @@ function statsSwitch(on) {
   log(`server stats ${on ? 'on' : 'off'} (mgstat commands for a stats plugin)`);
 }
 
+// the map's own settings: at the start, once more 2 s later and at every round (a server's mode cfg may run after the map's start and undo them)
+let cvarsAt = 0;
+function mapCvars() {
+  cvars(CONFIG.CVARS_ALWAYS);
+  if (CONFIG.AUTO_TEAM) cvars(['sv_disable_teamselect_menu 1']);
+}
+
 function init() {
   seedRandom((Date.now() & 0x7fffffff) || 1);
   rm = new RoundManager(TRACKS, buildCfg());
   findPropTemplate();
   hud();
   scanPeople(true);
-  cvars(CONFIG.CVARS_ALWAYS);
-  if (CONFIG.AUTO_TEAM) cvars(['mp_force_assign_teams 1', 'sv_disable_teamselect_menu 1']);
+  mapCvars(); cvarsAt = gameTime() + 2;
   ready = true;
   colourHello();
   if (coloursLocked) coloursLock(true);    // (a script reload: the people are new, ask about everyone again)
@@ -140,13 +146,16 @@ function startRace() {
   scanPeople(true);
   if (!rm.startRound()) { startAt = gameTime() + 5; return; }
   phase = 'running';
-  cvars(['mp_ignore_round_win_conditions 1', 'mp_teammates_are_enemies 1']);
+  cvars(['mp_ignore_round_win_conditions 1']); mapCvars();
   guard('roundtime', () => Instance.SetRoundRemainingTime(CONFIG.COUNTDOWN + CONFIG.RACE_CAP + CONFIG.RESULTS_HOLD + CONFIG.ROUND_SLACK));
   pendingKills.length = 0;
   const desc = rm.plan.map((it) => `${it.track.title} (${it.grp.length}${it.voted ? ', VOTED' : ''})`).join(', ');
   sayAll(`RACE ${rm.roundNumber}: ${desc}`);
   log(`round ${rm.roundNumber}: ${rm.plan.map((it) => it.track.id + ':' + it.grp.length).join(' ')}`);
 }
+
+// the person of a car, if he is still the one on his slot (he may have left and somebody else come)
+const here = (pe) => (pe && rm.person(pe.slot) === pe ? pe : null);
 
 function onArenaBuilt(a) {
   views.set(a, new ArenaView(a));
@@ -327,7 +336,7 @@ function handleArenaEvents(a, now) {
       }
       case 'hazard': {
         // a car cut across a wall of light / drove through a Firewall or an ink cloud: a sound and a line for both sides
-        const vp = e.car.person, ap = e.owner && e.owner.person;
+        const vp = here(e.car.person), ap = here(e.owner && e.owner.person);
         if (view) sfxCar(view, e.kind === 'ink' ? 'ink' : e.kind === 'boost' ? 'scrape' : 'rail', e.car, 0.3);
         if (vp && !vp.bot) {
           if (e.kind === 'ink') { shake(vp.slot, 0.2, 5); bottom(vp.slot, 'IN ' + (e.owner ? capName(e.owner.name, 14) + "'S " : '') + 'INK', 1.5); }
@@ -340,7 +349,7 @@ function handleArenaEvents(a, now) {
       case 'mineDrop': { if (view) sfxCar(view, 'mine', e.mine.owner, 0.2); break; }
       case 'mineBoom': {
         // a Depth Charge went off: a blast, a shake for everyone near, a line for the Meteor
-        const m = e.mine, ap = m.owner.person;
+        const m = e.mine, ap = here(m.owner.person);
         if (view) { view.effect(m.x, m.y, m.z + 10, m.yaw, [CAR_MODELS.fx.boom0, CAR_MODELS.fx.boom1, CAR_MODELS.fx.boom2], 0.45, now); playSound(view, 'boom', null, m.x, m.y, m.z + 30); }
         for (const o of a.order) {
           const op = o.person;
@@ -375,7 +384,7 @@ function handleArenaEvents(a, now) {
       }
       case 'boltHit': {
         // a Seeker Bolt landed: a burst, a hard shake for the car hit, a line for both drivers
-        const b = e.bolt, vp = e.car.person, ap = b.owner.person;
+        const b = e.bolt, vp = here(e.car.person), ap = here(b.owner.person);
         if (view) { view.effect(b.x, b.y, b.z - RULES.boltLift, b.yaw, [CAR_MODELS.fx.boom0, CAR_MODELS.fx.boom1], 0.3, now); sfxCar(view, e.blocked ? 'aegis' : 'hit', e.car, 0.2); }
         if (!e.blocked && vp && !vp.bot) { shake(vp.slot, 0.5, 18); hudFlash(vp.slot, 'hit', 0.4); bottom(vp.slot, 'HIT BY ' + capName(b.owner.name, 16) + "'S SEEKER BOLT", 2); }
         if (ap && !ap.bot) bottom(ap.slot, e.blocked ? 'BOLT BLOCKED BY AEGIS' : 'BOLT HIT ' + capName(e.car.name, 20), 2);
@@ -398,10 +407,10 @@ function handleArenaEvents(a, now) {
       case 'go': { const p = T.point(0); if (view) playSound(view, 'go', null, p.x, p.y, p.z + 60); for (const c of a.order) if (c.person && !c.person.bot) center(c.person.slot, 'GO!', 1.2, 'green'); break; }
       case 'wreck': {
         if (view) { view.wreckEffect(e.car, now); sfxCar(view, 'wreck', e.car); }
-        const pe = e.car.person;
+        const pe = here(e.car.person);
         if (pe && !pe.bot) { center(pe.slot, 'WRECKED', 3, 'red'); shake(pe.slot, 0.6, 20); }
         if (e.attacker) {
-          const ap = e.attacker.person;
+          const ap = here(e.attacker.person);
           if (ap && !ap.bot) bottom(ap.slot, 'YOU WRECKED ' + capName(e.car.name, 20), 3);
           if (!(e.attacker.team >= 0 && e.attacker.team === e.car.team)) mgstat(ap, 'track_kills');   // a wreck dealt to the other side
           e.car.koBy = e.attacker;      // credited at the end of the race unless it goes out now
@@ -502,7 +511,7 @@ function onArenaEnd(a, result, now) {
   sayAll(`${a.track.title}: ${top}`);
   // results: the board in the middle of everyone's screen (hudResults); your own placing on the bottom line
   for (const c of a.order) {
-    const pe = c.person;
+    const pe = here(c.person);
     if (!pe || pe.bot) continue;
     const pos = r.indexOf(c) + 1;
     // (38 characters at most, the bottom line's width: "WRECKED - 12TH OF 32 - BEST LAP 0:29.8")
@@ -528,7 +537,7 @@ function handleRoundEvents() {
       case 'roundOver': endRace(); break;
       case 'ballot': {
         // the top places of a race that just ended vote the next track
-        for (const v of e.ballot.voters.values()) if (!v.pe.bot) sub(v.pe.slot, 'VOTE THE NEXT TRACK: W / S  (YOUR VOTE COUNTS X' + v.weight + ')', 8);
+        for (const v of e.ballot.voters.values()) if (here(v.pe) && !v.pe.bot) sub(v.pe.slot, 'VOTE THE NEXT TRACK: W / S  (YOUR VOTE COUNTS X' + v.weight + ')', 8);
         break;
       }
     }
@@ -823,6 +832,7 @@ function think() {
   let dt = now - lastTime;
   lastTime = now;
   if (!(dt > 0) || dt > 0.25) dt = DT;
+  if (cvarsAt && now >= cvarsAt) { cvarsAt = 0; mapCvars(); }
   if (ready) guard('frame', () => frame(dt));
   if (ready) guard('hudguard', () => hudGuardTick(now));
   inThink = false;
@@ -857,7 +867,7 @@ Instance.OnRoundStart(() => guard('roundstart', () => {
   hudGuard.soon(gameTime());
   if (phase !== 'lobby') cleanupRound(true);
   startAt = gameTime() + CONFIG.START_DELAY;
-  cvars(['mp_ignore_round_win_conditions 1', 'mp_respawnwavetime_t 0', 'mp_respawnwavetime_ct 0']);
+  cvars(['mp_ignore_round_win_conditions 1']); mapCvars();
   respawnFailures = 0;                        // a new round gives everybody a pawn: try the kills during the race again
   if (koDeferred) { koDeferred = false; log('new round: knock-out kills are tried during the race again'); }
 }));

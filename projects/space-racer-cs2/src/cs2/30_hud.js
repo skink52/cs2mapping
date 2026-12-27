@@ -14,8 +14,8 @@ let hudBudget = Infinity;
 // Packed-size budget (24 Nov 2026). The live JB box crashed three times when CS2's serializer ran out of room packing this layout
 // entity ("CFlattenedSerializer::EncodeField overflowed CCSCustomHudLayout m_vecPanelIds[480/489]", "... m_vecClassNames[162/203]"
 // and "[686/687]" on IRONFRAME, then fatal PackEntity): the overflow lands at a different element each time, so it is the entity's
-// whole packed size (Source's per-entity buffer is 16 KB), filled by every player's switched-on classes and dialog texts plus the
-// layout's two string tables (every panel id and class name used this map, never removed). The script keeps its own estimate and
+// whole packed size (98,304 bytes, measured 27 Dec 2026), filled by every player's switched-on classes and dialog texts plus the
+// layout's two string tables (every panel id and class name used this map, never removed) and every class that was ever on. The script keeps its own estimate of what is on and
 // stays under CONFIG.HUD_PACK_BUDGET bytes: each player with a HUD gets an equal share of what the tables leave; near it the other
 // cars' minimap dots go first; a class or text that would pass it waits (like the per-tick budget). Screen states always go out.
 const HUD_ENTRY_BYTES = 4, HUD_STR_BYTES = 2;     // estimate per switched-on class / extra per string
@@ -296,15 +296,15 @@ function hudPicker(slot, pe, show) {
 // minimap: the track picture is 48 x 48 big pixels; dots snap to them. x / y position classes for a track-local point
 const MM_CELLS = HUD_TEXT.mm_cells || 48;
 const MAX_DOTS = HUD_TEXT.max_dots || 12;          // dots for the other cars: the ones nearest
-const X_CLS = [], Y_CLS = [];
-for (let k = 0; k < MM_CELLS; k++) { X_CLS.push('x' + k); Y_CLS.push('y' + k); }
+// a place is a coarse and a fine class: CS2 keeps every (player, panel, class) that ever was until the map changes, a class for each of the 48 places filled the layout (tools/hud.py DOTB, DOTLB)
+const XH = [], XL = [], YH = [], YL = [], DOT_B = 5, DOT_LB = 7;
+for (let k = 0; k <= Math.ceil(MM_CELLS / DOT_LB); k++) { XH.push('xh' + k); XL.push('xl' + k); YH.push('yh' + k); YL.push('yl' + k); }
 const DOT_COL = [null, 'Out', 'T', 'CT'];          // index 0 = no colour class (the lead / own dots)
-// car dots: two classes each, the x cell (which also shows the dot) and the y cell with the colour in it (tools/hud.py)
-const Y_COL = [Y_CLS, Y_CLS.map((c) => c + 'O'), Y_CLS.map((c) => c + 'T'), Y_CLS.map((c) => c + 'C')];
+// (a car's dot is shown by its x classes, the leader's and the player's own by 'On')
 const DOTS = [];                                  // panel names and class slot keys per dot
 for (let k = 0; k < MAX_DOTS; k++) { const P = dotPanels('spr_md' + k, 'spr_mdy' + k); P.car = true; DOTS.push(P); }
 const DOT_LEAD = dotPanels('spr_ldot', 'spr_ldoty'), DOT_ME = dotPanels('spr_dot', 'spr_doty');
-function dotPanels(outer, inner) { return { outer, inner, xk: gkey(outer, 'x'), yk: gkey(inner, 'y'), ck: gkey(inner, 'col'), ok: gkey(outer, 'on') }; }
+function dotPanels(outer, inner) { return { outer, inner, xk: gkey(outer, 'x'), xl: gkey(outer, 'xl'), yk: gkey(inner, 'y'), yl: gkey(inner, 'yl'), ck: gkey(inner, 'col'), ok: gkey(outer, 'on') }; }
 function dotCell(track, v, isY) {
   const mm = track.mm, half = mm.size / 2;
   const p = isY ? half - v * mm.scale : half + v * mm.scale;
@@ -320,16 +320,13 @@ function hudDot(hs, slot, idx, P, car, track, col, step) {
     if (step > 1) { cx -= cx % step; cy -= cy % step; }
     packed = 1 + cx * 4 + cy * 256 + (col + 1) * 65536;
     if (hs.dots[idx] === packed) return;
-    if (P.car) {
-      let ok = hudSwapK(hs, slot, P.outer, P.xk, X_CLS[cx]);
-      if (!hudSwapK(hs, slot, P.inner, P.yk, Y_COL[col >= 0 ? col : 0][cy])) ok = false;
-      hs.dots[idx] = ok ? packed : -1;
-      return;
-    }
-    let ok = hudSwapK(hs, slot, P.outer, P.xk, X_CLS[cx]);
-    if (!hudSwapK(hs, slot, P.inner, P.yk, Y_CLS[cy])) ok = false;
+    const B = P.car ? DOT_B : DOT_LB, x = P.car ? cx >> 1 : cx, y = P.car ? cy >> 1 : cy;
+    let ok = hudSwapK(hs, slot, P.outer, P.xk, XH[Math.floor(x / B)]);
+    if (!hudSwapK(hs, slot, P.outer, P.xl, XL[x % B])) ok = false;
+    if (!hudSwapK(hs, slot, P.inner, P.yk, YH[Math.floor(y / B)])) ok = false;
+    if (!hudSwapK(hs, slot, P.inner, P.yl, YL[y % B])) ok = false;
     if (col >= 0 && !hudSwapK(hs, slot, P.inner, P.ck, DOT_COL[col])) ok = false;
-    if (!hudSwapK(hs, slot, P.outer, P.ok, 'On')) ok = false;
+    if (!P.car && !hudSwapK(hs, slot, P.outer, P.ok, 'On')) ok = false;
     hs.dots[idx] = ok ? packed : -1;
     return;
   }
@@ -338,7 +335,9 @@ function hudDot(hs, slot, idx, P, car, track, col, step) {
   // overflowed on the live server, 20 + 24 Nov 2026)
   let ok = hudSwapK(hs, slot, P.outer, P.ok, null);
   if (!hudSwapK(hs, slot, P.outer, P.xk, null)) ok = false;
+  if (!hudSwapK(hs, slot, P.outer, P.xl, null)) ok = false;
   if (!hudSwapK(hs, slot, P.inner, P.yk, null)) ok = false;
+  if (!hudSwapK(hs, slot, P.inner, P.yl, null)) ok = false;
   if (!hudSwapK(hs, slot, P.inner, P.ck, null)) ok = false;
   hs.dots[idx] = ok ? packed : -1;
 }

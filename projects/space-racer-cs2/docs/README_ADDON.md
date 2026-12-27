@@ -50,11 +50,11 @@ radar and map icon are in `panorama/images/` and compile with the HUD. The radar
   and race next round.
 - Cars: HORNET (light, drift charge), METEOR (heavy, ram), COMET (afterburn), BASTION (tank, slipstream). The
   picker comes up by itself until you have chosen (A / D) or raced once; after that it stays away - it never covers
-  the results - until `!car` (or `!pick`) brings it back for 6 seconds. `!car 1-4` or a car's name picks
+  the results - until `!car` (or `!pick`) brings it back for 10 seconds. `!car 1-4` or a car's name picks
   straight away. The choice is remembered.
 - Shield = health, Charge = boost. Boost pads give free speed; charge platforms (on the slower lines) refill charge
   and shield; drafting behind a car trickles charge; drifting fills it a little. Mouse 1 boosts, Mouse 2 is a spin
-  attack (costs charge; it shoves anyone alongside across the road, harder from a heavier car), Space drifts. Shield 0 = wrecked and out. Falling off a rail-less section costs 15 shield
+  attack (costs charge; it shoves anyone alongside across the road, harder from a heavier car), Space drifts. Shield 0 = wrecked and out. Falling off a rail-less section costs 35 shield (55 over the rails)
   and a reset. Jump ramps (Skyway) throw you over an open gap: hit them fast or drop in. Bends are banked (they
   grip harder). Once a lap the Pulse (a wave from the back of the field) tops up everyone it passes by 40.
 - Turbo start (a secret - nothing in the game says so): press W on the third beep, or after it, and hold it for a
@@ -62,7 +62,7 @@ radar and map icon are in `panorama/images/` and compile with the HUD. The radar
 - Lap records per track are kept while the map runs and shown in the lobby.
 - The race ends when everyone is in, 30 seconds after the winner, or at 5 minutes (ranked by distance).
 - Results: the top 3 survive. Everyone else takes one CS2 death, credited as kills 50% to 1st, 30% to 2nd, 20% to
-  3rd (32 cars: 15 / 9 / 5). A car wrecked by another player's attack is that player's kill at once. The CS2 round
+  3rd (32 cars: 14 / 9 / 6). A car wrecked by another player's attack is that player's kill at once. The CS2 round
   goes to the side with more cars in the top 8 (added over both arenas; under 8 cars the winner's side gets the
   point; ties go to the better single finish).
 - Track vote: when a race ends, its top 3 vote the next track from a box of 4 on the left (W / S, or `!vote 1-4`):
@@ -95,7 +95,7 @@ radar and map icon are in `panorama/images/` and compile with the HUD. The radar
 | Mouse 1 / 2, E (watching) | next car / previous car / next arena (E confirms instead while the picker is up; Space changes arena too) |
 | W / S (after a race, top 3) | move your track vote up / down the box on the left |
 
-Chat: `!car` (the car picker for 6 seconds; also `!pick`), `!car 1-4` or a name (pick straight away),
+Chat: `!car` (the car picker for 10 seconds; also `!pick`), `!car 1-4` or a name (pick straight away),
 `!cam` (camera: high = default, far, near), `!tilt` (camera lean in corners on / off for you), `!crt` (CRT
 scanlines on / off for you), `!shade` / `!shade 1-6` (your colour), `!vote` / `!vote 1-4` (the top 3 after a race),
 `!music`, `!spec`, `!afk`, `!back`, `!help` or `!race` (controls on your own screen).
@@ -111,7 +111,7 @@ other cars' minimap dots move; 4 instead of 8 halves the biggest share of HUD tr
 `script time` line in the console). The four cars and the physics rules are in `const CARS` / `const RULES` just below.
 
 Joining: with `AUTO_TEAM` on (the default) nobody sees CS2's team menu: anyone on no team after a second is put on
-the side with fewer players (the map also sets `mp_force_assign_teams 1` and `sv_disable_teamselect_menu 1`, so the
+the side with fewer players (the map also sets `sv_disable_teamselect_menu 1`, so the
 M menu is off; `!spec` still watches). No money is ever paid: kill and round rewards, start money and the money cap
 are all 0.
 
@@ -119,7 +119,7 @@ When `APPLY_CVARS` is on the map sets: `mp_respawn_on_death_t/ct 1`, `mp_respawn
 `mp_teammates_are_enemies 1` (no teamkill penalties for same-side kills), `mp_ignore_round_win_conditions 1`
 while a race runs, `mp_death_drop_gun 0`, `mp_buy_anywhere 0`, `mp_buytime 0`, `sv_disable_radar 1`,
 `mp_playercashawards 0`, `mp_teamcashawards 0`, `mp_startmoney 0`, `mp_maxmoney 0`, `mp_afterroundmoney 0`, and with
-`AUTO_TEAM` `mp_force_assign_teams 1` and `sv_disable_teamselect_menu 1`.
+`AUTO_TEAM` `sv_disable_teamselect_menu 1`.
 
 ## Servers with plugins (CounterStrikeSharp etc.)
 

@@ -291,9 +291,8 @@ def text(id_, t, color=None, fx=None):
 
 def dots(cells, me, lead):
     for k, c in enumerate(cells):
-        add('spr_md%d' % k, 'On', 'x%d' % c[0]); add('spr_mdy%d' % k, 'y%d' % c[1], c[2])
-    add('spr_dot', 'On', 'x%d' % me[0]); add('spr_doty', 'y%d' % me[1])
-    add('spr_ldot', 'On', 'x%d' % lead[0]); add('spr_ldoty', 'y%d' % lead[1])
+        add('spr_md%d' % k, 'xh%d' % (c[0] // 2 // 5), 'xl%d' % (c[0] // 2 % 5)); add('spr_mdy%d' % k, 'yh%d' % (c[1] // 2 // 5), 'yl%d' % (c[1] // 2 % 5), c[2])
+    for a, b, p in (('spr_dot', 'spr_doty', me), ('spr_ldot', 'spr_ldoty', lead)): add(a, 'On', 'xh%d' % (p[0] // 7), 'xl%d' % (p[0] % 7)); add(b, 'yh%d' % (p[1] // 7), 'yl%d' % (p[1] % 7))
 
 def race_state(grid=False, results=False):
     reset()

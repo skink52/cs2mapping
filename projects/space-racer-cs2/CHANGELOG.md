@@ -1,6 +1,13 @@
 # Space Racer changelog
 
-## v0.8.2 (27 Dec 2026; simulated, not installed yet)
+## v0.8.3 (27 Dec 2026; all three titles; simulated, not installed yet)
+
+- **No more false lap records.** Whoever finished a lap, reversed over the line and drove over it again had a "lap" of 3 to 11 seconds, in the chat, on the HUD and for good in the server's statistics. The lap that is taken back now takes its times with it. Test: `node test/lap_test.cjs`.
+- **The HUD holds a full server for hours.** CS2 keeps every class a player's HUD ever had until the map changes (measured: 98,304 bytes a layout entity, then the server crashes). A minimap dot's place is a coarse and a fine class now, its colour a third: 23 entries a dot
+  instead of 96, the same picture. Layout, styles and script belong together: `tools/hud.py`, `30_hud.js`. (0.7.4, on the Workshop, has one layout entity and passes the limit within minutes with 64 players.)
+- Who withdraws wins nothing: alone on the server, `!spec` at the start used to win the race and its credits.
+- Messages, kills and results never go to somebody who took over a slot in the meantime.
+- The map's settings are sent again 2 s after the start and at every round, so a server's mode cfg that runs later does not undo them. `mp_force_assign_teams` is gone (a dedicated server refuses it; the script puts people on teams itself).
 
 - **A bot that is renamed during a race stays in it** (a server plugin may do that). 0.8.1 took him for a new one: car gone, a fresh start. Somebody else in the slot is known by his controller now, for bots as for people.
   Simulated: 20 bots renamed while racing, 20 thrown out before, none now (`node test/mock_cs2.mjs 6 20 200 held,seed=3,renamebots`).

@@ -52,7 +52,7 @@ const CONFIG = {
     'mp_playercashawards 0', 'mp_teamcashawards 0', 'mp_startmoney 0', 'mp_maxmoney 0', 'mp_afterroundmoney 0',
   ],
   // put everyone joining on a team straight away (the smaller side), so CS2's team menu never sits behind the race HUD.
-  // Sets mp_force_assign_teams 1 + sv_disable_teamselect_menu 1, and the script itself moves anyone still unassigned
+  // Sets sv_disable_teamselect_menu 1, and the script itself moves anyone still unassigned
   // after AUTO_TEAM_DELAY seconds. Players can still watch with !spec; the M-key team menu is off while this is on.
   AUTO_TEAM: true,
   AUTO_TEAM_DELAY: 1,
@@ -104,7 +104,7 @@ const CONFIG = {
   HUD_BUDGET: 900,               // HUD changes per server tick at most (pixel text sends one per changed letter)
   HUD_COPIES: 32,                // look for at most this many copies of the layout (spr_hud2, spr_hud3 ...)
   HUD_PACK_BUDGET: 12500,        // bytes the HUD may fill in its layout entity, all players together (24 Nov 2026: the live server crashed
-                                 // when the entity's packed size passed ~16 KB; the script's figure is an estimate, so it keeps a margin)
+                                 // when the entity's packed size passed its limit, 98,304 bytes, which counts what was ever on; this one counts what is on now)
   STANDINGS_PERIOD: 0.5,         // seconds between standings refreshes
   MINIMAP_DOT_HZ: 8,             // refreshes per second of the other cars' minimap dots (about half of all HUD traffic;
                                  // 4 halves that for a slightly choppier minimap)
@@ -138,4 +138,4 @@ const CONFIG = {
   DEBUG: false,
 };
 
-const VERSION = '0.8.2';
+const VERSION = '0.8.3';

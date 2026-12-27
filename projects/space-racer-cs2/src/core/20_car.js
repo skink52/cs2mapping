@@ -25,7 +25,7 @@ class Car {
     this.hazardCd = 0;             // no second hit from a wall or a trail for a moment
     this.driftDir = 0; this.driftStreak = 0;   // drift charge needs a held slide one way
     this.seg = 0; this.t = 0; this.d = 0; this.s = 0; this.prevS = 0; this.rawLap = 0; this.lapsDone = 0; this.nextCp = 1; this.total = 0;
-    this.lapStart = 0; this.bestLap = 0; this.lastLap = 0;
+    this.lapStart = 0; this.bestLap = 0; this.lastLap = 0; this.lapWas = 0; this.bestWas = 0;
     this.finishPos = 0; this.finishTime = 0; this.wreckTotal = 0; this.wreckTime = 0; this.stateTime = 0;
     this.lastHit = null;           // { slot, tic }
     this.wrongWay = 0; this.wrongWayFlag = false; this.offLine = false;
@@ -399,13 +399,14 @@ class Car {
       if (this.nextCp >= track.cp.length) {
         this.lapsDone++; this.nextCp = 1;
         const now = tic / TICRATE;
+        this.lapWas = this.lapStart; this.bestWas = this.bestLap;      // (as they were: who reverses back over the line gets them again)
         this.lastLap = now - this.lapStart; this.lapStart = now;
         if (!this.bestLap || this.lastLap < this.bestLap) this.bestLap = this.lastLap;
         this.fx |= 256;
       }
     } else {
-      // reversing back over the line: undo a lap if it was complete
-      if (this.nextCp === 1 && this.lapsDone > 0) { this.lapsDone--; this.nextCp = track.cp.length; }
+      // reversing back over the line: undo a lap if it was complete, its times too (27 Dec 2026: the next crossing counted as a lap of a few seconds, a false record for good)
+      if (this.nextCp === 1 && this.lapsDone > 0) { this.lapsDone--; this.nextCp = track.cp.length; this.lapStart = this.lapWas; this.bestLap = this.bestWas; }
     }
   }
 

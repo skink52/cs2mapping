@@ -122,7 +122,7 @@ You may register `!shade`, `!color` or `!colour` in your shop to open its colour
 
 ## Check it works
 
-1. Load a racer. The server console shows `[spr] v0.7.4 ready` and `[spr] car colours: locked, a server plugin says who owns which`. An older
+1. Load a racer. The server console shows `[spr] v<version> ready` and `[spr] car colours: locked, a server plugin says who owns which`. An older
    version number means the Workshop update isn't mounted yet.
 2. Join T. `!shade` and `!shade 3` leave the car orange and say the colours are in the shop. Give yourself `t_crimson`: your car turns crimson.
 3. Change to another racer map: your car is crimson on T without doing anything.

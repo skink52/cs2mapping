@@ -32,7 +32,7 @@ top 8.
 Every player picks one of four cars; the choice is remembered between rounds and can be changed any time you are
 not racing. The car picker comes up by itself only until you have chosen (A / D in the picker, or `!car 1-4`) or
 raced once - in the lobby and as small cards on the grid - so it never covers the results. After that `!car` (or
-`!pick`) brings it back for 6 seconds (every A / D press keeps it up), and `!car 1-4` or a car's name picks
+`!pick`) brings it back for 10 seconds (every A / D press keeps it up), and `!car 1-4` or a car's name picks
 straight away; A / D only change the car while the picker is on screen. The cars differ in feel and in one
 signature perk. Nobody gets more total "stat"; they trade speed for armour and so on.
 
@@ -285,7 +285,7 @@ Racing has no kills, so the script makes them at the end so the CS2 scoreboard a
 
 - The top 3 of each arena survive. Everyone else is a loser and takes one CS2 death.
 - The deaths are credited as kills: 50% to the winner, 30% to second, 20% to third (largest remainder rounding).
-  32 cars → 29 losers → 15 / 9 / 5.
+  32 cars → 29 losers → 14 / 9 / 6.
 - A car wrecked by another player's attack during the race is a real kill for that player at that moment, and is
   left out of the end-of-race shares. (Config `KO_CREDIT_TO_ATTACKER`; off = all deaths go to the podium.)
 - Everything uses the FreeDM method: `pawn.TakeDamage` with the attacker, so the killfeed, scoreboard and rank
@@ -322,7 +322,7 @@ wreck, or watching as a late joiner, is not idling. Idle through 2 minutes of lo
 | Mouse (look) | nothing — the camera follows the car |
 | Mouse 1 / Mouse 2 / E (spectating) | next car / previous car / next arena |
 
-Chat: `!car` (the car picker, 6 seconds), `!car 1-4` or a name (pick straight away), `!cam` (high /
+Chat: `!car` (the car picker, 10 seconds), `!car 1-4` or a name (pick straight away), `!cam` (high /
 far / near view), `!tilt` (camera lean on/off), `!crt` (scanlines on/off), `!music`, `!spec`, `!afk`, `!back`,
 `!help` or `!race` (controls on your own HUD).
 

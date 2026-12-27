@@ -172,7 +172,7 @@ them. Map changes need nothing else, because each map asks again.
 
 ## Checks
 
-1. Load a racer: the console shows `[spr] v0.7.4 ready`, then `[spr] car colours: locked, a server plugin says who owns which`.
+1. Load a racer: the console shows `[spr] v<version> ready`, then `[spr] car colours: locked, a server plugin says who owns which`.
 2. On T, type `!shade 3`: the car stays orange and the map says the colours are in the server shop (your plugin sees `shop`).
 3. Sell yourself `t_crimson` and equip it: the car turns crimson at once.
 4. Change to another racer: still crimson on T. Reconnect: still crimson.

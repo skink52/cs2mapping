@@ -287,12 +287,13 @@ class RoundManager {
       if (!a.result && !live) continue;
       const r = a.result ? a.result.ranking : a.ranking.filter((c) => !c.left);
       const d = { track: a.track.title, t: 0, ct: 0 };
+      const p = r.filter((c) => c.state !== 'withdrawn');      // (who withdrew wins nothing; he still counts for how many raced)
       if (r.length >= 8) {
-        r.slice(0, 8).forEach((c) => { if (c.team === 0) d.t++; else if (c.team === 1) d.ct++; });
-      } else if (r.length) {
-        if (r[0].team === 0) d.t = 1; else if (r[0].team === 1) d.ct = 1;
+        p.slice(0, 8).forEach((c) => { if (c.team === 0) d.t++; else if (c.team === 1) d.ct++; });
+      } else if (p.length) {
+        if (p[0].team === 0) d.t = 1; else if (p[0].team === 1) d.ct = 1;
       }
-      r.forEach((c, i) => { const cs = c.team === 0 ? 2 : c.team === 1 ? 3 : 0; if (cs) pts.best[cs] = Math.min(pts.best[cs], i + 1); });
+      p.forEach((c, i) => { const cs = c.team === 0 ? 2 : c.team === 1 ? 3 : 0; if (cs) pts.best[cs] = Math.min(pts.best[cs], i + 1); });
       pts[2] += d.t; pts[3] += d.ct; pts.detail.push(d);
     }
     let winner = pts[2] > pts[3] ? 2 : pts[3] > pts[2] ? 3 : 0;
@@ -320,7 +321,7 @@ class RoundManager {
   // ------------------------------------------------------------------ track votes and the winners' glow
   // a race is over: its top places get a ballot of tracks for the next round, and glow next round
   closeRace(a) {
-    const r = a.result.ranking, cfg = this.cfg;
+    const r = a.result.ranking.filter((c) => c.state !== 'withdrawn'), cfg = this.cfg;
     r.slice(0, cfg.glowPlaces).forEach((c, i) => { if (c.person && !c.left) this.glowNext.set(c.person, i + 1); });
     const rand = ballotRandom(this.roundNumber * 7919 + a.index * 104729 + this.clock);
     const raced = new Set(this.arenas.map((x) => x.track.id));

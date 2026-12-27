@@ -343,17 +343,16 @@ rule('.DotSq.CT', background_color=hexc(SKYBLUE))
 rule('.DotSq.Out', background_color=hexc(PLUM))
 rule('.DotL.me.On .DotSqL', animation_name='sprblink', animation_duration='0.5s', animation_iteration_count='infinite')
 rule('.DotL.Lead .DotSqL', background_color=hexc(GOLD))
+# A place is a coarse and a fine class (xh<a> xl<b>), and the colour is a class of its own: CS2 keeps every (player, panel, class) that ever was until the map changes (measured 27 Dec 2026), so a class for
+# every place and colour made the dots half of all a player's HUD holds (96 entries a dot, 23 now). The cars' dots stand on every second pixel. A place shows the dot of a car.
+DOTB, DOTLB = 5, 7           # steps of the fine class: cell = 2 * (h * 5 + l) for the cars, h * 7 + l for the leader and the player
 for i in range(MMCELLS):
     c = i * (MM // MMCELLS) + MM // MMCELLS / 2          # centre of picture pixel i
-    rule('.Dot.x%d' % i, transform='translatex(%dpx)' % int(round(c - DOT / 2)))
-    rule('.DotSq.y%d' % i, transform='translatey(%dpx)' % int(round(c - DOT / 2)))
-    # a car dot carries two classes, not four (24 Nov 2026: the layout's class state overflowed on the live server): any x class
-    # shows it, and its colour rides on the y class (y<n>O / T / C = out / T / CT)
-    rule('.Dot.x%d' % i, opacity='1')
-    for suf, col in (('O', PLUM), ('T', ORANGE), ('C', SKYBLUE)):
-        rule('.DotSq.y%d%s' % (i, suf), transform='translatey(%dpx)' % int(round(c - DOT / 2)), background_color=hexc(col))
-    rule('.DotL.x%d' % i, transform='translatex(%dpx)' % int(round(c - DOTL / 2)))
-    rule('.DotSqL.y%d' % i, transform='translatey(%dpx)' % int(round(c - DOTL / 2)))
+    if i % 2 == 0:
+        k = i // 2; rule('.Dot.xh%d.xl%d' % divmod(k, DOTB), transform='translatex(%dpx)' % int(round(c - DOT / 2)), opacity='1')
+        rule('.DotSq.yh%d.yl%d' % divmod(k, DOTB), transform='translatey(%dpx)' % int(round(c - DOT / 2)))
+    rule('.DotL.xh%d.xl%d' % divmod(i, DOTLB), transform='translatex(%dpx)' % int(round(c - DOTL / 2)))
+    rule('.DotSqL.yh%d.yl%d' % divmod(i, DOTLB), transform='translatey(%dpx)' % int(round(c - DOTL / 2)))
 dots = [P('spr_md%d' % k, 'Dot', [P('spr_mdy%d' % k, 'DotSq')]) for k in range(MAXDOTS)]
 dots += [P('spr_ldot', 'DotL Lead', [P('spr_ldoty', 'DotSqL')]), P('spr_dot', 'DotL me', [P('spr_doty', 'DotSqL')])]
 # CS2 keeps drawing its own HUD on top of ours, so ours stays out of the places it uses (preview/hud_render.py checks):
@@ -684,7 +683,7 @@ ids = re.findall(r'id="([^"]+)"', doc)
 assert len(ids) == len(set(ids)), 'duplicate panel ids'
 # classes the script switches on and off must never have a rule of their own (a lone ".Name { }"): the panel getting
 # the class would pick up that rule's layout (the first CS2 test's bug)
-DYNAMIC = re.compile(r'^(st[A-Z]\w*|On|sel|low|ready|boosting|charging|pad|me|T|CT|N|Out|Lead|blink|pulse|pop2?|hit|wreck|nocrt|[lr][12]|p[123]|[xyw]\d+|y\d+[OTC]|mm_\w+|pic_\w+|g\d+|i\d+|t\d+|o\d+|c[WYCRGP])$')
+DYNAMIC = re.compile(r'^(st[A-Z]\w*|On|sel|low|ready|boosting|charging|pad|me|T|CT|N|Out|Lead|blink|pulse|pop2?|hit|wreck|nocrt|[lr][12]|p[123]|[xyw]\d+|[xy][hl]\d+|mm_\w+|pic_\w+|g\d+|i\d+|t\d+|o\d+|c[WYCRGP])$')
 lone = [m.group(1) for m in (re.match(r'^\.([\w-]+) \{', c) for c in css) if m]
 bad = sorted(set(c for c in lone if DYNAMIC.match(c)))
 assert not bad, 'switched classes with rules of their own: %s' % bad
