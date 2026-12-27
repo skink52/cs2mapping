@@ -466,9 +466,9 @@ while (time < SECONDS) {
     const d = performance.now() - s; (stats.thinkTimes ||= []).push(d); if (process.env.SPR_TICKLOG) (stats.tickLog ||= []).push(time.toFixed(3) + ' ' + d.toFixed(3) + ' ' + ctx.__dbg().phase); thinkMs += d; maxThink = Math.max(maxThink, d);
     if (d > 16) (stats.slow ||= []).push(`${time.toFixed(1)}s:${d.toFixed(0)}ms`);
   }
-  // option rename: every 7 s a human who races changes his name; he must still be in the same car a second and a half later, under the new name (27 Dec 2026)
+  // option rename: every 7 s a human who races changes his name; he must still be in the same car a second and a half later, under the new name (27 Dec 2026); renamebots: a CS2 bot
   if (OPTS.includes('rename') && time > 20 && Math.floor(time / 7) !== Math.floor((time - TICK) / 7)) {
-    const rm = ctx.__dbg().rm, c = players.find((x) => { const pe = !x.bot && x.connected && rm.person(x.slot); return pe && pe.status === 'racing' && pe.car && pe.car.racing && !x.renamed; });
+    const rm = ctx.__dbg().rm, c = players.find((x) => { const pe = x.bot === OPTS.includes('renamebots') && x.connected && rm.person(x.slot); return pe && pe.status === 'racing' && pe.car && pe.car.racing && !x.renamed; });
     if (c) { const pe = rm.person(c.slot), car = pe.car, name = 'renamed_' + renames.n++; c.renamed = true; c.name = name;
       later(1.5, () => { c.renamed = false; if (!c.connected) return; const now = rm.person(c.slot); if (now !== pe || (now.car !== car && car.racing)) renames.out++; else if (now.name !== name || car.name !== name) renames.old++; }); }
   }

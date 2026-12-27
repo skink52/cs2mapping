@@ -84,9 +84,9 @@ function scanPeople(force) {
     const name = c.GetPlayerName();
     // the slot now holds someone else (a bot kicked for a joining player, a quick leave + join): start them fresh,
     // so the newcomer never inherits the old car, kill credit, HUD state or options. Another name alone is no other player: he may have
-    // changed it (27 Dec 2026: that threw him out of the race). Somebody else has another controller; for bots the name decides, as before
+    // changed it (27 Dec 2026: that threw him out of the race; a server plugin may rename bots just so). Somebody else has another controller
     const old = rm.person(slot);
-    if (old && (old.bot !== bot || (old.name !== name && (bot || old.ctrl !== c)))) { log(`slot ${slot}: ${old.name} -> ${name}`); dropPerson(slot); }
+    if (old && (old.bot !== bot || (old.name !== name && old.ctrl !== c))) { log(`slot ${slot}: ${old.name} -> ${name}`); dropPerson(slot); }
     else if (old && old.name !== name) { log(`slot ${slot}: ${old.name} is now ${name}`); if (old.car) old.car.name = name; }
     rm.addPerson(slot, name, c.GetTeamNumber(), bot).ctrl = c;
   }

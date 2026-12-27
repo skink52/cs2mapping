@@ -833,6 +833,7 @@ Instance.OnScriptInput("selfhide_on", () => guard("selfhide", () => { if (!selfH
 Instance.OnScriptInput("selfhide_off", () => guard("selfhide", () => setSelfHide(false)));
 Instance.OnScriptInput("mgstat_on", () => guard("stats", () => statsSwitch(true)));
 Instance.OnScriptInput("mgstat_off", () => guard("stats", () => statsSwitch(false)));
+Instance.OnScriptInput("hudflip", () => guard("hudflip", hudFlip));   // test: 30_hud.js
 // someone not in a game during a running round goes into one (or watches, if there's no place): their pawn is parked
 function placeLateJoiner(pe, needAlive) {
   if (phase !== "running" || pe.status !== "none" || pe.afk || (pe.csTeam !== 2 && pe.csTeam !== 3)) return;

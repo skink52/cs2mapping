@@ -1,5 +1,10 @@
 # Space Racer changelog
 
+## Next version (not built, not installed)
+
+- **A bot that is renamed during a race stays in it** (a server plugin may do that). 0.8.1 took him for a new one: car gone, a fresh start. Somebody else in the slot is known by his controller now, for bots as for people.
+  Simulated: 20 bots renamed while racing, 20 thrown out before, none now (`node test/mock_cs2.mjs 6 20 200 held,seed=3,renamebots`).
+
 ## v0.8.1: rows that stayed empty (27 Dec 2026; all three titles; seen in CS2 with 8 bots, not on the Workshop)
 
 - **Measured in CS2** (quiet PC, paused, waiting screen, 15 windows of 4 s each): 0.7.7 with 22 copies 3.31 ms a frame, with one 3.32; 0.8.1 with 12 copies 3.07, with one 3.33; no HUD about 2.0. The copies cost nothing worth naming there. The 11 against 6 ms under 0.8.0 were most likely other jobs on the PC. Not measured during a race.
