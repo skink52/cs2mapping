@@ -56,7 +56,7 @@ function drawSpots(p, c, t) {
 // a mortar kill on a man his side had spotted: the spotter's share (90_main OnPlayerKill moves vp.spot to vp.diedSpot, then scoreKill)
 function spotKill(a, vp, team, t) {
   const s = vp && vp.diedSpot && vp.diedSpot[team];
-  if (!s || a.role !== "mortar" || t >= s.until) return;
+  if (!s || killRole(a) !== "mortar" || t >= s.until) return;
   const sp = players.get(s.by);
   if (!sp || sp.gen !== s.gen || sp.team !== team) return;
   addScore(team, CONFIG.SPOT.POINTS, sp, "spot"); srvEvent(sp, "spotter");

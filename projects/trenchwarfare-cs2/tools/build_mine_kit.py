@@ -1,5 +1,8 @@
 """The machines, small kit and signs of the new mines (baked atlases mine_kit and mine_signs, 2048 each), plus trucks, winch, hoist and lamps in tiling materials.
-usage: python build_mine_kit.py [--out <addon folder>] [--only kit,signs,soup]      about 8 minutes on the processor. Files only, nothing compiled. AI-generated (Claude) for skink52."""
+usage: python build_mine_kit.py [--out <addon folder>] [--only kit,signs,old,soup,dyn]      about 9 minutes on the processor. Files only, nothing compiled. AI-generated (Claude) for skink52.
+27 Dec 2026: the tubs, hoist and winch are the old mine's (grey wood), a tub of pit props, the old mine's oil lamp, its date boards, tally and two Dutch boards (atlas signs_mine_old, 1024); dyn = the prop_dynamic copies the charge takes away.
+  Second round: the boards at the charge say to keep out (nothing can be cut any more), the dates 1887, 1891 and 1898 have other seeds (the brush ran dry in the 8: it read as a 5), a bulb on a longer flex (mine_bulb_mid).
+  Third round: a small c for the German broken script; a letter that is missing in a face stops the build (letters())."""
 import argparse, json, math, os, sys, time
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
@@ -106,6 +109,8 @@ def kit(out, J):
 
 # ---------------------------------------------------------------- signs (hand lettering: sign_paint.py, boards: p_signs.py)
 K, W, W2, RED, COAL, TAR = S.K, S.W, S.W2, S.RED, S.COAL, S.TAR
+import sign_paint as SP                                    # noqa: E402
+SP.FRAK.setdefault('c', '.1,3.2 .1,.6 .6,.05 1.35,.55|.1,3.2 .65,3.95 1.35,3.35')          # the broken script had no small c, and a block capital stood in for it: 'HorChposten', 'StreCke', 'NaCh' (its place is sign_paint.py, whose owner may take it over)
 two = dict(rows=[(-17.6, 17.2, 7.0, 15.6), (-16.6, 17.8, .2, 6.7, dict(tilt=.7))], battens=(-11, 11.5), th=.6)
 def _s(seed, paint, age=.35, lean=1.0, **k): return dict(dict(two, **k), seed=seed, paint=paint, age=age, lean=(lean,))
 SIGNS = {
@@ -115,7 +120,7 @@ SIGNS = {
     'tk_mine_gb_listen': _s(204, lambda b: (S._white(b, .85, streak=.6), b.text('LISTENING POST', 0, 9.0, 3.6, K, w=32, runs=.08), b.text('NOT A SOUND', 0, 1.6, 3.6, RED, w=28)), .4, -.8),
     'tk_mine_gb_bombs': _s(205, lambda b: (b.wash(W2, .9, box=(-18, 6.9, 18, 16)), b.text('BOMB STORE', 0, 9.0, 4.4, K, w=31, kind='stencil', wob=.4), b.text('take one, sign for two', 0, 2.2, 2.4, K, 'hand', w=29)), .35, 1.8),
     'tk_mine_gb_aid': _s(206, lambda b: (S._white(b), b.cross(-12.0, 11.2, 3.9, W, RED), b.text('AID POST', 4.6, 9.2, 4.4, K, w=22, runs=.1), b.text('stretcher cases first', 0, 2.4, 2.4, K, 'hand', w=29)), .4, -1.1),
-    'tk_mine_gb_charge': _s(207, lambda b: (b.text('ENEMY MINE', 0, 8.8, 4.6, RED, w=31, weight=.75, runs=.2), b.text('CUT THE LEADS', 0, 1.6, 3.4, K, w=30)), .3, 2.0),
+    'tk_mine_gb_charge': _s(207, lambda b: (b.text('LIVE CHARGE', 0, 8.8, 4.6, RED, w=31, weight=.75, runs=.2), b.text('KEEP OUT', 0, 1.6, 3.8, K, w=26)), .3, 2.0),
     'tk_mine_gb_mid': _s(208, lambda b: (b.wash(TAR, .9, streak=.4), b.text('BERLIN 420', -2, 8.8, 4.4, W, w=28, runs=.1), b.text('no charge for return', -1, 2.4, 2.3, W2, 'hand', w=28, kind='chalk')), .4, -2.0),
     'tk_mine_de_out': _s(221, lambda b: (b.wash(W2, .9, streak=.4), b.text('AUSGANG', -2, 9.0, 4.6, K, w=26, runs=.12), b.text('zur 2. Linie', -2, 2.5, 2.6, K, 'hand', w=22), b.arrow_up(14.4, 7.6, 15.0, .5, K)), .35, -1.2),
     'tk_mine_de_haul': _s(222, lambda b: (b.text('FÖRDERSTRECKE', 0, 8.6, 3.8, K, w=33, runs=.12), b.text('Vorsicht, Wagen!', 0, 2.2, 2.6, K, 'hand', w=27)), .3, 1.2),
@@ -123,13 +128,42 @@ SIGNS = {
     'tk_mine_de_listen': _s(224, lambda b: (b.wash(W2, .85, streak=.6), b.text('Horchposten', 0, 9.2, 4.4, K, 'frak', w=30), b.text('RUHE!', 0, 1.4, 4.0, RED, w=20, weight=.7)), .4, 1.0),
     'tk_mine_de_bombs': _s(225, lambda b: (b.text('HANDGRANATEN', 0, 8.8, 3.8, K, w=33, kind='stencil', wob=.4), b.text('je Mann eine', 0, 2.4, 2.6, COAL, 'hand', w=23, kind='charcoal')), .3, -1.7),
     'tk_mine_de_aid': _s(226, lambda b: (b.wash(W2, .94), b.cross(-12.0, 11.2, 3.9, W, RED), b.text('VERBAND-', 4.6, 9.4, 3.8, K, w=23, runs=.08), b.text('PLATZ', 1, 1.6, 3.8, K, w=20)), .4, .9),
-    'tk_mine_de_charge': _s(227, lambda b: (b.text('ENGL. MINE', 0, 8.8, 4.6, RED, w=30, weight=.75, runs=.2), b.text('KABEL KAPPEN!', 0, 1.6, 3.4, K, w=30)), .3, -2.0),
+    'tk_mine_de_charge': _s(227, lambda b: (b.text('SPRENGLADUNG', 0, 8.9, 3.7, RED, w=30, weight=.75, runs=.2), b.text('LEBENSGEFAHR!', 0, 1.6, 3.4, K, w=30)), .3, -2.0),
     'tk_mine_de_mid': _s(228, lambda b: (b.wash(W2, .7, streak=.8), b.text('Nach London', 0, 9.2, 4.4, K, 'frak', w=30), b.text('nur für Schwimmer', 0, 2.4, 2.5, K, 'hand', w=29)), .35, 1.6),
 }
 
 
-def signs(out, J):
-    S.SIGNS.update(SIGNS); names = list(SIGNS); size = 2048; M = {n: [S.build(n, q) for q in (0, 1, 2)] for n in names}; charts = []; at = {}
+_date = lambda seed, t, age=.72: _s(seed, lambda b: (b.wash(W2, .34, streak=1.0), b.text(t, 0, 1.6, 6.4, K, w=20, weight=.8, wob=.3)), age, (seed % 5 - 2) * .5, rows=[(-14.6, 14.2, 0, 9.6, dict(split=1, broken=.25))], battens=(), th=.9)
+def _tally(b):
+    """strokes for tubs, five to a gate, a row a month; the last month stops half way (the fourth army came in October)"""
+    b.wash(TAR, .55, streak=.9); r = np.random.RandomState(14)
+    for i, (m, n) in enumerate((('MEI 14', 9), ('JUN 14', 10), ('JUL 14', 10), ('AUG 14', 6), ('SEP 14', 7), ('OCT 14', 3))):
+        z = 19.6 - i * 3.7; b.text(m, -13.2, z, 2.0, W2, w=7.2, kind='chalk')
+        for g in range(n):
+            x = -7.6 + g * 2.45
+            for k in range(4 if g < n - 1 or i < 5 else 2): b.line([(x + k * .42 + r.uniform(-.06, .06), z), (x + k * .42 + r.uniform(-.08, .08), z + 2.0 + r.uniform(-.2, .2))], .11, W2, 'chalk')
+            if g < n - 1 or i < 5: b.line([(x - .3, z + .5), (x + 1.6, z + 1.6)], .11, W2, 'chalk')
+OLD_SIGNS = {
+    'tk_mine_old_1887': _date(336, '1887', .66), 'tk_mine_gb_old_a': _date(366, '1891', .62), 'tk_mine_gb_old_b': _date(386, '1898', .55), 'tk_mine_gb_old_c': _date(304, '1909', .6), 'tk_mine_de_old_a': _date(305, '1893'), 'tk_mine_de_old_b': _date(306, '1901', .66), 'tk_mine_de_old_c': _date(307, '1912', .58),
+    'tk_mine_old_wagens': _s(308, lambda b: (b.wash(W2, .5, streak=1.0), b.text('PAS OP', 0, 9.2, 4.4, K, w=24, wob=.4), b.text('WAGENS', 0, 1.4, 4.2, K, w=26, wob=.4)), .72, 1.4), 'tk_mine_old_rooken': _s(309, lambda b: (b.wash(W2, .5, streak=1.0), b.text('NIET', 0, 9.2, 4.4, RED, w=17, wob=.4), b.text('ROOKEN', 0, 1.4, 4.2, K, w=26, wob=.4)), .75, -1.8),
+    'tk_mine_old_tally': _s(310, _tally, .6, .6, rows=[(-18, 17.8, 15.8, 23.6), (-17.8, 18, 8.0, 15.5, dict(tilt=.2)), (-18, 17.6, 0, 7.7, dict(split=1))], battens=(-13, 13), th=.8),
+}
+
+
+def letters():
+    """small letters of the boards' texts that their face lacks: sign_paint would put a block capital there"""
+    miss = set()
+    class Ear:
+        def text(s, t, x, z, h, col, face='caps', **k): miss.update((face, c, t) for c in t if c.islower() and face != 'caps' and c not in SP.FACE[face] and c != 'ß')
+        def __getattr__(s, n): return lambda *a, **k: None
+    for q in (SIGNS, OLD_SIGNS):
+        for k in q.values(): k['paint'](Ear())
+    return sorted(miss)
+
+
+def signs(out, J, SIGNS=SIGNS, atlas='signs_mine', size=2048):
+    if letters(): sys.exit('build_mine_kit: letters missing: %s' % letters())
+    S.SIGNS.update(SIGNS); names = list(SIGNS); M = {n: [S.build(n, q) for q in (0, 1, 2)] for n in names}; charts = []; at = {}
     for n in names: c = M[n][0][0].charts; at[n] = (len(charts), len(charts) + len(c)); charts += c
     d, rects = bake.pack(charts, size, .90); keep = bake.pack; o = None
     try:
@@ -140,11 +174,11 @@ def signs(out, J):
             for q in o: o[q][k0] = r[q][k0]
             print('  %s %s %.0f s' % (n, [len(q[0].F) for q in M[n]], time.time() - t), flush=True)
     finally: bake.pack = keep
-    v = list(o); o = dict(zip(v, bake.dilate(mask, *[o[q] for q in v]))); mr = 'materials/models/tw/signs'; vm = mr + '/signs_mine.vmat'; modelio.write_vmat(out, vm, modelio.write_textures(out, mr, 'signs_mine', o, metal=True), comment='mg_trenchwarfare signs_mine: hand-made boards of the mines (procedural, AI-generated)')
+    v = list(o); o = dict(zip(v, bake.dilate(mask, *[o[q] for q in v]))); mr = 'materials/models/tw/signs'; vm = mr + '/%s.vmat' % atlas; modelio.write_vmat(out, vm, modelio.write_textures(out, mr, atlas, o, metal=True), comment='mg_trenchwarfare ' + atlas + ': hand-made boards of the mines (procedural, AI-generated)')
     for n in names:
         rel = 'models/tw/' + n; dd = os.path.join(out, *rel.split('/')); os.makedirs(dd, exist_ok=True); ms = []; key = {c['key']: rects[at[n][0] + i] for i, c in enumerate(M[n][0][0].charts)}
-        for i, (m, k) in enumerate(M[n]): ms.append('%s_lod%d' % (n, i)); build_prop.write_multi_smd(os.path.join(dd, ms[-1] + '.smd'), m, bake.atlas_uv(m, [key[c['key']] for c in m.charts], size), [('signs_mine', np.ones(len(m.F), bool))])
-        open(os.path.join(dd, n + '.vmdl'), 'w', newline='\n').write(modelio.vmdl_text(n, rel, ms, [('signs_mine.vmat', vm)], [], surface='wood', lod_thresholds=[0, 12, 30])); q = M[n][0][0].V; J[n] = dict(model=rel + '/' + n + '.vmdl', tris=[len(m.F) for m, _ in M[n]], lo=q.min(0).round(1).tolist(), hi=q.max(0).round(1).tolist(), hulls=0)
+        for i, (m, k) in enumerate(M[n]): ms.append('%s_lod%d' % (n, i)); build_prop.write_multi_smd(os.path.join(dd, ms[-1] + '.smd'), m, bake.atlas_uv(m, [key[c['key']] for c in m.charts], size), [(atlas, np.ones(len(m.F), bool))])
+        open(os.path.join(dd, n + '.vmdl'), 'w', newline='\n').write(modelio.vmdl_text(n, rel, ms, [(atlas + '.vmat', vm)], [], surface='wood', lod_thresholds=[0, 12, 30])); q = M[n][0][0].V; J[n] = dict(model=rel + '/' + n + '.vmdl', tris=[len(m.F) for m, _ in M[n]], lo=q.min(0).round(1).tolist(), hi=q.max(0).round(1).tolist(), hulls=0)
 
 
 # ---------------------------------------------------------------- tiling materials: trucks, winch, hoist, lamps
@@ -154,8 +188,8 @@ def model(n, lods=3, th=(0, 12, 30, 60), sf='wood'):
     return d
 
 
-def tub(s, full=True):
-    """spoil tub on rails: 72 long, 40 wide, wheels 13 across on 22-gauge; z 0 = top of the rail"""
+def tub(s, full=True, box=True):
+    """spoil tub on rails: 72 long, 40 wide, wheels 13 across on 22-gauge; z 0 = top of the rail. box False: the bare frame"""
     r = np.random.RandomState(3)
     for y in (-13, 13): s.beam((-38, y, 10.5), (38, y, 10.5), 5, 6, mat='dark', seed=y + 40)
     for x in (-37, 37): s.beam((x, -15, 10.5), (x, 15, 10.5), 5, 7, mat='dark', seed=x + 80); s.turn([(3.4, 0), (3.4, 3), (2, 3.6), (0, 3.6)] if x > 0 else [(0, 0), (2, 0), (3.4, .6), (3.4, 3.6)], 'rust', 12, (x + 2.5 if x > 0 else x - 6.1, 0, 10.5), 'x')
@@ -164,6 +198,7 @@ def tub(s, full=True):
         for y in (-11, 11):
             sg = np.sign(y); o = (x, y - 1.6, 6.4); s.turn([(1.2, 0), (2.6, .2), (2.6, 1.0), (5.2, 1.2), (6.4, .4), (6.4, 2.9), (5.4, 2.6), (2.6, 2.4), (2.6, 3.2), (1.2, 3.4)], 'rust', 18, o, 'y'); s.turn([(6.42, .4), (6.42, 2.8)], 'steel', 18, o, 'y'); s.turn([(6.4, 0), (7.4, .1), (7.4, .7), (6.4, .8)], 'steel', 18, (x, y - sg * 2.0 - .4, 6.4), 'y'); s.beam((x - 4, y + sg * 4, 9), (x + 4, y + sg * 4, 9), 2, 5, mat='rust', bev=.3, seed=x + y + 60)
     z0, z1, w0, w1, l0, l1 = 14, 41, 15, 20, 29, 35
+    if not box: return
     for sd in (-1, 1):                                    # flared sides and ends
         for i in range(4): tm = (i + .5) / 4; y = sd * (w0 + (w1 - w0) * tm); l = l0 + (l1 - l0) * tm; n = MG.unit((0, sd * (z1 - z0), -(w1 - w0))); s.plank((-l, y, z0 + (z1 - z0) * tm), (l, y, z0 + (z1 - z0) * tm), (z1 - z0) / 4 * 1.0, 1.7, n, ('boards', 'dark', 'boards', 'warm')[i], i + 100 + sd * 7)
         for i in range(4): tm = (i + .5) / 4; x = sd * (l0 + (l1 - l0) * tm); y = w0 + (w1 - w0) * tm; n = MG.unit((sd * (z1 - z0), 0, -(l1 - l0))); s.plank((x, -y + .5, z0 + (z1 - z0) * tm), (x, y - .5, z0 + (z1 - z0) * tm), (z1 - z0) / 4, 1.7, n, ('dark', 'boards', 'warm', 'boards')[i], i + 120 + sd * 7)
@@ -172,18 +207,32 @@ def tub(s, full=True):
         for sd in (-1, 1): s.beam((x, sd * (w0 + 1.2), z0 - 2), (x, sd * (w1 + 1.4), z1 + .4), 2.6, .7, (0, 1, 0), 'rust', bev=0, warp=0, seed=x + 40); s.nails([(x, sd * (w0 + (w1 - w0) * t + 1.9), z0 + (z1 - z0) * t) for t in (.15, .4, .62, .88)], (0, sd, -.18))
     for sd in (-1, 1): s.beam((-l1 - 1, sd * w1, z1 + .5), (l1 + 1, sd * w1, z1 + .5), 3.2, .9, (0, 0, 1), 'rust', bev=.1, warp=0, seed=200 + sd); s.beam((sd * l1, -w1, z1 + .5), (sd * l1, w1, z1 + .5), 3.2, .9, (0, 0, 1), 'rust', bev=.1, warp=0, seed=210 + sd)
     if full:
-        with s.at((0, 0, 33)): s.heap(35, 19.5, 13, 21, (13, 8, 5)[min(s.lod, 2)], 'mud', 2.4, .22, uv=50)
+        with s.at((0, 0, 34)): s.heap(30.5, 16.4, 12, 21, (13, 8, 5)[min(s.lod, 2)], 'mud', 2.4, .22, uv=50)
         for i in range(9): s.clod((r.uniform(-26, 26), r.uniform(-12, 12), 41 + r.uniform(-1, 2)), (r.uniform(2, 5), r.uniform(2, 4.4), r.uniform(1.5, 3.4)), i + 60)
 
 
 @model('mine_truck')
-def truck(lod): s = Soup(lod); tub(s); s.box_hull(-39, -21, 0, 39, 21, 44); return s
+def truck(lod): s = Soup(lod, 'old'); tub(s); s.box_hull(-39, -21, 0, 39, 21, 44); return s
+
+
+@model('mine_truck_props')
+def truck_props(lod):
+    """the frame of a tub with a load of pit props, chained between four stanchions, 86 x 43 x 74 over the rail"""
+    s = Soup(lod, 'old'); tub(s, False, False); s.wood = {}; r = np.random.RandomState(27); z = 14.6
+    for x in (-26, 26): s.beam((x, -20, 15.6), (x, 20, 15.6), 5, 5, mat='dark', seed=x + 30)
+    for k, n in enumerate((4, 4, 4, 4, 4, 4, 3)):
+        for i in range(n): q = r.uniform(3.9, 4.6); y = (i - (n - 1) / 2) * 9.2 + (k % 2) * 1.6 * (1 if n < 4 else (-1) ** k * .6) + r.uniform(-.3, .3); a = r.uniform(38, 43); b = 81 - a; s.log((-a, y, z + 8), (b, y + r.uniform(-.8, .8), z + 8 + r.uniform(-.4, .4)), q, q * .93, k * 11 + i + 400, bend=.6)
+        z += 7.7
+    for x in (-26, 26):
+        for sd in (-1, 1): s.beam((x, sd * 20.4, 12), (x + r.uniform(-1, 1), sd * 20.9, 72), 3.2, 3.0, (0, 1, 0), 'rust', bev=.2, warp=0, seed=int(x + sd))
+        s.tube([(x + 3, -20, 50), (x + 3, -19.4, 66), (x + 3, -9, 72.2), (x + 3, 0, 72.6), (x + 3, 9, 72.2), (x + 3, 19.4, 66), (x + 3, 20, 50)], .7, 'rust', 5, 3, 6)
+    s.box_hull(-39, -21, 0, 39, 21, 73); return s
 
 
 @model('mine_truck_tipped')
 def tipped(lod):
     """a tub off the rails, on its side, its clay run out toward +y"""
-    s = Soup(lod)
+    s = Soup(lod, 'old')
     with s.at((0, -14, 18.5), rot('z', 7) @ rot('x', -101)), s.at((0, 0, -24)): tub(s, False)
     with s.at((2, 27, 0)): s.heap(34, 25, 19, 31, (15, 9, 5)[lod], 'mud', 1.1, .2, uv=55)
     r = np.random.RandomState(9)
@@ -194,7 +243,7 @@ def tipped(lod):
 @model('mine_winch')
 def winch(lod):
     """hand windlass on two trestles, 88 x 64 x 60, the drum along x full of rope; a splinter screen of planks 82 high at both ends, so that nobody sees along the whole high drive"""
-    s = Soup(lod)
+    s = Soup(lod, 'old')
     for x in (-34, 34):
         for sg in (-1, 1): s.beam((x, sg * 29, 0), (x, sg * 4, 46), 7, 7, up=(1, 0, 0), seed=x + sg + 50, mat='boards'); s.staple((x + 3.6 * np.sign(x), sg * 9, 34), (x + 3.6 * np.sign(x), 0, 41), (np.sign(x), 0, 0))
         s.beam((x, -32, 2.6), (x, 32, 2.6), 8, 5.2, mat='dark', seed=x + 47); s.beam((x, -18, 20), (x, 18, 20), 5, 5, mat='boards', seed=x + 49); s.beam((x - 5.5, 0, 46), (x + 5.5, 0, 46), 11, 6, mat='rust', seed=x + 40, bev=.6, warp=0)
@@ -219,7 +268,7 @@ def winch(lod):
 @model('mine_hoist')
 def hoist(lod):
     """landing stage under the shaft with the iron bucket on it (the rope is part of the hall timber): 72 x 72 x 48"""
-    s = Soup(lod)
+    s = Soup(lod, 'old')
     for y in (-28, 0, 28): s.beam((-36, y, 3), (36, y, 3), 8, 6, mat='dark', seed=y + 40)
     for i in range(7): s.plank((-33 + i * 11, -36, 7), (-33 + i * 11, 36, 7), 10.4, 2.2, (0, 0, 1), ('boards', 'warm', 'dark')[i % 3], i, ((0, 4)[i % 2], 0))
     z = 8.2; s.turn([(0, z), (13, z), (15, z + 3), (17.4, z + 32), (18.4, z + 33), (17.6, z + 34), (16.4, z + 33), (14.4, z + 5), (0, z + 24)], 'rust', 26, uv=(60, 40)); s.turn([(16.1, z + 11), (16.6, z + 11.2), (16.7, z + 13.4), (16.4, z + 13.6)], 'steel', 26); s.turn([(17.2, z + 27), (17.8, z + 27.2), (17.9, z + 29.4), (17.4, z + 29.6)], 'steel', 26)
@@ -233,9 +282,26 @@ def hoist(lod):
 def bulb(L):
     def f(lod):
         """electric lamp on its flex: z 0 = the middle of the bulb, the flex goes up L"""
-        s = Soup(lod); s.tube([(0, 0, 4), (.4, .2, L * .4), (-.3, 0, L * .75), (0, 0, L)], .32, 'iron', 5, 3, 20); s.turn([(1.1, 1.6), (1.4, 2.4), (1.3, 5.4), (.6, 6)], 'iron', 10); s.turn([(1.3, 4.2), (3.4, 3.8), (6.6, 1.2), (6.9, .7), (6.5, .9), (3.2, 3.3), (1.2, 3.6)], 'iron', 18); s.turn([(0, -2.6), (1.1, -2.3), (1.75, -1.2), (1.8, -.2), (1.2, 1.0), (.8, 1.8)], 'glow', 12); return s
+        s = Soup(lod); s.tube([(0, 0, 4), (.4, .2, L * .4), (-.3, 0, L * .75), (0, 0, L)], .32, 'iron', 5, 3, 20); s.turn([(1.1, 1.6), (1.4, 2.4), (1.3, 5.4), (.6, 6)], 'iron', 10); s.turn([(1.2, 3.6), (3.2, 3.3), (6.5, .9), (6.9, .7), (6.6, 1.2), (3.4, 3.8), (1.3, 4.2)], 'iron', 18); s.turn([(0, -2.6), (1.1, -2.3), (1.75, -1.2), (1.8, -.2), (1.2, 1.0), (.8, 1.8)], 'glow', 12); return s
     return f
-model('mine_bulb', 2, (0, 10), 'metal')(bulb(26)); model('mine_bulb_long', 2, (0, 10), 'metal')(bulb(100))
+model('mine_bulb', 2, (0, 10), 'metal')(bulb(26)); model('mine_bulb_mid', 2, (0, 10), 'metal')(bulb(40)); model('mine_bulb_long', 2, (0, 10), 'metal')(bulb(100))
+
+
+def lamp_old(L):
+    def f(lod):
+        """the old mine's oil lamp on a hook of iron rod: a flat tin font, a glass, a tin shade black with soot. z 0 = the flame, the rod goes up L"""
+        s = Soup(lod); s.turn([(0, -7.2), (3.7, -7.0), (4.0, -6.4), (4.0, -4.2), (3.4, -3.4), (1.7, -3.0), (1.7, -1.9), (0, -1.8)], 'rust', 16); s.turn([(1.5, -1.9), (2.1, -.6), (1.9, 1.2), (1.1, 3.4), (1.0, 4.6)], 'glow', 12)
+        s.turn([(1.4, 5.4), (4.2, 4.7), (6.2, 3.3), (6.4, 3.0), (6.1, 3.6), (4.2, 5.2), (1.5, 6.2), (1.3, 7.4), (0, 7.4)], 'iron', 18)
+        for sd in (-1, 1): s.tube([(0, sd * 3.9, -5), (0, sd * 5.0, -1), (0, sd * 5.0, 3.4), (0, sd * 3.0, 7.6), (0, 0, 9.4)], .24, 'iron', 5, 3, 9)
+        s.tube([(0, 0, 9.2), (.8, 0, 10.4), (.2, 0, 11.6), (0, 0, 12.4), (.2, 0, L * .6 + 5), (0, 0, L)], .34, 'rust', 6, 3, 9); return s
+    return f
+model('mine_lamp_old', 3, (0, 8, 22), 'metal')(lamp_old(26)); model('mine_lamp_old_long', 3, (0, 8, 22), 'metal')(lamp_old(100))
+
+
+def dyn(out, J):
+    """prop_dynamic copies (name_dyn.vmdl) of the baked things a charge takes away: the same meshes, no new bake"""
+    for n in ('mine_charge', 'mine_exploder'):
+        rel = 'models/tw/' + n; d = os.path.join(out, *rel.split('/')); f = sorted(os.listdir(d)); pick = lambda k: [q[:-4] for q in f if q.endswith('.smd') and k in q]; t = modelio.vmdl_text(n, rel, pick('_lod'), [('mine_kit.vmat', 'materials/models/tw/kit/mine_kit.vmat')], pick('_hull'), surface=KIT[n][1], lod_thresholds=[0, 9, 24, 55] if n == 'mine_charge' else [0, 3, 8, 18], archetype='', entity='prop_dynamic'); open(os.path.join(d, n + '_dyn.vmdl'), 'w', newline='\n').write(t); print(n + '_dyn', flush=True)
 
 
 def soup(out, J):
@@ -244,6 +310,6 @@ def soup(out, J):
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0]); ap.add_argument('--out', default=mine_paths.NEW); ap.add_argument('--only'); a = ap.parse_args(); os.makedirs(a.out, exist_ok=True); jp = os.path.join(os.path.dirname(a.out), 'models.json')
-    for part, f in (('soup', soup), ('kit', kit), ('signs', signs)):
+    for part, f in (('soup', soup), ('kit', kit), ('dyn', dyn), ('signs', signs), ('old', lambda o, j: signs(o, j, OLD_SIGNS, 'signs_mine_old', 1024))):
         if a.only and part not in a.only.split(','): continue
         J = {}; f(a.out, J); old = json.load(open(jp)) if os.path.isfile(jp) else {}; old.update(J); json.dump(old, open(jp, 'w'), indent=1)

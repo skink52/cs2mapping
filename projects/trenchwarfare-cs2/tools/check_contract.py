@@ -135,7 +135,7 @@ def main():
     nh = cfg_num(js, 'HUD_COPIES')
     if nh and nh > 1:
         ent_row('tw_hud2..%d' % nh, ['HUD_COPIES'], 'custom_hud_layout', ['tw_hud%d' % k for k in range(2, nh + 1)], 'patch_hud.py (chain 8h_hud)',
-                'layout copies: each human on the one with the fewest (40_hud hudOf); CS2 packs each layout into ~16 KB')
+                'layout copies: every slot has its own (40_hud hudOf); CS2 packs each layout into ~16 KB')
     # the sounds wired on 12 Nov 2026 (tools/patch_sounds.py; not in the deployed map: Known missing until that map is deployed)
     ent_row('tw_whistle_attack', ['"tw_whistle_attack"'], 'point_soundevent', ['tw_whistle_attack'], 'patch_sounds.py',
             'StartSound LOBBY_RESPAWN after each round start (75_front tickWhistle); fired only when it exists')
@@ -238,9 +238,9 @@ def main():
     known = {'models/tw/players/%s/%s.vmdl' % (g, g) for k in soldiers for g in soldiers[k]}
     for n in look_props:                                     # models only the server plugin names
         for m in sorted({str((e.get('keys') or {}).get('model')) for e in by_name[n]} - known):
-            c, g = mdl_status(m); path = m.startswith(('models/player/tw/', 'models/tw/players/'))
-            row('model', m, 'OK' if c and g and path else 'MISSING', 'SetModel when the server plugin announces it', '', 'separate work', 'content %s, game vmdl_c %s, precache %s%s' % (
-                'yes' if c else 'NO', 'yes' if g else 'NO', n, '' if path else ': not under models/player/tw/, so the plugin never announces it'))
+            c, g = mdl_status(m); path = m.startswith(('models/player/tw/', 'models/tw/players/')); new = staged(m) and not (c and g)      # staged: the deploy brings it, the forced compile after it makes it; --check afterwards has no stage
+            row('model', m, 'OK' if (c and g or new) and path else 'MISSING', 'SetModel when the server plugin announces it', '', 'separate work', 'content %s, game vmdl_c %s, precache %s%s' % (
+                'yes' if c else 'staged' if new else 'NO', 'yes' if g else 'compile after the deploy' if new else 'NO', n, '' if path else ': not under models/player/tw/, so the plugin never announces it'))
     for m in sorted(set(re.findall(r'"(models/[^"]+\.vmdl)"', js))):
         c, g = mdl_status(m)
         pre = [e.get('name', '#%d' % e['i']) for e in ents if (e.get('keys') or {}).get('model') == m]
@@ -313,7 +313,7 @@ def main():
         else: problems.append('UNLISTED dynamic HUD id %s%s' % (m.group(2), m.group(3))); continue
         if m.group(1) == 'placeMarker': names = names + [n + 'y' for n in names]
         ids.update(names)
-    if 'hSwap(p, id + "y"' not in js: problems.append('STALE: placeMarker no longer adds the "<id>y" panel')
+    if 'hStep(p, id + "y"' not in js: problems.append('STALE: placeMarker no longer adds the "<id>y" panel')
     if 'placeMarker(p, "tw_imp" + i' in js and 'for (let i = 0; i < 3; i++)' not in js: problems.append('STALE: tw_imp0..2 range changed')
     # 40_hud HUD_KIDS: the texts of each panel group, cleared while the group is hidden; a text missing from it would stay packed (and the
     # group's texts sent while hidden would never show)
@@ -337,11 +337,14 @@ def main():
     has_cls = lambda c: re.search(r'\.%s(?![\w-])' % re.escape(c), css) is not None
     classes = set(re.findall(r'hClass\(p, [^,]+, "([^"]+)"', js)) | set(re.findall(r'"(mc?t)"', js))   # literal classes + the sight map picture
     fams = []
-    if '"a" + (((Math.round(deg / 5) % 72)' in js: fams.append(('a', 72, 'NEEDLE: dial rotation in 5-degree steps'))
-    else: problems.append('STALE: NEEDLE class family changed')
-    for ax in ('x', 'y'):
-        if '"%s" + stepOf(' % ax in js: fams.append((ax, STEPS, 'marker %s position (TARGET_STEPS)' % ax))
-        else: problems.append('STALE: marker %s class family changed' % ax)
+    # 27 Dec 2026: a step is a pair of classes, <ax>h<coarse> and <ax>l<fine> (40_hud hStep, HSTEP), and one css rule reads both
+    hs = re.search(r'const HSTEP = \{([^}]*)\}', js); hs = dict((k, int(v)) for k, v in re.findall(r'(\w+): (\d+)', hs.group(1))) if hs else {}
+    grid = re.search(r'SIGHT_HUD: \{[^}]*?NX: (\d+), NY: (\d+)', js)
+    for ax, n, what in (('a', 72, 'needle turned in 5-degree steps'), ('x', STEPS, 'marker x (TARGET_STEPS)'), ('y', STEPS, 'marker y (TARGET_STEPS)'),
+                        ('gx', 2 * int(grid.group(1)) + 1 if grid else 0, 'sight x (SIGHT_HUD)'), ('gy', 2 * int(grid.group(2)) + 1 if grid else 0, 'sight y (SIGHT_HUD)')):
+        if ax not in hs or not n or not re.search(r'hStep\(p, [^,]+, "%s", ' % ax, js): problems.append('STALE: step class family %s changed' % ax); continue
+        lack = [i for i in range(n) if not re.search(r'\.%sh%d\.%sl%d(?![\w-])' % (ax, i // hs[ax], ax, i % hs[ax]), css)]
+        row('hud', 'steps %s 0 .. %d (.%sh .%sl)' % (ax, n - 1, ax, ax), 'MISSING' if lack else 'OK', '', '%d of %d' % (n - len(lack), n), 'tools/tw_hud.py', what + (('; missing ' + str(lack[:6])) if lack else ''))
     for c in sorted(classes):
         row('hud', 'class .%s' % c, 'OK' if has_cls(c) else 'MISSING', '', '', 'tools/tw_hud.py', 'in the css' if has_cls(c) else 'not in the css')
     for p, n, what in fams:

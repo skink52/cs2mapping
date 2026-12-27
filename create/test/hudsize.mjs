@@ -39,7 +39,7 @@ function inside(OPT) {
     wrap('ResetForPlayer', (l, s) => { for (const q of [...l.on]) if (q.startsWith(s + '|')) { l.on.delete(q); l.now -= 4; } for (const [q, n] of l.txt) if (n && q.startsWith(s + '|')) { l.txt.set(q, 0); l.ever -= n; l.now -= n; } });
   }
   let base = '';
-  const find = (o, names) => { for (const f of names) if (o && typeof o[f] === 'function') {
+  const find = (o, names) => { for (const f of names) if (o && f in o && typeof o[f] === 'function') {
     const g = o[f]; o[f] = function (...a) { let r = g.apply(this, a); const list = Array.isArray(r) ? r : [r]; for (const e of list) if (e && typeof e.SetHasClassForPlayer === 'function') { layout(e); if (!base) base = a[0]; }
       const m = base && /Name/.test(f) && typeof a[0] === 'string' && a[0].startsWith(base) && /^\d+$/.test(a[0].slice(base.length)) ? +a[0].slice(base.length) : 0;
       if (m >= 2 && m <= OPT.copies && proto && !list.some(Boolean)) { let e = extra.get(a[0]); if (!e) { e = Object.create(proto); for (const x of list) if (x) Object.assign(e, x); Object.assign(e, { name: a[0], valid: true, _n: a[0], _ok: true, by: new Map(), n: 0 }); e.IsValid = () => true; e.GetEntityName = () => a[0]; extra.set(a[0], e); } r = Array.isArray(r) ? [e] : e; }

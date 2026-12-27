@@ -29,14 +29,16 @@ function addScore(team, n, p, kind) {
   front.score[team] += n; stats.frontPoints[kind] = (stats.frontPoints[kind] || 0) + n;
   if (p) { p.rs = (p.rs || 0) + n; if (kind === "raid") p.rraid = (p.rraid || 0) + n; }
 }
+// as what he made the kill that is being told right now. The charge is laid on foot and burns ten seconds: by then he may serve a mortar or fly
+function killRole(a) { return hurtSrc === "mine" ? "infantry" : a.role; }
 // an enemy kill (90_main OnPlayerKill, after the team check): the attacker's record, the victim's, whether he was flying a sortie
 function scoreKill(a, vp, team, downed, weapon, inflictor) {
-  const F = CONFIG.FRONT;
+  const F = CONFIG.FRONT, as = killRole(a);
   a.rk = (a.rk || 0) + 1;
-  if (a.role === "mortar") a.rmortar = (a.rmortar || 0) + 1;
-  if (a.air) a.rair = (a.rair || 0) + 1;
+  if (as === "mortar") a.rmortar = (a.rmortar || 0) + 1;
+  if (a.air && as !== "infantry") a.rair = (a.rair || 0) + 1;
   addScore(team, F.KILL, a, "kill");
-  if (vp) { srvKill(a, vp, weapon, inflictor); if (a.role === "mortar") srvEvent(a, "mortar"); }   // srvEvent: reported to the server (35_server)
+  if (vp) { srvKill(a, vp, weapon, inflictor); if (as === "mortar") srvEvent(a, "mortar"); }   // srvEvent: reported to the server (35_server)
   const L = vp && vp.loadedBy;                                           // 70_mortar impact: the man who loaded the shell that killed him
   if (L && L.firer === a.slot && now() - L.t < 0.25) { const q = players.get(L.by); if (q && q.gen === L.gen && q.team === team) srvEvent(q, "assist"); }
   if (vp) vp.loadedBy = null;

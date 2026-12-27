@@ -52,14 +52,22 @@ def parked(old, new):
     return sum(v * v for v in d) < 1600 if f.endswith('_prop.vmdl') else abs(d[0]) < .01 and abs(d[1]) < .01 and -32 < d[2] < 1
 
 
+PILED = ('wheelbarrow01a.vmdl', 'barrel_02_a.vmdl', 'barrel_03_a.vmdl', 'crate_wooden_01_c.vmdl')
+
+
 def mined(old, new):
     """stage 9w_mine, 25 Dec 2026 (skink52: "thats OK yeah, new mines woo"): what the new mines do with skink52's own things and nothing else. 'bench': bridged the old crouched mouth, gone; 'timber set': of the old
     galleries, gone; 'moved': the stacks of the old landings (one fixed step into the haulage way) and the two lanterns (under the new portals), everything else about them as before; else None"""
     o, b = old['o'], old['k'].get('model', '').split('/')[-1]; mouth = 2080 < abs(o[0]) < 2210 and -960 < o[1] < -880 and o[2] < 12; under = o[2] < -100 and o[1] < -890
     if new is None: return 'bench' if b == 'tl_bench.vmdl' and mouth else 'timber set' if b == 'tunnel_set.vmdl' and (under or mouth) else None
+    if b in PILED and under and new['vg'] == old['vg'] and new['s'] == old['s'] and {k: v for k, v in new['k'].items() if k not in ('origin', 'angles')} == {k: v for k, v in old['k'].items() if k not in ('origin', 'angles')}:
+        # 27 Dec 2026, skink52 said yes: the pile stands at the north wall of the haulage way, turned half round (patch_mine.py)
+        import mine_plan as P; s = 1 if o[0] > 0 else -1; q = P.PILE[s]; t = (s * q[0] - o[0], q[1] - o[1], o[2] - 132 - (P.PILE['sunk'] if b.startswith('barrel_03') or b.startswith('crate') and o[2] > -211 else 0))
+        turn = [(x - y - z + 180) % 360 - 180 for x, y, z in zip(new['a'], old['a'], (0, 180, 0))]
+        if max(abs(x - y) for x, y in zip(new['o'], t)) < .1 and max(map(abs, turn)) < .1: return 'moved'
     if any(new[k] != old[k] for k in ('vg', 's', 'a')) or {k: v for k, v in new['k'].items() if k != 'origin'} != {k: v for k, v in old['k'].items() if k != 'origin'}: return None
     s = 1 if o[0] > 0 else -1; d = [new['o'][k] - v for k, v in enumerate((o[0] - s * 820, o[1] - 314, o[2] - 132))]
-    if b in ('wheelbarrow01a.vmdl', 'barrel_02_a.vmdl', 'barrel_03_a.vmdl', 'crate_wooden_01_c.vmdl') and under and max(map(abs, d)) < .1: return 'moved'
+    if b in PILED and under and max(map(abs, d)) < .1: return 'moved'
     return 'moved' if b == 'tl_lantern.vmdl' and mouth and max(abs(new['o'][k] - o[k]) for k in (0, 1, 2)) < 200 else None
 
 

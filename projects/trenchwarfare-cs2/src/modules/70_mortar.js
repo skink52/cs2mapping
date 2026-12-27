@@ -62,6 +62,12 @@ function shellSize() {   // a fuller server: more men per shell, so a smaller bu
   const f = Math.max(0, Math.min(1, (n - F.FROM) / (F.TO - F.FROM)));
   return { R: CONFIG.SHELL_RADIUS + (F.RADIUS - CONFIG.SHELL_RADIUS) * f, DMG: CONFIG.SHELL_DAMAGE + (F.DAMAGE - CONFIG.SHELL_DAMAGE) * f };
 }
+// what a burst at pos does to a chest: k = 1 at the burst, 0 at R; a trace from 16 u over it says whether something stands between (x TRENCH_COVER). Shells and 81_mine's charge
+function blastShare(pos, chest, R) {
+  const d = dist3(chest, pos); if (d > R) return { k: 0, covered: true };
+  const tr = Instance.TraceLine({ start: v3(pos.x, pos.y, pos.z + 16), end: chest, ignorePlayers: true }), covered = !!(tr && tr.didHit && tr.fraction < 0.98);
+  return { k: Math.pow(1 - d / R, 1.2) * (covered ? CONFIG.TRENCH_COVER : 1), covered };
+}
 function impact(sh) {
   const z = sh.z !== undefined ? sh.z : groundZ(sh.x, sh.y);
   const pos = v3(sh.x, sh.y, z + 8);
@@ -79,12 +85,9 @@ function impact(sh) {
     if (team !== T && team !== CT) continue;
     if (team === sh.team && !CONFIG.FRIENDLY_SPLASH) continue;
     const o = pawn.GetAbsOrigin(); const chest = v3(o.x, o.y, o.z + 40);
-    const d = dist3(chest, pos);
-    if (d > R || inMine(o)) continue;
+    if (dist3(chest, pos) > R || inMine(o)) continue;
     if (sh.spare) { const q = players.get(s); if (!q || !q.deployed || t0 - q.deployedAt < sh.spare || q.deployedFrom && dist2(o, q.deployedFrom) < 200) continue; }      // 81_mine: nobody dies where he came in
-    let k = Math.pow(1 - d / R, 1.2);
-    const tr = Instance.TraceLine({ start: v3(pos.x, pos.y, pos.z + 16), end: chest, ignorePlayers: true });
-    const covered = !!(tr && tr.didHit && tr.fraction < 0.98); if (covered) k *= CONFIG.TRENCH_COVER;
+    const { k, covered } = blastShare(pos, chest, R);
     let dmg = DMG * k;
     if (dmg < 1) continue;
     // the loader lands a non-lethal share first (an assist), the firer the rest (the kill). The share ignores armour: it is meant as
@@ -142,8 +145,8 @@ function leaveSight(p, pawn) {
 function placeMarker(p, id, u, v, on) {
   hClass(p, id, "on", on);
   if (!on) return;
-  hSwap(p, id, "x", "x" + stepOf(u));
-  hSwap(p, id + "y", "y", "y" + stepOf(v));
+  hStep(p, id, "x", stepOf(u));
+  hStep(p, id + "y", "y", stepOf(v));
 }
 function gridRef(u, v) { return String.fromCharCode(65 + Math.min(15, Math.floor(u * 16))) + (1 + Math.min(15, Math.floor(v * 16))); }
 
@@ -180,7 +183,7 @@ function tickMortar(p, pawn, dt, pressed, held) {
   let at = ""; let best = 1e9;
   for (const c2 of cand) if (c2.d < c2.r && c2.d < best) { best = c2.d; at = c2.n; }
   if (at === "table") {
-    if (pressed & CSInputs.USE) { enterSight(p, pawn); return ""; }
+    if (pressed & CSInputs.USE) { if (hudFits(p, "tw_target")) enterSight(p, pawn); else stats.hudRefused++; return ""; }      // never at a board he cannot see
     return "E  Aim";
   }
   if (at === "ammo") {

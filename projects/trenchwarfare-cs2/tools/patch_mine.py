@@ -5,14 +5,16 @@ usage: python tools/patch_mine.py --in V --out V [--targets T] [--report R]     
  in     floors, clay walls, board roofs, water; two open cuts a side and the air shaft cut out of the ground's own faces; props in vis group tw_mine; lamps, light probes, vis hints, light map boxes, nav seeds, player clips along
         the walls and round the cuts; blockers at the new mouth B with the old name undergroundopen
  skink52's things: their two plank blockers stay where they are; the 23 benches that bridged the crouched mouth go (the mouth is open now); their crates, barrels and wheelbarrows move from the landings into the haulage way,
-        their two lanterns to the new portals. Everything else of theirs is untouched: anything unforeseen in the way stops the stage.
-The south communication trench of 24 Dec (layout.COMMS) must be in the map: mouth B leaves it. Stops and writes nothing when a target is not as expected. AI-generated (Claude) for skink52."""
+        beside the line, their two lanterns to the new portals. Everything else of theirs is untouched: anything unforeseen in the way stops the stage.
+The south communication trench of 24 Dec (layout.COMMS) must be in the map: mouth B leaves it. Stops and writes nothing when a target is not as expected.
+27 Dec 2026: one old mine with a line through it (docs/MINE_ONE.md), and the entities of the charge (tw_mine_*, docs/SCRIPT.md "The charge"): names on the lamps that go out or flicker, prop_dynamics it takes away or leaves, its lights, smoke, shakes and sounds.
+        Second round: skink52's pile from the old landing goes to the north wall of the outer haulage way (its place of 24 Dec is in the middle of the new rails; mine_plan.PILE_NORTH, PILE: measured with the real shapes of CS2's models); a low clip carries a man over the straw beds. AI-generated (Claude) for skink52."""
 import collections, math, os, sys
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import mine_paths as MP                             # noqa: E402
 import patch_seams as PS, look_lib as L             # noqa: E402
-import mine_plan as P, mine_mesh as MM, mine_dress as MD      # noqa: E402
+import mine_plan as P, mine_mesh as MM, mine_dress as MD, mine_view as MV      # noqa: E402
 V, dmx = PS.V, PS.dmx
 if os.environ.get('TW_STAGE_OUT'): L.OUT = os.path.abspath(os.environ['TW_STAGE_OUT'])       # trial runs outside the project
 L.ROOTS[:] = [MP.NEW, MP.ROOM] + [r for r in L.ROOTS if r not in (MP.NEW, MP.ROOM)]
@@ -151,7 +153,7 @@ def main():
         if u:
             if b == 'tl_bench.vmdl' and mouth: benches.append(p); drop(p['e'], "skink52's bench that bridged the crouched mouth: the mouth is open now"); C["skink52's benches out"] += 1; continue
             if b == 'tl_lantern.vmdl' and mouth: s = 1 if o[0] > 0 else -1; hn = P.HEADS['E1']; K.place(p['e'], [s * (hn[0] + 14), hn[3] + 5, P.floor_at(P.ROOMS['E1'], 0, hn[3] + 5, zt[s]['E1']) + 104 - 12 - 13.5], None, "skink52's lantern: under the new portal"); C["skink52's props moved"] += 1; continue
-            if b in ('wheelbarrow01a.vmdl', 'barrel_02_a.vmdl', 'barrel_03_a.vmdl', 'crate_wooden_01_c.vmdl') and UNDER(o) and 1990 < abs(o[0]) < 2090: s = 1 if o[0] > 0 else -1; K.place(p['e'], [o[0] - s * 820, o[1] - 314, o[2] - 132], None, "skink52's stack from the old landing, now in the haulage way"); C["skink52's props moved"] += 1; continue
+            if b in ('wheelbarrow01a.vmdl', 'barrel_02_a.vmdl', 'barrel_03_a.vmdl', 'crate_wooden_01_c.vmdl') and UNDER(o) and 1990 < abs(o[0]) < 2090: s = 1 if o[0] > 0 else -1; K.place(p['e'], *(([s * P.PILE[s][0] - o[0], P.PILE[s][1] - o[1], o[2] - 132 - (P.PILE['sunk'] if b.startswith('barrel_03') or b.startswith('crate') and o[2] > -211 else 0)], [p['a'][0], p['a'][1] + 180, p['a'][2]]) if P.PILE_NORTH else ([o[0] - s * 820, o[1] - 314, o[2] - 132], None)), "skink52's stack from the old landing, now in the haulage way"); C["skink52's props moved"] += 1; continue
             if b == 'revet_planks_broken_dyn.vmdl' and mouth or (m.P(p['e'], 'targetname', '') or '') == 'undergroundopen': C["skink52's planks left at mouth A"] += 1; continue
             if b == 'tunnel_set.vmdl' and UNDER(o) or (b == 'tunnel_set.vmdl' and mouth): drop(p['e'], "timber set of the old galleries (moved by skink52)"); C["skink52's timber sets out, with the old galleries"] += 1; continue
             if UNDER(o) or any(near(o, r, 6) for r in rects.values()): mine.append((b, [round(v) for v in o]))
@@ -263,6 +265,7 @@ def main():
         if kv.get('targetname'): t['name'] = kv['targetname']
         K.T['add'].append(t); return e
     cutc = [((r[0] + r[2]) / 2, (r[1] + r[3]) / 2) for r in rects.values()]
+    named = {}; CH = P.CHARGE_FX; tag = lambda s: 'ct' if s > 0 else 't'
     for q in MD.lights(zt):
         o = np.array(q['o']); d = np.linalg.norm(over - o, axis=1); up = over[:, 2] > o[2] + 40; r = q['range']; dg = d[up].min() if up.any() else 1e9; hole = min(math.hypot(o[0] - x, o[1] - y) for x, y in cutc) < 200
         lm = q['lumens']
@@ -271,7 +274,21 @@ def main():
                 o2 = o - [0, 0, dn]; d2 = np.linalg.norm(over - o2, axis=1); up2 = over[:, 2] > o2[2] + 40; g2 = d2[up2].min() if up2.any() else 1e9
                 if g2 - 18 >= min(r, q['h'] - dn + 70) or dn >= int(q['h']) - 39: o, dg = o2, g2; C['lights hung lower than their lamps'] += 1; break
         if not hole and not q['shadow'] and dg - 18 < r: k = r / max(80.0, dg - 18); r /= k; lm *= min(1.7, k ** 1.5); C['lamp ranges cut under the grass'] += 1          # a lamp without shadow shines through the earth: shorter, but brighter. One with shadow cannot
-        ent('light_omni2', o, dict(light, color=q['color'], brightness_lumens=str(int(lm)), range='%.0f' % r, castshadows='1' if q['shadow'] else '0'), 'lamp: ' + q['room'], (90, 0, 0)); C['lamps'] += 1
+        kv = dict(light, color=q['color'], brightness_lumens=str(int(lm)), range='%.0f' % r, castshadows='1' if q['shadow'] else '0'); at = (abs(q['o'][0]), q['o'][1]); s = 1 if q['o'][0] > 0 else -1
+        if at == CH['lamp']: kv.update(targetname='tw_mine_lamp_' + tag(s), bouncescale='0', clientSideEntity='0')          # it goes out for good: no baked bounce may stay behind
+        elif at in CH['near']: kv.update(targetname='tw_mine_near_%s_%d' % (tag(s), CH['near'].index(at) + 1), clientSideEntity='0')
+        if 'targetname' in kv: named[kv['targetname']] = named.get(kv['targetname'], 0) + 1
+        ent('light_omni2', o, kv, 'lamp: ' + q['room'], (90, 0, 0)); C['lamps'] += 1
+    if len(named) != 2 * (1 + len(CH['near'])) or set(named.values()) != {1}: stop('lamps of the charge: %s' % named)
+    # ---- the charge: what the script switches (81_mine.js)
+    import patch_gas as PG
+    for s in (1, -1):
+        g_ = tag(s); nm = lambda k: 'tw_mine_' + (k.replace('*', g_) if '*' in k else k + '_' + g_); at = lambda o: (s * o[0], o[1], o[2])
+        for k, (fx, o) in CH['fx'].items(): ent('info_particle_system', at(o), dict(targetname=nm(k), effect_name=fx, start_active='0'), 'the charge: ' + k)
+        for k, (co, lm, rg, o) in CH['light'].items(): ent('light_omni2', at(o), dict(targetname=nm(k), brightness_units='1', brightness='1', directlight='2', castshadows='1' if k == 'flash' else '0', colormode='0', enabled='0', bouncelight='0', shape='0', clientSideEntity='0', color=co, brightness_lumens=str(lm), range=str(rg)), 'the charge: ' + k, (90, 0, 0))
+        for k, (am, rd, du, fr, o) in CH['shake'].items(): ent('env_shake', at(o), dict(targetname=nm(k), amplitude=str(am), radius=str(rd), duration=str(du), frequency=str(fr), spawnflags='4'), 'the charge: ' + k)
+        for k, (ev, o) in CH['snd'].items(): ent('point_soundevent', at(o), dict([('targetname', nm(k)), ('soundName', ev)] + PG.SND_KEYS), 'the charge: ' + k)
+        C['charge entities'] += sum(len(CH[k]) for k in ('fx', 'light', 'shake', 'snd'))
     kv = {k.decode(): v.decode() if isinstance(v, bytes) else v for k, t, v in m.E[m.g(probe, b'entity_properties')]['attrs'] if k not in (b'classname',)}
     for nm, x0, x1 in (('tunnel_probe', -760, 760), ('tunnel_probe_ct', 744, 2232), ('tunnel_probe_t', -2232, -744)):
         o = [(x0 + x1) / 2, -1416.0, -200.0]; bx = dict(box_mins='%g -536 -208' % ((x0 - x1) / 2), box_maxs='%g 536 216' % ((x1 - x0) / 2))
@@ -281,7 +298,7 @@ def main():
         else: ent('env_combined_light_probe_volume', o, dict(kv, targetname=nm, **bx), 'light probes of the new mines', group='tw_gen')
     hk = {k.decode(): v.decode() if isinstance(v, bytes) else v for k, t, v in m.E[m.g(hintE, b'entity_properties')]['attrs'] if k not in (b'classname',)}; K.place(hintE, [0.0, -1472.0, -272.0], None, 'vis hint over the middle of the new mines'); K.key(hintE, 'box_mins', '-1552 -480 -132', 'vis hint'); K.key(hintE, 'box_maxs', '1552 480 132', 'vis hint')
     for s in (1, -1): ent('visibility_hint', [s * 1884.0, -1404.0, -256.0], dict(hk, box_mins='-332 -452 -148', box_maxs='332 452 152'), 'vis hint over dugout and ways down', group='tw_gen')
-    want = [(2060, -1600, P.UPPER), (-2060, -1600, P.UPPER), (0, -1400, P.DEEP), (1200, -1216, P.DEEP), (-1200, -1216, P.DEEP), (900, -1480, P.DEEP), (-900, -1480, P.DEEP), (700, -1880, P.UPPER), (-700, -1880, P.UPPER)]; tm = (seeds[0], m.children(seeds[0])[0])
+    want = P.NAV_SEEDS; tm = (seeds[0], m.children(seeds[0])[0])
     if len(m.mesh_points(tm[1])) != 8: stop('TARGET MISMATCH: the nav seed is not a box')
     def seedbox(mesh, c):
         q = PS.mesh_info(m, mesh); Pq = q['P']; mid = (Pq.min(0) + Pq.max(0)) / 2; b0 = m.bounds(mesh); f = [(b0[0][i] + b0[1][i]) / 2 - mid[i] for i in range(3)]; PS.sdata(m, q['vst']['position:0'])[2] = [[float(c[0] - f[0] + (16 if p[0] > mid[0] else -16)), float(c[1] - f[1] + (16 if p[1] > mid[1] else -16)), float(c[2] - f[2] + (38 if p[2] > mid[2] else 4))] for p in Pq]          # f: the box may sit in a moved node
@@ -306,11 +323,11 @@ def main():
         if old_h is None: stop('TARGET MISMATCH: no heal_%s_1' % tg)
         n = next(i for i in range(1, 17) if 'heal_%s_%d' % (tg, i) not in names); ent('info_target', [s * P.AID[0], P.AID[1], P.AID[2] + 8], dict(targetname='heal_%s_%d' % (tg, n)), 'aid post in the dugout', group='tw_gen'); C['aid posts'] += 1
     # ---- props
-    import mine_view as MV
     for p in MD.props(zt, g):
-        mo = MD.TW(p['m']); mach = p['m'].startswith('mine_') and p['why'].startswith(('cover', 'middle', 'room'))
-        kv = dict(solid=p['solid'], rendercolor=(L.tint(mo, [*p['o'][:2], 0]) or MV.mine_tint(p) or '255 255 255'), skin='room' if False else 'default', disableshadows='0' if mach else '1', rendertocubemaps='1' if mach else '0', bakelighting='0')
+        mo = MD.path(p); mach = p['m'].startswith('mine_') and p['why'].startswith(('cover', 'middle', 'room'))
+        kv = dict(solid=p['solid'], rendercolor=(L.tint(MD.TW(p['m']), [*p['o'][:2], 0]) or MV.mine_tint(p) or '255 255 255'), skin='default', disableshadows='0' if mach else '1', rendertocubemaps='1' if mach else '0', bakelighting='0')
         if p['why'] in ('wall lining', 'clay at the foot of the wall', 'cable and pipes') or p['why'].startswith('dressing'): kv.update(fademindist='1500', fademaxdist='1900')
+        if p.get('dyn'): kv.update(cls='prop_dynamic', targetname='tw_mine_%s_%s' % (p['dyn'], tag(p['o'][0])), StartDisabled='1' if p['dyn'] == 'wreck' else '0'); [kv.pop(k, None) for k in ('fademindist', 'fademaxdist')]; C['props of the charge'] += 1
         K.prop(mo, p['o'], p['a'], VG, p['why'], scale=p['s'], **kv); C['props'] += 1
     for s in (1, -1):
         x0, x1, yt, yp, t0, t1 = P.HEADS['E2']; mo = 'models/tw/mine_blocker/mine_blocker_dyn.vmdl'; K.prop(mo, [s * (t0 + t1) / 2, yt - 3, zt[s]['E2']], [0, 90, 0], VG, 'blocker of mouth B', cls='prop_dynamic', targetname='undergroundopen', solid='6', disableshadows='0', bakelighting='0'); C['blockers'] += 1
@@ -342,6 +359,10 @@ def clips(zt):
         for s in ((1, -1) if n in P.ROOMS else (0,)):
             z = zt[s or 1].get(n, -80); zf = (lambda x, y, r=r, z=z: P.floor_at(r, abs(x) if r in P.ROOMS.values() else x, y, z)); f = s or 1
             pts = [(w, a), (w, b), (w + d * T, b - e), (w + d * T, a + e)] if side[0] == 'x' else [(a, w), (b, w), (b - e, w + d * T), (a + e, w + d * T)]; add(*[(f * x, y) for x, y in pts], zf, h, 'wall of %s' % n)
+    for f in MD.F:          # the straw beds on the floor: 9 high, one steps on to them (the models have no hull)
+        if not f['m'].startswith('rk_bed') or f.get('skip'): continue
+        t = L.tris_of(MD.TW(f['m'])).reshape(-1, 3); (bx0, by0, _), (bx1, by1, _) = t.min(0), t.max(0); c, s_ = math.cos(math.radians(f['yaw'])), math.sin(math.radians(f['yaw'])); z = P.floor_at(P.ROOMS[f['rm']], f['x'], f['y'])
+        for s in (1, -1): add(*[(s * (f['x'] + c * u - s_ * v), f['y'] + s_ * u + c * v) for u, v in ((bx0 + 3, by0 + 3), (bx1 - 3, by0 + 3), (bx1 - 3, by1 - 3), (bx0 + 3, by1 - 3))], lambda x, y, z=z: z, 9.0, 'straw bed')
     for hn, (x0, x1, yt, yp, t0, t1) in P.HEADS.items():
         for s in (1, -1):
             r = P.ROOMS[hn]; z = zt[s][hn]; zf = lambda x, y, r=r, z=z: P.floor_at(r, 0, y, z)

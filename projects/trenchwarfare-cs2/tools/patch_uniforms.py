@@ -7,6 +7,11 @@ The names are fixed (NEW, in this order: tw_uniform_5 ..): a model that is not i
 import os, sys
 NEW = ['bf1_uk_assault', 'bf1_uk_assault_2', 'bf1_uk_scout', 'bf1_uk_scout_2', 'bf1_uk_support', 'bf1_uk_gasmask', 'bf1_uk_medic', 'bf1_uk_pilot',
        'bf1gw_inf_1', 'bf1gw_inf_2', 'bf1gw_inf_3', 'bf1gw_inf_4', 'bf1gw_inf_5', 'bf1gw_inf_6', 'bf1gw_stoss', 'bf1gw_stoss_mask', 'bf1gw_pioneer', 'bf1gw_greatcoat', 'bf1gw_nco', 'bf1gw_officer']
+# the 19 shop uniforms skink52 chose (26 Dec 2026), models/player/tw/<id>/<id>.vmdl; id = the id of the catalogue row. The first nine take the props of the nine looks nobody wears (they were
+# never sold and the new ones replace them), the rest get tw_uniform_25 ..: chain stage 9y_shop (--shop)
+SHOP = ['highlander', 'flyingace', 'britofficer', 'gashood', 'trenchraider', 'ragsniper', 'sikhsoldier', 'slouchhat', 'redcap', 'tankcrewman',
+        'trenchknight', 'blackace', 'flamethrower', 'pickelhaube', 'visorhelmet', 'wintersentry', 'ironcap', 'staffofficer', 'stormtrooper']
+FREE = ['bf1_uk_gasmask', 'bf1_uk_medic', 'bf1_uk_pilot', 'bf1gw_stoss', 'bf1gw_stoss_mask', 'bf1gw_pioneer', 'bf1gw_greatcoat', 'bf1gw_nco', 'bf1gw_officer']
 KEYS = dict(solid='0', rendercolor='255 255 255', skin='default', DefaultAnim='', disableshadows='1', fademindist='-1', fademaxdist='0', StartDisabled='0', HoldAnimation='0', RandomAnimation='0')
 
 
@@ -30,6 +35,22 @@ def stage():
     K.rep.update(missing=missing); [print('MISSING model (build stopper): %s' % x) for x in missing]; K.save('%d uniform props, %d of their models missing' % (len(NEW), len(missing)))
 
 
+def shop():
+    import patch_seams as PS, look_lib as L
+    a = L.args(__doc__, ('--stage', dict(default=os.path.join(L.OUT, 'addon'))), ('--shop', dict(action='store_true'))); L.ROOTS[0] = os.path.abspath(a.stage); K = L.Patch(a, 'patch_uniforms', PS.V, PS.dmx, PS.safepath); m = K.m
+    props = {m.name(e): e for e in m.entities() if m.name(e).startswith('tw_uniform_')}; model = lambda s: 'models/player/tw/%s/%s.vmdl' % (s, s)
+    if any(m.P(e, 'model', '').startswith('models/player/tw/') for e in props.values()): sys.exit('patch_uniforms --shop: the map holds shop uniforms already: nothing written')
+    names = ['tw_uniform_%d' % (5 + NEW.index(n)) for n in FREE]; names += ['tw_uniform_%d' % (5 + len(NEW) + i) for i in range(len(SHOP) - len(names))]; rows = []; missing = [model(s) for s in SHOP if not L.find(model(s))]
+    for s, nm in zip(SHOP, names):
+        if nm in props: K.key(props[nm], 'model', model(s), 'shop uniform in place of a look nobody wears'); K.assets.add(model(s))
+        else:
+            e = K.prop(model(s), spot(int(nm[11:])), (0, 0, 0), 'tw_gen', 'hidden precache prop of a shop uniform', cls='prop_dynamic', **dict(KEYS, targetname=nm))
+            for k in ('bakelighting', 'lodlevel', 'baketoworld', 'rendertocubemaps'): m.delp(e, k)
+        rows.append((nm, s))
+    K.rep.update(missing=missing, props=rows); [print('MISSING model (build stopper): %s' % x) for x in missing]; K.save('%d shop uniforms, %d of their models missing' % (len(rows), len(missing)))
+
+
+if '--shop' in sys.argv: shop(); sys.exit(0)
 if '--in' in sys.argv: stage(); sys.exit(0)
 import dmx, vmaplib
 from vmaplib import ent

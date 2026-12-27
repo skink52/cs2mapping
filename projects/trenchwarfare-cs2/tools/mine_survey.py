@@ -1,7 +1,7 @@
 """Reads the map once: every mesh and entity near the mines into build/region.pkl (numpy). AI-generated (Claude) for skink52.
 usage: python mine_survey.py <map.vmap> <out.pkl>"""
 import sys, os, pickle, collections
-sys.path.insert(0, os.environ.get('TW_TOOLS') or 'D:/work/trench_pt24/mines/snap/repo/projects/trenchwarfare-cs2/tools')
+sys.path.insert(0, os.environ.get('TW_TOOLS') or os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, vmap_np
 X, Y0, Y1 = 2700., -3300., -560.
 def main(src, out):

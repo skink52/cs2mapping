@@ -1,20 +1,21 @@
 """Pictures of the new mines on the graphics card: the real meshes, textures, normal maps and lamps; shadows only from the lamps that have them in the map; bounce and exposure as in tools/room_view.py (fitted to two CS2 pictures).
 usage: python mine_view.py <region.pkl of the patched map | plan> <out dir> [--shots name,name | --eye x,y,z,yaw,pitch,fov,name ..] [--size 1600x900] [--men]
-  plan: straight from mine_plan / mine_mesh / mine_dress, without the ground. Waits while vrad3.exe runs. A preview, not CS2. AI-generated (Claude) for skink52."""
+  plan: straight from mine_plan / mine_mesh / mine_dress, without the ground. --blown: the charge rooms after the blast. CS2's own models (skink52's barrels, crates, wheelbarrow) stand there in one rust brown, in their real shape (mine_plan.stock; boxes of their size where the game cannot be read): a pile on the rails must not go unseen. Waits while vrad3.exe runs. A preview, not CS2. AI-generated (Claude) for skink52."""
 import argparse, json, math, os, pickle, re, subprocess, sys, time
 import numpy as np
 from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import mine_paths as MP                                    # noqa: E402
 import mine_plan as P                                      # noqa: E402
-ROOTS = [MP.NEW, MP.ROOM, MP.ADDON, MP.CONTENT, r'C:\source1\cs2mapping\projects\trenchwarfare-cs2\out\pt24\room\addon']
+ROOTS = [MP.NEW, os.path.join(MP.OUT, 'props', 'addon'), MP.ROOM, MP.ADDON, MP.CONTENT, r'C:\source1\cs2mapping\projects\trenchwarfare-cs2\out\pt24\room\addon']
 SHOTS = {      # x, y, z of the eye, yaw, pitch, fov (horizontal): 64 over the floor = a standing man's eye
     '01_sap_mouth': (2150, -800, -16, 270, 6, 90), '02_sap_down': (2152, -1090, -76, 270, 12, 90), '03_dugout': (2170, -1500, -200, 236, 3, 90), '04_dugout_table': (1900, -1800, -200, 38, 2, 90),
     '05_high_drive': (1838, -1780, -200, 176, 0, 90), '06_bomb_store': (1190, -1756, -200, 205, 3, 90), '07_balcony': (300, -1912, -200, 150, 14, 95), '08_hall_floor': (292, -1390, -328, 208, -6, 95),
     '09_hall_from_west': (-290, -1470, -328, 330, -10, 95), '10_haulage': (860, -1444, -328, 172, 0, 90), '11_turnout': (1010, -1560, -328, 150, 1, 90), '12_charge_room': (1046, -1376, -328, 28, 4, 90),
     '13_foot_drive': (1500, -1300, -328, 100, 0, 90), '14_listening': (1380, -1078, -328, 178, 0, 90), '15_listening_post': (560, -1096, -328, 128, 6, 90), '16_break_in': (300, -1176, -328, 176, 0, 90),
     '17_incline': (1860, -1352, -168, 180, 14, 90), '18_hall_stairs': (268, -1840, -200, 96, 12, 95), '19_shaft_up': (40, -1540, -328, 250, -52, 95), '20_sap_b_mouth': (1932, -770, -16, 270, 8, 90), '21_t_dugout': (-2170, -1500, -200, 304, 3, 90), '22_way_up': (2152, -1330, -156, 90, -14, 90),
-    '23_shaft_above': (150, -1460, 62, 232, 8, 90), '24_cuts_above': (2010, -1150, 84, 62, 22, 95), '25_hall_from_balcony': (130, -1850, -200, 112, 16, 100), '26_under_deck': (-190, -1900, -328, 38, -2, 95), '27_charge_room_east': (1352, -1196, -328, 214, 4, 95), '28_hall_middle': (60, -1352, -328, 262, -6, 100), '29_way_down': (1840, -1632, -200, 180, 14, 90), '30_dugout_west': (2180, -1690, -200, 182, 2, 95)}
+    '23_shaft_above': (150, -1460, 62, 232, 8, 90), '24_cuts_above': (2010, -1150, 84, 62, 22, 95), '25_hall_from_balcony': (130, -1850, -200, 112, 16, 100), '26_under_deck': (-190, -1900, -328, 38, -2, 95), '27_charge_room_east': (1352, -1196, -328, 214, 4, 95), '28_hall_middle': (60, -1352, -328, 262, -6, 100), '29_way_down': (1840, -1632, -200, 180, 14, 90), '30_dugout_west': (2180, -1690, -200, 182, 2, 95),
+    '31_siding_points': (1200, -1572, -328, 200, 14, 95), '32_bend': (1000, -1600, -328, 128, 12, 95), '33_front': (250, -1500, -328, 160, 4, 95), '34_front_hole': (40, -1356, -328, 180, 0, 80), '35_door_hole': (985, -1400, -328, 180, 0, 80), '36_shaft_plate': (60, -1500, -328, 225, 34, 95), '37_outer_way': (1545, -1636, -328, 176, 6, 90), '38_old_way': (380, -1440, -328, 8, 4, 90), '39_t_bend': (-1000, -1600, -328, 52, 12, 95), '40_t_front': (-250, -1500, -328, 20, 4, 95)}
 
 VS = """#version 330
 in vec3 p; in vec3 n; in vec2 t; in vec4 c; in mat4 im; in vec3 it;
@@ -119,7 +120,7 @@ class View:
                         i += 4
                     G = {rm.get(m, m): np.array(a, 'f4') for m, a in A.items()}
                 if G: pickle.dump(G, open(cf, 'wb'))
-            if not G: s.missing.add(mdl)
+            if not G: s.missing.add(mdl); G = stand_in(mdl)
             s.models[mdl] = G
         return s.models[mdl]
     def prop(s, mdl, o, a, sc=(1, 1, 1), tint=(1, 1, 1), cast=True):
@@ -174,6 +175,24 @@ class View:
         im = Image.frombytes('RGBA', (W2, H2), s.co.read()).transpose(Image.FLIP_TOP_BOTTOM).convert('RGB'); return im.resize((W, H), Image.LANCZOS)
 
 
+def stand_in(mdl):
+    """one of CS2's own models: its shape in one brown material where mine_plan.stock() can read it, else a box of its bounds"""
+    import look_lib as L
+    if mdl in P.STOCK:
+        P.stock(L); t = L.tris_of(mdl)
+        if t is not None: n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-9; o = np.ones((len(t), 3, 12), 'f4'); o[..., :3] = t; o[..., 3:6] = n[:, None]; o[..., 6:8] = (t[..., :2] + t[..., 2:]) / 64; return {'materials/tw/mine/tw_mine_rust.vmat': o.reshape(-1, 12)}
+    b = L.BOUNDS.get(mdl) or getattr(__import__('placer'), 'STOCK', {}).get(mdl)
+    if not b or '/foliage/' in mdl: return {}
+    lo, hi = np.array(b, float); V = []
+    for ax in range(3):
+        u, w = [k for k in range(3) if k != ax]
+        for sg in (0, 1):
+            c = []
+            for p, q in ((0, 0), (1, 0), (1, 1), (0, 1)): v = np.zeros(3); v[ax] = (lo, hi)[sg][ax]; v[u] = (lo, hi)[p][u]; v[w] = (lo, hi)[q][w]; n = np.zeros(3); n[ax] = sg * 2 - 1; c.append((*v, *n, v[u] / 64, v[w] / 64, 1, 1, 1, 1))
+            f = (0, 1, 2, 0, 2, 3); t = np.cross(np.subtract(c[1][:3], c[0][:3]), np.subtract(c[2][:3], c[0][:3])); V += [c[k] for k in (f if t[ax] * (sg * 2 - 1) > 0 else f[::-1])]
+    return {'materials/tw/mine/tw_mine_rust.vmat': np.array(V, 'f4')}
+
+
 def tint_of(t): return [(int(x) / 255) ** 2.2 for x in t.split()[:3]] if t else (1, 1, 1)
 
 
@@ -183,7 +202,9 @@ def from_plan(v):
     for s in (1, -1):
         for n in P.HEADS: pc += MM.heads(g, top, s, n)
     pc += MM.shaft(top); world(v, pc)
-    for p in MD.props(): v.prop(MD.TW(p['m']), p['o'], p['a'], p['s'], tint_of(L.tint(MD.TW(p['m']), [*p['o'][:2], 0]) or mine_tint(p)), p['m'].startswith('mine_') and p['why'].startswith(('cover', 'middle', 'room')))
+    for p in MD.props():
+        if p.get('dyn') == 'wreck' and '--blown' not in sys.argv or p.get('dyn') == 'whole' and '--blown' in sys.argv: continue
+        v.prop(MD.path(p), p['o'], p['a'], p['s'], tint_of(L.tint(MD.TW(p['m']), [*p['o'][:2], 0]) or mine_tint(p)), p['m'].startswith('mine_') and p['why'].startswith(('cover', 'middle', 'room')))
     for l in MD.lights(): v.lamps.append(dict(l))
     v.sky = [[0, -1632, 60, 3.2], [2152, -950, 160, 5.0], [1928, -890, 160, 5.0], [-2152, -950, 160, 5.0]]
 
@@ -220,7 +241,7 @@ def from_region(v, path):
     for e in d['ent']:
         o = e['o']
         if abs(o[0]) > 2700 or not -2700 < o[1] < -500 or not -700 < o[2] < 600: continue
-        if e['kv'].get('targetname') == 'undergroundopen' and '--closed' not in sys.argv: continue
+        if e['kv'].get('targetname') == 'undergroundopen' and '--closed' not in sys.argv or (e['kv'].get('targetname') or '').startswith('tw_mine_%s_' % ('whole' if '--blown' in sys.argv else 'wreck')): continue
         if e['cls'] in ('prop_static', 'prop_dynamic') and e['kv'].get('model'): v.prop(e['kv']['model'], o, e['a'], e['s'], tint_of(e['kv'].get('rendercolor')), e['kv'].get('disableshadows') != '1')
         elif e['cls'] == 'light_omni2' and o[2] < -20: v.lamps.append(dict(o=o, color=e['kv'].get('color', '255 255 255'), lumens=float(e['kv'].get('brightness_lumens') or 300), range=float(e['kv'].get('range') or 150), shadow=e['kv'].get('castshadows') == '1'))
     v.sky = [[0, -1632, 60, 3.2], [2152, -950, 160, 5.0], [1928, -890, 160, 5.0], [-2152, -950, 160, 5.0]]
@@ -232,7 +253,7 @@ def vrad():
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument('src'); ap.add_argument('out'); ap.add_argument('--shots'); ap.add_argument('--eye', nargs='*', default=[]); ap.add_argument('--size', default='1600x900'); ap.add_argument('--ss', type=int, default=2); ap.add_argument('--closed', action='store_true'); ap.add_argument('--expo', type=float, default=1.0); a = ap.parse_args(); t = time.time()
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument('src'); ap.add_argument('out'); ap.add_argument('--shots'); ap.add_argument('--eye', nargs='*', default=[]); ap.add_argument('--size', default='1600x900'); ap.add_argument('--ss', type=int, default=2); ap.add_argument('--closed', action='store_true'); ap.add_argument('--blown', action='store_true'); ap.add_argument('--expo', type=float, default=1.0); a = ap.parse_args(); t = time.time()
     while vrad(): print('vrad3.exe is running: waiting', flush=True); time.sleep(60)
     v = View(); from_plan(v) if a.src == 'plan' else from_region(v, a.src); v.finish(); os.makedirs(a.out, exist_ok=True); W, H = map(int, a.size.split('x')); print('%s: %.2f M triangles drawn whole, %d lamps (%d with shadows), %.0f s; not found: %s' % (v.c.info['GL_RENDERER'], v.tris / 1e6, len(v.lamps), v.nsh, time.time() - t, sorted(v.missing)[:12]), flush=True)
     t = time.time(); S = [(n, *SHOTS[n]) for n in SHOTS if (not a.shots and not a.eye) or (a.shots and any(n.startswith(q) for q in a.shots.split(',')))] + [(q.split(',')[6], *map(float, q.split(',')[:6])) for q in a.eye]

@@ -129,6 +129,8 @@ Builds with one layout do not hold a full server: the racers up to 0.7.4 pass 98
 - **What belongs together goes out whole or not at all** (`HudPack.book`): a box and its text, a menu with all its lines. **Nothing takes the player's control or money before its picture is there**: the cursor, the freeze and the
   sale come after the last line. TTT's shop once held a player in front of nothing and took his credits.
 - **A default must not look real**: "INNOCENT" or "Karma 1000" for everybody is what a player reads when his own value had no room. Leave it empty.
+- **A mark or needle with many steps: two classes, one rule.** A class a step (`x0..x191`) leaves an entry for every step a player ever passed: 1,400 for one man in 20 minutes at a map with 12 marks. Give the step as a coarse and a fine
+  class (`xh8 xl4`) and write the css for the pair (`.Mark.xh8.xl4 { transform: ... }`): 28 entries an axis at most, the same place on the screen, no extra panel (Trench warfare: `hStep` in `40_hud.js`, `step_sel` in `tools/tw_hud.py`; 16.5 KB became 8.6). Simulated.
 - **A budget of changes a tick needs a memory that knows what went out.** Remember a row as drawn only when every change of it was sent, and forget *first* when a part is emptied: the emptying can be cut short too. Space Racer up to 0.8.0 reset what its
   rows were drawn from only after a complete emptying; when the race HUD came back a tick later, watchers had no lap, field size or team score until the text changed (150 s in the test). Nothing was "refused", so the byte count saw nothing.
   `create/test/hudcut.mjs` plays the same game with and without the budget and compares what is on each screen; `hud64.mjs` runs it where `test/hud64.json` names the budget (`"cut": "HUD_BUDGET"`).

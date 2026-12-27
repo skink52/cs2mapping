@@ -289,6 +289,7 @@ def capture(a):
 
 PLANE_MOVES = os.path.join(STEP9, 'chain', '9v_planes.moves.json')  # chain stage 9v_planes (the last one): parked aircraft old -> new
 SIGN_MOVES = os.path.join(STEP9, 'chain', '9s_signs.moves.json')   # chain stage 9s_signs (after this one): sign old -> new
+LEAN_MOVES = os.path.join(STEP9, 'chain', '9x_lean.moves.json')    # chain stage 9x_lean (after 9w_mine): spade and pick old -> new
 
 
 def find(m, cand, d, _moves=[]):
@@ -316,6 +317,8 @@ def find(m, cand, d, _moves=[]):
             if mv['model'] == d.get('model', '') and mv['name'] == d.get('name', '') and math.dist(mv['new'], d['at']) <= TOL:
                 i = at(mv['old'])
                 if i is not None: break
+    if i is None and '/tl_tools/' in d.get('model', '') and os.path.isfile(LEAN_MOVES):      # 27 Dec 2026: the same for a pair of tools
+        i = next((j for j in (at(mv['old']) for mv in json.load(open(LEAN_MOVES, encoding='utf-8')).get('moves', []) if math.dist(mv['new'], d['at']) <= TOL) if j is not None), None)
     if i is None and d.get('model', '').startswith('models/tw/bare/'):
         # 23 Dec 2026: trees, bushes and grass get this map's brown copies in 9t_tint, after this stage: an edit of one is recorded with the copy's name, here it still has the stock one
         sys.path.append(os.path.dirname(os.path.abspath(__file__))); import bare_trees, bare_grass

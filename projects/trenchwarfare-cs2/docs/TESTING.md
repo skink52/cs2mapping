@@ -78,7 +78,8 @@ Logs: `C:\source1\cs2port\logs\mg_trenchwarfare_assets.log` and `mg_trenchwarfar
 
 ## H. Pilots (`!air`, then die or wait for the next deploy; do CT then T)
 
-- [ ] H1. You start at an air spawn in the aircraft, chase camera behind, your own model hidden, cockpit dials bottom centre. Record: R.
+- [ ] H1. You start at an air spawn in the aircraft in **first person** (26 Dec 2026), nothing of your own body in the way, cockpit dials bottom centre. The help line ends in `E View`. E: chase camera behind; E again: first person. Die in the chase view: the next flight starts in it. Record: R.
+- [ ] H1b. Bombing in first person: from level flight at 1,000 u and higher the ring lies under the picture (an arrow at the lower edge); in a shallow dive it is seen. Good enough, or should the view drop? Record: R.
 - [ ] H2. Mouse steers, W/S throttle, A/D roll, MOUSE1 guns with tracers, MOUSE2 bomb (2, re-armed after 18 s); the bomb-sight ring shows where it lands. Record: R.
 - [ ] H3. **Boundary turn (24 Dec 2026: larger area):** fly straight out at each map edge (x about 7500, y about 6500) and up to about 5400. Expect one smooth turn home to one side, no flip-flopping, no destruction, sky all the way. Fly north low over the wood: does the forced climb come too early? Record: R (`!pos` where it misbehaved).
 - [ ] H4. **Dive sound:** dive nose down 25 deg or more at full speed. Expect a 3 s howl that follows the aircraft, again after you level out and wait 6 s. Record: R.
@@ -114,6 +115,16 @@ I1-I6: add bots first.
 - [ ] J2. After 15 kills or 2 minutes: a blast, the headline "THE WAY TO THE WOOD IS OPEN", the planks gone, and the ladder climbable on both sides. Record: R.
 - [ ] J3. After 20 kills or 2.5 minutes: "THE MINES ARE OPEN", the sap planks gone. Record: R.
 - [ ] J4. `mp_restartgame 1` after both opened. Expect every blocker back and closed. Record: R.
+
+### The charge (26 Dec 2026: simulated only)
+
+- [ ] J5. Lay it (10 s alone in the enemy's charge room). Everybody in and near the room reads `CHARGE LIT - GET OUT 10` down to 1; hiss faster and faster, flickering light, sparks, shouts. Is 10 s enough to get round a corner? Record: seconds.
+- [ ] J6. The blast from the room (dead), from the drive in line with the door (nearly dead), round the corner (a scratch), from the ground above (weak shake, smoke). Does it feel big? Shake, flash, dust, sound, ears: too much / too little for each. Record: R.
+- [ ] J7. Thrown by the pressure: nobody stuck in a wall or prop. Record: R, `!pos`.
+- [ ] J8. Bots in the room and in its doors when it is lit: do they run out by a door, or only jump at the end? Watch the south door: does one run on the spot at its post? Record: R.
+- [ ] J9. Kill feed: an enemy killed = the layer's kill, also when the layer stays inside and dies with him; own man or the layer himself = nobody's. Record: R.
+- [ ] J10. The room afterwards: dark, wrecked, smoking; no wreck in the way; the lamps in the drives are back. Next round: all whole. Record: R.
+- [ ] J11. The shouts are Valve's lines and were picked by name: any that does not fit 1917? Record: which.
 
 ## K. Sap tunnels
 

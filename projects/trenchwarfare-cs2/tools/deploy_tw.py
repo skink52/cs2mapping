@@ -85,8 +85,8 @@ MAP_REL = 'maps/mg_trenchwarfare.vmap'
 BASE = dict(crc32='2e3f90d0', size=67206918, sha256='9fb68e43ff31e7f87b129909489b0c1a594c2e83e66eaa07440ed6da0da5f73f')
 # earlier steps' own outputs (default flags), for the determinism comparison
 REFS = {'1_world_1': 'mg_trenchwarfare_patched.vmap', '2_models': 'mg_trenchwarfare_models.vmap', '3_terrain': 'mg_trenchwarfare_terrain.vmap'}
-STEP_LISTS = (5, 6, 7, 8, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 30, 31, 32, 34, 35, 36, 37, 41, 42, 43, 44, 45, 33)   # 24 Dec 2026: 37 = closed trench ends (build_block.py), 41 = hand-made signs (build_step41.py; after 28 and 32, whose files it replaces), 42 = the wood (build_woods.py), 43 = telegraph line, debris, runways (build_step43.py), 44 = briefing room (build_room.py; after 28, whose board it replaces); 32 = the close-up trench kit, 35 props in six atlases (23 Dec 2026, tools/build_step32.py; after 28 and 31, whose files of the same names it replaces); 35 = the rebuilt aircraft (23 Dec 2026, tools/build_step35.py; replaces 6, 20 and 28's aircraft files); 36 = wet October ground, crater water, the skybox ground (23 Dec 2026, tools/build_step36.py; after 26 and 28, whose files of the same names it replaces); 34 = hangar yard mud, opaque dark petrol cans (23 Dec 2026, tools/build_step34.py; before 33); 33 = the six guns made in code, weapons.vdata, credits (23 Dec 2026, tools/build_step33.py): keep it LAST, merge_lists drops the weapon files of the lists before it; 31 = mortars, mortar ammunition and field gun (23 Dec 2026; after 28, whose .vmdl copies of the old ones it replaces); 30 = the HUD in the battle maps' lettering (tw_hud.py dress, 23 Dec 2026); 28 = the overhaul's look (room and mud materials, tints, ammo_niche, signs; 22 Dec 2026); 27 = root plate roots attached, buttress roots on trees / stumps, rebuilt tins, lantern, periscope, bag pile, shell pile, casings (16 Dec 2026); 26 = brown mud (terrain blend + prop mud), rebuilt shattered trees / stumps / fallen log (15 Dec 2026); 25 = trench dressing (woven revetments, telegraph poles, crater overlays, gun flashes) and the LOD / backface model fixes; 24 = gas shells (particles, alarm sound, HUD tint); 23 = air spotting marker, woods-run screen models; 22 = front score HUD + script, star shell particles; 16 = the short front (sight pictures, plotting board); 17 = sleeves + start scene twins; 18 = shelter, wreck_tank, rain; 19 = rifle scopes, Lee-Enfield height; 20 = parked planes without pilots; 21 = loading-screen credit; 8, 10-14 optional (a note when missing); 10 = release docs (CREDITS, licences, Steam description), 11 = weapons, 12 = licence-replacement assets, 13 = the rebuilt shelter, 14 = prop rebuilds (staged by another session)
-OPTIONAL_LISTS = (8, 10, 11, 12, 13, 14)
+STEP_LISTS = (5, 6, 7, 8, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 30, 31, 32, 34, 35, 36, 37, 41, 42, 43, 44, 45, 46, 47, 48, 33)   # 47 = mended props: hulls for the room kit, faces that were inside out, spade and pick that lean one way (fix_sandbags.py --props, 26 Dec 2026; after 28, 32 and 45, whose files of the same names it replaces); 46 = the soldiers' pictures without units' signs and cross (27 Dec 2026); 24 Dec 2026: 37 = closed trench ends (build_block.py), 41 = hand-made signs (build_step41.py; after 28 and 32, whose files it replaces), 42 = the wood (build_woods.py), 43 = telegraph line, debris, runways (build_step43.py), 44 = briefing room (build_room.py; after 28, whose board it replaces); 32 = the close-up trench kit, 35 props in six atlases (23 Dec 2026, tools/build_step32.py; after 28 and 31, whose files of the same names it replaces); 35 = the rebuilt aircraft (23 Dec 2026, tools/build_step35.py; replaces 6, 20 and 28's aircraft files); 36 = wet October ground, crater water, the skybox ground (23 Dec 2026, tools/build_step36.py; after 26 and 28, whose files of the same names it replaces); 34 = hangar yard mud, opaque dark petrol cans (23 Dec 2026, tools/build_step34.py; before 33); 33 = the six guns made in code, weapons.vdata, credits (23 Dec 2026, tools/build_step33.py): keep it LAST, merge_lists drops the weapon files of the lists before it; 31 = mortars, mortar ammunition and field gun (23 Dec 2026; after 28, whose .vmdl copies of the old ones it replaces); 30 = the HUD in the battle maps' lettering (tw_hud.py dress, 23 Dec 2026); 28 = the overhaul's look (room and mud materials, tints, ammo_niche, signs; 22 Dec 2026); 27 = root plate roots attached, buttress roots on trees / stumps, rebuilt tins, lantern, periscope, bag pile, shell pile, casings (16 Dec 2026); 26 = brown mud (terrain blend + prop mud), rebuilt shattered trees / stumps / fallen log (15 Dec 2026); 25 = trench dressing (woven revetments, telegraph poles, crater overlays, gun flashes) and the LOD / backface model fixes; 24 = gas shells (particles, alarm sound, HUD tint); 23 = air spotting marker, woods-run screen models; 22 = front score HUD + script, star shell particles; 16 = the short front (sight pictures, plotting board); 17 = sleeves + start scene twins; 18 = shelter, wreck_tank, rain; 19 = rifle scopes, Lee-Enfield height; 20 = parked planes without pilots; 21 = loading-screen credit; 8, 10-14 optional (a note when missing); 10 = release docs (CREDITS, licences, Steam description), 11 = weapons, 12 = licence-replacement assets, 13 = the rebuilt shelter, 14 = prop rebuilds (staged by another session)
+OPTIONAL_LISTS = (8, 10, 11, 12, 13, 14, 48)
 GUN_STEP = 33
 PLANE_STEP = 35
 PY = sys.executable
@@ -186,6 +186,8 @@ SIDE_FILES = {   # what each patch tool writes into an earlier step's folder bes
     '9g_ground': [],                                                                     # 23 Dec 2026
     '9v_planes': [],                                                                     # 23 Dec 2026
     '9w_mine': [],                                                                       # 24 Dec 2026
+    '9x_lean': [],                                                                       # 27 Dec 2026
+    '9y_shop': [],                                                                       # 27 Dec 2026
 }
 SOUNDS_TOOL = os.path.join(HERE, 'patch_sounds.py')
 # step 8's radar is drawn from the map: re-made from the final chained map (its outputs are step 8's staging: out/addon, out/game)
@@ -262,6 +264,11 @@ def chain_flags(a):
     f = dict(user_h1=a.user_h1, user_m2=bool(a.user_m2), user_w5=bool(a.user_w5))
     if getattr(a, 'pit_sandbags', None): f['pit_sandbags'] = a.pit_sandbags
     return f
+
+
+def hud_copies():
+    """CONFIG.HUD_COPIES: in the stage's command, so that another number makes the stage again"""
+    return int(re.search(r'\bHUD_COPIES:\s*(\d+)', open(os.path.join(PROJ, 'src', 'modules', '00_config.js'), encoding='utf-8').read()).group(1))
 
 
 def chain(a):
@@ -371,7 +378,7 @@ def chain(a):
         ('8u_uniforms', [PY, '-u', 'tools/patch_uniforms.py', '--stage', os.path.join(OUT, 'addon'), '--targets', os.path.join(CHAIN, '8u_uniforms.targets.json'),
          '--report', os.path.join(CHAIN, '8u_uniforms.report.json')], '8u_uniforms.targets.json'),
         # 10 Dec 2026: copies of the HUD layout (CS2 packs each into ~16 KB; the script spreads the humans over them)
-        ('8h_hud', [PY, '-u', 'tools/patch_hud.py', '--no-guard', '--targets', os.path.join(CHAIN, '8h_hud.targets.json'),
+        ('8h_hud', [PY, '-u', 'tools/patch_hud.py', '--no-guard', '--copies', str(hud_copies()), '--targets', os.path.join(CHAIN, '8h_hud.targets.json'),
                     '--report', os.path.join(CHAIN, '8h_hud.report.json')], '8h_hud.targets.json'),
         # 23 Dec 2026: firing lanes: four wrecks bogged into shell holes with their mud, stumps and knife rests lower, four trunks and one stump moved; before 8l_look, which lays the mud collars at the final places
         ('8k_lanes', [PY, '-u', 'tools/patch_lanes.py', '--no-guard', '--targets', os.path.join(CHAIN, '8k_lanes.targets.json'),
@@ -415,7 +422,13 @@ def chain(a):
         # 24 Dec 2026: the new mines instead of the old galleries (mine_plan.py), the very last: it reads the finished ground and trench and takes out everything the earlier stages put into the old galleries
         ('9w_mine', [PY, '-u', 'tools/patch_mine.py', '--targets', os.path.join(CHAIN, '9w_mine.targets.json'),
          '--report', os.path.join(CHAIN, '9w_mine.report.json')], '9w_mine.targets.json'),
+        # 27 Dec 2026: spade and pick lean against their walls (the mended model of list 47)
+        ('9x_lean', [PY, '-u', 'tools/patch_lean.py', '--targets', os.path.join(CHAIN, '9x_lean.targets.json'),
+         '--report', os.path.join(CHAIN, '9x_lean.report.json')], '9x_lean.targets.json'),
     ]
+    if os.path.isdir(os.path.join(OUT, 'step48', 'addon', 'models', 'player', 'tw')):         # 27 Dec 2026: the 19 shop uniforms, once their models are staged (list 48)
+        stages.append(('9y_shop', [PY, '-u', 'tools/patch_uniforms.py', '--shop', '--stage', os.path.join(OUT, 'step48', 'addon'), '--targets', os.path.join(CHAIN, '9y_shop.targets.json'),
+                                   '--report', os.path.join(CHAIN, '9y_shop.report.json')], '9y_shop.targets.json'))
     prev = dict(path=src, **h0)
     for name, cmd, tfile in stages:
         if getattr(a, 'to', None) and rec['stages'] and rec['stages'][-1]['stage'] == a.to: return stop('--to %s' % a.to)
@@ -719,6 +732,10 @@ def gate(final):
             ('check_room', [PY, '-u', 'tools/check_room.py', fin, '--stage', stage, '--json', os.path.join(GATE, 'check_room.json')], PROJ),
             ('check_look', [PY, '-u', 'tools/check_look.py', fin, os.path.join(CHAIN, '9s_signs.vmap')], PROJ),
             ('check_ground', [PY, '-u', 'tools/check_ground.py', os.path.join(CHAIN, '9v_planes.vmap'), os.path.join(CHAIN, '9s_signs.vmap'), os.path.join(OUT, 'step36', 'addon', 'maps', 'mg_trenchwarfare_3dskybox.vmap')], PROJ),
+            # 27 Dec 2026: solid, leaning, no invisible faces; known_props.json = older faults that stay (trench walls seen from behind)
+            ('check_props', [PY, '-u', 'tools/check_props.py', fin, '--stage', os.path.join(OUT, 'step45', 'addon'), '--stage', os.path.join(OUT, 'props', 'addon'), '--stage', stage, '--base', 'tools/known_props.json', '--json', os.path.join(GATE, 'check_props.json')], PROJ),
+            ('mine_survey', [PY, '-u', 'tools/mine_survey.py', fin, os.path.join(GATE, 'mine.pkl')], PROJ),          # what check_mine reads
+            ('check_mine', [PY, '-u', 'tools/check_mine.py', os.path.join(GATE, 'mine.pkl'), os.path.join(GATE, 'check_mine.json')], PROJ),
             # 23 Dec 2026: script, weapons.vdata, gun models and credits of one build, read from the merged list (the addon only for what it does not name)
             ('check_guns', [PY, '-u', 'tools/check_guns.py', '--list', os.path.join(STEP9, 'deploy_files.txt')], PROJ),
             ('radar_lossless', [PY, '-u', 'tools/radarvtex.py', stage], PROJ),      # 24 Dec 2026, skink52's rule
@@ -742,12 +759,14 @@ def gate(final):
                 new = [f for f in fails if f not in known]
                 c.update(fails=fails, new=new, fixed=sorted(known - set(fails)), ok=not new)
                 if new: c['why'] = 'new failures: %s' % ', '.join(new)
-        elif name in ('check_seams', 'check_room', 'check_look', 'check_ground', 'check_kit'):
+        elif name in ('check_seams', 'check_room', 'check_look', 'check_ground', 'check_kit', 'check_props'):
             c['result'] = last_line(text, r'^RESULT')
             c['ok'] = code == 0 and c['result'].startswith('RESULT: clean')
         elif name == 'check_contract':
             c['result'] = last_line(text, r'(?i)missing|result|ok') or (text.strip().splitlines() or [''])[-1]
             c['ok'] = code == 0
+        elif name in ('check_mine', 'mine_survey'):
+            c['result'] = (text.strip().splitlines() or [''])[-1][:200]; c['ok'] = code == 0
         elif name == 'radar_lossless':
             c['result'] = last_line(text, r'^radars:'); c['ok'] = code == 0
         elif name in ('check_float', 'check_guns'):

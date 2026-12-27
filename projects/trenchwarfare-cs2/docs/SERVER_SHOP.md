@@ -3,7 +3,7 @@
 AI-generated (Claude) for skink52, 22 Dec 2026. Rewritten the day the map's half was built; the plan that stood here is done up to "Open".
 
 **Level: simulated.** The script's half runs in the mock engine with a stand-in plugin and, on skink52's PC, with the real plugin's code
-behind the mock. **Nothing here has been seen in CS2 or on a server.** The shop uniforms are not in the map yet either.
+behind the mock. **Nothing here has been seen in CS2 or on a server.** The 19 shop uniforms are in the map since 27 Dec (chain stage `9y_shop`), models trial compiled, not seen in game.
 
 ## In short
 
@@ -35,7 +35,7 @@ with the payload in the name of an `info_target`, `tw_mail.<seq>.<payload>`.
 
 | Line or payload | Means |
 |---|---|
-| `-1 hello 1 1.1 0 0 0 0 0 1` | protocol 1, script version, five zeros (no points to spend, no class limits, no crates), 1 = this script knows the lines below (always 1, also with `CONFIG.SHOP.ON` false) |
+| `-1 hello 1 1.2 0 0 0 0 0 1` | protocol 1, script version (1.2 = takes uniforms that lie in the map, `.map`; the build of 26 Dec says 1.1), five zeros (no points to spend, no class limits, no crates), 1 = this script knows the lines below (always 1, also with `CONFIG.SHOP.ON` false) |
 | `on.1.<version>.<flag>.<features>` | the plugin is here. Used: `shop`, `credits`. `skins` (the plugin sets models itself) is ignored on purpose, below. No feature field = an old plugin: nothing happens |
 | `-1 items skin 0` | right after an `on` that names `shop`: this script knows the kind and has no ids of its own |
 | `i1.<id>.skin.<side>.<classes>.<path>` or the same with `.map` at the end | the plugin announces a uniform: any time after the `on`, also again. `<path>` is the model without `models/` and `.vmdl`. `.map` = the model is the map's own (`"Source": "map"` in the catalogue) |
@@ -59,7 +59,7 @@ Taken is an announced uniform when all of this holds. If not, the console says w
 | `.map` at the end | a model of this map, path `player/tw/...`: one of the hidden props `tw_uniform_N` must show it. The plugin (1.8.1) announces nothing outside `models/player/`, so shop models live in `models/player/tw/<slug>/`, not in `models/tw/players/` with the normal ones |
 | path `player/...` without `.map` | the server's own model pack: the plugin has loaded it. `CONFIG.SHOP.PACK: false` refuses these |
 | any other path, a dot anywhere | refused |
-| number | at most 24 (`CONFIG.SHOP.MAX`): each model of the server's pack costs every player memory |
+| number | at most 24 of the server's own pack (`CONFIG.SHOP.MAX`), the map's own models do not count: each model of the server's pack costs every player memory |
 
 - **The same id again** replaces the item. Whoever wears it is dressed anew in the briefing room, else in his next life; if nothing changed, nothing happens. Announced again in a
   way that is not taken: the old item is gone too.

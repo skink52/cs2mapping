@@ -43,7 +43,7 @@ function think() {
     tickScore(t);
     aiThink(t, dt);
   } catch (e) { logErr("world", e); }
-  for (let s = 0; s < 64; s++) { try { thinkPlayer(s, t, dt); } catch (e) { logErr("player " + s, e); } }
+  for (let s = 0; s < 64; s++) { try { thinkPlayer(s, t, dt); const p = players.get(s); if (p) hudFlush(p); } catch (e) { logErr("player " + s, e); } }
   perfLine(t, clock() - c0);
 }
 // "[tw] perf:" once a minute: what the script costs a server (the mock's numbers include its own stand-in engine)
@@ -139,7 +139,7 @@ function thinkPlayer(s, t, dt) {
       hClass(p, "tw_brief", "show", !p.briefKill && !p.deployFails && t < p.deployAt + CONFIG.HUD_FAILSAFE.BRIEF_OVER);
       hudTitle(p, "tw_brief_role", ROLE_NAME[p.role]);
       const lines = p.role === "mortar" ? ["Tube " + (p.crew + 1) + " of " + CONFIG.CREWS, "Two to a tube", "Set target, fetch round, load, fire"]
-        : p.role === "air" ? ["Two sorties", "MOUSE Steer   W/S Throttle   A/D Roll", "MOUSE 1 Guns   MOUSE 2 Bomb   E Cockpit"]
+        : p.role === "air" ? ["Two sorties", "MOUSE Steer   W/S Throttle   A/D Roll", "MOUSE 1 Guns   MOUSE 2 Bomb   E View"]
         : [CONFIG.RIFLE_NAME[team], CONFIG.STREAK_UPGRADE + " kills in one life: " + CONFIG.UPGRADE_NAME[team], BRIEF_TIPS[(p.tipK || 0) % BRIEF_TIPS.length]];
       hText(p, "tw_brief_l1", lines[0]); hText(p, "tw_brief_l2", lines[1]); hText(p, "tw_brief_l3", lines[2]);
       hText(p, "tw_brief_count", roundHold ? "Wait for the round      !infantry   !mortar   !air   !roles" : "Up in " + Math.max(0, p.deployAt - t).toFixed(0) + "s      !infantry   !mortar   !air   !roles");
@@ -240,12 +240,15 @@ function botsAtStart() {
 let cvarAt = 0, cvarUntil = 0, cvarAgain = false;
 const cvarBlind = new Set();                   // no number came back: set once a round start, not asked again (each such call prints lines)
 function watchCvars(secs) { cvarBlind.clear(); cvarAt = now(); cvarUntil = Math.max(cvarUntil, now() + secs); tickCvars(now()); }
+let cvarListAt = Infinity;                   // when the list of CONFIG.CVARS goes out again
+function sendCvars() { cvarListAt = Infinity; for (const c of CONFIG.CVARS) if (!CONFIG.ROUNDCFG.KEEP.includes(c.split(" ")[0])) Console.ServerCommand(c); }
 function tickCvars(t) {
-  const R = CONFIG.ROUNDCFG; if (t < cvarAt || t > cvarUntil) return;
+  const R = CONFIG.ROUNDCFG; if (t >= cvarListAt) sendCvars();
+  if (t < cvarAt || t > cvarUntil) return;
   cvarAt = t + R.EVERY;
   for (const k in R.ENFORCE) {
     if (cvarBlind.has(k)) continue;
-    let v; try { v = Console.GetConvarNumber(k); } catch (e) {}
+    let v; try { v = Console.GetConvarNumber(k); if (v !== undefined) v = Number(v); } catch (e) {}
     if (v === R.ENFORCE[k]) continue;
     if (v === undefined) cvarBlind.add(k);
     Console.ServerCommand(k + " " + R.ENFORCE[k]); stats.cvarFix++;
@@ -260,20 +263,21 @@ function startThink() { if (!thinking) { thinking = true; Instance.SetThink(thin
 Instance.OnActivate(() => {
   for (const c of CONFIG.CVARS) Console.ServerCommand(c);
   lookForBots(); botsAtStart(); botCvars = false;
-  points = null; lastTick = now(); if (!front.limit) scoreReset(now()); flareRigs = null; barrageReset(now()); gasReset(now()); mineReset(now()); weatherReset(now());   // a script reload has already carried the score in
+  points = null; lastTick = now(); if (!front.limit) scoreReset(now()); flareRigs = null; barrageReset(now()); gasReset(now()); if (!mine.kept) mineReset(now()); weatherReset(now());   // a script reload has already carried the score in
   srvInit("map start");
-  watchCvars(CONFIG.ROUNDCFG.LOAD_FOR);
+  cvarListAt = now() + CONFIG.ROUNDCFG.AGAIN; watchCvars(CONFIG.ROUNDCFG.LOAD_FOR);
   startThink();
 });
 // the old round's entities are still there: the loops this script started end with it (CS2 plays a loop that is not stopped here on into the new round)
 Instance.OnBeginRoundRestart(() => {
   for (const p of players.values()) if (p.air) { try { diveStop(p.air); planeSoundStop(p.air); } catch (e) { logErr("engine sound at the round end", e); } }
   if (rainOff && byName("tw_rain")) fire("tw_rain", "FireUser2");
+  try { mineHush(); } catch (e) { logErr("fuse at the round end", e); }
 });
 // A round start, also mp_restartgame: CS2 makes the map's entities new, puts everybody on a side back at his spawn point (OnPlayerReset, before or after
 // this) and keeps this script with all it knows. Whoever was doing something is brought out of it here, in both orders
 Instance.OnRoundStart(() => {
-  watchCvars(CONFIG.ROUNDCFG.ROUND_FOR);
+  sendCvars(); watchCvars(CONFIG.ROUNDCFG.ROUND_FOR);
   lookForBots();
   roundStart = now(); roundKills = 0; unlocked.clear(); scoreReset(roundStart); flareRigs = null; barrageReset(roundStart); gasReset(roundStart); mineReset(roundStart); weatherReset(roundStart);
   points = null; shells.length = 0; bombs.length = 0; tracers.length = 0; diveBusy.length = 0;
@@ -317,6 +321,7 @@ Instance.OnPlayerReset(({ player }) => {
 // a client that was still loading lost what the HUD sent it, but the cache thinks it drawn (cs2-gotchas): everything again once it is
 // in, and after a team change (the HUD is rebuilt for the new side)
 Instance.OnPlayerActivate(({ player }) => {
+  if (!player) return;                         // CS2 calls the join events of a bot before his controller exists (seen 27 Dec 2026)
   try { const p = players.get(player.GetPlayerSlot()); if (p && !p.bot) hudReset(p); } catch (e) { logErr("activate", e); }
 });
 Instance.OnPlayerTeamChanged(({ player }) => {
@@ -337,7 +342,7 @@ Instance.OnPlayerKill(({ player, attacker, inflictor, weapon }) => {
     vp.diedSpot = vp.spot; vp.spot = undefined;                 // 76_spot: a dead man is off the map; spotKill reads diedSpot
     if (vp.inSight) leaveSight(vp, victim);
     // a life is spent only by a death in this life's sortie (dying in the briefing room before take-off cost a life before)
-    if (vp.role === "air" && vp.sortie) { vp.sortie = false; vp.lives--; if (vp.lives <= 0) toast(vp, "No sorties left", 4); }
+    if (vp.role === "air" && vp.sortie) { vp.sortie = false; if (guestVictim !== victim) vp.lives--; if (vp.lives <= 0) toast(vp, "No sorties left", 4); }
   }
   const ap = toPawn(attacker); if (!ap || ap === victim) return;
   const as = slotOfPawn(ap); if (as < 0) return;
@@ -381,7 +386,7 @@ Instance.OnModifyPlayerDamage((ev) => {
     const pit = pitPos(p.team, p.crew), o = v.GetAbsOrigin();
     if (pit) { d = dist2(o, pit); if (d < 320) why = "mortar pit"; }
   }
-  if (why) {
+  if (why && guestVictim !== v) {
     stats.blocked++;
     // one line per player per 2 s at most: a prop grinding a pilot or crewman hits every tick (64 lines a second each, unthrottled)
     const t = now();
@@ -394,6 +399,18 @@ Instance.OnModifyPlayerDamage((ev) => {
     } else p.blockedQuiet++;
     return { abort: true };
   }
+});
+// "guest_hurt": somebody took a knife to a guest of the map (a prop_dynamic of another script, which sees the hit by itself). He dies for it: at once (after 0.15 s that script does it), forced,
+// nobody's kill, also as a pilot or in his mortar pit; no sortie is lost. caller = the guest, whose entity name goes into the line (an input carries no text); no guest in the map = never called
+let guestVictim;            // who is dying for it right now: the damage guard above lets it through
+Instance.OnScriptInput("guest_hurt", ({ caller, activator }) => {
+  try {
+    if (!live(caller) || caller.GetClassName() !== "prop_dynamic") return;
+    const pawn = toPawn(activator), slot = pawn ? slotOfPawn(pawn) : -1; if (slot < 0 || !pawn.IsAlive()) return;
+    const g = String(caller.GetEntityName() || "guest");
+    guestVictim = pawn; try { hurt(pawn, { damage: 10000, damageTypes: CSDamageTypes.GENERIC, damageFlags: CSDamageFlags.FORCE_DEATH }, "guest"); } finally { guestVictim = undefined; }
+    if (!pawn.IsAlive()) say("[tw] " + nameOf(slot) + " hurt " + g.charAt(0).toUpperCase() + g.slice(1) + ".");
+  } catch (e) { logErr("guest_hurt", e); }
 });
 // the last few crew deaths and blocked hits, short, for !crewlog (skink52 can read the evidence in game without the console)
 const crewLog = [];
@@ -460,7 +477,7 @@ function radarSquare(x, y) {
 // and what each player asked for; every pawn is put back on its feet (sanitise) and deploys again (seats and flights are not carried)
 if (typeof Instance.OnScriptReload === "function") {
   Instance.OnScriptReload({
-    before: () => ({ since: now() - roundStart, roundKills, weather: { kind: weather.kind, a: weather.a - now(), b: weather.b - now() }, unlocked: [...unlocked], parks: parkMemo(), reloads: stats.reloads,
+    before: () => ({ since: now() - roundStart, roundKills, weather: { kind: weather.kind, a: weather.a - now(), b: weather.b - now() }, unlocked: [...unlocked], mine: mineMemo(), parks: parkMemo(), reloads: stats.reloads,
                      front: { t: front.score[T], ct: front.score[CT], limit: front.limit, over: front.over },
                      prefs: [...players.values()].map((p) => ({ slot: p.slot, pref: p.pref, merit: p.merit, flown: p.flown, bot: p.bot, dressed: p.uniformDone || p.lookKeep || p.deployed,
                                                               kills: p.kills, mortarKills: p.mortarKills, team: p.team, rs: p.rs, rk: p.rk,
@@ -472,6 +489,7 @@ if (typeof Instance.OnScriptReload === "function") {
         roundStart = now() - (m.since || 0); roundKills = m.roundKills || 0;
         for (const n of m.unlocked || []) unlocked.add(n);
         parkCarry = m.parks || null; stats.reloads = (m.reloads || 0) + 1;
+        if (m.mine) mineRestore(m.mine);
         if (m.weather && m.weather.kind) weatherReset(now(), m.weather.kind, now() + (m.weather.a || 0), now() + (m.weather.b || 0));
         if (m.front) { front.score[T] = m.front.t || 0; front.score[CT] = m.front.ct || 0; front.limit = Math.max(front.limit, m.front.limit || 0); front.over = !!m.front.over; front.overAt = now(); }
         for (const q of m.prefs || []) {

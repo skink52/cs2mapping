@@ -95,7 +95,7 @@ function srvEvent(p, name, how, cls) {
 // a kill: what he killed with, and as what, two more words on its line for the server's statistics. The words are the same on every map (the plugin's
 // CONTRACT.md section 19); a new one needs no change there, and an older plugin does not read them. Every rifle of this war is "small": both sides'
 // riflemen carry one that is a sniper rifle to CS2
-const STAT_HOW = { shot_down: "small", plane_gun: "airgun", mortar: "artillery", bomb: "airbomb" };
+const STAT_HOW = { shot_down: "small", plane_gun: "airgun", mortar: "artillery", bomb: "airbomb", mine: "other" };
 const STAT_ROLE = { artillery: "mortar", gas: "mortar", airgun: "air", airbomb: "air", crash: "air" };      // his shell may land when he is something else by now
 function statGun(weapon, inflictor) {      // "other": the game named nothing that says it
   let w = "", i = ""; try { w = weapon ? weapon.GetClassName() : ""; } catch (e) {} try { i = inflictor ? inflictor.GetClassName() : ""; } catch (e) {}
@@ -103,7 +103,7 @@ function statGun(weapon, inflictor) {      // "other": the game named nothing th
 }
 function srvKill(a, vp, weapon, inflictor) {
   const how = hurtSrc ? STAT_HOW[hurtSrc] || hurtSrc : statGun(weapon, inflictor);
-  srvEvent(a, vp.bot ? "killbot" : "kill", how, STAT_ROLE[how] || a.role || "infantry");
+  srvEvent(a, vp.bot ? "killbot" : "kill", how, STAT_ROLE[how] || killRole(a) || "infantry");
 }
 // he deploys for a side: since when, for "roundwon". Leaving that side starts it again (50_roles leaveTeam)
 function foughtFor(p, team) { if (p.fought !== team) { p.fought = team; p.foughtAt = now(); } }

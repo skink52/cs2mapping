@@ -18,7 +18,7 @@ function modelLoaded(m) { return loadedModels.has(modelKey(m)); }
 function readUniforms() {
   const had = loadedModels.size, blind = uniformsBlind, props = findList("tw_uniform_", UNIFORM_PROPS);
   for (const e of props) { try { const m = modelKey(e.GetModelName()); if (m) loadedModels.add(m); } catch (err) {} }
-  uniformsBlind = props.length > 0 && ![...loadedModels].some((m) => m.startsWith("models/tw/players/"));
+  uniformsBlind = props.length > 0 && ![...loadedModels].some((m) => /^models\/(tw\/players|player\/tw)\//.test(m));
   if (loadedModels.size === had && had && uniformsBlind === blind) return;
   Console.Log("[tw] uniforms: " + loadedModels.size + " models in the map; normal T " + normalUniforms(T).length + ", CT " + normalUniforms(CT).length +
               (uniformsBlind ? ". The " + props.length + " props name no player model of this map: the old ones are put on unasked" : ""));

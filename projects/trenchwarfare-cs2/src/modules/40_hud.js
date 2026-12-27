@@ -4,10 +4,15 @@
 // Layout copies (10 Dec 2026). CS2 packs a custom_hud_layout entity into one buffer of ~16 KB: its panel-id and class-name tables (every
 // one ever named, never freed: length + 2 bytes), ~4 bytes for each (player, panel, class) switched on and every player's dialog texts. The
 // live JB box crashed past it (PackEntity, Space Racer / IRONFRAME; docs/reference/cs2-gotchas.md); the mock put one trench layout at
-// ~21 KB with 22 humans. So the map carries CONFIG.HUD_COPIES copies (tw_hud, tw_hud2.., chain stage 8h_hud) and each human is put on the
-// copy with the fewest humans. Every panel is hidden until its "show" class is on, so a copy shows nothing to the players it does not
+// ~21 KB with 22 humans. So the map carries CONFIG.HUD_COPIES copies (tw_hud, tw_hud2.., chain stage 8h_hud) and every slot has its own one
+// (slot % copies, 32 since 27 Dec 2026), also for whoever takes the slot next: what a slot was sent may stay in the entity after he has left, so with
+// "the emptiest copy" an hour of coming and going put every slot on every copy. 64 players: 2 on one. Every panel is hidden until its "show" class is on, so a copy shows nothing to the players it does not
 // serve. Each copy keeps an estimate of its packed size; a send that would take it past CONFIG.HUD_PACK_BUDGET waits (the cache is left
-// as it was, so it is tried again) and the console says so once.
+// as it was, so it is tried again) and the console says so once. The estimate counts as CS2's files read, nothing is given back: 5 bytes for
+// each (slot, panel, class) that was ever switched on, 6 for each text line that ever held one, off again or not, also after the man has left
+// (only a text's letters come and go). Steps (marks, sights, needles) are two classes, hStep, so that this stays small however long he plays. That is a net, not the way 64 players fit: create/test/hud64.mjs has to
+// report 0 sends left out. In the net a plate and its texts go out together or not at all (hudKidsBytes), what changes on a plate that is up may use
+// HUD_PACK_OVER bytes more, and nobody is put at the plotting board whose picture would not come (hudFits, 70_mortar).
 // Hidden panels carry no text: a text whose panel group is hidden is only remembered (w) and sent when the group's "show" goes on; the
 // group's texts are cleared when it goes off (texts were two thirds of the estimate).
 const HUD_KIDS = {
@@ -23,22 +28,21 @@ for (const g in HUD_KIDS) for (const k of HUD_KIDS[g]) HUD_GROUP[k] = g;
 const hudCopies = [];          // k -> { name, ent, n: humans on it, bytes, ids: Set, names: Set, said }
 function hudCopy(k) {
   let c = hudCopies[k];
-  if (!c) { c = { name: k ? CONFIG.HUD + (k + 1) : CONFIG.HUD, ent: undefined, n: 0, bytes: 0, ids: new Set(), names: new Set(), said: false }; hudCopies[k] = c; }
+  if (!c) { c = { name: k ? CONFIG.HUD + (k + 1) : CONFIG.HUD, ent: undefined, n: 0, bytes: 0, ids: new Set(), names: new Set(), seen: new Map(), said: false }; hudCopies[k] = c; }
   if (!live(c.ent)) {
     const e = byName(c.name);
-    if (e && e !== c.ent) { c.ent = e; c.bytes = 0; c.ids.clear(); c.names.clear(); c.said = false; for (const q of players.values()) if (q.hc === k) { q.hudOn = 0; q.hudTxt = 0; q.hud.clear(); } }
+    if (e && e !== c.ent) { c.ent = e; c.bytes = 0; c.ids.clear(); c.names.clear(); c.seen.clear(); c.said = false; for (const q of players.values()) if (q.hc === k) { q.hudTxt = 0; q.hud.clear(); } }
     else if (!e) c.ent = undefined;
   }
   return c.ent ? c : undefined;
 }
-// the copy for player p (put on the copy with the fewest humans the first time, or when his copy is gone)
+// the copy for player p: always the one of his slot (another only when the map lacks that one)
 function hudOf(p) {
-  if (p.hc >= 0) { const c = hudCopy(p.hc); if (c) return c; hudCopies[p.hc].n = Math.max(0, hudCopies[p.hc].n - 1); p.hc = -1; p.hudOn = 0; p.hudTxt = 0; p.hud.clear(); }
-  let best = -1;
-  for (let k = 0; k < Math.max(1, CONFIG.HUD_COPIES || 1); k++) { const c = hudCopy(k); if (c && (best < 0 || c.n < hudCopies[best].n)) best = k; }
-  if (best < 0) return undefined;
-  p.hc = best; hudCopies[best].n++;
-  return hudCopies[best];
+  if (p.hc >= 0) { const c = hudCopy(p.hc); if (c) return c; hudCopies[p.hc].n = Math.max(0, hudCopies[p.hc].n - 1); p.hc = -1; p.hudTxt = 0; p.hud.clear(); }
+  let k = p.slot % Math.max(1, CONFIG.HUD_COPIES || 1);
+  if (!hudCopy(k)) { let n = 0; while (n < k && hudCopy(n)) n++; if (!n) return undefined; k = p.slot % n; }      // (a map with fewer copies than the script knows)
+  p.hc = k; hudCopies[k].n++;
+  return hudCopies[k];
 }
 function hudTable(c, id, cls) {
   let add = 0;
@@ -46,24 +50,36 @@ function hudTable(c, id, cls) {
   if (cls && !c.names.has(cls)) add += cls.length + 2;
   return add;
 }
+// what an entry for this slot adds: nothing when it was ever there (cls "" = the panel's text)
+function hudSeen(c, slot, id) { const m = c.seen.get(slot), s = m && m.get(id); return s; }
+function hudNew(c, slot, id, cls) { const s = hudSeen(c, slot, id); return s && s.has(cls) ? 0 : cls ? 5 : 6; }
+function hudEntry(c, slot, id, cls) {
+  let m = c.seen.get(slot); if (!m) c.seen.set(slot, m = new Map());
+  let s = m.get(id); if (!s) m.set(id, s = new Set());
+  if (!s.has(cls)) { s.add(cls); c.bytes += cls ? 5 : 6; }
+}
 function hudNote(c, id, cls) {
   if (!c.ids.has(id)) { c.ids.add(id); c.bytes += id.length + 2; }
   if (cls && !c.names.has(cls)) { c.names.add(cls); c.bytes += cls.length + 2; }
 }
-function hudRoom(c, add) {
-  if (add <= 0 || c.bytes + add <= (CONFIG.HUD_PACK_BUDGET || 1e9)) return true;
+// bytes of a text on the wire: a player's name can be written in letters of two or three
+function hudBytes(s) { let n = 0; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); n += c < 0x80 ? 1 : c < 0x800 || (c >= 0xd800 && c < 0xe000) ? 2 : 3; } return n; }
+// up: the change belongs to a plate that is already on the screen
+function hudRoom(c, add, up) {
+  if (add <= 0 || c.bytes + add <= (CONFIG.HUD_PACK_BUDGET || 1e9) + (up ? CONFIG.HUD_PACK_OVER || 0 : 0)) return true;
   if (!c.said) { c.said = true; Console.Log("[tw] HUD byte budget: " + c.name + " ~" + Math.round(c.bytes) + " of " + CONFIG.HUD_PACK_BUDGET + " bytes with " + c.n + " players; parts of their HUD wait"); }
   stats.hudHeld++;
   return false;
 }
 // one record per panel id and player ({ t: text sent, w: text wanted, c: class -> on, s: group -> class }): no key strings are built per
 // call (they were 40 % of the script's time at 64 players, as monsoon found)
-function hrec(p, id) { let r = p.hud.get(id); if (!r) { r = { t: "", w: "", c: {}, s: {} }; p.hud.set(id, r); } return r; }
+// n: bytes the text sent takes
+function hrec(p, id) { let r = p.hud.get(id); if (!r) { r = { t: "", n: 0, w: "", c: {}, s: {} }; p.hud.set(id, r); } return r; }
 function hSend(p, c, id, r, text) {
-  const add = (text ? text.length + 4 : 0) - (r.t ? r.t.length + 4 : 0);
-  if (!hudRoom(c, add + hudTable(c, id, ""))) return false;
+  const n = hudBytes(text), add = n - r.n;
+  if (!hudRoom(c, add + hudTable(c, id, "") + hudNew(c, p.slot, id, ""), !!HUD_GROUP[id])) return false;
   c.ent.SetDialogVariableStringForPlayer(p.slot, id, "v", text);
-  hudNote(c, id, ""); c.bytes += add; p.hudTxt += add; r.t = text;
+  hudNote(c, id, ""); hudEntry(c, p.slot, id, ""); c.bytes += add; p.hudTxt += add; r.t = text; r.n = n;
   return true;
 }
 // the slats of the prompt and the message come in fixed widths (tools/hud_sizes.py SLATS; none of the classes = the widest): the narrowest one
@@ -91,22 +107,31 @@ function hText(p, id, text) {
   const c = hudOf(p); if (!c) return;
   hSend(p, c, id, r, text);
 }
-function hClass(p, id, cls, on) {
+// a plate with texts comes up at the end of his turn (hudFlush, after thinkPlayer), when all its lines are known: only then can it be said whether they fit
+function hClass(p, id, cls, on, due) {
   if (p.bot) return;
   const r = hrec(p, id);
+  if (cls === "show" && HUD_KIDS[id] && !due) {
+    if (on && !r.c.show) { if (!p.hudDue) p.hudDue = new Set(); p.hudDue.add(id); return; }
+    if (!on && p.hudDue) p.hudDue.delete(id);
+  }
   if (r.c[cls] === on) {
     if (on && cls === "show" && HUD_KIDS[id] && p.hc >= 0 && hudCopies[p.hc].said) hudKids(p, hudCopies[p.hc], id, true);   // a text the budget held back
     return;
   }
   const c = hudOf(p); if (!c) return;
-  if (on && !hudRoom(c, 4 + hudTable(c, id, cls))) return;
+  if (on && !hudRoom(c, hudNew(c, p.slot, id, cls) + hudTable(c, id, cls) + (cls === "show" && HUD_KIDS[id] ? hudKidsBytes(p, c, id) : 0))) return;
   c.ent.SetHasClassForPlayer(p.slot, id, cls, on);
-  hudNote(c, id, cls);
+  hudNote(c, id, cls); hudEntry(c, p.slot, id, cls);
   const was = !!r.c[cls]; r.c[cls] = on;
   if (on && !was) r.since = now();                    // hudGuard's hard stop counts from here
-  if (on !== was) { c.bytes += on ? 4 : -4; p.hudOn += on ? 1 : -1; }
   if (cls === "show" && HUD_KIDS[id]) hudKids(p, c, id, on);
 }
+function hudFlush(p) { if (!p.hudDue || !p.hudDue.size) return; for (const id of p.hudDue) hClass(p, id, "show", true, true); p.hudDue.clear(); }
+// what the texts of a plate that is about to show take
+function hudKidsBytes(p, c, id) { let n = 0; for (const k of HUD_KIDS[id]) { const r = hrec(p, k); if (r.w !== r.t) n += hudBytes(r.w) - r.n + hudTable(c, k, "") + hudNew(c, p.slot, k, ""); } return n; }
+// may something start that takes his view or his mouse? Only when the plate that goes with it can still go out whole
+function hudFits(p, id) { if (p.bot) return true; const c = hudOf(p); return !!c && (hudShown(p, id) || hudRoom(c, (CONFIG.HUD_PLATE[id] || 0) + 5 + hudTable(c, id, "show") + hudKidsBytes(p, c, id))); }
 function hudKids(p, c, id, on) {
   if (!c.ent) return;
   for (const k of HUD_KIDS[id]) { const kr = hrec(p, k), want = on ? kr.w : ""; if (kr.t !== want) hSend(p, c, k, kr, want); }
@@ -117,26 +142,28 @@ function hSwap(p, id, group, cls) {   // one class per group (marker positions, 
   const old = r.s[group];
   if (old === cls) return;
   const c = hudOf(p); if (!c) return;
-  if (cls && !old && !hudRoom(c, 4 + hudTable(c, id, cls))) return;
-  if (cls && old && !hudRoom(c, hudTable(c, id, cls))) return;
+  if (cls && !hudRoom(c, hudNew(c, p.slot, id, cls) + hudTable(c, id, cls))) return;
   if (old) c.ent.SetHasClassForPlayer(p.slot, id, old, false);
-  if (cls) { c.ent.SetHasClassForPlayer(p.slot, id, cls, true); hudNote(c, id, cls); }
-  const d = (cls ? 1 : 0) - (old ? 1 : 0); c.bytes += 4 * d; p.hudOn += d;
+  if (cls) { c.ent.SetHasClassForPlayer(p.slot, id, cls, true); hudNote(c, id, cls); hudEntry(c, p.slot, id, cls); }
   r.s[group] = cls;
 }
-// back to the layout's own state for this player on every copy (a slot that changed hands, a client that was still loading when classes
+// one of many steps (a mark's place, a needle's turn) as two classes, <ax>h<coarse> and <ax>l<fine>, which one css rule reads together
+// (tools/tw_hud.py HSTEP): a man at the plotting board for an hour leaves 28 entries a mark and axis on his copy instead of 192
+const HSTEP = { x: 12, y: 12, gx: 14, gy: 10, a: 8 };
+function hStep(p, id, ax, k) { const n = HSTEP[ax]; hSwap(p, id, ax + "h", ax + "h" + Math.floor(k / n)); hSwap(p, id, ax + "l", ax + "l" + k % n); }
+// back to the layout's own state for this player on his copy (a slot that changed hands, a client that was still loading when classes
 // were sent: they are lost, and the cache would think them drawn; cs2-gotchas), then everything is sent again from the cache being empty.
 // leave: the player is gone, his copy is freed
 function hudReset(p, leave) {
-  for (let k = 0; k < Math.max(1, CONFIG.HUD_COPIES || 1); k++) { const c = hudCopy(k); if (c) { try { c.ent.ResetForPlayer(p.slot); } catch (e) {} } }
+  { const c = hudOf(p); if (c) { try { c.ent.ResetForPlayer(p.slot); } catch (e) {} } }
   if (p.hc >= 0 && hudCopies[p.hc]) {
-    const c = hudCopies[p.hc]; c.bytes -= p.hudOn * 4 + p.hudTxt;
+    const c = hudCopies[p.hc]; c.bytes -= p.hudTxt;
     if (leave) { c.n = Math.max(0, c.n - 1); p.hc = -1; }
   }
   // a headline, card or message is sent once: what was wanted is sent again, or its plate stays up empty (the first banner of every player,
   // 2 s after joining: 90_main's resync)
   const again = leave ? [] : HUD_ONCE.map((id) => [id, (p.hud.get(id) || {}).w]).filter((a) => a[1]);
-  p.hudOn = 0; p.hudTxt = 0; p.hud.clear(); stats.hudResets++;
+  p.hudTxt = 0; p.hud.clear(); if (p.hudDue) p.hudDue.clear(); stats.hudResets++;
   for (const [id, w] of again) { if (HUD_WORDS[id]) hudTitle(p, id, w); else hText(p, id, w); }
 }
 const HUD_ONCE = ["tw_banner_title", "tw_banner_sub", "tw_info_title", "tw_info_l1", "tw_info_l2", "tw_info_l3", "tw_info_l4", "tw_info_l5", "tw_info_foot", "tw_toast_text"];
@@ -144,7 +171,7 @@ const HUD_ONCE = ["tw_banner_title", "tw_banner_sub", "tw_info_title", "tw_info_
 // skink52: the orders sheet ("MORTAR CREW ... Moving up in 0s") stayed on screen after joining. The cache sends only changes, and
 // nothing re-hid the sheet once the player was deployed, so one hide that never took effect (a client still loading, the player moved
 // to another layout copy, a copy not found on the tick the hide was due) left it up for good. hudGuard, run for every human each tick:
-//  - panels the game state rules out are hidden on every copy, past the cache: the orders sheet once deployed, dead, HUD_FAILSAFE.
+//  - panels the game state rules out are hidden, past the cache: the orders sheet once deployed, dead, HUD_FAILSAFE.
 //    BRIEF_OVER s past the deploy time or shown BRIEF_MAX s in a row (a hard stop, latched until the next spawn); the flight panels off a
 //    plane; the plotting board off the sight; the gas tint and the prompt while dead;
 //  - timed panels (info card, toast, banner) at most TIMED_OVER s after their time, whatever the cache says;
@@ -154,20 +181,12 @@ const HUD_SCRUB = [["tw_brief", "show"], ["tw_info", "show"], ["tw_toast", "show
   ["tw_fly", "show"], ["tw_status", "show"], ["tw_score", "show"], ["tw_gas", "show"], ["tw_gpip", "on"], ["tw_bring", "on"]];
 const HUD_TIMED = { tw_info: "infoUntil", tw_toast: "toastUntil", tw_banner: "bannerUntil" };
 function hudShown(p, id, cls) { const r = p.hud.get(id); return !!(r && r.c[cls || "show"]); }
-function hudLive() {
-  const cs = [];
-  for (let k = 0; k < Math.max(1, CONFIG.HUD_COPIES || 1); k++) { const c = hudCopy(k); if (c) cs.push(c); }
-  return cs;
-}
 function hudForceOff(p, id, cls, why) {
   cls = cls || "show";
-  for (const c of hudLive()) { try { c.ent.SetHasClassForPlayer(p.slot, id, cls, false); } catch (e) {} }
-  const r = hrec(p, id);
-  if (r.c[cls]) {
-    r.c[cls] = false; p.hudOn--;
-    const c = p.hc >= 0 ? hudCopies[p.hc] : undefined;
-    if (c) { c.bytes -= 4; if (cls === "show" && HUD_KIDS[id] && c.ent) hudKids(p, c, id, false); }
-  } else r.c[cls] = false;
+  const c = hudOf(p), r = hrec(p, id), was = r.c[cls];                 // his own copy: no other ever had anything for this slot
+  if (c) { try { c.ent.SetHasClassForPlayer(p.slot, id, cls, false); } catch (e) {} hudNote(c, id, cls); hudEntry(c, p.slot, id, cls); }
+  r.c[cls] = false;
+  if (was && c && cls === "show" && HUD_KIDS[id]) hudKids(p, c, id, false);
   stats.hudForced++;
   if (why && !p.hudSaid) { p.hudSaid = true; Console.Log("[tw] HUD failsafe: " + id + " hidden for slot " + p.slot + " (" + why + ")"); }
 }
@@ -239,7 +258,7 @@ function roleCard(p, role) {
   const team = p.team === T || p.team === CT ? p.team : CT;
   if (role === "infantry") return info(p, "RIFLEMAN", [CONFIG.RIFLE_NAME[team], CONFIG.STREAK_UPGRADE + " kills in one life: " + CONFIG.UPGRADE_NAME[team], "SHIFT+E  Swap weapon"], "");
   if (role === "mortar") return info(p, "MORTAR CREW", ["Two to a tube", "TABLE  WASD Aim   MOUSE 1 Set   SPACE Fire", "AMMO BOX  E Take round", "TUBE  E Load"], "");
-  if (role === "air") return info(p, "PILOT", ["MOUSE Steer   W/S Throttle   A/D Roll", "MOUSE 1 Guns   MOUSE 2 Bomb   E Cockpit", "Two sorties"],
+  if (role === "air") return info(p, "PILOT", ["MOUSE Steer   W/S Throttle   A/D Roll", "MOUSE 1 Guns   MOUSE 2 Bomb   E View", "Two sorties"],
     CONFIG.AIR_ENABLED ? "Next aircraft is yours" : "No aircraft yet");
 }
 function banner(p, title, sub, secs) { hudTitle(p, "tw_banner_title", title); hText(p, "tw_banner_sub", sub || ""); hClass(p, "tw_banner", "solo", !sub); p.bannerUntil = now() + (secs || 5); }
@@ -250,4 +269,4 @@ function headline(p, msg, secs) {
   const sub = i < 0 ? "" : msg.slice(i + 3);
   banner(p, i < 0 ? msg : msg.slice(0, i), sub.charAt(0).toUpperCase() + sub.slice(1), secs);
 }
-try { globalThis.__twDebug.toast = toast; globalThis.__twDebug.hudGuard = hudGuard; globalThis.__twDebug.slatSize = slatSize; } catch (e) {}
+try { globalThis.__twDebug.toast = toast; globalThis.__twDebug.hudGuard = hudGuard; globalThis.__twDebug.slatSize = slatSize; Object.assign(globalThis.__twDebug, { HUD_KIDS, hudCopies }); } catch (e) {}

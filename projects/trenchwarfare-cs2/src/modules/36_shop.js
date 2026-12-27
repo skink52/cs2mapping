@@ -28,7 +28,8 @@ function shopWhy(id, kind, it, path) {
   if (!/^[a-z][a-z0-9]{2,15}$/.test(id) || kind !== "skin" || (it.side !== "t" && it.side !== "ct") || !it.keys.length) return "not a uniform for this map";
   if (!/^(tw\/players|player)\/[A-Za-z0-9_\/-]+$/.test(path) || (!it.own && (path[0] === "t" || !CONFIG.SHOP.PACK))) return "path not allowed";
   if (it.own && !modelLoaded(it.model)) return "its model is not in this map";
-  return shop.items.size < CONFIG.SHOP.MAX ? "" : "more than " + CONFIG.SHOP.MAX;
+  if (it.own) return "";                             // the map's own are loaded anyway: only the server's pack counts
+  return [...shop.items.values()].filter((i) => !i.own).length < CONFIG.SHOP.MAX ? "" : "more than " + CONFIG.SHOP.MAX;
 }
 // one answer for all that came together. An id that comes again replaces the old item; whoever wears it is dressed anew by uniform()
 function shopTake() {

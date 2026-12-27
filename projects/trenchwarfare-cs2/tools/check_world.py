@@ -38,7 +38,7 @@ GAME = os.environ.get('TW_GAME', os.path.join(LINKS, 'game_addons', 'mg_trenchwa
 VPK = os.path.join(LINKS, 'cs2_root', 'game', 'csgo', 'pak01_dir.vpk')
 VMAP = os.path.join(CONTENT, 'maps', 'mg_trenchwarfare.vmap')
 REVIEW = os.path.join(PROJ, 'out', 'review')
-OWN = ('models/tw/',)
+OWN = ('models/tw/', 'models/player/tw/')      # the second: the shop uniforms (the server plugin announces nothing outside models/player/)
 ROOTS = [CONTENT]          # model roots, staging first when --stage is given
 
 

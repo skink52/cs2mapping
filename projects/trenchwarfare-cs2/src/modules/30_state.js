@@ -13,7 +13,7 @@ function P(slot) {
           bot: false, sane: false, lastActive: 0, inputAt: now(), lastEye: undefined, sortie: false, firedAt: -99,
           aiRole: "", aiFly: undefined, anchor: undefined, outT: 0, checkAt: 0, lastCombat: -99, lastFight: -99, roleSwapAt: -99, rifle: "", gunAt: 0,
           ctl: undefined, blockedLogAt: -99, blockedQuiet: 0,
-          hc: -1, hudOn: 0, hudTxt: 0, rs: 0, rk: 0, rraid: 0, rmortar: 0, rair: 0, raiding: false, raidWarnAt: -99, spikeK: -1, spikeT: 0,
+          hc: -1, hudTxt: 0, rs: 0, rk: 0, rraid: 0, rmortar: 0, rair: 0, raiding: false, raidWarnAt: -99, spikeK: -1, spikeT: 0,
           stay: CONFIG.LOBBY_FIRST, roomAt: now(), roomOk: false, strays: 0, usedCam: false, stowNades: undefined,      // 50_roles: his stay in the briefing room
           raidN: 0, raidHeld: false, fought: 0, foughtAt: 0,   // 35_server: raid ticks that count this round, inside since the last one; the side he fights for, since when
           wear: null, wearOk: false, wearAsks: 0, wearAt: -99, wearNo: new Set() };   // 36_shop: role -> item id (null = no answer yet); asked how often, when; told back   // this round's front score (80_score)   // ctl: whose record this is (90_main claim); the guard's console throttle
@@ -45,6 +45,6 @@ const stats = { killsBy: {}, killsByTeam: {}, deploys: { infantry: 0, mortar: 0,
                 flares: 0, flaresRaid: 0, flareSounds: 0,            // 77_flares: star shells sent up, of them over raiders, launch pops played
                 barrages: 0, pushes: 0,                              // 78_barrage: barrages fired, pushes blown
                 roomIn: 0, strays: 0, disarmed: 0, roomBlocked: 0, cvarFix: 0,       // the briefing room: stays begun, men put back in, weapons taken, hits dropped; round settings set again
-                spots: 0, spotKills: 0, aiSpotShots: 0, hudHeld: 0, hudResets: 0, hudForced: 0, hudScrubs: 0, deployFails: 0, gasShells: 0, gasClouds: 0, gasHits: 0, gasKills: 0, gasSounds: 0, aiGas: 0 };            // 76_spot: men spotted, mortar kills on them, AI crew shots at them
+                spots: 0, spotKills: 0, aiSpotShots: 0, hudHeld: 0, hudRefused: 0, hudResets: 0, hudForced: 0, hudScrubs: 0, deployFails: 0, gasShells: 0, gasClouds: 0, gasHits: 0, gasKills: 0, gasSounds: 0, aiGas: 0 };            // 76_spot: men spotted, mortar kills on them, AI crew shots at them
 try { globalThis.__twDebug = { players, crews, shells, stats, CONFIG }; } catch (e) {}
 let poolIdx = 0;

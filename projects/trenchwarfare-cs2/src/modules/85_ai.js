@@ -257,7 +257,7 @@ function aiPost(p, team, pawn) {
       const lock = (points.locks[u.name] || []).find((o) => Math.sign(o.x) === sg);
       if (lock && Math.random() < 0.5) dest = pickTrench(team, pawn, false, (s) => dist2(s.pos, lock) < 600);
       if (!dest || dist2(dest.pos, lock) >= 600) {
-        const l = B.AREAS[u.name], a = l[Math.floor(Math.random() * l.length)];
+        const l = B.AREAS[u.name].filter((q) => !mineHot(sg * q.x, q.y)), a = l[Math.floor(Math.random() * l.length)];      // not beside a burning fuse
         dest = { pos: v3(sg * a.x, a.y, a.z), ang: { pitch: 0, yaw, roll: 0 } };
       }
       p.anchor = { area: u.name, pos: dest.pos }; stats.botDeploys.area++;
@@ -326,7 +326,7 @@ function tickBot(p, pawn, team, dt) {
   const lad = B.LADDERS.find((l) => Math.hypot(Math.abs(o.x) - l.x, o.y - l.y) < B.LADDER_R && unlocked.has(l.area));
   p.ladT = lad ? (p.ladT || 0) + B.CHECK : 0;
   if (p.ladT >= B.LADDER_TIME) {
-    const l = B.AREAS[lad.area], a = l[Math.floor(Math.random() * l.length)], pos = v3(Math.sign(o.x) * a.x, a.y, a.z);
+    const l = B.AREAS[lad.area].filter((q) => !mineHot(Math.sign(o.x) * q.x, q.y)), a = l[Math.floor(Math.random() * l.length)], pos = v3(Math.sign(o.x) * a.x, a.y, a.z);
     p.ladT = 0; stats.ladder++; p.anchor = { area: lad.area, pos };
     placeAt(p, pawn, { pos, ang: { pitch: 0, yaw: o.x > 0 ? 180 : 0, roll: 0 } });
     return;

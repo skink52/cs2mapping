@@ -1,0 +1,14 @@
+{
+ "about": "The HUD for 64 players: node ../../create/test/hud64.mjs . seconds=3600. Every role in play, every 20 s one or two leave and others take a slot, some change sides or watch; the layouts outlive the rounds. Counted as ever: nothing is given back",
+ "runs": [
+  {
+   "name": "mg_trenchwarfare, 32 copies",
+   "script": "src/mg_trenchwarfare.js",
+   "xml": "out/addon/panorama/layout/custom_game/mg_trenchwarfare.xml",
+   "css": "out/addon/panorama/styles/custom_game/mg_trenchwarfare.css",
+   "limit": 12500,
+   "refused": "stats.hudHeld+stats.hudRefused",
+   "cmd": ["node", "test/mock.mjs", "64", "{seconds}", "humans=64", "joins=20", "hudkeep=1", "script={script}"]
+  }
+ ]
+}

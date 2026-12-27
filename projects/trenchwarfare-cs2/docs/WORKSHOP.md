@@ -117,7 +117,7 @@ The map gives you a role, or you choose one in chat.
 
 [b]MORTAR CREW[/b] - two mortars a side, two men each. One aims at the map table: E to start, WASD to move the mark, MOUSE1 to set the target, SPACE to fire. The other takes a round from the ammunition box and loads it, both with E. One man can do both jobs, only slower. Two mortar kills in one life earn gas shells (R at the box).
 
-[b]PILOT[/b] - up to five a side, two sorties, then back to the trench. The mouse steers, W / S throttle, A / D roll, MOUSE1 guns, MOUSE2 bomb (two, then 18 seconds to re-arm), E cockpit view. Fly low over enemies to mark them on your mortars' map. Rifles can bring you down.
+[b]PILOT[/b] - up to five a side, two sorties, then back to the trench. The mouse steers, W / S throttle, A / D roll, MOUSE1 guns, MOUSE2 bomb (two, then 18 seconds to re-arm), E changes between first person and the view from behind. Fly low over enemies to mark them on your mortars' map. Rifles can bring you down.
 
 [h2]Commands[/h2]
 [code]!infantry   be a rifleman

@@ -49,8 +49,8 @@ function placeSight(p, id, pr, state) {
   }
   else hSwap(p, id + "a", "dir", "");
   const kx = clampN(Math.round(x / S.STEP), -S.NX, S.NX), ky = clampN(Math.round(y / S.STEP), -S.NY, S.NY);
-  hSwap(p, id, "x", "gx" + (kx + S.NX));
-  hSwap(p, id + "y", "y", "gy" + (ky + S.NY));
+  hStep(p, id, "gx", kx + S.NX);
+  hStep(p, id + "y", "gy", ky + S.NY);
   hSwap(p, id + "a", "st", edge ? "edge" : state);
   hClass(p, id, "on", true);
 }
@@ -545,7 +545,7 @@ function cockpitPos(a) {
   const B = planeBasis(a), C = CONFIG.AIR.COCKPIT;
   return vadd(vadd(a.pos, B.f, -C.back), B.u, C.up[a.ac.team]);
 }
-// E in the air: chase view <-> the pilot's own eyes (kept for his next flights)
+// E in the air: the pilot's own eyes (how he starts, AIR.VIEW_DEFAULT) <-> the chase view; kept for his next flights
 function toggleView(p, pawn) {
   const a = p.air;
   a.view = p.airView = a.view === "cockpit" ? "chase" : "cockpit";
@@ -587,18 +587,18 @@ function easeCamera(a, dt, t) {
     a.camSentBack = a.camBack; a.camSentAt = t;
   } catch (e) {}
 }
-const NEEDLE = (deg) => "a" + (((Math.round(deg / 5) % 72) + 72) % 72);
+const NEEDLE = (deg) => ((Math.round(deg / 5) % 72) + 72) % 72;
 function drawFlight(p, a, gz) {
   const A = CONFIG.AIR, t = now();
   const kmh = a.speed * 0.0254 * 3.6, altm = Math.max(0, (a.pos.z - gz) * 0.0254);
   const hdg = ((Math.atan2(a.f.x, a.f.y) * 180 / Math.PI) + 360) % 360;   // north = +y
   hClass(p, "tw_fly", "show", true);
   hClass(p, "tw_status", "show", false);
-  hSwap(p, "tw_n_asi", "rot", NEEDLE(-150 + 300 * Math.min(1, kmh / 300)));
-  hSwap(p, "tw_n_alt", "rot", NEEDLE((altm % 1000) / 1000 * 360));
-  hSwap(p, "tw_n_rpm", "rot", NEEDLE(-150 + 300 * (0.25 + 0.75 * a.throttle)));
-  hSwap(p, "tw_card", "rot", NEEDLE(-hdg));
-  hSwap(p, "tw_n_bank", "rot", NEEDLE(wrap180(a.roll || 0)));
+  hStep(p, "tw_n_asi", "a", NEEDLE(-150 + 300 * Math.min(1, kmh / 300)));
+  hStep(p, "tw_n_alt", "a", NEEDLE((altm % 1000) / 1000 * 360));
+  hStep(p, "tw_n_rpm", "a", NEEDLE(-150 + 300 * (0.25 + 0.75 * a.throttle)));
+  hStep(p, "tw_card", "a", NEEDLE(-hdg));
+  hStep(p, "tw_n_bank", "a", NEEDLE(wrap180(a.roll || 0)));
   hText(p, "tw_alt_drum", String(Math.floor(altm / 1000)) + " " + String(Math.floor(altm % 1000 / 100)));
   hText(p, "tw_hdg_txt", ("00" + Math.round(hdg) % 360).slice(-3));
   hText(p, "tw_ammo_txt", ("000" + Math.max(0, a.ammo)).slice(-4));

@@ -9,7 +9,16 @@ Read this first when resuming. Newest state at the top.
 > The shop script is staged in `out/ov_warfare/shop/`; `docs/SERVER_SHOP.md` is rewritten there and is committed with it, not before. `!uniform` goes away with it.
 > **Resume here (phase 2, building since 22 Dec):** `out/ov_warfare/RESUME.md` (not in git) says what runs, what comes next and what skink52 approved.
 
-## Resume here: the build of 26 December is live and pruned (26 Dec 2026, 21:58)
+## Resume here: the final build is prepared (27 Dec 2026, evening), not compiled
+
+The live addon is still the build of 26 December (next section). skink52 (27 Dec): map compiles run overnight, once, on the final state; after this build the script is frozen but for faults.
+- **New in it** (computed and simulated, nothing seen in CS2): the one old mine with its charge ([MINE_ONE.md](docs/MINE_ONE.md)), solid room furniture, props that lean against the wall and not out of it, closed bag piles, new hats for the class soldiers, 19 shop uniforms (stage `9y_shop`, list `step48`), one HUD copy per slot (32), short messages, first person as the default in flight, sleeves without unit titles. Test sheet: [docs/PLAYTEST_27DEC_NIGHT.md](docs/PLAYTEST_27DEC_NIGHT.md).
+- **The one command:** `python run8.py` in `out/ov_warfare/final` (not in git): gate and deploy, the local step after the deploy, forced compile, 3D sky and map with light. Log `go_live8.log`, result `BUILD_RESULT.md`. After it by hand: `buildcubemaps` in CS2, `prune_game.py --move`, a look, `prune_game.py` again.
+- **Respawn rules:** `mp_respawn_on_death_t/ct`, freeze time and team intro are read back and set again (`ROUNDCFG.ENFORCE`); the whole list goes out again 2 s after the map start and at each round start, except time limit and round time. The limit of 24 shop uniforms counts the server's pack only, not the map's own.
+- **After a chain that redraws the radar** (it does on `--resume` too): `render_sight.py` and `render_slides.py out/addon`, then the plain `deploy_tw.py`; the models of a new list must be copied over `out/addon` first, the checks read it.
+- **Known and left:** the open back of two braziers in the mine (2 % of the model), G6's fur up close, the small bits of kit at the left hip of the trench raider.
+
+## The build of 26 December is live and pruned (26 Dec 2026, 21:58)
 
 **Compiled, pruned and seen in CS2** (hidden desktop, one player). Everything under "In it" below is in the addon. Test sheet for skink52: [docs/PLAYTEST_26DEC_NIGHT.md](docs/PLAYTEST_26DEC_NIGHT.md). Not uploaded; nothing pushed until skink52 has seen it and likes it.
 - **In-game verified:** the four rifles and two pistols in all skins (0 to 3); light in the high drive, the listening gallery and at the break-in, no lamp light on the grass; the round restart; the switch `g1.0` sent from the console (at the map start: "CS2's own guns on this map"; after the second round began: refused, as meant). Script 0.22 ms a tick, 0 errors. No missing file in the console.
@@ -20,7 +29,7 @@ Read this first when resuming. Newest state at the top.
 - **The gate's checks have 90 minutes each** (was 30): `check_seams` ran out of time on a busy PC and read as a failure. A time-out now says "NOT FINISHED".
 - **To trigger a server message from the console:** `ent_create logic_relay {"targetname" "tw_mail.1.g1.0"}`, `ent_fire tw_mail.1.g1.0 AddOutput OnTrigger>tw_script>RunScriptInput>tw_srv>0>-1`, `ent_fire tw_mail.1.g1.0 Trigger`. The connection inside `ent_create`'s own block does nothing.
 - Backups: the build before (`F:/CS2Offload/trench_before_skins_20261226`), this map with and without cubemaps (`F:/CS2Offload/trench_build_20261226`). A new map compile drops the cubemaps: `buildcubemaps` again.
-- **Later:** the HUD's byte budget counts too little (every class ever switched on for a player stays in the layout until the map changes; found in mg_monsoon, simulated there); flags restart their waving at every step up the pole (being fixed in mg_monsoon); a guard in the script against panels that stay.
+- **Later:** (the HUD's byte count is mended in the source, 27 Dec: `docs/HUD.md`); flags restart their waving at every step up the pole (being fixed in mg_monsoon); a guard in the script against panels that stay.
 
 ### How it was prepared (26 Dec, afternoon)
 

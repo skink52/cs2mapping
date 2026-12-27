@@ -8,7 +8,7 @@ import { CSDamageFlags, CSDamageTypes, CSGearSlot, CSInputs, CSMoveType, CSRound
 //
 // Roles: INFANTRY (fire trench, respawn, bolt rifle + pistol + knife, 3-kill streak -> Mondragon / Winchester 1907, dressing stations heal),
 //        MORTAR (5 crews x 2 per side: plot at the map table, fetch a bomb, load, fire; simulated shells with spread),
-//        AIR (5 biplanes per side, arcade flight in third person; pilots posted on respawn or by !air, AIR_LIVES lives, then back to the ground).
+//        AIR (5 biplanes per side, arcade flight, first person (E: chase view); pilots posted on respawn or by !air, AIR_LIVES lives, then back to the ground).
 // Bots are infantry; with few humans on a side the script runs some of them as pilots and mortar crews (85_ai). Everyone spawns in the briefing room and is sent to their post after a short delay.
 //
 // Map entities this script uses (all made by tools/make_map.py):
@@ -20,6 +20,7 @@ import { CSDamageFlags, CSDamageTypes, CSGearSlot, CSInputs, CSMoveType, CSRound
 //   tw_hud (custom_hud_layout), tw_boom_fx_N / tw_dirt_fx_N / tw_boom_snd_N / tw_whistle_snd_N / tw_shake_N (effect pools),
 //   tw_launch_snd_<tag>_K / tw_launch_fx_<tag>_K (per mortar pit); mortar_<tag>_K (prop_dynamic, fire animation; optional)
 //   tw_whistle_attack (round-start whistle) and tw_plane_dive_1..N (dive sound pool): point_soundevents from tools/patch_sounds.py (optional)
+//   tw_mine_<what>_<t|ct>: light, smoke, wreck and sounds of the charge in the mines (81_mine; all optional, table in docs/SCRIPT.md)
 // The full list, with counts and who makes each name: docs/CONTRACT.md. Module map, build and tests: docs/SCRIPT.md.
 
 
@@ -27,10 +28,11 @@ import { CSDamageFlags, CSDamageTypes, CSGearSlot, CSInputs, CSMoveType, CSRound
 const CONFIG = {
   HUD: "tw_hud",
   // layout copies tw_hud, tw_hud2..tw_hudN (chain stage 8h_hud): CS2 packs each custom_hud_layout into ~16 KB shared by every player on
-  // it, and the live JB box crashed in PackEntity on Space Racer / IRONFRAME past it (docs/reference/cs2-gotchas.md). Each human goes on
-  // the copy with the fewest humans; the script keeps its own estimate of each copy under HUD_PACK_BUDGET bytes (parts of a HUD wait past it)
-  HUD_COPIES: 12,
-  HUD_PACK_BUDGET: 12500,
+  // it, and the live JB box crashed in PackEntity on Space Racer / IRONFRAME past it (docs/reference/cs2-gotchas.md). Each slot has
+  // its own copy; the script keeps its own estimate of each copy under HUD_PACK_BUDGET bytes (parts of a HUD wait past it; what changes on a plate
+  // that is up may take HUD_PACK_OVER more). HUD_PLATE: about what a plate that takes a man's view needs, marks and texts together (hudFits)
+  HUD_COPIES: 32,
+  HUD_PACK_BUDGET: 12500, HUD_PACK_OVER: 500, HUD_PLATE: { tw_target: 700 },
   // 40_hud hudGuard (13 Dec 2026, the orders sheet stuck after joining): seconds past the deploy time / in a row before the orders sheet
   // is hidden whatever happens, slack on timed panels, how often hidden panels are hidden again on every copy, the redraw after a first deploy
   HUD_FAILSAFE: { BRIEF_OVER: 3, BRIEF_MAX: 20, TIMED_OVER: 2, SCRUB: 10, RESYNC: 2 },
@@ -39,7 +41,9 @@ const CONFIG = {
   LOBBY_FIRST: 6.0, LOBBY_ROUND: 6.0, LOBBY_RESPAWN: 1.5,
   // CS2 shows its team intro as a match starts (mp_restartgame starts one): hangar camera, stock agents, everybody frozen for 6.5 s. Off, and read
   // back every EVERY s for LOAD_FOR s after the map start and ROUND_FOR s after a round start, because CS2's mode config is run after this script
-  ROUNDCFG: { ENFORCE: { mp_team_intro_time: 0, mp_freezetime: 0 }, EVERY: 2, LOAD_FOR: 45, ROUND_FOR: 6 },
+  // The respawn rules as well (audit of 27 Dec 2026: with one of them back at 0 nobody comes back). The rest of CVARS goes out again once AGAIN s after the
+  // map start and at every round start, without KEEP: those two belong to a server that set its own
+  ROUNDCFG: { ENFORCE: { mp_team_intro_time: 0, mp_freezetime: 0, mp_respawn_on_death_t: 1, mp_respawn_on_death_ct: 1 }, AGAIN: 2, KEEP: ["mp_timelimit", "mp_roundtime"], EVERY: 2, LOAD_FOR: 45, ROUND_FOR: 6 },
   MORTAR_CHANCE: 0.4,        // chance a new player is put on a mortar crew (if a seat is free)
   ROTATE_CHANCE: 0.12,       // on respawn, chance to be moved to the other ground role ("a taste of everything")
   ROLE_SWAP: { COOLDOWN: 15, COMBAT: 5 },   // rifleman <-> mortar crew in the same life: seconds between swaps, seconds after a fight
@@ -95,7 +99,7 @@ const CONFIG = {
     GUN_GIMBAL: 3,                               // guns converge on the crosshair within this many degrees of the nose
     CAM_BACK_FAST: 440, CAM_TAU: 0.35, CAM_MIN_STEP: 4, CAM_EVERY: 2 / 64, CAM_SNAP: 6, CAM_RETURN: 0.3,   // camera eases back with speed
     GUN_AMMO: 500, GUN_RELOAD: 6, SMOKE_HP: 45,
-    COCKPIT: { back: -40, up: { 2: 91.5, 3: 87.5 } }, VIEW_DEFAULT: "chase",   // E in the air changes to "cockpit" and back: the eye of each side's pilot (2 = T, Dr.I; 3 = CT, SPAD; planes.json "eye")
+    COCKPIT: { back: -40, up: { 2: 91.5, 3: 87.5 } }, VIEW_DEFAULT: "cockpit",   // E in the air changes to "chase" and back, kept for his next flights (first person since 26 Dec 2026): the eye of each side's pilot (2 = T, Dr.I; 3 = CT, SPAD; planes.json "eye")
     // needs the larger sky brush of tools/patch_edge.py (+-10240, +-9472, to 7680). Without it: 6500, 5500, 5000 and BOUNDS.FAR 450 (24 Dec 2026)
     BOX_X: 7500, BOX_Y: 6500, ALT_MAX: 5400, ALT_MIN: 120,
     GUN_INTERVAL: 0.09, GUN_DAMAGE: 16, GUN_RANGE: 5200, GUN_SPREAD: 0.014,
@@ -148,21 +152,28 @@ const CONFIG = {
   // times fit 8-minute rounds (skink52, 1 Dec 2026; before: 240 / 480 s in a 60-minute round).
   UNLOCKS: [
     { name: "woodsopen", kills: 15, time: 120, msg: "THE WOOD IS OPEN - North end of the fire trench" },
-    { name: "undergroundopen", kills: 20, time: 150, msg: "THE MINES ARE OPEN - Two ways down at the south end" },
+    { name: "undergroundopen", kills: 20, time: 150, msg: "THE MINES ARE OPEN - South end" },
   ],
   // the mines (81_mine.js; 25 Dec 2026). UNDER: below DEEP (behind |x| = SIDE already below Z), south of Y, |x| < X = earth over his head; open craters go down to -189. ROOM: the charge room of the British half
-  // (x0, y0, x1, y1, z0, z1; the German one mirrored). A side whose men are alone in the enemy half's room for NEED s (bots help to hold it, one of them must be a man) sets off the small charge:
-  // both enemy mortars and their gas are out for OUT s, POINTS, a new one after COOL s, nobody is hurt. Without them it runs back UNDO times as fast. WARN: s between two warnings to the other side
+  // (x0, y0, x1, y1, z0, z1; the German one mirrored). A side whose men are alone in the enemy half's room for NEED s (bots help to hold it, one of them must be a man) lights the small charge:
+  // both enemy mortars and their gas are out for OUT s, POINTS, a new one COOL s after the blast. Without them it runs back UNDO times as fast. WARN: s between two warnings to the other side
+  // CHARGE, the small one (26 Dec 2026), in the British half's numbers: FUSE s from lit to blast, a warning for everybody within SEE u of AT (the burst, over the charge) and below TOP;
+  // then death in the ROOM, and outside it DAMAGE falling off to R like a shell's, x TRENCH_COVER round a corner; own men too. PUSH u/s (LIFT up) throws the living, to PUSH_R, out of the
+  // DOORS. Bots run out at BOT_SPEED by WAY_S or WAY_N (round the charge, the low walls and the corner), who is not out BOT_LAST s before the end is put at BOT_TO; within HOT none is put
+  // down meanwhile. DUST: where the shells' dust stands in when the map has no tw_mine_dust; DUST_SPEED u/s it rolls. FUSE is also the length of the sound tw.mine_fuse (tools/sounds.py)
   // FINISH, the big mine, is OFF until skink52 has seen the small one: once a round for a side at SHARE of the limit: HOLD s, FUSE s in which CUT s of enemies alone cut the leads, then POINTS_SHARE of the limit;
   // BLAST: |x|, y of the bursts in the enemy's south bays; men deployed less than SPARE s ago are not hurt; DAMP s of afterdamp in the room (DAMP_DPS)
   MINE: {
     ON: true, EVERY: 0.25, UNDER: { X: 2300, Y: -890, Z: -100, DEEP: -195, SIDE: 1536 }, ROOM: [1024, -1424, 1376, -1168, -420, -250],
     NEED: 10, UNDO: 2, OUT: 60, POINTS: 5, COOL: 150, WARN: 15,
+    CHARGE: { FUSE: 10, AT: [1200, -1296, -348], TOP: -300, SEE: 760, R: 620, DAMAGE: 230, PUSH: 460, LIFT: 150, PUSH_R: 950, DOORS: [[1280, -1472], [1184, -1144]],
+              WAY_S: [[1260, -1394], [1260, -1570], [1180, -1596]], WAY_N: [[1184, -1184], [1184, -1100], [1090, -1044], [930, -1044]], WAY_W: [[992, -1484],[900, -1560]],      // = CHARGE_WAYS in tools/mine_plan.py; W: from the west door. A man needs 16 each side: the post of the south door ends at x 1241
+              BOT_SPEED: 230, BOT_LAST: 2.5, BOT_TO: [880, -1560, -391], HOT: 330, DOORWAY: 240, DUST: [[1280, -1500], [1184, -1130], [1080, -1590], [1420, -1600]], DUST_SPEED: 800 },
     FINISH: { ON: false, SHARE: 0.8, HOLD: 20, FUSE: 20, CUT: 5, CUT_POINTS: 2, POINTS_SHARE: 0.1, DAMP: 12, DAMP_DPS: 6,
               BLAST: [[1600, -900], [1500, -780], [1610, -700], [1480, -930]], RADIUS: 330, DAMAGE: 170, SPARE: 8 },
     HEAR_EVERY: 2, HEAR_SPEED: 150, POST: { x: 504, y: -1064, z: -392, R: 58 }, STORE: { x: 1072, y: -1806, z: -264, R: 100, TIME: 1.5, EVERY: 60 },
     GALLERIES: [{ name: "Haulage way", box: [320, -1680, 1568, -1328, -420, -262] }, { name: "High drive", box: [320, -1936, 1856, -1696, -290, -140] },
-                { name: "Listening gallery", box: [0, -1264, 1536, -1008, -420, -262] }, { name: "Hall", box: [0, -1936, 320, -1328, -420, -140] }],
+                { name: "Gallery", box: [0, -1264, 1536, -1008, -420, -262] }, { name: "Hall", box: [0, -1936, 320, -1328, -420, -140] }],
   },
   // front score (10 Dec 2026, 80_score.js): every enemy kill KILL, an aircraft brought down PLANE more, a raider stopped STOP_RAID more;
   // each man inside the enemy's works (ZONE: |x| X0..X1 from his own side's sign, |y| < Y, z Z0..Z1) RAID every RAID_EVERY s after the
@@ -278,7 +289,7 @@ const CONFIG = {
   // the server: at most three console lines after the map start and after each round start, and the map plays as it always did.
   SERVER: {
     ON: true,                  // false = never send a line
-    PROTOCOL: 1, VERSION: "1.1",
+    PROTOCOL: 1, VERSION: "1.2",
     CMD: "tw_evt",             // map -> plugin: "echo tw_evt <slot> <op> [args]"
     MAIL: "tw_mail.",          // plugin -> map: the name of the entity that comes with the input (tw_mail.<seq>.<payload>)
     HELLO_EVERY: 20, HELLO_MAX: 3,   // seconds between hellos until it answers; at most this many per map start and round
@@ -446,7 +457,7 @@ function modelLoaded(m) { return loadedModels.has(modelKey(m)); }
 function readUniforms() {
   const had = loadedModels.size, blind = uniformsBlind, props = findList("tw_uniform_", UNIFORM_PROPS);
   for (const e of props) { try { const m = modelKey(e.GetModelName()); if (m) loadedModels.add(m); } catch (err) {} }
-  uniformsBlind = props.length > 0 && ![...loadedModels].some((m) => m.startsWith("models/tw/players/"));
+  uniformsBlind = props.length > 0 && ![...loadedModels].some((m) => /^models\/(tw\/players|player\/tw)\//.test(m));
   if (loadedModels.size === had && had && uniformsBlind === blind) return;
   Console.Log("[tw] uniforms: " + loadedModels.size + " models in the map; normal T " + normalUniforms(T).length + ", CT " + normalUniforms(CT).length +
               (uniformsBlind ? ". The " + props.length + " props name no player model of this map: the old ones are put on unasked" : ""));
@@ -556,7 +567,7 @@ function P(slot) {
           bot: false, sane: false, lastActive: 0, inputAt: now(), lastEye: undefined, sortie: false, firedAt: -99,
           aiRole: "", aiFly: undefined, anchor: undefined, outT: 0, checkAt: 0, lastCombat: -99, lastFight: -99, roleSwapAt: -99, rifle: "", gunAt: 0,
           ctl: undefined, blockedLogAt: -99, blockedQuiet: 0,
-          hc: -1, hudOn: 0, hudTxt: 0, rs: 0, rk: 0, rraid: 0, rmortar: 0, rair: 0, raiding: false, raidWarnAt: -99, spikeK: -1, spikeT: 0,
+          hc: -1, hudTxt: 0, rs: 0, rk: 0, rraid: 0, rmortar: 0, rair: 0, raiding: false, raidWarnAt: -99, spikeK: -1, spikeT: 0,
           stay: CONFIG.LOBBY_FIRST, roomAt: now(), roomOk: false, strays: 0, usedCam: false, stowNades: undefined,      // 50_roles: his stay in the briefing room
           raidN: 0, raidHeld: false, fought: 0, foughtAt: 0,   // 35_server: raid ticks that count this round, inside since the last one; the side he fights for, since when
           wear: null, wearOk: false, wearAsks: 0, wearAt: -99, wearNo: new Set() };   // 36_shop: role -> item id (null = no answer yet); asked how often, when; told back   // this round's front score (80_score)   // ctl: whose record this is (90_main claim); the guard's console throttle
@@ -588,7 +599,7 @@ const stats = { killsBy: {}, killsByTeam: {}, deploys: { infantry: 0, mortar: 0,
                 flares: 0, flaresRaid: 0, flareSounds: 0,            // 77_flares: star shells sent up, of them over raiders, launch pops played
                 barrages: 0, pushes: 0,                              // 78_barrage: barrages fired, pushes blown
                 roomIn: 0, strays: 0, disarmed: 0, roomBlocked: 0, cvarFix: 0,       // the briefing room: stays begun, men put back in, weapons taken, hits dropped; round settings set again
-                spots: 0, spotKills: 0, aiSpotShots: 0, hudHeld: 0, hudResets: 0, hudForced: 0, hudScrubs: 0, deployFails: 0, gasShells: 0, gasClouds: 0, gasHits: 0, gasKills: 0, gasSounds: 0, aiGas: 0 };            // 76_spot: men spotted, mortar kills on them, AI crew shots at them
+                spots: 0, spotKills: 0, aiSpotShots: 0, hudHeld: 0, hudRefused: 0, hudResets: 0, hudForced: 0, hudScrubs: 0, deployFails: 0, gasShells: 0, gasClouds: 0, gasHits: 0, gasKills: 0, gasSounds: 0, aiGas: 0 };            // 76_spot: men spotted, mortar kills on them, AI crew shots at them
 try { globalThis.__twDebug = { players, crews, shells, stats, CONFIG }; } catch (e) {}
 let poolIdx = 0;
 
@@ -690,7 +701,7 @@ function srvEvent(p, name, how, cls) {
 // a kill: what he killed with, and as what, two more words on its line for the server's statistics. The words are the same on every map (the plugin's
 // CONTRACT.md section 19); a new one needs no change there, and an older plugin does not read them. Every rifle of this war is "small": both sides'
 // riflemen carry one that is a sniper rifle to CS2
-const STAT_HOW = { shot_down: "small", plane_gun: "airgun", mortar: "artillery", bomb: "airbomb" };
+const STAT_HOW = { shot_down: "small", plane_gun: "airgun", mortar: "artillery", bomb: "airbomb", mine: "other" };
 const STAT_ROLE = { artillery: "mortar", gas: "mortar", airgun: "air", airbomb: "air", crash: "air" };      // his shell may land when he is something else by now
 function statGun(weapon, inflictor) {      // "other": the game named nothing that says it
   let w = "", i = ""; try { w = weapon ? weapon.GetClassName() : ""; } catch (e) {} try { i = inflictor ? inflictor.GetClassName() : ""; } catch (e) {}
@@ -698,7 +709,7 @@ function statGun(weapon, inflictor) {      // "other": the game named nothing th
 }
 function srvKill(a, vp, weapon, inflictor) {
   const how = hurtSrc ? STAT_HOW[hurtSrc] || hurtSrc : statGun(weapon, inflictor);
-  srvEvent(a, vp.bot ? "killbot" : "kill", how, STAT_ROLE[how] || a.role || "infantry");
+  srvEvent(a, vp.bot ? "killbot" : "kill", how, STAT_ROLE[how] || killRole(a) || "infantry");
 }
 // he deploys for a side: since when, for "roundwon". Leaving that side starts it again (50_roles leaveTeam)
 function foughtFor(p, team) { if (p.fought !== team) { p.fought = team; p.foughtAt = now(); } }
@@ -841,7 +852,8 @@ function shopWhy(id, kind, it, path) {
   if (!/^[a-z][a-z0-9]{2,15}$/.test(id) || kind !== "skin" || (it.side !== "t" && it.side !== "ct") || !it.keys.length) return "not a uniform for this map";
   if (!/^(tw\/players|player)\/[A-Za-z0-9_\/-]+$/.test(path) || (!it.own && (path[0] === "t" || !CONFIG.SHOP.PACK))) return "path not allowed";
   if (it.own && !modelLoaded(it.model)) return "its model is not in this map";
-  return shop.items.size < CONFIG.SHOP.MAX ? "" : "more than " + CONFIG.SHOP.MAX;
+  if (it.own) return "";                             // the map's own are loaded anyway: only the server's pack counts
+  return [...shop.items.values()].filter((i) => !i.own).length < CONFIG.SHOP.MAX ? "" : "more than " + CONFIG.SHOP.MAX;
 }
 // one answer for all that came together. An id that comes again replaces the old item; whoever wears it is dressed anew by uniform()
 function shopTake() {
@@ -924,10 +936,15 @@ try { globalThis.__twDebug.shop = shop; } catch (e) {}
 // Layout copies (10 Dec 2026). CS2 packs a custom_hud_layout entity into one buffer of ~16 KB: its panel-id and class-name tables (every
 // one ever named, never freed: length + 2 bytes), ~4 bytes for each (player, panel, class) switched on and every player's dialog texts. The
 // live JB box crashed past it (PackEntity, Space Racer / IRONFRAME; docs/reference/cs2-gotchas.md); the mock put one trench layout at
-// ~21 KB with 22 humans. So the map carries CONFIG.HUD_COPIES copies (tw_hud, tw_hud2.., chain stage 8h_hud) and each human is put on the
-// copy with the fewest humans. Every panel is hidden until its "show" class is on, so a copy shows nothing to the players it does not
+// ~21 KB with 22 humans. So the map carries CONFIG.HUD_COPIES copies (tw_hud, tw_hud2.., chain stage 8h_hud) and every slot has its own one
+// (slot % copies, 32 since 27 Dec 2026), also for whoever takes the slot next: what a slot was sent may stay in the entity after he has left, so with
+// "the emptiest copy" an hour of coming and going put every slot on every copy. 64 players: 2 on one. Every panel is hidden until its "show" class is on, so a copy shows nothing to the players it does not
 // serve. Each copy keeps an estimate of its packed size; a send that would take it past CONFIG.HUD_PACK_BUDGET waits (the cache is left
-// as it was, so it is tried again) and the console says so once.
+// as it was, so it is tried again) and the console says so once. The estimate counts as CS2's files read, nothing is given back: 5 bytes for
+// each (slot, panel, class) that was ever switched on, 6 for each text line that ever held one, off again or not, also after the man has left
+// (only a text's letters come and go). Steps (marks, sights, needles) are two classes, hStep, so that this stays small however long he plays. That is a net, not the way 64 players fit: create/test/hud64.mjs has to
+// report 0 sends left out. In the net a plate and its texts go out together or not at all (hudKidsBytes), what changes on a plate that is up may use
+// HUD_PACK_OVER bytes more, and nobody is put at the plotting board whose picture would not come (hudFits, 70_mortar).
 // Hidden panels carry no text: a text whose panel group is hidden is only remembered (w) and sent when the group's "show" goes on; the
 // group's texts are cleared when it goes off (texts were two thirds of the estimate).
 const HUD_KIDS = {
@@ -943,22 +960,21 @@ for (const g in HUD_KIDS) for (const k of HUD_KIDS[g]) HUD_GROUP[k] = g;
 const hudCopies = [];          // k -> { name, ent, n: humans on it, bytes, ids: Set, names: Set, said }
 function hudCopy(k) {
   let c = hudCopies[k];
-  if (!c) { c = { name: k ? CONFIG.HUD + (k + 1) : CONFIG.HUD, ent: undefined, n: 0, bytes: 0, ids: new Set(), names: new Set(), said: false }; hudCopies[k] = c; }
+  if (!c) { c = { name: k ? CONFIG.HUD + (k + 1) : CONFIG.HUD, ent: undefined, n: 0, bytes: 0, ids: new Set(), names: new Set(), seen: new Map(), said: false }; hudCopies[k] = c; }
   if (!live(c.ent)) {
     const e = byName(c.name);
-    if (e && e !== c.ent) { c.ent = e; c.bytes = 0; c.ids.clear(); c.names.clear(); c.said = false; for (const q of players.values()) if (q.hc === k) { q.hudOn = 0; q.hudTxt = 0; q.hud.clear(); } }
+    if (e && e !== c.ent) { c.ent = e; c.bytes = 0; c.ids.clear(); c.names.clear(); c.seen.clear(); c.said = false; for (const q of players.values()) if (q.hc === k) { q.hudTxt = 0; q.hud.clear(); } }
     else if (!e) c.ent = undefined;
   }
   return c.ent ? c : undefined;
 }
-// the copy for player p (put on the copy with the fewest humans the first time, or when his copy is gone)
+// the copy for player p: always the one of his slot (another only when the map lacks that one)
 function hudOf(p) {
-  if (p.hc >= 0) { const c = hudCopy(p.hc); if (c) return c; hudCopies[p.hc].n = Math.max(0, hudCopies[p.hc].n - 1); p.hc = -1; p.hudOn = 0; p.hudTxt = 0; p.hud.clear(); }
-  let best = -1;
-  for (let k = 0; k < Math.max(1, CONFIG.HUD_COPIES || 1); k++) { const c = hudCopy(k); if (c && (best < 0 || c.n < hudCopies[best].n)) best = k; }
-  if (best < 0) return undefined;
-  p.hc = best; hudCopies[best].n++;
-  return hudCopies[best];
+  if (p.hc >= 0) { const c = hudCopy(p.hc); if (c) return c; hudCopies[p.hc].n = Math.max(0, hudCopies[p.hc].n - 1); p.hc = -1; p.hudTxt = 0; p.hud.clear(); }
+  let k = p.slot % Math.max(1, CONFIG.HUD_COPIES || 1);
+  if (!hudCopy(k)) { let n = 0; while (n < k && hudCopy(n)) n++; if (!n) return undefined; k = p.slot % n; }      // (a map with fewer copies than the script knows)
+  p.hc = k; hudCopies[k].n++;
+  return hudCopies[k];
 }
 function hudTable(c, id, cls) {
   let add = 0;
@@ -966,24 +982,36 @@ function hudTable(c, id, cls) {
   if (cls && !c.names.has(cls)) add += cls.length + 2;
   return add;
 }
+// what an entry for this slot adds: nothing when it was ever there (cls "" = the panel's text)
+function hudSeen(c, slot, id) { const m = c.seen.get(slot), s = m && m.get(id); return s; }
+function hudNew(c, slot, id, cls) { const s = hudSeen(c, slot, id); return s && s.has(cls) ? 0 : cls ? 5 : 6; }
+function hudEntry(c, slot, id, cls) {
+  let m = c.seen.get(slot); if (!m) c.seen.set(slot, m = new Map());
+  let s = m.get(id); if (!s) m.set(id, s = new Set());
+  if (!s.has(cls)) { s.add(cls); c.bytes += cls ? 5 : 6; }
+}
 function hudNote(c, id, cls) {
   if (!c.ids.has(id)) { c.ids.add(id); c.bytes += id.length + 2; }
   if (cls && !c.names.has(cls)) { c.names.add(cls); c.bytes += cls.length + 2; }
 }
-function hudRoom(c, add) {
-  if (add <= 0 || c.bytes + add <= (CONFIG.HUD_PACK_BUDGET || 1e9)) return true;
+// bytes of a text on the wire: a player's name can be written in letters of two or three
+function hudBytes(s) { let n = 0; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); n += c < 0x80 ? 1 : c < 0x800 || (c >= 0xd800 && c < 0xe000) ? 2 : 3; } return n; }
+// up: the change belongs to a plate that is already on the screen
+function hudRoom(c, add, up) {
+  if (add <= 0 || c.bytes + add <= (CONFIG.HUD_PACK_BUDGET || 1e9) + (up ? CONFIG.HUD_PACK_OVER || 0 : 0)) return true;
   if (!c.said) { c.said = true; Console.Log("[tw] HUD byte budget: " + c.name + " ~" + Math.round(c.bytes) + " of " + CONFIG.HUD_PACK_BUDGET + " bytes with " + c.n + " players; parts of their HUD wait"); }
   stats.hudHeld++;
   return false;
 }
 // one record per panel id and player ({ t: text sent, w: text wanted, c: class -> on, s: group -> class }): no key strings are built per
 // call (they were 40 % of the script's time at 64 players, as monsoon found)
-function hrec(p, id) { let r = p.hud.get(id); if (!r) { r = { t: "", w: "", c: {}, s: {} }; p.hud.set(id, r); } return r; }
+// n: bytes the text sent takes
+function hrec(p, id) { let r = p.hud.get(id); if (!r) { r = { t: "", n: 0, w: "", c: {}, s: {} }; p.hud.set(id, r); } return r; }
 function hSend(p, c, id, r, text) {
-  const add = (text ? text.length + 4 : 0) - (r.t ? r.t.length + 4 : 0);
-  if (!hudRoom(c, add + hudTable(c, id, ""))) return false;
+  const n = hudBytes(text), add = n - r.n;
+  if (!hudRoom(c, add + hudTable(c, id, "") + hudNew(c, p.slot, id, ""), !!HUD_GROUP[id])) return false;
   c.ent.SetDialogVariableStringForPlayer(p.slot, id, "v", text);
-  hudNote(c, id, ""); c.bytes += add; p.hudTxt += add; r.t = text;
+  hudNote(c, id, ""); hudEntry(c, p.slot, id, ""); c.bytes += add; p.hudTxt += add; r.t = text; r.n = n;
   return true;
 }
 // the slats of the prompt and the message come in fixed widths (tools/hud_sizes.py SLATS; none of the classes = the widest): the narrowest one
@@ -1011,22 +1039,31 @@ function hText(p, id, text) {
   const c = hudOf(p); if (!c) return;
   hSend(p, c, id, r, text);
 }
-function hClass(p, id, cls, on) {
+// a plate with texts comes up at the end of his turn (hudFlush, after thinkPlayer), when all its lines are known: only then can it be said whether they fit
+function hClass(p, id, cls, on, due) {
   if (p.bot) return;
   const r = hrec(p, id);
+  if (cls === "show" && HUD_KIDS[id] && !due) {
+    if (on && !r.c.show) { if (!p.hudDue) p.hudDue = new Set(); p.hudDue.add(id); return; }
+    if (!on && p.hudDue) p.hudDue.delete(id);
+  }
   if (r.c[cls] === on) {
     if (on && cls === "show" && HUD_KIDS[id] && p.hc >= 0 && hudCopies[p.hc].said) hudKids(p, hudCopies[p.hc], id, true);   // a text the budget held back
     return;
   }
   const c = hudOf(p); if (!c) return;
-  if (on && !hudRoom(c, 4 + hudTable(c, id, cls))) return;
+  if (on && !hudRoom(c, hudNew(c, p.slot, id, cls) + hudTable(c, id, cls) + (cls === "show" && HUD_KIDS[id] ? hudKidsBytes(p, c, id) : 0))) return;
   c.ent.SetHasClassForPlayer(p.slot, id, cls, on);
-  hudNote(c, id, cls);
+  hudNote(c, id, cls); hudEntry(c, p.slot, id, cls);
   const was = !!r.c[cls]; r.c[cls] = on;
   if (on && !was) r.since = now();                    // hudGuard's hard stop counts from here
-  if (on !== was) { c.bytes += on ? 4 : -4; p.hudOn += on ? 1 : -1; }
   if (cls === "show" && HUD_KIDS[id]) hudKids(p, c, id, on);
 }
+function hudFlush(p) { if (!p.hudDue || !p.hudDue.size) return; for (const id of p.hudDue) hClass(p, id, "show", true, true); p.hudDue.clear(); }
+// what the texts of a plate that is about to show take
+function hudKidsBytes(p, c, id) { let n = 0; for (const k of HUD_KIDS[id]) { const r = hrec(p, k); if (r.w !== r.t) n += hudBytes(r.w) - r.n + hudTable(c, k, "") + hudNew(c, p.slot, k, ""); } return n; }
+// may something start that takes his view or his mouse? Only when the plate that goes with it can still go out whole
+function hudFits(p, id) { if (p.bot) return true; const c = hudOf(p); return !!c && (hudShown(p, id) || hudRoom(c, (CONFIG.HUD_PLATE[id] || 0) + 5 + hudTable(c, id, "show") + hudKidsBytes(p, c, id))); }
 function hudKids(p, c, id, on) {
   if (!c.ent) return;
   for (const k of HUD_KIDS[id]) { const kr = hrec(p, k), want = on ? kr.w : ""; if (kr.t !== want) hSend(p, c, k, kr, want); }
@@ -1037,26 +1074,28 @@ function hSwap(p, id, group, cls) {   // one class per group (marker positions, 
   const old = r.s[group];
   if (old === cls) return;
   const c = hudOf(p); if (!c) return;
-  if (cls && !old && !hudRoom(c, 4 + hudTable(c, id, cls))) return;
-  if (cls && old && !hudRoom(c, hudTable(c, id, cls))) return;
+  if (cls && !hudRoom(c, hudNew(c, p.slot, id, cls) + hudTable(c, id, cls))) return;
   if (old) c.ent.SetHasClassForPlayer(p.slot, id, old, false);
-  if (cls) { c.ent.SetHasClassForPlayer(p.slot, id, cls, true); hudNote(c, id, cls); }
-  const d = (cls ? 1 : 0) - (old ? 1 : 0); c.bytes += 4 * d; p.hudOn += d;
+  if (cls) { c.ent.SetHasClassForPlayer(p.slot, id, cls, true); hudNote(c, id, cls); hudEntry(c, p.slot, id, cls); }
   r.s[group] = cls;
 }
-// back to the layout's own state for this player on every copy (a slot that changed hands, a client that was still loading when classes
+// one of many steps (a mark's place, a needle's turn) as two classes, <ax>h<coarse> and <ax>l<fine>, which one css rule reads together
+// (tools/tw_hud.py HSTEP): a man at the plotting board for an hour leaves 28 entries a mark and axis on his copy instead of 192
+const HSTEP = { x: 12, y: 12, gx: 14, gy: 10, a: 8 };
+function hStep(p, id, ax, k) { const n = HSTEP[ax]; hSwap(p, id, ax + "h", ax + "h" + Math.floor(k / n)); hSwap(p, id, ax + "l", ax + "l" + k % n); }
+// back to the layout's own state for this player on his copy (a slot that changed hands, a client that was still loading when classes
 // were sent: they are lost, and the cache would think them drawn; cs2-gotchas), then everything is sent again from the cache being empty.
 // leave: the player is gone, his copy is freed
 function hudReset(p, leave) {
-  for (let k = 0; k < Math.max(1, CONFIG.HUD_COPIES || 1); k++) { const c = hudCopy(k); if (c) { try { c.ent.ResetForPlayer(p.slot); } catch (e) {} } }
+  { const c = hudOf(p); if (c) { try { c.ent.ResetForPlayer(p.slot); } catch (e) {} } }
   if (p.hc >= 0 && hudCopies[p.hc]) {
-    const c = hudCopies[p.hc]; c.bytes -= p.hudOn * 4 + p.hudTxt;
+    const c = hudCopies[p.hc]; c.bytes -= p.hudTxt;
     if (leave) { c.n = Math.max(0, c.n - 1); p.hc = -1; }
   }
   // a headline, card or message is sent once: what was wanted is sent again, or its plate stays up empty (the first banner of every player,
   // 2 s after joining: 90_main's resync)
   const again = leave ? [] : HUD_ONCE.map((id) => [id, (p.hud.get(id) || {}).w]).filter((a) => a[1]);
-  p.hudOn = 0; p.hudTxt = 0; p.hud.clear(); stats.hudResets++;
+  p.hudTxt = 0; p.hud.clear(); if (p.hudDue) p.hudDue.clear(); stats.hudResets++;
   for (const [id, w] of again) { if (HUD_WORDS[id]) hudTitle(p, id, w); else hText(p, id, w); }
 }
 const HUD_ONCE = ["tw_banner_title", "tw_banner_sub", "tw_info_title", "tw_info_l1", "tw_info_l2", "tw_info_l3", "tw_info_l4", "tw_info_l5", "tw_info_foot", "tw_toast_text"];
@@ -1064,7 +1103,7 @@ const HUD_ONCE = ["tw_banner_title", "tw_banner_sub", "tw_info_title", "tw_info_
 // skink52: the orders sheet ("MORTAR CREW ... Moving up in 0s") stayed on screen after joining. The cache sends only changes, and
 // nothing re-hid the sheet once the player was deployed, so one hide that never took effect (a client still loading, the player moved
 // to another layout copy, a copy not found on the tick the hide was due) left it up for good. hudGuard, run for every human each tick:
-//  - panels the game state rules out are hidden on every copy, past the cache: the orders sheet once deployed, dead, HUD_FAILSAFE.
+//  - panels the game state rules out are hidden, past the cache: the orders sheet once deployed, dead, HUD_FAILSAFE.
 //    BRIEF_OVER s past the deploy time or shown BRIEF_MAX s in a row (a hard stop, latched until the next spawn); the flight panels off a
 //    plane; the plotting board off the sight; the gas tint and the prompt while dead;
 //  - timed panels (info card, toast, banner) at most TIMED_OVER s after their time, whatever the cache says;
@@ -1074,20 +1113,12 @@ const HUD_SCRUB = [["tw_brief", "show"], ["tw_info", "show"], ["tw_toast", "show
   ["tw_fly", "show"], ["tw_status", "show"], ["tw_score", "show"], ["tw_gas", "show"], ["tw_gpip", "on"], ["tw_bring", "on"]];
 const HUD_TIMED = { tw_info: "infoUntil", tw_toast: "toastUntil", tw_banner: "bannerUntil" };
 function hudShown(p, id, cls) { const r = p.hud.get(id); return !!(r && r.c[cls || "show"]); }
-function hudLive() {
-  const cs = [];
-  for (let k = 0; k < Math.max(1, CONFIG.HUD_COPIES || 1); k++) { const c = hudCopy(k); if (c) cs.push(c); }
-  return cs;
-}
 function hudForceOff(p, id, cls, why) {
   cls = cls || "show";
-  for (const c of hudLive()) { try { c.ent.SetHasClassForPlayer(p.slot, id, cls, false); } catch (e) {} }
-  const r = hrec(p, id);
-  if (r.c[cls]) {
-    r.c[cls] = false; p.hudOn--;
-    const c = p.hc >= 0 ? hudCopies[p.hc] : undefined;
-    if (c) { c.bytes -= 4; if (cls === "show" && HUD_KIDS[id] && c.ent) hudKids(p, c, id, false); }
-  } else r.c[cls] = false;
+  const c = hudOf(p), r = hrec(p, id), was = r.c[cls];                 // his own copy: no other ever had anything for this slot
+  if (c) { try { c.ent.SetHasClassForPlayer(p.slot, id, cls, false); } catch (e) {} hudNote(c, id, cls); hudEntry(c, p.slot, id, cls); }
+  r.c[cls] = false;
+  if (was && c && cls === "show" && HUD_KIDS[id]) hudKids(p, c, id, false);
   stats.hudForced++;
   if (why && !p.hudSaid) { p.hudSaid = true; Console.Log("[tw] HUD failsafe: " + id + " hidden for slot " + p.slot + " (" + why + ")"); }
 }
@@ -1159,7 +1190,7 @@ function roleCard(p, role) {
   const team = p.team === T || p.team === CT ? p.team : CT;
   if (role === "infantry") return info(p, "RIFLEMAN", [CONFIG.RIFLE_NAME[team], CONFIG.STREAK_UPGRADE + " kills in one life: " + CONFIG.UPGRADE_NAME[team], "SHIFT+E  Swap weapon"], "");
   if (role === "mortar") return info(p, "MORTAR CREW", ["Two to a tube", "TABLE  WASD Aim   MOUSE 1 Set   SPACE Fire", "AMMO BOX  E Take round", "TUBE  E Load"], "");
-  if (role === "air") return info(p, "PILOT", ["MOUSE Steer   W/S Throttle   A/D Roll", "MOUSE 1 Guns   MOUSE 2 Bomb   E Cockpit", "Two sorties"],
+  if (role === "air") return info(p, "PILOT", ["MOUSE Steer   W/S Throttle   A/D Roll", "MOUSE 1 Guns   MOUSE 2 Bomb   E View", "Two sorties"],
     CONFIG.AIR_ENABLED ? "Next aircraft is yours" : "No aircraft yet");
 }
 function banner(p, title, sub, secs) { hudTitle(p, "tw_banner_title", title); hText(p, "tw_banner_sub", sub || ""); hClass(p, "tw_banner", "solo", !sub); p.bannerUntil = now() + (secs || 5); }
@@ -1170,7 +1201,7 @@ function headline(p, msg, secs) {
   const sub = i < 0 ? "" : msg.slice(i + 3);
   banner(p, i < 0 ? msg : msg.slice(0, i), sub.charAt(0).toUpperCase() + sub.slice(1), secs);
 }
-try { globalThis.__twDebug.toast = toast; globalThis.__twDebug.hudGuard = hudGuard; globalThis.__twDebug.slatSize = slatSize; } catch (e) {}
+try { globalThis.__twDebug.toast = toast; globalThis.__twDebug.hudGuard = hudGuard; globalThis.__twDebug.slatSize = slatSize; Object.assign(globalThis.__twDebug, { HUD_KIDS, hudCopies }); } catch (e) {}
 
 // ---- 50_roles.js
 // 50_roles: roles: crew seats, role choice and requests, loadouts, deploy, uniforms, the streak rifle swap
@@ -1508,7 +1539,7 @@ function deploy(p, pawn, swap) {
   stats.deploys[p.role] = (stats.deploys[p.role] || 0) + 1;
   const sub = p.role === "infantry" ? CONFIG.RIFLE_NAME[team] :
               p.role === "mortar" ? "Tube " + (p.crew + 1) :
-              "Sorties left " + p.lives + "   E  Cockpit";
+              "Sorties left " + p.lives + "   E  View";
   banner(p, ROLE_NAME[p.role], sub, 5);
 }
 // the pilot rides inside the aircraft model: shrink the pawn rather than touching its render colour/alpha (changing the render
@@ -1558,7 +1589,7 @@ function sanitise(p, pawn) {
   try { shrunk = pawn.GetModelScale() !== 1; } catch (e) {}
   try { frozen = pawn.GetMoveType() === CSMoveType.NONE; } catch (e) {}
   if (shrunk) { try { pawn.SetModelScale(1); } catch (e) {} }
-  if (shrunk || p.usedCam) {                                     // CS2 may have put the size right and left him on the chase camera
+  if (shrunk || p.usedCam) {                                     // CS2 may have put the size right and left him on the aircraft's camera
     try { const cam = pawn.GetCustomCamera(); if (cam && cam.GetMode() !== CustomCameraMode.DISABLED) cam.SetMode(CustomCameraMode.DISABLED); } catch (e) {}
   }
   if (frozen) { try { pawn.SetMoveType(CSMoveType.WALK); } catch (e) {} }
@@ -1641,8 +1672,8 @@ function placeSight(p, id, pr, state) {
   }
   else hSwap(p, id + "a", "dir", "");
   const kx = clampN(Math.round(x / S.STEP), -S.NX, S.NX), ky = clampN(Math.round(y / S.STEP), -S.NY, S.NY);
-  hSwap(p, id, "x", "gx" + (kx + S.NX));
-  hSwap(p, id + "y", "y", "gy" + (ky + S.NY));
+  hStep(p, id, "gx", kx + S.NX);
+  hStep(p, id + "y", "gy", ky + S.NY);
   hSwap(p, id + "a", "st", edge ? "edge" : state);
   hClass(p, id, "on", true);
 }
@@ -2137,7 +2168,7 @@ function cockpitPos(a) {
   const B = planeBasis(a), C = CONFIG.AIR.COCKPIT;
   return vadd(vadd(a.pos, B.f, -C.back), B.u, C.up[a.ac.team]);
 }
-// E in the air: chase view <-> the pilot's own eyes (kept for his next flights)
+// E in the air: the pilot's own eyes (how he starts, AIR.VIEW_DEFAULT) <-> the chase view; kept for his next flights
 function toggleView(p, pawn) {
   const a = p.air;
   a.view = p.airView = a.view === "cockpit" ? "chase" : "cockpit";
@@ -2179,18 +2210,18 @@ function easeCamera(a, dt, t) {
     a.camSentBack = a.camBack; a.camSentAt = t;
   } catch (e) {}
 }
-const NEEDLE = (deg) => "a" + (((Math.round(deg / 5) % 72) + 72) % 72);
+const NEEDLE = (deg) => ((Math.round(deg / 5) % 72) + 72) % 72;
 function drawFlight(p, a, gz) {
   const A = CONFIG.AIR, t = now();
   const kmh = a.speed * 0.0254 * 3.6, altm = Math.max(0, (a.pos.z - gz) * 0.0254);
   const hdg = ((Math.atan2(a.f.x, a.f.y) * 180 / Math.PI) + 360) % 360;   // north = +y
   hClass(p, "tw_fly", "show", true);
   hClass(p, "tw_status", "show", false);
-  hSwap(p, "tw_n_asi", "rot", NEEDLE(-150 + 300 * Math.min(1, kmh / 300)));
-  hSwap(p, "tw_n_alt", "rot", NEEDLE((altm % 1000) / 1000 * 360));
-  hSwap(p, "tw_n_rpm", "rot", NEEDLE(-150 + 300 * (0.25 + 0.75 * a.throttle)));
-  hSwap(p, "tw_card", "rot", NEEDLE(-hdg));
-  hSwap(p, "tw_n_bank", "rot", NEEDLE(wrap180(a.roll || 0)));
+  hStep(p, "tw_n_asi", "a", NEEDLE(-150 + 300 * Math.min(1, kmh / 300)));
+  hStep(p, "tw_n_alt", "a", NEEDLE((altm % 1000) / 1000 * 360));
+  hStep(p, "tw_n_rpm", "a", NEEDLE(-150 + 300 * (0.25 + 0.75 * a.throttle)));
+  hStep(p, "tw_card", "a", NEEDLE(-hdg));
+  hStep(p, "tw_n_bank", "a", NEEDLE(wrap180(a.roll || 0)));
   hText(p, "tw_alt_drum", String(Math.floor(altm / 1000)) + " " + String(Math.floor(altm % 1000 / 100)));
   hText(p, "tw_hdg_txt", ("00" + Math.round(hdg) % 360).slice(-3));
   hText(p, "tw_ammo_txt", ("000" + Math.max(0, a.ammo)).slice(-4));
@@ -2279,6 +2310,12 @@ function shellSize() {   // a fuller server: more men per shell, so a smaller bu
   const f = Math.max(0, Math.min(1, (n - F.FROM) / (F.TO - F.FROM)));
   return { R: CONFIG.SHELL_RADIUS + (F.RADIUS - CONFIG.SHELL_RADIUS) * f, DMG: CONFIG.SHELL_DAMAGE + (F.DAMAGE - CONFIG.SHELL_DAMAGE) * f };
 }
+// what a burst at pos does to a chest: k = 1 at the burst, 0 at R; a trace from 16 u over it says whether something stands between (x TRENCH_COVER). Shells and 81_mine's charge
+function blastShare(pos, chest, R) {
+  const d = dist3(chest, pos); if (d > R) return { k: 0, covered: true };
+  const tr = Instance.TraceLine({ start: v3(pos.x, pos.y, pos.z + 16), end: chest, ignorePlayers: true }), covered = !!(tr && tr.didHit && tr.fraction < 0.98);
+  return { k: Math.pow(1 - d / R, 1.2) * (covered ? CONFIG.TRENCH_COVER : 1), covered };
+}
 function impact(sh) {
   const z = sh.z !== undefined ? sh.z : groundZ(sh.x, sh.y);
   const pos = v3(sh.x, sh.y, z + 8);
@@ -2296,12 +2333,9 @@ function impact(sh) {
     if (team !== T && team !== CT) continue;
     if (team === sh.team && !CONFIG.FRIENDLY_SPLASH) continue;
     const o = pawn.GetAbsOrigin(); const chest = v3(o.x, o.y, o.z + 40);
-    const d = dist3(chest, pos);
-    if (d > R || inMine(o)) continue;
+    if (dist3(chest, pos) > R || inMine(o)) continue;
     if (sh.spare) { const q = players.get(s); if (!q || !q.deployed || t0 - q.deployedAt < sh.spare || q.deployedFrom && dist2(o, q.deployedFrom) < 200) continue; }      // 81_mine: nobody dies where he came in
-    let k = Math.pow(1 - d / R, 1.2);
-    const tr = Instance.TraceLine({ start: v3(pos.x, pos.y, pos.z + 16), end: chest, ignorePlayers: true });
-    const covered = !!(tr && tr.didHit && tr.fraction < 0.98); if (covered) k *= CONFIG.TRENCH_COVER;
+    const { k, covered } = blastShare(pos, chest, R);
     let dmg = DMG * k;
     if (dmg < 1) continue;
     // the loader lands a non-lethal share first (an assist), the firer the rest (the kill). The share ignores armour: it is meant as
@@ -2359,8 +2393,8 @@ function leaveSight(p, pawn) {
 function placeMarker(p, id, u, v, on) {
   hClass(p, id, "on", on);
   if (!on) return;
-  hSwap(p, id, "x", "x" + stepOf(u));
-  hSwap(p, id + "y", "y", "y" + stepOf(v));
+  hStep(p, id, "x", stepOf(u));
+  hStep(p, id + "y", "y", stepOf(v));
 }
 function gridRef(u, v) { return String.fromCharCode(65 + Math.min(15, Math.floor(u * 16))) + (1 + Math.min(15, Math.floor(v * 16))); }
 
@@ -2397,7 +2431,7 @@ function tickMortar(p, pawn, dt, pressed, held) {
   let at = ""; let best = 1e9;
   for (const c2 of cand) if (c2.d < c2.r && c2.d < best) { best = c2.d; at = c2.n; }
   if (at === "table") {
-    if (pressed & CSInputs.USE) { enterSight(p, pawn); return ""; }
+    if (pressed & CSInputs.USE) { if (hudFits(p, "tw_target")) enterSight(p, pawn); else stats.hudRefused++; return ""; }      // never at a board he cannot see
     return "E  Aim";
   }
   if (at === "ammo") {
@@ -2655,7 +2689,7 @@ function drawSpots(p, c, t) {
 // a mortar kill on a man his side had spotted: the spotter's share (90_main OnPlayerKill moves vp.spot to vp.diedSpot, then scoreKill)
 function spotKill(a, vp, team, t) {
   const s = vp && vp.diedSpot && vp.diedSpot[team];
-  if (!s || a.role !== "mortar" || t >= s.until) return;
+  if (!s || killRole(a) !== "mortar" || t >= s.until) return;
   const sp = players.get(s.by);
   if (!sp || sp.gen !== s.gen || sp.team !== team) return;
   addScore(team, CONFIG.SPOT.POINTS, sp, "spot"); srvEvent(sp, "spotter");
@@ -2980,14 +3014,16 @@ function addScore(team, n, p, kind) {
   front.score[team] += n; stats.frontPoints[kind] = (stats.frontPoints[kind] || 0) + n;
   if (p) { p.rs = (p.rs || 0) + n; if (kind === "raid") p.rraid = (p.rraid || 0) + n; }
 }
+// as what he made the kill that is being told right now. The charge is laid on foot and burns ten seconds: by then he may serve a mortar or fly
+function killRole(a) { return hurtSrc === "mine" ? "infantry" : a.role; }
 // an enemy kill (90_main OnPlayerKill, after the team check): the attacker's record, the victim's, whether he was flying a sortie
 function scoreKill(a, vp, team, downed, weapon, inflictor) {
-  const F = CONFIG.FRONT;
+  const F = CONFIG.FRONT, as = killRole(a);
   a.rk = (a.rk || 0) + 1;
-  if (a.role === "mortar") a.rmortar = (a.rmortar || 0) + 1;
-  if (a.air) a.rair = (a.rair || 0) + 1;
+  if (as === "mortar") a.rmortar = (a.rmortar || 0) + 1;
+  if (a.air && as !== "infantry") a.rair = (a.rair || 0) + 1;
   addScore(team, F.KILL, a, "kill");
-  if (vp) { srvKill(a, vp, weapon, inflictor); if (a.role === "mortar") srvEvent(a, "mortar"); }   // srvEvent: reported to the server (35_server)
+  if (vp) { srvKill(a, vp, weapon, inflictor); if (as === "mortar") srvEvent(a, "mortar"); }   // srvEvent: reported to the server (35_server)
   const L = vp && vp.loadedBy;                                           // 70_mortar impact: the man who loaded the shell that killed him
   if (L && L.firer === a.slot && now() - L.t < 0.25) { const q = players.get(L.by); if (q && q.gen === L.gen && q.team === team) srvEvent(q, "assist"); }
   if (vp) vp.loadedBy = null;
@@ -3136,17 +3172,31 @@ try { globalThis.__twDebug.front = front; globalThis.__twDebug.inEnemyWorks = in
 
 // ---- 81_mine.js
 // 81_mine: the mines under no man's land (25 Dec 2026, tools/mine_plan.py). Under each side's line lies a charge room. Men of the OTHER side who are alone in it for CONFIG.MINE.NEED s set
-// off a small charge: the mortars over them, and their gas, are out for OUT s; points; nobody is hurt. Both sides in there = nothing moves. The big mine (FINISH) is switched off.
+// light its fuse (26 Dec 2026, skink52: "once laid, there should be a warning to leave, and an explosion should occur"): for CHARGE.FUSE s everybody near sees the count, shouts and a fuse
+// that burns faster and faster; then the room is death for whoever is in it, friend or foe, and the blast goes down the drives, less with the distance and round a corner (70_mortar
+// blastShare, as with a shell). The mortars over it, and their gas, are out for OUT s; points. Both sides in there = nothing moves. The big mine (FINISH) is switched off.
 // Also here: the listening posts (which gallery enemies RUN in; who walks or stands is not heard), the bomb store (one grenade a minute) and inMine(), which keeps shells, gas and the
 // mortar crews' eyes off men who have earth over them. Nothing in here needs a map entity but the unlock undergroundopen; no room = no effect.
+// Lights, smoke, wreckage and sounds of the charge are entities tw_mine_* (docs/SCRIPT.md "The charge"); each may be missing, then it is left out or the shells' own pool stands in.
+// Work on every tick only while a fuse burns; what comes after the blast is sent off at once with delays.
 // Everywhere below, own = the side that attacks: its charge lies in the room under the enemy's line.
 
 const mine = { next: 0, last: 0, n: { [T]: 0, [CT]: 0 }, prog: { [T]: 0, [CT]: 0 }, coolAt: { [T]: 0, [CT]: 0 }, warnAt: { [T]: -99, [CT]: -99 }, att: { [T]: 0, [CT]: 0 }, def: { [T]: 0, [CT]: 0 },
-               heard: { [T]: "", [CT]: "" }, heardAt: 0, fuseAt: { [T]: 0, [CT]: 0 }, cut: { [T]: 0, [CT]: 0 }, big: { [T]: 0, [CT]: 0 }, damp: { [T]: 0, [CT]: 0 }, kind: { [T]: 0, [CT]: 0 }, gas: { [T]: 0, [CT]: 0 } };
+               heard: { [T]: "", [CT]: "" }, heardAt: 0, fuseAt: { [T]: 0, [CT]: 0 }, cut: { [T]: 0, [CT]: 0 }, big: { [T]: 0, [CT]: 0 }, damp: { [T]: 0, [CT]: 0 }, kind: { [T]: 0, [CT]: 0 }, gas: { [T]: 0, [CT]: 0 }, fuse: { [T]: null, [CT]: null }, kept: false };
 function mineReset(t) {
-  mine.next = 0; mine.last = t; mine.heardAt = 0;
+  mine.next = 0; mine.last = t; mine.heardAt = 0; mine.fuse[T] = mine.fuse[CT] = null; mine.kept = false;
   for (const s of [T, CT]) { for (const k of ["n", "prog", "coolAt", "att", "def", "fuseAt", "cut", "big", "damp", "kind", "gas"]) mine[k][s] = 0; mine.warnAt[s] = -99; mine.heard[s] = ""; }
-  for (const p of players.values()) p.bombAt = -999;
+  for (const p of players.values()) { p.bombAt = -999; p.flee = undefined; }
+}
+// a script reload (90_main): what was laid, the wait and a burning fuse go on; the map's entities keep their state by themselves
+function mineMemo() {
+  const t = now(), m = { n: [mine.n[T], mine.n[CT]], cool: [mine.coolAt[T] - t, mine.coolAt[CT] - t], fuse: [] };
+  for (const s of [T, CT]) { const f = mine.fuse[s]; m.fuse.push(f ? { left: f.at - t, slot: f.slot } : null); }
+  return m;
+}
+function mineRestore(m) {
+  const t = now(); mineReset(t); mine.kept = true;
+  [T, CT].forEach((s, i) => { mine.n[s] = m.n[i] || 0; mine.coolAt[s] = t + (m.cool[i] || 0); if (m.fuse[i]) mine.fuse[s] = newFuse(s, t + m.fuse[i].left, m.fuse[i].slot, 0, undefined); });
 }
 // under the earth: the galleries and the lower half of the ways down (the briefing room lies far deeper and is not it). Between Z and DEEP only behind SIDE, where the ways
 // down are: the big crater at (928, -1248) goes down to -189 and lies open to the sky
@@ -3157,16 +3207,22 @@ const mineSide = (owner) => (owner === T ? 1 : -1);          // where the owner'
 // may this side lay the big mine now? (never while the switch is off)
 function mineBig(own) { const F = CONFIG.MINE.FINISH; return F.ON && !mine.big[own] && front.limit > 0 && front.score[own] >= front.limit * F.SHARE; }
 
-function tickMine(t) {
-  const M = CONFIG.MINE, F = M.FINISH;
-  if (!M.ON || front.over || warmup() || !unlocked.has("undergroundopen") || t < mine.next) return;
-  const dt = Math.min(1, Math.max(0, t - mine.last)); mine.last = t; mine.next = t + M.EVERY;
+// every live man on foot
+function mineMen() {
   const men = [];
   for (const p of players.values()) {
     if ((p.team !== T && p.team !== CT) || p.air || !p.deployed) continue;
     const pawn = pawnOf(p.slot); if (!pawn) continue;
     try { if (pawn.IsAlive()) men.push({ p, pawn, o: pawn.GetAbsOrigin() }); } catch (e) {}
   }
+  return men;
+}
+function tickMine(t) {
+  const M = CONFIG.MINE, F = M.FINISH;
+  for (const own of [T, CT]) if (mine.fuse[own]) { try { tickFuse(own, t); } catch (e) { mine.fuse[own] = null; logErr("charge", e); } }      // also when the round has been decided: a lit fuse is lit
+  if (!M.ON || front.over || warmup() || !unlocked.has("undergroundopen") || t < mine.next) return;
+  const dt = Math.min(1, Math.max(0, t - mine.last)); mine.last = t; mine.next = t + M.EVERY;
+  const men = mineMen();
   if (t >= mine.heardAt) { mine.heardAt = t + M.HEAR_EVERY; for (const s of [T, CT]) mine.heard[s] = mineHear(s, men); }
   for (const own of [T, CT]) {
     const foe = enemyOf(own), inn = men.filter((m) => inBox(m.o, M.ROOM, mineSide(own)));
@@ -3178,28 +3234,137 @@ function tickMine(t) {
       if (mine.cut[own] >= F.CUT) {
         mine.fuseAt[own] = 0; mine.cut[own] = 0; mine.prog[own] = 0; mine.coolAt[own] = t + M.COOL; stats.mineCuts = (stats.mineCuts || 0) + 1;
         addScore(foe, F.CUT_POINTS, inn[0].p, "minecut");
-        mineSay(own, "THE LEADS ARE CUT - our mine will not fire", foe, "LEADS CUT - their mine is dead");
+        mineSay(own, "LEADS CUT - Our mine is dead", foe, "LEADS CUT - Their mine is dead");
       } else if (t >= mine.fuseAt[own]) mineBlow(own, t, inn);
       continue;
     }
+    if (mine.fuse[own]) continue;                               // the small charge is lit: nothing stops it (tickFuse)
     const big = mineBig(own);
     if (t < mine.coolAt[own] && !big && !(mine.prog[own] && mine.kind[own])) { mine.prog[own] = 0; continue; }
     if (a > 0 && d > 0) continue;                               // contested: nothing moves
     if (!man) { mine.prog[own] = Math.max(0, mine.prog[own] - dt * M.UNDO); continue; }
-    if (t - mine.warnAt[own] > M.WARN) { mine.warnAt[own] = t; for (const p of players.values()) if (p.team === foe && !p.air) headline(p, "ENEMY IN OUR CHARGE ROOM - drive him out or our mortars fall silent", 4); }
+    if (t - mine.warnAt[own] > M.WARN) { mine.warnAt[own] = t; for (const p of players.values()) if (p.team === foe && !p.air) headline(p, "ENEMY IN OUR CHARGE ROOM", 4); }
     if (!mine.prog[own]) mine.kind[own] = big ? 1 : 0;           // what they began is what goes off, also when the limit moves in between
     mine.prog[own] += dt;
     if (mine.prog[own] < (mine.kind[own] ? F.HOLD : M.NEED)) continue;
     mine.prog[own] = 0;
-    if (!mine.kind[own]) { mineSmall(own, t, man.p); continue; }
+    if (!mine.kind[own]) { mineLight(own, t, man.p, men); continue; }
     mine.kind[own] = 0; mine.big[own] = 1; mine.cut[own] = 0; mine.fuseAt[own] = t + F.FUSE; stats.mineSets = (stats.mineSets || 0) + 1;
-    mineSay(own, "OUR MINE IS SET - keep them out for " + F.FUSE + "s", foe, "MINE UNDER OUR TRENCH - cut the leads or clear the south bays");
+    mineSay(own, "OUR MINE IS SET - Hold " + F.FUSE + "s", foe, "MINE UNDER US - Cut the leads");
   }
 }
 function mineSay(own, a, foe, b) { for (const p of players.values()) { if (p.team === own) headline(p, a, 5); else if (p.team === foe) headline(p, b, 5); } }
-// the small charge: the enemy's mortars and gas are silent for a minute
-function mineSmall(own, t, by) {
-  const M = CONFIG.MINE, foe = enemyOf(own);
+// ---- the small charge: fuse, blast, what is left of the room
+const newFuse = (own, at, slot, gen, life) => ({ own, at, slot, gen, life, said: -1, flickAt: 0, shout: 0 });
+const mineTag = (own) => (mineSide(own) > 0 ? "ct" : "t");      // the half its charge lies in: whose line is over it
+const mineNm = (what, own) => "tw_mine_" + what + "_" + mineTag(own);
+function rig(name, input, value, delay) { if (!byName(name)) return false; fire(name, input, value, delay); return true; }
+function chargePos(own) { const A = CONFIG.MINE.CHARGE.AT; return v3(mineSide(own) * A[0], A[1], A[2]); }
+function mineShout(own, team) { return rig(mineNm("shout", own) + "_" + tagOf(team), "StartSound"); }      // in the voice of that side
+// in or near the room, on its level
+function nearCharge(o, own) { return o.z < CONFIG.MINE.CHARGE.TOP && inMine(o) && dist2(o, chargePos(own)) < CONFIG.MINE.CHARGE.SEE; }
+// nobody is put down here while the fuse burns (85_ai aiPost)
+function mineHot(x, y) { return [T, CT].some((s) => mine.fuse[s] && dist2({ x, y }, chargePos(s)) < CONFIG.MINE.CHARGE.HOT); }
+function mineLight(own, t, by, men) {
+  const foe = enemyOf(own), f = mine.fuse[own] = newFuse(own, t + CONFIG.MINE.CHARGE.FUSE, by.slot, by.gen, by.deployedAt);
+  stats.mineFuses = (stats.mineFuses || 0) + 1;
+  rig(mineNm("fuse", own), "StartSound");
+  rig(mineNm("spark", own), "Stop"); rig(mineNm("spark", own), "Start", undefined, 0.02);
+  rig(mineNm("fuselight", own), "Enable");
+  for (const p of players.values()) if (p.team && !men.some((m) => m.p === p && nearCharge(m.o, own))) headline(p, p.team === foe ? "CHARGE LIT UNDER OUR LINE" : "OUR CHARGE IS LIT", 4);
+  tickFuse(own, t);
+}
+// every tick while it burns: the count, the light, the shouts, and script-run men on their way out
+function tickFuse(own, t) {
+  const C = CONFIG.MINE.CHARGE, f = mine.fuse[own], left = f.at - t;
+  if (left <= 0) { mine.fuse[own] = null; mineSmall(own, t, f); return; }
+  const near = mineMen().filter((m) => nearCharge(m.o, own)), n = Math.ceil(left - 1e-6);
+  if (n !== f.said) {
+    f.said = n; const s = "CHARGE LIT - GET OUT " + n;
+    for (const m of near) if (!m.p.bot) { if (front.over) toast(m.p, s, 1.3); else banner(m.p, s, "", 1.3); }      // (the result of the round is not wiped)
+  }
+  // the men who lit it shout first, then the others, and both again near the end
+  const say1 = [[C.FUSE - 0.3, own], [C.FUSE - 1.8, enemyOf(own)], [4.5, own], [3.4, enemyOf(own)]];
+  if (f.shout < say1.length && left <= say1[f.shout][0]) { const team = say1[f.shout++][1]; if (near.some((m) => m.p.team === team)) mineShout(own, team); }
+  if (t >= f.flickAt) { const k = clampN(left / C.FUSE, 0, 1); f.flickAt = t + 0.05 + 0.09 * k; rig(mineNm("fuselight", own), "SetBrightnessScale", 0.35 + (0.25 + 0.6 * (1 - k)) * Math.random()); }
+  for (const m of near) if (m.p.bot) mineFlee(m, f, left);
+}
+// the way out for a bot at o (x as in the British half) and the point he starts with: in the room by the door he can reach (the south-east corner lies beside the south one); in a
+// doorway, or where the blast sees him through one, on round its corner. null = he has cover where he stands (the rule that hurts: 70_mortar blastShare) or is far off
+function fleeWay(own, o, x, inside) {
+  const C = CONFIG.MINE.CHARGE, R = CONFIG.MINE.ROOM, y = o.y;
+  if (inside) return { way: y < C.AT[1] && (x < 1300 || y < -1372) ? C.WAY_S : C.WAY_N, i: 0 };
+  if (Math.hypot(x - C.AT[0], y - C.AT[1]) > C.HOT || blastShare(chargePos(own), v3(o.x, y, o.z + 40), C.R).covered) return null;
+  if (y >= R[3]) return { way: C.WAY_N, i: y < -1134 ? 1 : x > C.WAY_N[2][0] ? 2 : 3 };
+  if (x <= R[0]) return { way: C.WAY_W, i: x > 936 && y > -1456 ? 0 : 1 };
+  return { way: C.WAY_S, i: y > -1536 || x > 1276 ? 1 : 2 };
+}
+// a bot's legs belong to CS2: he is given the speed towards the nearer door and round the corner, every tick. Who is still in the room or in a door (DOORWAY) BOT_LAST s before
+// the end is put down in the side drive
+function mineFlee(m, f, left) {
+  const C = CONFIG.MINE.CHARGE, sx = mineSide(f.own), o = m.o, x = o.x * sx, inside = inBox(o, CONFIG.MINE.ROOM, sx);
+  const close = inside || Math.hypot(x - C.AT[0], o.y - C.AT[1]) < C.DOORWAY;
+  let q = m.p.flee; if (q && (q.f !== f || (inside ? q.i > 1 : close && q.i >= q.way.length))) q = m.p.flee = undefined;      // (or he went back in)
+  if (!q) { const w = fleeWay(f.own, o, x, inside); if (!w) return; q = m.p.flee = { f, way: w.way, i: w.i }; stats.mineFled = (stats.mineFled || 0) + 1; }
+  if (left < C.BOT_LAST && close) {
+    const pos = v3(sx * C.BOT_TO[0], C.BOT_TO[1], C.BOT_TO[2]);
+    m.p.anchor = { area: "undergroundopen", pos }; q.i = 9; placeAt(m.p, m.pawn, { pos, ang: { pitch: 0, yaw: sx > 0 ? 180 : 0, roll: 0 } });
+    stats.mineCarried = (stats.mineCarried || 0) + 1; return;
+  }
+  while (q.i < q.way.length && Math.hypot(q.way[q.i][0] - x, q.way[q.i][1] - o.y) < 34) q.i++;
+  if (q.i >= q.way.length) return;
+  const dx = (q.way[q.i][0] - x) * sx, dy = q.way[q.i][1] - o.y, d = Math.hypot(dx, dy) || 1;
+  let vz = 0; try { vz = Math.min(0, m.pawn.GetAbsVelocity().z); } catch (e) {}
+  m.pawn.Teleport({ velocity: v3(dx / d * C.BOT_SPEED, dy / d * C.BOT_SPEED, vz) });
+}
+// the blast. Whoever is in the room dies; outside it falls off as a shell's does, less behind a corner. The enemy's dead are the layer's (his life, as with a mortar bomb); his own
+// side and he himself were warned: nobody's kill. Whom to name is asked anew for each man: the layer may be one of the dead, and a body gets no credit (10_util named).
+// Who lives is thrown down the drive: only his speed is touched, so nobody can end up inside a wall
+function mineHurt(own, f) {
+  const M = CONFIG.MINE, C = M.CHARGE, at = chargePos(own), sx = mineSide(own);
+  for (let s = 0; s < 64; s++) {
+    const pawn = pawnOf(s); if (!pawn || !pawn.IsAlive()) continue;
+    const team = pawn.GetTeamNumber(); if (team !== T && team !== CT) continue;
+    const o = pawn.GetAbsOrigin(); if (o.z > C.TOP || !inMine(o)) continue;
+    const chest = v3(o.x, o.y, o.z + 40), d = dist3(chest, at); if (d > C.PUSH_R) continue;
+    const room = inBox(o, M.ROOM, sx), b = room ? { k: 1, covered: false } : blastShare(at, chest, C.R), dmg = room ? 400 : C.DAMAGE * b.k, by = team === own ? undefined : creditOf(f.slot, own, f.gen);
+    if (dmg >= 1) hurt(pawn, { damage: dmg, damageTypes: CSDamageTypes.BLAST, damageFlags: b.covered ? 0 : CSDamageFlags.IGNORE_ARMOR, attacker: by, inflictor: by }, "mine", undefined, by ? f.life : undefined);
+    if (!pawn.IsAlive()) continue;
+    // the pressure comes out of the nearer door
+    const door = C.DOORS.map((q) => v3(sx * q[0], q[1], at.z)).sort((p, q) => dist2(p, o) - dist2(q, o))[0], from = b.covered ? door : at;
+    const k = (1 - d / C.PUSH_R) * (b.covered ? 0.6 : 1), h = dist2(o, from) || 1; if (C.PUSH * k < 40) continue;
+    let v = v3(0, 0, 0); try { v = pawn.GetAbsVelocity(); } catch (e) {}
+    pawn.Teleport({ velocity: v3(v.x + (o.x - from.x) / h * C.PUSH * k, v.y + (o.y - from.y) / h * C.PUSH * k, Math.max(v.z, C.LIFT * k)) });
+    stats.minePushed = (stats.minePushed || 0) + 1;
+  }
+}
+// everything that is seen and heard of it. No entity of its own = the shells' pool does it (70_mortar effects)
+function mineFx(own) {
+  const M = CONFIG.MINE, C = M.CHARGE, at = chargePos(own), nm = (w) => mineNm(w, own), sx = mineSide(own);
+  rig(nm("fuse"), "StopSound"); rig(nm("spark"), "Stop"); rig(nm("fuselight"), "Disable");
+  let whole = rig(nm("blast"), "Stop") && rig(nm("blast"), "Start", undefined, 0.02);
+  whole = rig(nm("snd"), "StartSound") && whole; whole = rig(nm("shake"), "StartShake") && whole;
+  if (!whole) effects(at, false);
+  rig(nm("ring"), "StartSound", undefined, 0.05);
+  // the flash dies down in half a second
+  if (rig(nm("flash"), "SetBrightnessScale", 1)) { fire(nm("flash"), "Enable"); for (const [d, v] of [[0.08, 0.7], [0.18, 0.4], [0.3, 0.2]]) fire(nm("flash"), "SetBrightnessScale", v, d); fire(nm("flash"), "Disable", undefined, 0.5); }
+  // the lamps of the room are dead, what was whole is gone, what fell lies there; until the next round makes the map new
+  rig(nm("lamp"), "Disable"); rig(nm("whole"), "Disable"); rig(nm("whole"), "DisableCollision"); rig(nm("wreck"), "Enable");
+  rig(nm("smoke"), "Stop"); rig(nm("smoke"), "Start", undefined, 0.02);
+  // the lamps in the drives beside it gutter and come back
+  for (let i = 1; byName(nm("near") + "_" + i); i++) for (let j = 0; j <= 9; j++) fire(nm("near") + "_" + i, "SetBrightnessScale", j === 9 ? 1 : (j % 2 ? 0.55 : 0.05) + 0.35 * Math.random(), 0.05 + 0.22 * j + 0.1 * Math.random());
+  // the dust rolls out of the doors and down the drives
+  let n = 0; for (let e; (e = byName(nm("dust") + "_" + (n + 1))); n++) { const d = dist2(e.GetAbsOrigin(), at) / C.DUST_SPEED; fire(nm("dust") + "_" + (n + 1), "Stop"); fire(nm("dust") + "_" + (n + 1), "Start", undefined, 0.05 + d); }
+  if (!n) for (const q of C.DUST) gasPop(v3(sx * q[0], q[1], at.z - 30));
+  // on the ground over the room: earth, smoke, a dull shock. It hurts nobody
+  const b = M.ROOM, x = sx * (b[0] + b[2]) / 2, y = (b[1] + b[3]) / 2;
+  effects(v3(x, y, groundZ(x, y) + 8), rig(nm("rumble"), "StartShake"));
+}
+// the old round ends in the middle of a fuse (90_main OnBeginRoundRestart)
+function mineHush() { for (const own of [T, CT]) if (mine.fuse[own]) { rig(mineNm("fuse", own), "StopSound"); rig(mineNm("spark", own), "Stop"); mine.fuse[own] = null; } }
+// it goes off: the enemy's mortars and gas are silent for a minute
+function mineSmall(own, t, f) {
+  const M = CONFIG.MINE, foe = enemyOf(own), q = players.get(f.slot), by = q && q.team === own && (!f.gen || q.gen === f.gen) ? q : undefined;
   mine.n[own]++; mine.coolAt[own] = t + M.COOL; stats.mines = (stats.mines || 0) + 1;
   for (const c of crews[foe]) {
     c.spikedUntil = Math.max(c.spikedUntil || 0, t + M.OUT); c.gasAt = Math.max(c.gasAt || 0, t + M.OUT);
@@ -3207,10 +3372,11 @@ function mineSmall(own, t, by) {
   }
   addScore(own, M.POINTS, by, "mine");
   barrage.nextOk[foe] = Math.max(barrage.nextOk[foe], t + 6);      // these points may call up the enemy's barrage: its sign must not wipe this one (seen in CS2, 25 Dec)
-  // earth and smoke on the ground over the room; it hurts nobody
-  const b = M.ROOM, x = mineSide(own) * (b[0] + b[2]) / 2, y = (b[1] + b[3]) / 2; try { effects(v3(x, y, groundZ(x, y) + 8), false); } catch (e) { logErr("mine fx", e); }
-  mineSay(own, "CHARGE BLOWN - their mortars are out for " + M.OUT + "s", foe, "CHARGE UNDER OUR LINE - our mortars are out for " + M.OUT + "s");
-  say("[tw] " + nameOf(by.slot) + " blew the charge under the " + SIDE_ADJ[foe] + " line (+" + M.POINTS + "): mortars and gas out for " + M.OUT + "s");
+  try { mineFx(own); } catch (e) { logErr("mine fx", e); }
+  mineHurt(own, f);
+  if (front.over) return;
+  mineSay(own, "CHARGE BLOWN - Enemy mortars out", foe, "CHARGE BLOWN - Our mortars out");
+  say("[tw] " + (by ? nameOf(by.slot) + " blew the " + SIDE_ADJ[foe] + " charge room" : "The " + SIDE_ADJ[foe] + " charge room is blown") + " (+" + M.POINTS + ")");
 }
 // the big mine: the south bays of the enemy's fire trench go up. Shells of nobody's (they score nothing), all within half a second
 function mineBlow(own, t, inn) {
@@ -3226,13 +3392,13 @@ function mineBlow(own, t, inn) {
 }
 // what a man at his side's listening post hears: enemies below ground, by gallery ("Haulage way 2, High drive 1")
 function mineRuns(pawn) { try { const v = pawn.GetAbsVelocity(); return Math.hypot(v.x, v.y) > CONFIG.MINE.HEAR_SPEED; } catch (e) { return false; } }
-function mineHear(team, men) {
+function mineHear(team, men) {      // the two busiest galleries
   const l = [];
   for (const g of CONFIG.MINE.GALLERIES) {
     let n = 0; for (const m of men) if (m.p.team !== team && (inBox(m.o, g.box, 1) || inBox(m.o, g.box, -1)) && mineRuns(m.pawn)) n++;
-    if (n) l.push(g.name + " " + n);
+    if (n) l.push([g.name + " " + n, n]);
   }
-  return l.length ? "You hear running: " + l.join(", ") : "Nothing stirs";
+  return l.length ? "Heard: " + l.sort((a, b) => b[1] - a[1]).slice(0, 2).map((q) => q[0]).join(", ") : "Nothing stirs";
 }
 // the prompt line of a rifleman in the mine ("" = nothing here)
 function minePrompt(p, pawn, o, t, dt, held) {
@@ -3242,11 +3408,12 @@ function minePrompt(p, pawn, o, t, dt, held) {
     if (!inBox(o, M.ROOM, mineSide(own))) continue;
     if (front.over || warmup()) return "";
     const F = M.FINISH, big = mine.prog[own] ? !!mine.kind[own] : mineBig(own), us = p.team === own;
-    if (mine.fuseAt[own]) return us ? "Fuse lit: " + Math.max(0, Math.ceil(mine.fuseAt[own] - t)) + "s, get clear" : "Cutting the leads  " + Math.floor(100 * mine.cut[own] / F.CUT) + " %";
-    if (t < mine.coolAt[own] && !big) return "New charge in " + Math.ceil(mine.coolAt[own] - t) + "s";
+    if (mine.fuseAt[own]) return us ? "Fuse lit, get clear  " + Math.max(0, Math.ceil(mine.fuseAt[own] - t)) + "s" : "Cutting the leads  " + Math.floor(100 * mine.cut[own] / F.CUT) + " %";
+    if (mine.fuse[own]) return "";                              // the count is on the banner
+    if (t < mine.coolAt[own] && !big) return (us ? "New charge in " : "Room is safe for ") + Math.ceil(mine.coolAt[own] - t) + "s";
     const pc = Math.min(99, Math.floor(100 * mine.prog[own] / (big ? F.HOLD : M.NEED)));
-    if (mine.att[own] && mine.def[own]) return us ? "Clear the room to lay the charge" : "Drive them out of the charge room";
-    return us ? "Laying the charge  " + pc + " %" : "They can blow a charge here: hold the room";
+    if (mine.att[own] && mine.def[own]) return us ? "Clear the room first" : "Drive them out";
+    return us ? "Laying the charge  " + pc + " %" : mine.n[own] ? "Keep them out" : "Friendly explosives, defend";      // (the wreck has none left)
   }
   const sg = p.team === CT ? 1 : -1;
   if (Math.hypot(o.x - sg * M.POST.x, o.y - M.POST.y) < M.POST.R && Math.abs(o.z - M.POST.z) < 60) return mine.heard[p.team];
@@ -3254,7 +3421,7 @@ function minePrompt(p, pawn, o, t, dt, held) {
     const w = (p.bombAt === undefined ? -999 : p.bombAt) + M.STORE.EVERY - t;
     if (w > 0) return "Bombs again in " + Math.ceil(w) + "s";
     let has = false; try { has = !!pawn.FindWeapon("weapon_hegrenade"); } catch (e) {}
-    if (has) { p.bombT = 0; return "You carry a bomb already"; }      // (it cost him the wait and gave him nothing)
+    if (has) { p.bombT = 0; return "You have a bomb"; }      // (it cost him the wait and gave him nothing)
     if (!(held & CSInputs.USE)) { p.bombT = 0; return "E (HOLD)  Take a bomb"; }
     p.bombT = (p.bombT || 0) + dt;
     if (p.bombT < M.STORE.TIME) return "Taking a bomb  " + Math.floor(100 * p.bombT / M.STORE.TIME) + " %";
@@ -3264,7 +3431,7 @@ function minePrompt(p, pawn, o, t, dt, held) {
   }
   return "";
 }
-try { globalThis.__twDebug.mine = mine; globalThis.__twDebug.inMine = inMine; } catch (e) {}
+try { globalThis.__twDebug.mine = mine; globalThis.__twDebug.inMine = inMine; globalThis.__twDebug.mineFlee = mineFlee; globalThis.__twDebug.mineLight = (own, slot) => mineLight(own, now(), P(slot), mineMen()); } catch (e) {}
 
 // ---- 85_ai.js
 // 85_ai: bots for low population (remaster step 4; docs/REVIEW_SCRIPT_1.md "Step 4: bots").
@@ -3526,7 +3693,7 @@ function aiPost(p, team, pawn) {
       const lock = (points.locks[u.name] || []).find((o) => Math.sign(o.x) === sg);
       if (lock && Math.random() < 0.5) dest = pickTrench(team, pawn, false, (s) => dist2(s.pos, lock) < 600);
       if (!dest || dist2(dest.pos, lock) >= 600) {
-        const l = B.AREAS[u.name], a = l[Math.floor(Math.random() * l.length)];
+        const l = B.AREAS[u.name].filter((q) => !mineHot(sg * q.x, q.y)), a = l[Math.floor(Math.random() * l.length)];      // not beside a burning fuse
         dest = { pos: v3(sg * a.x, a.y, a.z), ang: { pitch: 0, yaw, roll: 0 } };
       }
       p.anchor = { area: u.name, pos: dest.pos }; stats.botDeploys.area++;
@@ -3595,7 +3762,7 @@ function tickBot(p, pawn, team, dt) {
   const lad = B.LADDERS.find((l) => Math.hypot(Math.abs(o.x) - l.x, o.y - l.y) < B.LADDER_R && unlocked.has(l.area));
   p.ladT = lad ? (p.ladT || 0) + B.CHECK : 0;
   if (p.ladT >= B.LADDER_TIME) {
-    const l = B.AREAS[lad.area], a = l[Math.floor(Math.random() * l.length)], pos = v3(Math.sign(o.x) * a.x, a.y, a.z);
+    const l = B.AREAS[lad.area].filter((q) => !mineHot(Math.sign(o.x) * q.x, q.y)), a = l[Math.floor(Math.random() * l.length)], pos = v3(Math.sign(o.x) * a.x, a.y, a.z);
     p.ladT = 0; stats.ladder++; p.anchor = { area: lad.area, pos };
     placeAt(p, pawn, { pos, ang: { pitch: 0, yaw: o.x > 0 ? 180 : 0, roll: 0 } });
     return;
@@ -3655,7 +3822,7 @@ function think() {
     tickScore(t);
     aiThink(t, dt);
   } catch (e) { logErr("world", e); }
-  for (let s = 0; s < 64; s++) { try { thinkPlayer(s, t, dt); } catch (e) { logErr("player " + s, e); } }
+  for (let s = 0; s < 64; s++) { try { thinkPlayer(s, t, dt); const p = players.get(s); if (p) hudFlush(p); } catch (e) { logErr("player " + s, e); } }
   perfLine(t, clock() - c0);
 }
 // "[tw] perf:" once a minute: what the script costs a server (the mock's numbers include its own stand-in engine)
@@ -3751,7 +3918,7 @@ function thinkPlayer(s, t, dt) {
       hClass(p, "tw_brief", "show", !p.briefKill && !p.deployFails && t < p.deployAt + CONFIG.HUD_FAILSAFE.BRIEF_OVER);
       hudTitle(p, "tw_brief_role", ROLE_NAME[p.role]);
       const lines = p.role === "mortar" ? ["Tube " + (p.crew + 1) + " of " + CONFIG.CREWS, "Two to a tube", "Set target, fetch round, load, fire"]
-        : p.role === "air" ? ["Two sorties", "MOUSE Steer   W/S Throttle   A/D Roll", "MOUSE 1 Guns   MOUSE 2 Bomb   E Cockpit"]
+        : p.role === "air" ? ["Two sorties", "MOUSE Steer   W/S Throttle   A/D Roll", "MOUSE 1 Guns   MOUSE 2 Bomb   E View"]
         : [CONFIG.RIFLE_NAME[team], CONFIG.STREAK_UPGRADE + " kills in one life: " + CONFIG.UPGRADE_NAME[team], BRIEF_TIPS[(p.tipK || 0) % BRIEF_TIPS.length]];
       hText(p, "tw_brief_l1", lines[0]); hText(p, "tw_brief_l2", lines[1]); hText(p, "tw_brief_l3", lines[2]);
       hText(p, "tw_brief_count", roundHold ? "Wait for the round      !infantry   !mortar   !air   !roles" : "Up in " + Math.max(0, p.deployAt - t).toFixed(0) + "s      !infantry   !mortar   !air   !roles");
@@ -3852,12 +4019,15 @@ function botsAtStart() {
 let cvarAt = 0, cvarUntil = 0, cvarAgain = false;
 const cvarBlind = new Set();                   // no number came back: set once a round start, not asked again (each such call prints lines)
 function watchCvars(secs) { cvarBlind.clear(); cvarAt = now(); cvarUntil = Math.max(cvarUntil, now() + secs); tickCvars(now()); }
+let cvarListAt = Infinity;                   // when the list of CONFIG.CVARS goes out again
+function sendCvars() { cvarListAt = Infinity; for (const c of CONFIG.CVARS) if (!CONFIG.ROUNDCFG.KEEP.includes(c.split(" ")[0])) Console.ServerCommand(c); }
 function tickCvars(t) {
-  const R = CONFIG.ROUNDCFG; if (t < cvarAt || t > cvarUntil) return;
+  const R = CONFIG.ROUNDCFG; if (t >= cvarListAt) sendCvars();
+  if (t < cvarAt || t > cvarUntil) return;
   cvarAt = t + R.EVERY;
   for (const k in R.ENFORCE) {
     if (cvarBlind.has(k)) continue;
-    let v; try { v = Console.GetConvarNumber(k); } catch (e) {}
+    let v; try { v = Console.GetConvarNumber(k); if (v !== undefined) v = Number(v); } catch (e) {}
     if (v === R.ENFORCE[k]) continue;
     if (v === undefined) cvarBlind.add(k);
     Console.ServerCommand(k + " " + R.ENFORCE[k]); stats.cvarFix++;
@@ -3872,20 +4042,21 @@ function startThink() { if (!thinking) { thinking = true; Instance.SetThink(thin
 Instance.OnActivate(() => {
   for (const c of CONFIG.CVARS) Console.ServerCommand(c);
   lookForBots(); botsAtStart(); botCvars = false;
-  points = null; lastTick = now(); if (!front.limit) scoreReset(now()); flareRigs = null; barrageReset(now()); gasReset(now()); mineReset(now()); weatherReset(now());   // a script reload has already carried the score in
+  points = null; lastTick = now(); if (!front.limit) scoreReset(now()); flareRigs = null; barrageReset(now()); gasReset(now()); if (!mine.kept) mineReset(now()); weatherReset(now());   // a script reload has already carried the score in
   srvInit("map start");
-  watchCvars(CONFIG.ROUNDCFG.LOAD_FOR);
+  cvarListAt = now() + CONFIG.ROUNDCFG.AGAIN; watchCvars(CONFIG.ROUNDCFG.LOAD_FOR);
   startThink();
 });
 // the old round's entities are still there: the loops this script started end with it (CS2 plays a loop that is not stopped here on into the new round)
 Instance.OnBeginRoundRestart(() => {
   for (const p of players.values()) if (p.air) { try { diveStop(p.air); planeSoundStop(p.air); } catch (e) { logErr("engine sound at the round end", e); } }
   if (rainOff && byName("tw_rain")) fire("tw_rain", "FireUser2");
+  try { mineHush(); } catch (e) { logErr("fuse at the round end", e); }
 });
 // A round start, also mp_restartgame: CS2 makes the map's entities new, puts everybody on a side back at his spawn point (OnPlayerReset, before or after
 // this) and keeps this script with all it knows. Whoever was doing something is brought out of it here, in both orders
 Instance.OnRoundStart(() => {
-  watchCvars(CONFIG.ROUNDCFG.ROUND_FOR);
+  sendCvars(); watchCvars(CONFIG.ROUNDCFG.ROUND_FOR);
   lookForBots();
   roundStart = now(); roundKills = 0; unlocked.clear(); scoreReset(roundStart); flareRigs = null; barrageReset(roundStart); gasReset(roundStart); mineReset(roundStart); weatherReset(roundStart);
   points = null; shells.length = 0; bombs.length = 0; tracers.length = 0; diveBusy.length = 0;
@@ -3929,6 +4100,7 @@ Instance.OnPlayerReset(({ player }) => {
 // a client that was still loading lost what the HUD sent it, but the cache thinks it drawn (cs2-gotchas): everything again once it is
 // in, and after a team change (the HUD is rebuilt for the new side)
 Instance.OnPlayerActivate(({ player }) => {
+  if (!player) return;                         // CS2 calls the join events of a bot before his controller exists (seen 27 Dec 2026)
   try { const p = players.get(player.GetPlayerSlot()); if (p && !p.bot) hudReset(p); } catch (e) { logErr("activate", e); }
 });
 Instance.OnPlayerTeamChanged(({ player }) => {
@@ -3949,7 +4121,7 @@ Instance.OnPlayerKill(({ player, attacker, inflictor, weapon }) => {
     vp.diedSpot = vp.spot; vp.spot = undefined;                 // 76_spot: a dead man is off the map; spotKill reads diedSpot
     if (vp.inSight) leaveSight(vp, victim);
     // a life is spent only by a death in this life's sortie (dying in the briefing room before take-off cost a life before)
-    if (vp.role === "air" && vp.sortie) { vp.sortie = false; vp.lives--; if (vp.lives <= 0) toast(vp, "No sorties left", 4); }
+    if (vp.role === "air" && vp.sortie) { vp.sortie = false; if (guestVictim !== victim) vp.lives--; if (vp.lives <= 0) toast(vp, "No sorties left", 4); }
   }
   const ap = toPawn(attacker); if (!ap || ap === victim) return;
   const as = slotOfPawn(ap); if (as < 0) return;
@@ -3993,7 +4165,7 @@ Instance.OnModifyPlayerDamage((ev) => {
     const pit = pitPos(p.team, p.crew), o = v.GetAbsOrigin();
     if (pit) { d = dist2(o, pit); if (d < 320) why = "mortar pit"; }
   }
-  if (why) {
+  if (why && guestVictim !== v) {
     stats.blocked++;
     // one line per player per 2 s at most: a prop grinding a pilot or crewman hits every tick (64 lines a second each, unthrottled)
     const t = now();
@@ -4006,6 +4178,18 @@ Instance.OnModifyPlayerDamage((ev) => {
     } else p.blockedQuiet++;
     return { abort: true };
   }
+});
+// "guest_hurt": somebody took a knife to a guest of the map (a prop_dynamic of another script, which sees the hit by itself). He dies for it: at once (after 0.15 s that script does it), forced,
+// nobody's kill, also as a pilot or in his mortar pit; no sortie is lost. caller = the guest, whose entity name goes into the line (an input carries no text); no guest in the map = never called
+let guestVictim;            // who is dying for it right now: the damage guard above lets it through
+Instance.OnScriptInput("guest_hurt", ({ caller, activator }) => {
+  try {
+    if (!live(caller) || caller.GetClassName() !== "prop_dynamic") return;
+    const pawn = toPawn(activator), slot = pawn ? slotOfPawn(pawn) : -1; if (slot < 0 || !pawn.IsAlive()) return;
+    const g = String(caller.GetEntityName() || "guest");
+    guestVictim = pawn; try { hurt(pawn, { damage: 10000, damageTypes: CSDamageTypes.GENERIC, damageFlags: CSDamageFlags.FORCE_DEATH }, "guest"); } finally { guestVictim = undefined; }
+    if (!pawn.IsAlive()) say("[tw] " + nameOf(slot) + " hurt " + g.charAt(0).toUpperCase() + g.slice(1) + ".");
+  } catch (e) { logErr("guest_hurt", e); }
 });
 // the last few crew deaths and blocked hits, short, for !crewlog (skink52 can read the evidence in game without the console)
 const crewLog = [];
@@ -4072,7 +4256,7 @@ function radarSquare(x, y) {
 // and what each player asked for; every pawn is put back on its feet (sanitise) and deploys again (seats and flights are not carried)
 if (typeof Instance.OnScriptReload === "function") {
   Instance.OnScriptReload({
-    before: () => ({ since: now() - roundStart, roundKills, weather: { kind: weather.kind, a: weather.a - now(), b: weather.b - now() }, unlocked: [...unlocked], parks: parkMemo(), reloads: stats.reloads,
+    before: () => ({ since: now() - roundStart, roundKills, weather: { kind: weather.kind, a: weather.a - now(), b: weather.b - now() }, unlocked: [...unlocked], mine: mineMemo(), parks: parkMemo(), reloads: stats.reloads,
                      front: { t: front.score[T], ct: front.score[CT], limit: front.limit, over: front.over },
                      prefs: [...players.values()].map((p) => ({ slot: p.slot, pref: p.pref, merit: p.merit, flown: p.flown, bot: p.bot, dressed: p.uniformDone || p.lookKeep || p.deployed,
                                                               kills: p.kills, mortarKills: p.mortarKills, team: p.team, rs: p.rs, rk: p.rk,
@@ -4084,6 +4268,7 @@ if (typeof Instance.OnScriptReload === "function") {
         roundStart = now() - (m.since || 0); roundKills = m.roundKills || 0;
         for (const n of m.unlocked || []) unlocked.add(n);
         parkCarry = m.parks || null; stats.reloads = (m.reloads || 0) + 1;
+        if (m.mine) mineRestore(m.mine);
         if (m.weather && m.weather.kind) weatherReset(now(), m.weather.kind, now() + (m.weather.a || 0), now() + (m.weather.b || 0));
         if (m.front) { front.score[T] = m.front.t || 0; front.score[CT] = m.front.ct || 0; front.limit = Math.max(front.limit, m.front.limit || 0); front.over = !!m.front.over; front.overAt = now(); }
         for (const q of m.prefs || []) {

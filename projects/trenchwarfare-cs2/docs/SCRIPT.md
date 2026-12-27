@@ -25,10 +25,10 @@ shipped file older than its modules (exit 1); `test/mock.mjs` and `tools/check_c
 | `30_state.js` | player records `P(slot)` (with `gen`, a new number per record, for credit checks), mortar `crews`, `shells`, the `stats` counters, `globalThis.__twDebug` |
 | `35_server.js` | the bridge to the server plugin WarfareMode ([SERVER_SHOP.md](SERVER_SHOP.md)): the send queue (`srvSend`), hello / ping / lost (`srvHello`, `srvTick`, `srvLost`), the mailbox (`srvTake`, `srvRead`), events for server credits (`srvEvent`, `foughtFor`, `srvRoundWon`); `CONFIG.SERVER` |
 | `36_shop.js` | the uniforms the server shop announces and what each human wears of them: taking them (`shopTake`, `shopWhy`), asking (`shopSide`, `shopTick`), the answer (`shopWear`), which one fits now (`shopSkin`, `shopCode`). No item is named here; `CONFIG.SHOP` |
-| `40_hud.js` | the HUD cache (`hText` / `hClass` / `hSwap`, only changes sent, nothing for bots); 12 layout copies (`tw_hud`, `tw_hud2..12`, each human on the emptiest, `hudOf`) under a byte budget per copy (`HUD_PACK_BUDGET`, sends over it held); texts of hidden panel groups cleared (`HUD_KIDS`); `hudReset` (round start, OnPlayerActivate, team change, leave); toast, info card, role cards, banner |
+| `40_hud.js` | the HUD cache (`hText` / `hClass` / `hSwap`, only changes sent, nothing for bots); 12 layout copies (`tw_hud`, `tw_hud2..12`, every slot has its own, `hudOf`) under a byte budget per copy (`HUD_PACK_BUDGET`, sends over it held); texts of hidden panel groups cleared (`HUD_KIDS`), a plate comes up with all its texts or not at all (`hudFlush`, `hudFits`); `hudReset` (round start, OnPlayerActivate, team change, leave); toast, info card, role cards, banner |
 | `50_roles.js` | crew seats, `chooseRole`, `airFree`, `requestRole` (deferred in the field), `leaveTeam`, `equip`, `pickTrench`, `deploy`, `normalUniforms`, `uniform`, `setModelSafe` (the only `SetModel`), `sanitise`, `hidePawn`, `swapRifle` |
-| `60_air.js` | aircraft: arcade flight (`tickAir`, `capHeading`, `boundsWeight`), guns, bombs, tracers, sights, cameras, crash, `hitPilot`, cockpit instruments |
-| `70_mortar.js` | the sight map (`sightToWorld` / `worldToSight`), `fireMortar`, effect pool, `impact` (damage, loader share, credit), shells, the crew stations, the targeting HUD |
+| `60_air.js` | aircraft: arcade flight (`tickAir`, `capHeading`, `boundsWeight`), guns, bombs, tracers, sights, cameras (`AIR.VIEW_DEFAULT`: he starts with the pilot's own eyes, `toggleView` E to the chase view and back, kept for his next flights), crash, `hitPilot`, cockpit instruments |
+| `70_mortar.js` | the sight map (`sightToWorld` / `worldToSight`), `fireMortar`, effect pool, `blastShare` (what a burst does to a man at a distance and behind cover; also 81_mine), `impact` (damage, loader share, credit), shells, the crew stations, the targeting HUD |
 | `75_front.js` | areas blown open during the round (`CONFIG.UNLOCKS`), cosmetic no man's land bursts |
 | `76_spot.js` | air spotting (10 Dec 2026): an aircraft spots deployed enemies within `R` (2D) below it and at most `ALT` under it for `LASTS` s (`tickSpot`); the pilot is told, his side's human mortar crews get a grid reference and red markers on the sight (`drawSpots`, tw_spot0..5); a mortar kill on a spotted man is +`POINTS` to the spotter (`spotKill`); AI crews aim at spotted men first, with `AI_SIGMA` x their spread; `CONFIG.SPOT` |
 | `74_weather.js` | the round's light (11 Dec 2026): night, dawn (a thick pale mist that burns off; no star shells) or dusk (clear and warm, the night mist closes in, star shells once dark); only the map's env_gradient_fog moves, through its Set* inputs: `tw_mist_low` = the low ground band (22 Dec 2026, `WEATHER.BAND`, heights sent too), `tw_mist` = a map from before it (distance only; its bright `env_cubemap_fog` is switched off) (`weatherReset`, `weatherFog`, `tickWeather`, `weatherDark`); distant gun flashes in the dark: ripples on `tw_gunflash_<ct\|t>_N` and the rumble `tw_gunflash_snd_<ct\|t>` (`tickGuns`); `CONFIG.WEATHER` |
@@ -36,8 +36,9 @@ shipped file older than its modules (exit 1); `test/mock.mjs` and `tools/check_c
 | `79_gas.js` | gas shells (10 Dec 2026): a gas bomb per tube every `EVERY` s once a crewman has `UNLOCK` mortar kills in this life ([R] at the ammo box; AI crews when `AI_CLUSTER` men stand at their target); the burst leaves a cloud that grows `R0` -> `R1`, drifts with the wind, lasts `LASTS` s and hurts the other side `DPS` a second (POISON, credited to the firer as "gas"); `tw_gas` tint inside; rigs `tw_gas_N` / `tw_gas_snd_N` (`gasStart`, `tickGas`, `gasReset`); `CONFIG.GAS` |
 | `78_barrage.js` | barrage and push (10 Dec 2026): a side trailing by max(TRAIL_MIN, TRAIL_SHARE x limit) gets a creeping barrage on the enemy fire trench (simulated shells through `impact`, nobody credited), then a push: its raids score RAID_MULT x and 85_ai's no man's land leash lets its bots cross (`tickBarrage`, `barrageStart`, `barragePush`, `pushOn`); `CONFIG.BARRAGE` |
 | `80_score.js` | the front score (10 Dec 2026): points for kills, aircraft, raids and stopping raiders (`scoreKill`, `addScore`, `tickRaids`, `inEnemyWorks`), the limit and the round end (`tickScore`, `endRound`: `GameRules.AddTeamScore` + `TerminateRound`), the chat report, the tally strip (`drawScore`); `CONFIG.FRONT` |
+| `81_mine.js` | the mines: the charge rooms (`tickMine`), the small charge's fuse and blast (`mineLight`, `tickFuse`, `mineFlee`, `mineHurt`, `mineFx`, `mineSmall`; [The charge](#the-charge-81_mine-26-dec-2026-simulated-not-seen-in-cs2)), the big mine behind its switch, the listening posts (`mineHear`), the bomb store and the prompts (`minePrompt`), `inMine`; `CONFIG.MINE` |
 | `85_ai.js` | bots (step 4): who gets the script roles (`humansOn`, `aiWanted`, `aiChooseRole`), hand-overs (`aiRelease`, `aiYieldAircraft`, `aiYieldSeat`, `aiDrop`), the director and the AI crews (`aiThink`, `direct`, `tickAICrew`, `aiCrewTarget`), the AI pilot's stick (`aiSteer`, `aiStrafeTarget`), infantry deploy targets (`aiPost`) and the leash (`tickBot`, `nearLock`, `outOfPlay`, `nearAnchor`, `leashBack`), `aiCombat` |
-| `90_main.js` | think loop (`SetNextThink` first, try/catch per player), `perfLine`, `dropPlayer`, `tickAfk`, `thinkPlayer`, engine events, the damage guard and `crewDeathLog`, chat, `radarSquare`, `OnScriptReload`, the test seam |
+| `90_main.js` | think loop (`SetNextThink` first, try/catch per player), `perfLine`, `dropPlayer`, `tickAfk`, `thinkPlayer`, engine events, the damage guard and `crewDeathLog`, the input `guest_hurt` (somebody knifed a guest of the map, a `prop_dynamic` of another script: caller = the guest, activator = the man; he dies at once, nobody is credited, one chat line with the guest's entity name), chat, `radarSquare`, `OnScriptReload`, the test seam |
 
 One think per tick: points (first tick of a round) -> shells, bombs, tracers, ambient, unlocks -> `aiThink` (AI crews every tick,
 the director once a second) -> every slot 0..63 (team change, AFK, briefing room or role: flight (a script pilot's stick from
@@ -98,6 +99,44 @@ Things worth knowing:
 - HUD: every id and class the script sends is in CONTRACT.md "HUD" and is checked against the restaged xml / css by both
   `tools/check_contract.py` and the mock. There are no optional "HUD additions" (monsoon's `hudnew=1` does not apply here).
 
+## The charge (81_mine, 26 Dec 2026; simulated, not seen in CS2)
+
+Men of one side alone in the other side's charge room for `MINE.NEED` 10 s light its fuse. It burns `MINE.CHARGE.FUSE` 10 s and nothing puts it out:
+- **Warning.** Whoever is within `SEE` 760 u of the charge on that level, friend or foe, reads `CHARGE LIT - GET OUT 8` (new once a second); the rest read
+  `OUR CHARGE IS LIT` / `CHARGE LIT UNDER OUR LINE`. A hiss that gets faster, a flickering light, sparks, shouts of both sides if they have men there.
+- **Bots.** One in the room, in a door of it, or within `HOT` 330 u where the blast would see him, is given the speed towards the nearer way out every tick (`WAY_S`, `WAY_N`, `WAY_W`; `fleeWay`);
+  who is still in the room or a door (`DOORWAY` 240 u) `BOT_LAST` 2.5 s before the end is put into the side drive (`BOT_TO`). Meanwhile no bot is put down within `HOT`. The ways stand in
+  `CHARGE_WAYS` of `tools/mine_plan.py` too: change both.
+  Computed on the solid hulls and wall clips of the builder's trial map of 27 Dec: from each of 426 places a half on a 12 u grid he is round a corner in 3.6 s at most (until that day x 1256 in `WAY_S`
+  ran him into the post of the south door, from a quarter of them).
+- **Blast.** In the room: dead, armour or not. Outside, on the same level: `DAMAGE` 230 falling off to `R` 620 as a shell's does, x `TRENCH_COVER` when a trace from the charge to the chest
+  hits something (`blastShare` in 70_mortar, the shells' own). Computed for 100 health and armour: in line with the door 320 u away 97 lost, as far away round the corner 17. Nobody on the
+  upper level or the ground is hurt. The living are thrown (`PUSH`, `LIFT`): only their speed is set, never their place.
+- **Credit.** Enemies killed are the layer's (his feed line, his point a kill, his streak while that life lasts); his own side and he himself are nobody's kill. If he dies in it too, the men after him are still
+  his: whom to name is asked for each victim, a dead man by his controller. It is a rifleman's kill, whatever he serves by the time it goes off (`80_score` `killRole`). To the server: `other`, `infantry`.
+- **After it.** The mortars over the room and their gas are out for `OUT` 60 s, `POINTS` 5, a new charge `COOL` 150 s after the blast. The room stays dark, wrecked and smoking until the next
+  round makes the map new. A round that is over does not stop a fuse; it earns nothing then. A new round does. A script reload carries it on.
+
+Entities, all optional (`<tg>` = `ct`: the room under the British line, x > 0; `t`: its mirror, -x). Without `blast`, `snd` or `shake` the shells' pool bursts in the room; without any
+`dust` its dirt does at `CHARGE.DUST`; everything else is left out. Several entities may carry one name (not `dust`, `near`: numbered from 1 without a gap).
+
+| Name | Class | What the script does |
+|---|---|---|
+| `tw_mine_fuse_<tg>` | `point_soundevent` `tw.mine_fuse` | StartSound when lit, StopSound at the blast and at a round restart |
+| `tw_mine_shout_<tg>_ct`, `_t` | `point_soundevent` `tw.mine_out_ct`, `tw.mine_out_t` | StartSound twice a fuse, only while that side has men there |
+| `tw_mine_spark_<tg>` | `info_particle_system` | Start when lit, Stop at the blast |
+| `tw_mine_fuselight_<tg>` | `light_omni2`, dynamic, off | Enable, SetBrightnessScale 0.35 to 1.2 seven to twenty times a second, Disable |
+| `tw_mine_blast_<tg>` | `info_particle_system` | Stop, Start |
+| `tw_mine_flash_<tg>` | `light_omni2`, dynamic, off | Enable, down in steps, Disable after 0.5 s |
+| `tw_mine_snd_<tg>`, `tw_mine_ring_<tg>` | `point_soundevent` `tw.mine_blast`, `tw.mine_ring` | StartSound; the ring's place is 120 u under the floor (its curve ends below the ground) |
+| `tw_mine_shake_<tg>`, `tw_mine_rumble_<tg>` | `env_shake` | StartShake: strong and near (120 u under the floor), weak and wide (felt on the ground) |
+| `tw_mine_dust_<tg>_1..N` | `info_particle_system` | Stop, Start after distance / `DUST_SPEED` s |
+| `tw_mine_lamp_<tg>` | `light_omni2`, stationary, bounce off | Disable |
+| `tw_mine_near_<tg>_1..N` | `light_omni2` | SetBrightnessScale, ten steps in 2 s, back to 1 |
+| `tw_mine_whole_<tg>` | `prop_dynamic` | Disable, DisableCollision: what the blast takes away |
+| `tw_mine_wreck_<tg>` | `prop_dynamic`, StartDisabled 1, solid 0 | Enable: timber, earth, scorched boards. Never solid: nobody can be shut in |
+| `tw_mine_smoke_<tg>` | `info_particle_system` | Start at the blast, runs until the round ends |
+
 ## CONFIG guide
 
 | Section | What to tune |
@@ -110,6 +149,7 @@ Things worth knowing:
 | `AIR`, `AIR_*` | flight feel, bounds, guns, bombs, camera, lives and slots |
 | `UNIFORMS*` | the normal soldier models per team, by slot (each needs its `tw_uniform_N` precache prop; one that has none is skipped); `UNIFORMS_OLD`: worn while none of `UNIFORMS` is in the map |
 | `SERVER`, `SHOP` | the server plugin: protocol times, the event names, `RAID_TICKS`, `RAID_LOOK`, `GUN_USED`, `AWAKE`, `WIN_SECS`; the shop's switches and times. No item, price or amount is here |
+| `MINE` | the mines: `NEED`, `OUT`, `POINTS`, `COOL`; `CHARGE` = the fuse and the blast (above). `CHARGE.FUSE` is also the length of the sound `tw.mine_fuse`: change `FUSE` in `tools/sounds.py` with it (its check compares) |
 | `UNLOCKS` | which blockers open, after how many kills or seconds |
 | `BOTS` | the settings sent once bots are there (`CVARS`); deploy targets (`FIRE_SHARE`, `AREA_SHARE`, `AREA_MAX`, `AREAS`); wedged bots (`JAM`); the leash (`LEASH*`, `CHECK`, `NML_*`, `LOBBY_Z`, `FAR`, `OUT_TIME`, `COMBAT_GRACE`) |
 | `AI` | script roles: `MIN_HUMANS`, `PILOTS`, `CREWS`, `MAX_SHARE`, `DIRECTOR_EVERY`; pilot (`CRUISE_ALT`, `MIN_ALT`, `STRAFE_RANGE`, `GUN_MAX`, `AIM_CONE`, `REACT`, `AIM_ERR`, `ATTACK_*`, `BOMB_ERR`); crew (`CREW_THINK`, `CREW_LOAD`, `CREW_SIGMA`, `CLUSTER_R`) |
@@ -127,8 +167,8 @@ node ../../create/build_script.mjs src/build.json          # build (and --check:
 node test/mock.mjs 32 120                                  # quick run (about 2 s)
 node test/mock.mjs 32 300                                  # coverage table: any feature at 0 fails (16+ players, 300+ s)
 node test/mock.mjs 16 300 fill=1 humans=4                 # bot coverage: 4 humans, bots through the quota; the bot and AI rows fail on 0
-node test/mock.mjs 32 150 scenario=all                     # the 42 scenarios, each in its own process: pass / total
-node test/mock.mjs 32 150 scenario=churn                   # one: round | churn | crew | air | reload | edge | bots | lopsided | full | yield | threshold | botround | handover | nobots | addbots | front | barrage | spot | gas | weather | hudstuck | shop | server | events | farm | looks | nades | library | rifles
+node test/mock.mjs 32 150 scenario=all                     # the 49 scenarios, each in its own process: pass / total
+node test/mock.mjs 32 150 scenario=churn                   # one: round | churn | crew | air | reload | edge | bots | lopsided | full | yield | threshold | botround | handover | nobots | addbots | front | barrage | spot | gas | weather | hudstuck | shop | server | events | farm | looks | nades | library | rifles | mine | charge | chargebare (220 s)
 node test/mock.mjs 32 300 plugin=1                         # with the stand-in server plugin; every human owns and wears shop uniforms
 node test/mock.mjs 32 300 uniforms=new                     # a map build that holds the new models (none = no uniform prop at all)
 node test/mock.mjs 64 300 humans=32 perf=1,8               # 64 players (32 bots): fails over 1 ms/tick average or 8 ms max
@@ -154,6 +194,11 @@ from 2 to 4 humans: its script roles are released, the pilot's aircraft home, th
 return), `botround` (two restarts, both event orders, with script pilots up and crews seated: roles resume, crews fire again).
 `rifles` (a man and a bot of each side earn the side's streak rifle with the third kill; SHIFT+E and `!swap`, rounds kept per class, kept through a mortar crew and back; the enemy's rifle in his
 hands; a change of side alive; a give the game refuses or throws: his bolt rifle comes back, `50_roles.js` giveGun / gunCheck).
+`mine` (laying, contest, run back, the wait, the big mine behind its switch, the listening post, `inMine`), `charge` (the count on every screen near by and on no other level, who dies where, a corner as cover,
+credit with the layer alive, dead, dying in his own blast and at a mortar by then, bots out by themselves, from the doorways and by force, their way out from everywhere in the next build, both halves
+(`UG`; `UG_RAILS` = skink52's pile back on the rails), the prompt in the wreck, the push, what the room looks like after, a second charge in a round, both halves, a round restart and a script reload during a fuse, a
+round that is over; with the entities of the table above; walls, door posts and furniture from `test/charge_solids.json`, which `python test/charge_solids.py` reads off
+the builder's trial map `out/mine2/trial.pkl`: run it after every new trial map), `chargebare` (the same in a map without one of them). `guest`: the input `guest_hurt` for a rifleman, a man in his mortar pit, in the briefing room and a pilot in the air. `sight` starts in first person, and holds the flight screen's fixed help line against the pilot's card (`layout=<file>`: another layout than the staged one).
 Invariants every 16 ticks in every run: a rifleman in the field holds one long gun, of his own side; crew seats and aircraft point only at connected players of that side who hold them; no player
 record for a disconnected slot; no live pawn out of an aircraft left shrunk or on a camera, none frozen outside the sight (a deployed
 script crewman at his table excepted); no non-finite position; script roles on bots only, an AI crewman in seat a of his crew with

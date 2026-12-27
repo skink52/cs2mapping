@@ -26,6 +26,10 @@ Events (docs/CONTRACT.md "Sound events"; docs/SOUNDS.md for the design):
   tw.flare_pop       3D 3500    a Very pistol fired from the trench, the star tearing away upward: tw_flare_pop_1..4 (script, 77_flares)
   tw.flare_burn      3D 2000    the magnesium star burning overhead, guttering out: tw_flare_burn_1..4 (follow tw_flare_N)
   tw.gas_alarm       3D 2500    a hand rattle and a struck shell case: tw_gas_snd_1..4 at a gas cloud (script, 79_gas)
+  tw.mine_fuse       3D 900     the fuse of the small charge, exactly CONFIG.MINE.CHARGE.FUSE s: a hiss that gets faster and higher: tw_mine_fuse_<tg> (81_mine)
+  tw.mine_blast      3D 3200    the charge in its room: crack, pressure, a roll down the drives, earth and timber coming down: tw_mine_snd_<tg>
+  tw.mine_ring       flat 500   the ears after it, for whoever stood near (its emitter stands under the room, so the ground above hears none): tw_mine_ring_<tg>
+  tw.mine_out_ct/_t  3D 1400    "get out" in CS2's own voices (SAS, GSG 9), by reference: tw_mine_shout_<tg>_ct / _t
   tw.plane_dive      3D 5000    a biplane diving: engine winding up, rigging howling: tw_plane_dive_1..4 (script pool, 60_air)
   tw.amb.rain_tin    3D 600     loop: rain on the shelters' elephant iron: tw_rain_tin_<tg>_1..3 (map: relay tw_rain OnUser1 / OnUser2)
   tw.amb.front       soundscape parent (env_soundscape in the map) -> tw.amb.wind (stereo loop), tw.amb.barrage (stereo loop:
@@ -561,6 +565,56 @@ def make_gas_alarm(rng):
     return fade_out(reverb(x, 1.4, rng, 0.35, 0.22, 200, 7000), 0.3)
 
 
+# the small charge of the mines (26 Dec 2026, 81_mine)
+def make_mine_fuse(rng, L):
+    """L s: a safety fuse burning towards the charge: hiss and spit, slow at first, faster and higher all the way, a scream in the last second"""
+    n = int(SR * L); t = np.arange(n) / SR; k = t / L
+    lo = shaped_noise(n, rng, band(1400, 5200)); hi = shaped_noise(n, rng, band(3800, 11000))
+    rate = 5 + 26 * k ** 2.2; flut = 0.5 + 0.5 * np.sin(2 * np.pi * np.cumsum(rate) / SR)         # the spitting: 5 a second at first, 31 at the end
+    x = (lo * (1 - 0.6 * k) + hi * (0.25 + 0.9 * k)) * (0.35 + 0.65 * flut ** 2) * (1 + 0.25 * ln(rng, n, 9)) * (0.20 + 0.80 * k ** 1.3)
+    at = 0.0
+    while at < L - 0.03:                                               # sparks
+        m = int(SR * 0.007); tt = np.arange(m) / SR
+        place(x, bn(rng, m, 2200, 11000) * np.exp(-tt / 0.0013) * rng.uniform(0.6, 2.2), at)
+        at += rng.uniform(0.5, 1.5) / (14 + 70 * (at / L) ** 1.5)
+    x *= np.minimum(1, t / 0.08)
+    return fade_out(clip(x / np.max(np.abs(x)), 1.5), 0.05)
+
+
+def make_mine_blast(rng):
+    """7 s: the charge in its room. A recorded detonation low and close, the pressure in a small space, its roll down 200 ft of timbered drive and back, then what comes
+    down: earth in lumps and streams, a prop that cracks, sets that groan. Synthesised burst when the game's old sound pack is missing"""
+    L = 7.0; n = int(SR * L); t = np.arange(n) / SR
+    syn = fit(make_impact(rng, 1), n)
+    c4 = stock('weapons/c4/c4_explode1.wav'); deb = [stock('weapons/debris%d.wav' % i) for i in (1, 2, 3)]
+    x = syn * 0.6 + np.sin(2 * np.pi * (31 * t - 2.2 * np.minimum(t, 1.2) ** 2 * 4)) * np.exp(-t / 0.35) * 0.9
+    if c4 is not None: c4 = c4[onset(c4):] * _pk(c4); x += fit(c4, n) * 0.9 + lp(fit(pitch(c4, 0.72), n), 700, 2) * 0.9
+    x = reverb(x, 3.0, rng, 0.85, 0.32, 35, 900, pre=0.012, echoes=((0.19, 0.38, 700), (0.41, 0.24, 420), (0.78, 0.14, 260)))[:n]
+    x = fit(x, n); x = clip(x / np.max(np.abs(x)), 1.8)
+    fall = np.zeros(n)
+    for i, dv in enumerate(deb):
+        if dv is not None: place(fall, pitch(dv, 0.8 + 0.1 * i) * _pk(dv) * (0.5 - 0.1 * i), 0.55 + 0.7 * i)
+    for _ in range(34):                                                # clods on the boards
+        m = int(SR * rng.uniform(0.05, 0.16)); tt = np.arange(m) / SR; at = 0.5 + rng.exponential(1.1)
+        if at < L - 0.3: place(fall, bn(rng, m, 70, 520) * np.exp(-tt / 0.03) * rng.uniform(0.04, 0.2), at)
+    stream = bn(rng, n, 500, 3800) * (1 + 0.5 * ln(rng, n, 6)) * np.clip((t - 0.5) / 0.6, 0, 1) * np.exp(-np.maximum(0, t - 1.1) / 1.4) * 0.05      # loose earth running
+    for at, f0, m_ in ((1.1, 210, 0.9), (2.3, 150, 1.2), (3.9, 180, 1.0)):                 # the sets groan
+        m = int(SR * m_); tt = np.arange(m) / SR; f = f0 * (1 - 0.3 * tt / tt[-1])
+        g = np.sin(2 * np.pi * np.cumsum(f) / SR) * (1 + 0.6 * np.sign(np.sin(2 * np.pi * rng.uniform(16, 26) * tt)))
+        place(fall, bp(g, 110, 1500) * env(m, 0.08, m / SR / 3) * 0.13, at)
+    m = int(SR * 0.05); place(fall, bn(rng, m, 300, 5000) * np.exp(-np.arange(m) / SR / 0.008) * 0.35, 1.02)      # a prop cracks
+    y = x + fall + stream
+    return fade_out(y / np.max(np.abs(y)), 1.6)
+
+
+def make_mine_ring(rng):
+    """6.5 s: the ears: two beating tones over a dull, shut-off rush, dying away"""
+    L = 6.5; n = int(SR * L); t = np.arange(n) / SR
+    tone = np.sin(2 * np.pi * 3150 * t) + 0.6 * np.sin(2 * np.pi * 3163 * t + 1) + 0.28 * np.sin(2 * np.pi * 4740 * t + 2)
+    x = tone * np.minimum(1, t / 0.05) * np.exp(-t / 2.1) * 0.5 + ln(rng, n, 220) * 0.16 * np.minimum(1, t / 0.2) * np.exp(-t / 1.6)
+    return fade_out(x, 1.2)
+
+
 # ================================================================ build all
 def build():
     R = np.random.RandomState
@@ -595,6 +649,9 @@ def build():
     add('flare_pop', make_flare_pop(R(130)), centroid=(500, 4500), dur=(3.3, 3.5))
     add('flare_burn', make_flare_burn(R(131)), centroid=(1500, 7000), high=(0.35, 2000, 8000), dur=(11.5, 11.7))
     add('gas_alarm', make_gas_alarm(R(132)), centroid=(800, 5000), dur=(5.5, 5.7))
+    add('mine_fuse', make_mine_fuse(R(140), FUSE), centroid=(2500, 9000), high=(0.4, 2000, 8000), dur=(FUSE - 0.01, FUSE + 0.01), late=True)
+    add('mine_blast', make_mine_blast(R(141)), low=(0.5, 20, 250), dur=(6.9, 7.1), tail=0.005)
+    add('mine_ring', make_mine_ring(R(142)), centroid=(2000, 4500), dur=(6.4, 6.6))
 
 
 # ================================================================ template wav replacements (remaster step 12)
@@ -833,7 +890,8 @@ GALLERY_KIDS = ['tw.amb.gallery_bed', 'tw.amb.arty_earth', 'tw.amb.mine_drips']
 MINE_HALL_KIDS = ['tw.amb.gallery_bed', 'tw.amb.mine_pump', 'tw.amb.mine_drips', 'tw.amb.arty_earth']      # 24 Dec 2026: the hall of the new mines (stage 9w_mine)
 CONTRACT = ['tw.mortar_launch', 'tw.mortar_whistle', 'tw.shell_incoming', 'tw.plane_gun_ct', 'tw.plane_wind_0', 'tw.plane_engine_t_3', 'tw.plane_engine_ct_3', 'tw.plane_engine_far_t_3', 'tw.plane_engine_far_ct_3', 'tw.mortar_impact', 'tw.plane_engine', 'tw.plane_gun', 'tw.amb.front', 'tw.amb.woods', 'tw.amb.gallery',
             'tw.whistle_attack', 'tw.plane_dive', 'tw.amb.rain_tin', 'tw.amb.rain', 'tw.flare_pop', 'tw.flare_burn', 'tw.gas_alarm',
-            'tw.gunflash_boom']
+            'tw.gunflash_boom', 'tw.mine_fuse', 'tw.mine_blast', 'tw.mine_ring', 'tw.mine_out_ct', 'tw.mine_out_t']
+FUSE = 10.0             # = CONFIG.MINE.CHARGE.FUSE (check_events compares): the hiss must end with the blast
 # rain swells and dies away; and 250 s after its start (CONFIG.RAIN.LASTS is 240 at most) it dies by itself, or a round restart in the rain leaves it playing with nobody to stop it
 RAINFADE = {'time_volume_mapping_curve': [(0, 0), (2.5, 1)], 'fadetime_volume_mapping_curve': [(0, 1), (3.5, 0)]}
 RAIN_H = 15000.0        # = tools/patch_sounds.py RAIN_H (check_events compares)
@@ -910,6 +968,14 @@ def events():
     ev.append(ev3d('tw.flare_burn', files('flare_burn'), 0.65, [(0, 1), (600, 1), (1200, 0.45), (2000, 0)], pitch=(0.95, 1.05)))
     # gas shells (10 Dec 2026): the alarm at the cloud (tw_gas_snd_N, started at the burst); the men near it must hear it
     ev.append(ev3d('tw.gas_alarm', files('gas_alarm'), 0.85, [(0, 1), (600, 1), (1400, 0.5), (2500, 0)], pitch=(0.96, 1.04)))
+    # the small charge (26 Dec 2026, 81_mine). The ring's emitter stands 120 u under the floor: a man within some 350 u of the room is inside its flat part, the ground above is past its end.
+    # The shouts are the game's own agent lines for a bomb about to go (chosen by their names, not listened to)
+    ev.append(ev3d('tw.mine_fuse', files('mine_fuse'), 0.80, [(0, 1), (220, 1), (450, 0.5), (900, 0)]))
+    ev.append(ev3d('tw.mine_blast', files('mine_blast'), 1.0, [(0, 1), (900, 1), (1700, 0.45), (3200, 0)]))
+    ev.append(ev3d('tw.mine_ring', files('mine_ring'), 0.45, [(0, 1), (400, 1), (500, 0)],
+                   extra=('use_distance_unfiltered_stereo_mapping_curve = true', 'distance_unfiltered_stereo_mapping_curve =') + tuple(E.curve(FLAT))))
+    for tg, v, nr in (('ct', 'sas', range(1, 11)), ('t', 'gsg9', range(1, 8))):
+        ev.append(ev3d('tw.mine_out_' + tg, ['sounds/vo/agents/%s/ct_bombexploding%02d.vsnd' % (v, i) for i in nr], 0.9, [(0, 1), (400, 1), (800, 0.45), (1400, 0)]))
     # rain is not to be heard in the mines (24 Dec 2026: at 900 u the beds came through at half level down there). An emitter far overhead turns its distance
     # curve into a curve of height: RAIN_H up, the 63 u between -115 and -178 take it from full to nothing over some 1800 u of ground (the deepest crater's floor
     # is at -180, eyes at -116; eyes in the galleries -188 and lower). Pilots over 600 to 900 u hear their engine instead. The tin likewise, 600 u over its roof
@@ -965,6 +1031,8 @@ def check_events(text, shipped):
     if not m or float(m.group(1)) != RAIN_H: prob.append('RAIN_H is not the one in patch_sounds.py: the rain would be heard at the wrong height')
     cf = open(os.path.join(HERE, '..', 'src', 'modules', '00_config.js'), encoding='utf-8').read(); m = re.search(r'INCOMING: \{ MORTAR: ([\d.]+), HEAVY: ([\d.]+)', cf)
     if not m or (float(m.group(1)), float(m.group(2))) != (AIR.BOMB_LEAD, AIR.SHELL_LEAD): prob.append('CONFIG.INCOMING is not snd_air BOMB_LEAD / SHELL_LEAD: sound and burst would not meet')
+    m = re.search(r'CHARGE: \{ FUSE: ([\d.]+)', cf)
+    if not m or float(m.group(1)) != FUSE: prob.append('CONFIG.MINE.CHARGE.FUSE is not FUSE here: the hiss would not end with the blast')
     used = set(re.findall(r'%s/([^"]+)\.vsnd' % SUB, text))
     prob += ['sound shipped but used by no event: %s' % s for s in shipped if s not in used]
     for o, c in ('{}', '[]'):

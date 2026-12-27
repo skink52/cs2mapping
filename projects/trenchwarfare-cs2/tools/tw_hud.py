@@ -31,6 +31,10 @@ MK = 80              # every marker is an MK x MK square, its art centred
 SPOTS = 6            # spotted-from-the-air markers on the plotting map (= CONFIG.SPOT.MARKS, 76_spot)
 # pilot sights (17 Nov 2026): grid steps across the whole screen = src/modules/00_config.js AIR.SIGHT_HUD (checked in main())
 SIGHT_GRID = dict(STEP=12, NX=97, NY=44)
+# 27 Dec 2026: one step = two classes, <ax>h<coarse> <ax>l<fine>, one rule for the pair (= HSTEP in 40_hud.js): every class a man ever had stays in the entity
+HSTEP = dict(x=12, y=12, gx=14, gy=10, a=8)
+def step_cls(ax, k): return ['%sh%d' % (ax, k // HSTEP[ax]), '%sl%d' % (ax, k % HSTEP[ax])]
+def step_sel(ax, k): return '.' + '.'.join(step_cls(ax, k))
 SIGHT = 80           # every sight mark is a SIGHT x SIGHT square, drawn at SIGHT_SS times that (sharp on a 4K screen too), its art centred
 SIGHT_SS = 4
 RING = 72            # bomb ring, px across at its largest (= SIGHT_HUD.RING_ART); one picture per size, so the line is as thin on each
@@ -84,7 +88,7 @@ def script_ids():
     for f in sorted(os.listdir(os.path.join(ROOT, 'src', 'modules'))):
         if not f.endswith('.js'): continue
         s = open(os.path.join(ROOT, 'src', 'modules', f), encoding='utf-8').read()
-        for m in re.finditer(r'\b(hText|hClass|hSwap|placeMarker|placeSight|toast|info)\(\s*\w+\s*,\s*"(tw_\w+)"(\s*\+)?', s):
+        for m in re.finditer(r'\b(hText|hClass|hSwap|hStep|placeMarker|placeSight|toast|info)\(\s*\w+\s*,\s*"(tw_\w+)"(\s*\+)?', s):
             if m.group(1) in ('toast', 'info'): continue
             (pre if m.group(3) else lit).add(m.group(2))
         if 'function placeMarker' in s and 'id + "y"' in s: pre.add('<marker>y')
@@ -474,8 +478,8 @@ def build_layout():
         rule('.MSq.%s' % cls, background_image='url("%sm_%s.png")' % (IMG, pic))
     for i in range(STEPS):
         c = (i + 0.5) * TM / STEPS
-        rule('.MCol.x%d' % i, transform='translatex(%dpx)' % int(round(c - MK / 2)))
-        rule('.MSq.y%d' % i, transform='translatey(%dpx)' % int(round(c - MK / 2)))
+        rule('.MCol' + step_sel('x', i), transform='translatex(%dpx)' % int(round(c - MK / 2)))
+        rule('.MSq' + step_sel('y', i), transform='translatey(%dpx)' % int(round(c - MK / 2)))
     def marker(mid, cls):
         return P(mid, 'MCol', P(mid + 'y', 'MSq ' + cls))
     marks = marker('tw_pit', 'Pit') + ''.join(marker('tw_spot%d' % k, 'Spot') for k in range(SPOTS)) + ''.join(marker('tw_imp%d' % k, 'Imp') for k in range(3)) + \
@@ -504,7 +508,7 @@ def build_layout():
     rule('#tw_card', background_image='url("%sfly_card.png")' % IMG)
     rule('.Lubber', background_image='url("%sfly_lubber.png")' % IMG)
     rule('.Bezel', background_image='url("%sfly_bezel.png")' % IMG)
-    for i in range(72): rule('.GLayer.a%d' % i, transform='rotateZ(%ddeg)' % (i * 5))
+    for i in range(72): rule('.GLayer' + step_sel('a', i), transform='rotateZ(%ddeg)' % (i * 5))
     label('#tw_alt_drum', 46, 18, (GS - 46) // 2, 96, 13, MONO, '#e8dcc0', 'center', background_color='#0c0a08e6', text_shadow=NOSHADOW)
     label('#tw_hdg_txt', 40, 18, (GS - 40) // 2, 74, 14, MONO, '#f0d48a', 'center', background_color='#0c0a08d0', text_shadow=NOSHADOW)
 
@@ -530,8 +534,8 @@ def build_layout():
     rule('.SCol.on', opacity='1')
     rule('.SRow', width=px(SB), height=px(SB), margin_top=px(540 - SB // 2), overflow='noclip noclip',
          transition_property='transform', transition_duration='0.08s', transition_timing_function='linear')
-    for k in range(2 * G['NX'] + 1): rule('.SCol.gx%d' % k, transform='translatex(%dpx)' % ((k - G['NX']) * G['STEP']))
-    for k in range(2 * G['NY'] + 1): rule('.SRow.gy%d' % k, transform='translatey(%dpx)' % ((k - G['NY']) * G['STEP']))
+    for k in range(2 * G['NX'] + 1): rule('.SCol' + step_sel('gx', k), transform='translatex(%dpx)' % ((k - G['NX']) * G['STEP']))
+    for k in range(2 * G['NY'] + 1): rule('.SRow' + step_sel('gy', k), transform='translatey(%dpx)' % ((k - G['NY']) * G['STEP']))
     rule('.SArt', width=px(SB), height=px(SB), background_size='100% 100%', background_repeat='no-repeat', background_position='50% 50%')
     rule('.SArt.Pip', background_image='url("%sm_pip.png")' % IMG)
     rule('.SArt.Pip.far', opacity='0.5')
@@ -544,7 +548,7 @@ def build_layout():
 
     def sight(sid, cls):
         return P(sid, 'SCol', P(sid + 'y', 'SRow', P(sid + 'a', 'SArt ' + cls)))
-    fly = P('tw_fly', '', P('tw_fly_help', tag='Label', text='MOUSE Steer    A/D Roll    W/S Throttle    MOUSE 1 Guns    MOUSE 2 Bomb    E Cockpit') +
+    fly = P('tw_fly', '', P('tw_fly_help', tag='Label', text='MOUSE Steer    A/D Roll    W/S Throttle    MOUSE 1 Guns    MOUSE 2 Bomb    E View') +
             P('tw_fly_info', tag='Label') + P('tw_dash', '', P('tw_dashrow', '', row)) + side +
             sight('tw_bring', 'Ring') + sight('tw_gpip', 'Pip'))          # sights last: drawn over the dash
     parts.append(fly)
@@ -649,27 +653,27 @@ def states():
     s['unlock'] = {**on('tw_status', 'tw_banner', 'tw_info', 'tw_prompt'),
                    **T(tw_st_role='MORTAR CREW', tw_st_l1='Tube 3   Pte. Atkins', tw_st_l2='Cleaning tube  4s   Target set', tw_st_l3='Kills 12   Carrying round',
                        tw_banner_title='THE WOOD IS OPEN', tw_banner_sub='North end of the fire trench', tw_info_title='PILOT', tw_info_l1='MOUSE Steer   W/S Throttle   A/D Roll',
-                       tw_info_l2='MOUSE 1 Guns   MOUSE 2 Bomb   E Cockpit', tw_info_l3='Two sorties', tw_info_foot='Next aircraft is yours', tw_prompt_text='E  Take round     R  Take gas')}
+                       tw_info_l2='MOUSE 1 Guns   MOUSE 2 Bomb   E View', tw_info_l3='Two sorties', tw_info_foot='Next aircraft is yours', tw_prompt_text='E  Take round     R  Take gas')}
     s['barrage'] = {**on('tw_banner', 'tw_status'), **T(tw_banner_title='BARRAGE INCOMING', tw_st_role='RIFLEMAN', tw_st_l1='Gewehr 98', tw_st_l2='Streak 0 / 3', tw_st_l3='Kills 2')}
     s['over'] = {**on('tw_banner'), **T(tw_banner_title='THE BRITISH HOLD THE FRONT', tw_banner_sub='British 104  -  87  Germans')}
     s['no_picture'] = {**on('tw_banner'), **T(tw_banner_title='A TITLE WITHOUT A PICTURE', tw_banner_sub='The live label takes over')}
     def mark(st, mid, x, y):
-        st[mid] = {'add': ['on', 'x%d' % x]}; st[mid + 'y'] = {'add': ['y%d' % y]}
+        st[mid] = {'add': ['on'] + step_cls('x', x)}; st[mid + 'y'] = {'add': step_cls('y', y)}
     for team, pic in (('sight_ct', 'mct'), ('sight_t', 'mt')):
         st = {'tw_target': {'add': ['show']}, 'tw_tmap': {'add': [pic]},
               'tw_t_range': {'text': 'RANGE  118 m'}, 'tw_t_grid': {'text': 'GRID  H6   SET'}, 'tw_t_tube': {'text': 'TUBE  CLEANING 4s'}, 'tw_t_gas': {'text': 'GAS 1/2'},
               'tw_t_state': {'text': 'CLEANING TUBE'}, 'tw_toast': {'add': ['show', 'low']}, 'tw_toast_text': {'text': 'Target H6'}}
         mark(st, 'tw_pit', 140, 176); mark(st, 'tw_spot0', 84, 74); mark(st, 'tw_spot1', 101, 69); mark(st, 'tw_spot2', 110, 90); mark(st, 'tw_imp0', 88, 70); mark(st, 'tw_imp1', 97, 64); mark(st, 'tw_lock', 92, 66); mark(st, 'tw_ret', 100, 58)
         s[team] = st
-    s['fly'] = {'tw_fly': {'add': ['show']}, 'tw_n_asi': {'add': ['a14']}, 'tw_n_alt': {'add': ['a20']}, 'tw_n_rpm': {'add': ['a8']},
-                'tw_card': {'add': ['a62']}, 'tw_n_bank': {'add': ['a69']}, 'tw_alt_drum': {'text': '0 4'}, 'tw_hdg_txt': {'text': '050'},
+    s['fly'] = {'tw_fly': {'add': ['show']}, 'tw_n_asi': {'add': step_cls('a', 14)}, 'tw_n_alt': {'add': step_cls('a', 20)}, 'tw_n_rpm': {'add': step_cls('a', 8)},
+                'tw_card': {'add': step_cls('a', 62)}, 'tw_n_bank': {'add': step_cls('a', 69)}, 'tw_alt_drum': {'text': '0 4'}, 'tw_hdg_txt': {'text': '050'},
                 'tw_ammo_txt': {'text': '0437'}, 'tw_bomb1': {'add': ['on']},
                 'tw_fly_info': {'text': 'SORTIES LEFT 2   KILLS 12   RE-ARMING 12   BOMB 18s'}, 'tw_toast': {'add': ['show']}, 'tw_toast_text': {'text': 'Bomb away'},
-                'tw_gpip': {'add': ['on', 'gx%d' % (SIGHT_GRID['NX'] + 3)]}, 'tw_gpipy': {'add': ['gy%d' % (SIGHT_GRID['NY'] - 2)]},
-                'tw_bring': {'add': ['on', 'gx%d' % (SIGHT_GRID['NX'] - 6)]}, 'tw_bringy': {'add': ['gy%d' % (SIGHT_GRID['NY'] + 14)]},
+                'tw_gpip': {'add': ['on'] + step_cls('gx', (SIGHT_GRID['NX'] + 3))}, 'tw_gpipy': {'add': step_cls('gy', (SIGHT_GRID['NY'] - 2))},
+                'tw_bring': {'add': ['on'] + step_cls('gx', (SIGHT_GRID['NX'] - 6))}, 'tw_bringy': {'add': step_cls('gy', (SIGHT_GRID['NY'] + 14))},
                 'tw_bringa': {'add': ['s2']}, 'tw_prompt': {'add': ['show']}, 'tw_prompt_text': {'text': 'STALL: NOSE DOWN'}}
-    s['fly_edge'] = dict(s['fly'], **{'tw_gpip': {'add': ['on', 'gx%d' % (SIGHT_GRID['NX'] + 73)]}, 'tw_gpipa': {'add': ['edge', 'd0']},
-                                      'tw_bring': {'add': ['on', 'gx%d' % (SIGHT_GRID['NX'] - 20)]}, 'tw_bringy': {'add': ['gy%d' % (SIGHT_GRID['NY'] + 32)]},
+    s['fly_edge'] = dict(s['fly'], **{'tw_gpip': {'add': ['on'] + step_cls('gx', (SIGHT_GRID['NX'] + 73))}, 'tw_gpipa': {'add': ['edge', 'd0']},
+                                      'tw_bring': {'add': ['on'] + step_cls('gx', (SIGHT_GRID['NX'] - 20))}, 'tw_bringy': {'add': step_cls('gy', (SIGHT_GRID['NY'] + 32))},
                                       'tw_bringa': {'add': ['edge', 'd2']}})
     s['intro'] = {'_chat_top': 800, 'tw_brief': {'add': ['show', 'aside']}, **on('tw_info'),
                   **T(tw_brief_role='RIFLEMAN', tw_brief_l1='Lee-Enfield', tw_brief_l2='3 kills in one life: Winchester 1907', tw_brief_l3='Raid their trench to score',

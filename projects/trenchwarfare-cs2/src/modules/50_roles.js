@@ -333,7 +333,7 @@ function deploy(p, pawn, swap) {
   stats.deploys[p.role] = (stats.deploys[p.role] || 0) + 1;
   const sub = p.role === "infantry" ? CONFIG.RIFLE_NAME[team] :
               p.role === "mortar" ? "Tube " + (p.crew + 1) :
-              "Sorties left " + p.lives + "   E  Cockpit";
+              "Sorties left " + p.lives + "   E  View";
   banner(p, ROLE_NAME[p.role], sub, 5);
 }
 // the pilot rides inside the aircraft model: shrink the pawn rather than touching its render colour/alpha (changing the render
@@ -383,7 +383,7 @@ function sanitise(p, pawn) {
   try { shrunk = pawn.GetModelScale() !== 1; } catch (e) {}
   try { frozen = pawn.GetMoveType() === CSMoveType.NONE; } catch (e) {}
   if (shrunk) { try { pawn.SetModelScale(1); } catch (e) {} }
-  if (shrunk || p.usedCam) {                                     // CS2 may have put the size right and left him on the chase camera
+  if (shrunk || p.usedCam) {                                     // CS2 may have put the size right and left him on the aircraft's camera
     try { const cam = pawn.GetCustomCamera(); if (cam && cam.GetMode() !== CustomCameraMode.DISABLED) cam.SetMode(CustomCameraMode.DISABLED); } catch (e) {}
   }
   if (frozen) { try { pawn.SetMoveType(CSMoveType.WALK); } catch (e) {} }

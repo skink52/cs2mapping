@@ -20,3 +20,22 @@ Already seen in CS2 with one player: all six guns in all skins, the light below,
 ## C. With a server or a second player
 6. **HUD of another player:** watch somebody while you are dead, then respawn. Nothing of theirs may stay on your screen. (A man who only watches no longer sees the watched man's HUD: that is the price.)
 7. **CS2's own guns** (`g1.0` from the server plugin): the script gives the SSG 08 to both sides. In-game verified from the console, not with the plugin.
+
+## What skink52 found (26 Dec, about 23:00) and where it stands
+
+Fine as it is: the guns (small clipping with the AWP: leave it), the Winchester, the skins, the light, the reflections, the round change. Work for the next build:
+
+| # | Note | State |
+|---|---|---|
+| 1 | One old mine from before the war: rails from the German to the British side | built in source: one line from dugout to dugout, blocked by a barricade at the front (`docs/MINE_ONE.md`); computed, not seen in CS2 |
+| 2 | Walkways that look passable and block: (-1144, -1337) at both charge stacks, both sides; the sandbag wall at (-961, -1465): peek hole, and shortened or closed to the log pile | opened or closed in source on both sides, the wall has a peek hole; `tools/check_mine.py --ways` finds no gap of 20 to 40 left but three written exceptions (benches, winch) |
+| 3 | The charge: warning to leave, then an explosion that hurts in the room | in the script: 10 s fuse nobody can stop, warning and countdown, blast that kills in the room and falls off outside; simulated |
+| 4 | Shorter messages below ("Friendly explosives, defend") | done in the script, list in [HUD.md](HUD.md); simulated |
+| 5 | Beds, tables, stretchers solid: (-1995, -1497), (-2073, -1647), (-2182, -1740); everything else down there checked too | cause: the room kit had no collision hull at all; hulls added (list `step47`), `tools/check_props.py` checks it; computed |
+| 6 | Rifles, spade and pickaxe lean out of the wall instead of against it; every leaning prop of the map checked | cause: rifles turned the wrong way, spade and pick modelled 99 degrees apart; mended in the mines and at 13 places outside (stage `9x_lean`), two pairs without a wall taken out; computed |
+| 7 | Sandbag piles with invisible faces: (1033, -1100, -320), (-196, -1193, -329); looked for everywhere | cause: the bags had no undersides and the back rows were left out; closed all round, bags rounder up close; computed |
+| 8 | Mine turntables (-890, -1599) are low quality | new model (worn plate, pivot, ring rail, locking lever); not seen in CS2 |
+| 9 | Trench flight starts in first person, the toggle stays | done in the script, the help line says "E View"; simulated |
+| 10 | Pictures for the Steam page | five ideas in [STEAM_PICTURES.md](STEAM_PICTURES.md), after the new mine |
+| 11 | No real units' signs, no cross on the soldiers (found by the picture helper, 27 Dec): the title on every British sleeve, the cross on the medic's bag and the blanket roll, the number 8 on one German shoulder strap; in the colour, relief and roughness pictures | cleaned copies are in the next build (list `step46`), not yet in the map |
+| 12 | The HUD for 64 players, nothing left out (27 Dec) | done in the script, simulated for an hour ([HUD.md](HUD.md)) |

@@ -69,7 +69,7 @@ plus the few entities it depends on without looking them up. "Count" is how many
 | `tw_whistle_snd_1..12` | point_soundevent | 12 of 12 | make_map.py | OK | effect pool (POOL 12), Teleport + StartSound |
 | `tw_shake_1..12` | env_shake | 12 of 12 | make_map.py | OK | effect pool (POOL 12), Teleport + StartShake |
 | `tw_hud` | custom_hud_layout | 1 of 1 | make_map.py | OK | CONFIG.HUD |
-| `tw_hud2..12` | custom_hud_layout (same xml, observable) | 11 of 11 (deployed 11 Dec) | patch_hud.py | OK | 40_hud hudOf: each human on the copy with the fewest players; `CONFIG.HUD_COPIES` |
+| `tw_hud2..32` | custom_hud_layout (same xml, observable 0) | 31 of 31 in the next build (11 until then) | patch_hud.py | OK | 40_hud hudOf: every slot has its own copy (slot % 32); `CONFIG.HUD_COPIES` |
 | `tw_whistle_attack` | point_soundevent | 0 of 1 deployed; 1 of 1 in `out/mg_trenchwarfare_sounds.vmap` | patch_sounds.py | MISSING (known) deployed; OK patched | StartSound LOBBY_RESPAWN after each round start (75_front tickWhistle); fired only when it exists. soundName `tw.whistle_attack` (flat) |
 | `tw_plane_dive_1..4` | point_soundevent | 0 of 4 deployed; 4 of 4 patched | patch_sounds.py | MISSING (known) deployed; OK patched | pool of CONFIG.AIR.DIVE.EMITTERS (4): SetSourceEntity to a diving aircraft, StartSound; StopSound when its flight ends (60_air diveSound / diveStop); a dive with all 4 busy, or no emitter, is silent. soundName `tw.plane_dive` |
 | `tw_rain_tin_<tg>_1..3` | point_soundevent | 0 of 6 deployed; 6 of 6 patched | patch_sounds.py | MISSING (known) deployed; OK patched | not looked up by the script: the rain relay `tw_rain` (patch_terrain) OnUser1 StartSound / OnUser2 StopSound (checked), 88 u over each dressing-station shelter. soundName `tw.amb.rain_tin` (loop) |
@@ -88,6 +88,30 @@ plus the few entities it depends on without looking them up. "Count" is how many
 | `tw_uniform_5..24` | prop_dynamic | 20 of 20 (staged, chain stage 8u_uniforms) | patch_uniforms.py | OK | the same for the 20 Battlefield 1 soldiers (`models/tw/players/bf1_uk_*`, `bf1gw_*`) |
 | `info_player_terrorist / _counterterrorist` | spawns | 32 / 32 | make_map.py | OK | lobby spawns (the script teleports from there; not looked up) |
 
+### The mines: the charge (27 Dec 2026, staged, in no deployed map)
+Made by `tools/patch_mine.py` (chain stage `9w_mine`, vis group `tw_mine`) from `CHARGE_FX` in `tools/mine_plan.py`, looked up by `src/modules/81_mine.js`; what each one does is the table in
+[SCRIPT.md](SCRIPT.md) "The charge". All optional for the script. `ct` = the room under the British line (x > 0), `t` = its mirror (-x). `tools/check_mine.py` (`ways`) fails when one is missing or doubled;
+`tools/check_contract.py` has no rows for them yet.
+
+| Name | Class | Count | Place (British room; charge at (1200, -1296), floor z -392) |
+|---|---|---|---|
+| `tw_mine_blast_<tg>`, `tw_mine_smoke_<tg>`, `tw_mine_spark_<tg>` | info_particle_system | 1 each | over the charge; spark at the exploder |
+| `tw_mine_dust_<tg>_1..8` | info_particle_system | 8 | along the gallery and the ways, nearest first, no gap in the numbers |
+| `tw_mine_fuselight_<tg>`, `tw_mine_flash_<tg>` | light_omni2, dynamic, off | 1 each | at the exploder; over the charge (this one casts shadows, or it would light the trench above) |
+| `tw_mine_lamp_<tg>` | light_omni2, stationary | 1 | the bulb of the charge room (its glass is a `tw_mine_whole_<tg>`) |
+| `tw_mine_near_<tg>_1..5` | light_omni2 | 5 | the lamps round about |
+| `tw_mine_shake_<tg>`, `tw_mine_rumble_<tg>` | env_shake | 1 each | shake 120 u under the floor |
+| `tw_mine_fuse_<tg>`, `tw_mine_snd_<tg>`, `tw_mine_ring_<tg>`, `tw_mine_shout_<tg>_ct`, `_t` | point_soundevent | 1 each | events `tw.mine_fuse`, `tw.mine_blast`, `tw.mine_ring`, `tw.mine_out_ct`, `tw.mine_out_t` |
+| `tw_mine_whole_<tg>` | prop_dynamic | several | charge, exploder, bags, helmet, bulb: on until the blast; the solid ones stop being solid with it |
+| `tw_mine_wreck_<tg>` | prop_dynamic, StartDisabled 1, solid 0 | 3 | `mine_wreck_a`, `_b`, `_c`: timber and earth, both doors stay open |
+
+Models only these use: `models/tw/<name>/<name>_dyn.vmdl` (dynamic archetype) of `mine_charge`, `mine_exploder`, `mine_wreck_a` to `_c` (`tools/build_mine.py`, `tools/build_mine_kit.py`), `helmet_*`,
+`tl_bagpile` and the bulb (in `out/addon` or beside them). Sounds: `sounds/tw/mine_fuse.wav`, `mine_blast.wav`, `mine_ring.wav` (`tools/sounds.py`); `out/step45/deploy_files.txt` lists them, the events come with
+`soundevents_addon.vsndevts`.
+
+Shared with the script by number, not by name: the three ways bots take out of the charge room and the place in the side drive (`CONFIG.MINE.CHARGE.WAY_S`, `WAY_N`, `WAY_W`, `BOT_TO`; test: `UG_NEXT` in `test/mock.mjs`) =
+`CHARGE_WAYS` in `tools/mine_plan.py`. `check_mine.py` walks a man 32 wide along them on both halves and fails when the two files differ. A cover piece on them, or a door moved, needs both files changed.
+
 ## Models
 Models the script sets (`SetModel`; each also needs a precache prop in the map), then the models on the prop_dynamics the script moves.
 Rule (12 Nov, from the user): the giant first-person weapons came from a pawn set to a model the game could not load (picked in Hammer
@@ -104,7 +128,7 @@ Props whose names the script does not know at all: the four present ones are set
 | `models/tw/players/tw_gb_a/tw_gb_a.vmdl` | SetModel (CONFIG.UNIFORMS) | tools/soldiers.py (+ arms tools) | OK | content yes, game vmdl_c yes, precache tw_uniform_3 |
 | `models/tw/players/tw_gb_b/tw_gb_b.vmdl` | SetModel (CONFIG.UNIFORMS) | tools/soldiers.py (+ arms tools) | OK | content yes, game vmdl_c yes, precache tw_uniform_4 |
 | `models/tw/players/<slug>/<slug>.vmdl`, T: `bf1gw_inf_1` to `bf1gw_inf_6`; CT: `bf1_uk_assault`, `bf1_uk_scout`, `bf1_uk_support`, `bf1_uk_scout_2`, `bf1_uk_assault_2` | SetModel (CONFIG.UNIFORMS): the normal uniform, by slot | separate work | NOT YET (11) | each needs its `.vmdl_c` and a `tw_uniform_N` prop |
-| the same path, CT: `bf1_uk_gasmask`, `bf1_uk_medic`, `bf1_uk_pilot`; T: `bf1gw_stoss`, `bf1gw_stoss_mask`, `bf1gw_pioneer`, `bf1gw_greatcoat`, `bf1gw_nco`, `bf1gw_officer` | SetModel when the server plugin announces it: shop uniforms | separate work | not in the map yet (9) | as above. The script does not name them: `check_contract.py` lists each once its prop is in the map |
+| `models/player/tw/<id>/<id>.vmdl`, 19 looks (ids: `SHOP` in `tools/patch_uniforms.py`) in the hidden props `tw_uniform_10..12`, `19..34` | SetModel when the server plugin announces it: shop uniforms | separate work | in the map (chain stage `9y_shop`, 27 Dec; not seen in CS2). They replace nine looks nobody was ever sold | the player keeps the normal uniform. The script names none of them |
 | `models/tw/ext/plane_dr1/plane_dr1_dyn.vmdl` | on tw_plane_<tg>_N | map (prop_dynamic model key) | OK | content yes, game vmdl_c yes |
 | `models/tw/ext/plane_dr1/plane_dr1_prop.vmdl` | on tw_prop_<tg>_N | map (prop_dynamic model key) | OK | content yes, game vmdl_c yes |
 | `models/tw/ext/plane_spad7/plane_spad7_dyn.vmdl` | on tw_plane_<tg>_N | map (prop_dynamic model key) | OK | content yes, game vmdl_c yes |

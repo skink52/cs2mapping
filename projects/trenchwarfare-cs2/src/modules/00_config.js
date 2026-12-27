@@ -3,7 +3,7 @@
 //
 // Roles: INFANTRY (fire trench, respawn, bolt rifle + pistol + knife, 3-kill streak -> Mondragon / Winchester 1907, dressing stations heal),
 //        MORTAR (5 crews x 2 per side: plot at the map table, fetch a bomb, load, fire; simulated shells with spread),
-//        AIR (5 biplanes per side, arcade flight in third person; pilots posted on respawn or by !air, AIR_LIVES lives, then back to the ground).
+//        AIR (5 biplanes per side, arcade flight, first person (E: chase view); pilots posted on respawn or by !air, AIR_LIVES lives, then back to the ground).
 // Bots are infantry; with few humans on a side the script runs some of them as pilots and mortar crews (85_ai). Everyone spawns in the briefing room and is sent to their post after a short delay.
 //
 // Map entities this script uses (all made by tools/make_map.py):
@@ -15,6 +15,7 @@
 //   tw_hud (custom_hud_layout), tw_boom_fx_N / tw_dirt_fx_N / tw_boom_snd_N / tw_whistle_snd_N / tw_shake_N (effect pools),
 //   tw_launch_snd_<tag>_K / tw_launch_fx_<tag>_K (per mortar pit); mortar_<tag>_K (prop_dynamic, fire animation; optional)
 //   tw_whistle_attack (round-start whistle) and tw_plane_dive_1..N (dive sound pool): point_soundevents from tools/patch_sounds.py (optional)
+//   tw_mine_<what>_<t|ct>: light, smoke, wreck and sounds of the charge in the mines (81_mine; all optional, table in docs/SCRIPT.md)
 // The full list, with counts and who makes each name: docs/CONTRACT.md. Module map, build and tests: docs/SCRIPT.md.
 
 
@@ -22,10 +23,11 @@
 const CONFIG = {
   HUD: "tw_hud",
   // layout copies tw_hud, tw_hud2..tw_hudN (chain stage 8h_hud): CS2 packs each custom_hud_layout into ~16 KB shared by every player on
-  // it, and the live JB box crashed in PackEntity on Space Racer / IRONFRAME past it (docs/reference/cs2-gotchas.md). Each human goes on
-  // the copy with the fewest humans; the script keeps its own estimate of each copy under HUD_PACK_BUDGET bytes (parts of a HUD wait past it)
-  HUD_COPIES: 12,
-  HUD_PACK_BUDGET: 12500,
+  // it, and the live JB box crashed in PackEntity on Space Racer / IRONFRAME past it (docs/reference/cs2-gotchas.md). Each slot has
+  // its own copy; the script keeps its own estimate of each copy under HUD_PACK_BUDGET bytes (parts of a HUD wait past it; what changes on a plate
+  // that is up may take HUD_PACK_OVER more). HUD_PLATE: about what a plate that takes a man's view needs, marks and texts together (hudFits)
+  HUD_COPIES: 32,
+  HUD_PACK_BUDGET: 12500, HUD_PACK_OVER: 500, HUD_PLATE: { tw_target: 700 },
   // 40_hud hudGuard (13 Dec 2026, the orders sheet stuck after joining): seconds past the deploy time / in a row before the orders sheet
   // is hidden whatever happens, slack on timed panels, how often hidden panels are hidden again on every copy, the redraw after a first deploy
   HUD_FAILSAFE: { BRIEF_OVER: 3, BRIEF_MAX: 20, TIMED_OVER: 2, SCRUB: 10, RESYNC: 2 },
@@ -34,7 +36,9 @@ const CONFIG = {
   LOBBY_FIRST: 6.0, LOBBY_ROUND: 6.0, LOBBY_RESPAWN: 1.5,
   // CS2 shows its team intro as a match starts (mp_restartgame starts one): hangar camera, stock agents, everybody frozen for 6.5 s. Off, and read
   // back every EVERY s for LOAD_FOR s after the map start and ROUND_FOR s after a round start, because CS2's mode config is run after this script
-  ROUNDCFG: { ENFORCE: { mp_team_intro_time: 0, mp_freezetime: 0 }, EVERY: 2, LOAD_FOR: 45, ROUND_FOR: 6 },
+  // The respawn rules as well (audit of 27 Dec 2026: with one of them back at 0 nobody comes back). The rest of CVARS goes out again once AGAIN s after the
+  // map start and at every round start, without KEEP: those two belong to a server that set its own
+  ROUNDCFG: { ENFORCE: { mp_team_intro_time: 0, mp_freezetime: 0, mp_respawn_on_death_t: 1, mp_respawn_on_death_ct: 1 }, AGAIN: 2, KEEP: ["mp_timelimit", "mp_roundtime"], EVERY: 2, LOAD_FOR: 45, ROUND_FOR: 6 },
   MORTAR_CHANCE: 0.4,        // chance a new player is put on a mortar crew (if a seat is free)
   ROTATE_CHANCE: 0.12,       // on respawn, chance to be moved to the other ground role ("a taste of everything")
   ROLE_SWAP: { COOLDOWN: 15, COMBAT: 5 },   // rifleman <-> mortar crew in the same life: seconds between swaps, seconds after a fight
@@ -90,7 +94,7 @@ const CONFIG = {
     GUN_GIMBAL: 3,                               // guns converge on the crosshair within this many degrees of the nose
     CAM_BACK_FAST: 440, CAM_TAU: 0.35, CAM_MIN_STEP: 4, CAM_EVERY: 2 / 64, CAM_SNAP: 6, CAM_RETURN: 0.3,   // camera eases back with speed
     GUN_AMMO: 500, GUN_RELOAD: 6, SMOKE_HP: 45,
-    COCKPIT: { back: -40, up: { 2: 91.5, 3: 87.5 } }, VIEW_DEFAULT: "chase",   // E in the air changes to "cockpit" and back: the eye of each side's pilot (2 = T, Dr.I; 3 = CT, SPAD; planes.json "eye")
+    COCKPIT: { back: -40, up: { 2: 91.5, 3: 87.5 } }, VIEW_DEFAULT: "cockpit",   // E in the air changes to "chase" and back, kept for his next flights (first person since 26 Dec 2026): the eye of each side's pilot (2 = T, Dr.I; 3 = CT, SPAD; planes.json "eye")
     // needs the larger sky brush of tools/patch_edge.py (+-10240, +-9472, to 7680). Without it: 6500, 5500, 5000 and BOUNDS.FAR 450 (24 Dec 2026)
     BOX_X: 7500, BOX_Y: 6500, ALT_MAX: 5400, ALT_MIN: 120,
     GUN_INTERVAL: 0.09, GUN_DAMAGE: 16, GUN_RANGE: 5200, GUN_SPREAD: 0.014,
@@ -143,21 +147,28 @@ const CONFIG = {
   // times fit 8-minute rounds (skink52, 1 Dec 2026; before: 240 / 480 s in a 60-minute round).
   UNLOCKS: [
     { name: "woodsopen", kills: 15, time: 120, msg: "THE WOOD IS OPEN - North end of the fire trench" },
-    { name: "undergroundopen", kills: 20, time: 150, msg: "THE MINES ARE OPEN - Two ways down at the south end" },
+    { name: "undergroundopen", kills: 20, time: 150, msg: "THE MINES ARE OPEN - South end" },
   ],
   // the mines (81_mine.js; 25 Dec 2026). UNDER: below DEEP (behind |x| = SIDE already below Z), south of Y, |x| < X = earth over his head; open craters go down to -189. ROOM: the charge room of the British half
-  // (x0, y0, x1, y1, z0, z1; the German one mirrored). A side whose men are alone in the enemy half's room for NEED s (bots help to hold it, one of them must be a man) sets off the small charge:
-  // both enemy mortars and their gas are out for OUT s, POINTS, a new one after COOL s, nobody is hurt. Without them it runs back UNDO times as fast. WARN: s between two warnings to the other side
+  // (x0, y0, x1, y1, z0, z1; the German one mirrored). A side whose men are alone in the enemy half's room for NEED s (bots help to hold it, one of them must be a man) lights the small charge:
+  // both enemy mortars and their gas are out for OUT s, POINTS, a new one COOL s after the blast. Without them it runs back UNDO times as fast. WARN: s between two warnings to the other side
+  // CHARGE, the small one (26 Dec 2026), in the British half's numbers: FUSE s from lit to blast, a warning for everybody within SEE u of AT (the burst, over the charge) and below TOP;
+  // then death in the ROOM, and outside it DAMAGE falling off to R like a shell's, x TRENCH_COVER round a corner; own men too. PUSH u/s (LIFT up) throws the living, to PUSH_R, out of the
+  // DOORS. Bots run out at BOT_SPEED by WAY_S or WAY_N (round the charge, the low walls and the corner), who is not out BOT_LAST s before the end is put at BOT_TO; within HOT none is put
+  // down meanwhile. DUST: where the shells' dust stands in when the map has no tw_mine_dust; DUST_SPEED u/s it rolls. FUSE is also the length of the sound tw.mine_fuse (tools/sounds.py)
   // FINISH, the big mine, is OFF until skink52 has seen the small one: once a round for a side at SHARE of the limit: HOLD s, FUSE s in which CUT s of enemies alone cut the leads, then POINTS_SHARE of the limit;
   // BLAST: |x|, y of the bursts in the enemy's south bays; men deployed less than SPARE s ago are not hurt; DAMP s of afterdamp in the room (DAMP_DPS)
   MINE: {
     ON: true, EVERY: 0.25, UNDER: { X: 2300, Y: -890, Z: -100, DEEP: -195, SIDE: 1536 }, ROOM: [1024, -1424, 1376, -1168, -420, -250],
     NEED: 10, UNDO: 2, OUT: 60, POINTS: 5, COOL: 150, WARN: 15,
+    CHARGE: { FUSE: 10, AT: [1200, -1296, -348], TOP: -300, SEE: 760, R: 620, DAMAGE: 230, PUSH: 460, LIFT: 150, PUSH_R: 950, DOORS: [[1280, -1472], [1184, -1144]],
+              WAY_S: [[1260, -1394], [1260, -1570], [1180, -1596]], WAY_N: [[1184, -1184], [1184, -1100], [1090, -1044], [930, -1044]], WAY_W: [[992, -1484],[900, -1560]],      // = CHARGE_WAYS in tools/mine_plan.py; W: from the west door. A man needs 16 each side: the post of the south door ends at x 1241
+              BOT_SPEED: 230, BOT_LAST: 2.5, BOT_TO: [880, -1560, -391], HOT: 330, DOORWAY: 240, DUST: [[1280, -1500], [1184, -1130], [1080, -1590], [1420, -1600]], DUST_SPEED: 800 },
     FINISH: { ON: false, SHARE: 0.8, HOLD: 20, FUSE: 20, CUT: 5, CUT_POINTS: 2, POINTS_SHARE: 0.1, DAMP: 12, DAMP_DPS: 6,
               BLAST: [[1600, -900], [1500, -780], [1610, -700], [1480, -930]], RADIUS: 330, DAMAGE: 170, SPARE: 8 },
     HEAR_EVERY: 2, HEAR_SPEED: 150, POST: { x: 504, y: -1064, z: -392, R: 58 }, STORE: { x: 1072, y: -1806, z: -264, R: 100, TIME: 1.5, EVERY: 60 },
     GALLERIES: [{ name: "Haulage way", box: [320, -1680, 1568, -1328, -420, -262] }, { name: "High drive", box: [320, -1936, 1856, -1696, -290, -140] },
-                { name: "Listening gallery", box: [0, -1264, 1536, -1008, -420, -262] }, { name: "Hall", box: [0, -1936, 320, -1328, -420, -140] }],
+                { name: "Gallery", box: [0, -1264, 1536, -1008, -420, -262] }, { name: "Hall", box: [0, -1936, 320, -1328, -420, -140] }],
   },
   // front score (10 Dec 2026, 80_score.js): every enemy kill KILL, an aircraft brought down PLANE more, a raider stopped STOP_RAID more;
   // each man inside the enemy's works (ZONE: |x| X0..X1 from his own side's sign, |y| < Y, z Z0..Z1) RAID every RAID_EVERY s after the
@@ -273,7 +284,7 @@ const CONFIG = {
   // the server: at most three console lines after the map start and after each round start, and the map plays as it always did.
   SERVER: {
     ON: true,                  // false = never send a line
-    PROTOCOL: 1, VERSION: "1.1",
+    PROTOCOL: 1, VERSION: "1.2",
     CMD: "tw_evt",             // map -> plugin: "echo tw_evt <slot> <op> [args]"
     MAIL: "tw_mail.",          // plugin -> map: the name of the entity that comes with the input (tw_mail.<seq>.<payload>)
     HELLO_EVERY: 20, HELLO_MAX: 3,   // seconds between hellos until it answers; at most this many per map start and round

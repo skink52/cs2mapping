@@ -1,5 +1,6 @@
 """The world geometry of the new mines from mine_plan.py: floors, hewn clay walls, board roofs, water; and the pieces that join the open cuts and the air shaft to the ground.
-Everything is a list of pieces dict(name, mat, P (n,3), F [quads / polygons], N per corner, UV per corner, TI (n,3) tint, BL (n,) blend 0 mud .. 1 clay, WT (n,) wetness, solid). AI-generated (Claude) for skink52."""
+Everything is a list of pieces dict(name, mat, P (n,3), F [quads / polygons], N per corner, UV per corner, TI (n,3) tint, BL (n,) blend 0 mud .. 1 clay, WT (n,) wetness, solid).
+27 Dec 2026: the floor is the plan's own, without a bump, along the rails and round the turning plates (P.rail_dist): rails meet without a step and wheels stand on them. AI-generated (Claude) for skink52."""
 import math
 import numpy as np
 from scipy import ndimage as nd
@@ -28,7 +29,7 @@ class Grid:
         g = nd.uniform_filter(a * w, 5) / np.maximum(nd.uniform_filter(w.astype(float), 5), 1e-6); s.amp = np.zeros((s.nx + 1, s.ny + 1)); c = np.zeros_like(s.amp)
         for di in (0, 1):
             for dj in (0, 1): s.amp[di:s.nx + di, dj:s.ny + dj] += g * w; c[di:s.nx + di, dj:s.ny + dj] += w
-        s.amp /= np.maximum(c, 1); X, Y = np.meshgrid(s.gx, s.gy, indexing='ij'); s.n0 = f2(X, Y, 95.0, 2.2, 3, 61) * 1.6 + .4 * f2(X, Y, 33.0, 5.1, 2, 62); s.n0 = np.clip(s.n0, -1.3, 1.3); s.X, s.Y = X, Y; s.lev = np.ones((s.nx + 1, s.ny + 1))
+        s.amp /= np.maximum(c, 1); X, Y = np.meshgrid(s.gx, s.gy, indexing='ij'); s.rd = np.minimum(P.rail_dist(X, Y), np.minimum.reduce([np.hypot(X - x, Y - y) - 22 for x, y in P.TABLES] + [np.hypot(np.maximum(0, np.abs(X) - 14), np.maximum(0, np.abs(Y + 1436) - 108))])); s.amp *= np.clip((s.rd - 26) / 22.0, 0, 1); s.n0 = f2(X, Y, 95.0, 2.2, 3, 61) * 1.6 + .4 * f2(X, Y, 33.0, 5.1, 2, 62); s.n0 = np.clip(s.n0, -1.3, 1.3); s.X, s.Y = X, Y; s.lev = np.ones((s.nx + 1, s.ny + 1))
         for i, j in zip(*np.nonzero(s.id >= 0)):
             if base(s.names[s.id[i, j]]) not in RAW_ROOF: s.lev[i:i + 2, j:j + 2] = 0          # a clay roof ends level with the board roof beside it
     def zfloor(s, k, i, j):
@@ -127,13 +128,13 @@ def build(zt=None, lamps=None):
         vk[f] = k
         if t == 'roof': rh[f] = True
     ii, jj = np.clip(((x - X0) / C).round().astype(int), 0, g.nx), np.clip(((y - Y0) / C).round().astype(int), 0, g.ny); zf_ = np.array([g.zfloor(k, a, b) for k, a, b in zip(vk, ii, jj)]); zr_ = np.array([g.zroof(k, a, b) for k, a, b in zip(vk, ii, jj)]); h = np.clip((z - zf_) / np.maximum(zr_ - zf_, 1), 0, 1); isf = h < .02
-    edge = nd.distance_transform_edt(occ) * C; ed = np.array([edge[min(a, g.nx - 1), min(b, g.ny - 1)] for a, b in zip(ii, jj)]); low = g.n0[ii, jj]
-    BL = np.where(isf, np.clip(.16 + .42 * n1 + .2 * n2 + .22 * (ed < 20), 0, .7) * (low > -.55), np.clip(.35 + (z - zf_) / 26.0 + .5 * n2, 0, 1)); WT = np.where(isf, np.clip(.30 - .45 * low + .25 * n1, .05, .95), np.clip(.24 + .55 * np.clip(n3, 0, 1) - .2 * h, .05, .8))
-    tv = np.where(isf, .86 + .12 * n1 + .08 * n2 - .12 * np.clip(-low, 0, 1) - .10 * (ed < 12), .92 + .10 * n1 - .20 * np.clip((h - .72) / .28, 0, 1) - .16 * np.clip(n3 - .25, 0, 1) - .14 * np.clip(1 - (z - zf_) / 12., 0, 1)); tv = np.clip(tv, .42, 1.0)
+    edge = nd.distance_transform_edt(occ) * C; ed = np.array([edge[min(a, g.nx - 1), min(b, g.ny - 1)] for a, b in zip(ii, jj)]); low = g.n0[ii, jj]; tr = np.clip(1.4 - g.rd[ii, jj] / 24.0, 0, 1) * isf          # tr: trodden and oily between the rails
+    BL = np.where(isf, np.clip(.16 + .42 * n1 + .2 * n2 + .22 * (ed < 20) - .3 * tr, 0, .7) * (low > -.55), np.clip(.35 + (z - zf_) / 26.0 + .5 * n2, 0, 1)); WT = np.where(isf, np.clip(.30 - .45 * low + .25 * n1 + .22 * tr, .05, .95), np.clip(.24 + .55 * np.clip(n3, 0, 1) - .2 * h, .05, .8))
+    tv = np.where(isf, .86 + .12 * n1 + .08 * n2 - .12 * np.clip(-low, 0, 1) - .10 * (ed < 12) - .13 * tr, .92 + .10 * n1 - .20 * np.clip((h - .72) / .28, 0, 1) - .16 * np.clip(n3 - .25, 0, 1) - .14 * np.clip(1 - (z - zf_) / 12., 0, 1)); tv = np.clip(tv, .42, 1.0)
     cool = np.clip(f2(x, y, 420., 9.9, 2, 77) * 1.2 + (-300 - z) / 260., 0, 1) * (~isf); TI = np.stack([tv * (1 - .10 * cool), tv * (.985 - .02 * cool), tv * (.955 + .035 * cool)], 1); sup = {}
     if lamps:                                                  # soot over the lamps with a flame
         for l in lamps:
-            if l[0] == 'bulb': continue
+            if l[0] in ('bulb', 'old'): continue
             d = np.hypot(x - l[1], y - l[2]); q = np.exp(-(d / 26.) ** 2) * (h > .93); TI *= (1 - .55 * q)[:, None]
     out = []; own_n = np.array([base(n) for n in g.names]); gi = np.array([next(a for a, (nm, t) in enumerate(GROUPS) if t(n)) for n in g.names])
     for a, (gn, _) in enumerate(GROUPS):
