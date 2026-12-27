@@ -23,14 +23,27 @@ Other CS2 ports on the Workshop: `ttt_cs2_terrortrain_v1` ([3363645918](https://
 - 2026-11-02: TTT game mode through autoport's TTT profile (cs2mapTTT `ttt_convert`, `ttt.js` and HUD). The first build had no HUD: the four HUD background images aren't in git, and without them `ttt_hud.css` doesn't compile. autoport now copies them in, and `ttt.vjs_c`, `ttt_hud.vxml_c` and `ttt_hud.vcss_c` are all built. The map has no `ttt_*` entities, so there was no map data to add.
 - 2026-12-20: **nav seeds** (`navseed.py --apply`): 10 point_nav_walkable (`port_navseed_*`) 8 u above the floor under the T / CT spawn clusters, so the nav compile has somewhere to flood from (the port compiled an empty nav, so bots stood still: [nav sweep](../../docs/reference/nav-sweep-2026-12-20.md)). Entities 753 -> 763; no other entity or connection changed. Applied to the vmap, not compiled yet: Untested; next compile with `ttt_terrortrain`. (a full build: entities and lighting builds make no nav), then `rcompile.py map --navcheck`; bots not In-game verified.
 - 2026-12-27: **full build prepared, not run** (`python D:/work/tttfull/full.py check | go | back ttt_terrortrain`): 33 T + 33 CT spawns (18 + 16 before; the new ones in the same carriages, 96 u or more to the next), all 8 u over the floor (1 u before),
-  16 HUD copies with `observable 0`, TTT script 1.2.2 with its layout and styles, the nav seeds of 20 Dec (10, nothing else was changed then). **Open:** no light probe volume covers the inside of the train (the 17 there are at the windows):
+  16 HUD copies with `observable 0`, TTT script 1.2.2 with its layout and styles, the nav seeds of 20 Dec (10, nothing else was changed then). (Solved 28 Dec by the look pass:) no light probe volume covers the inside of the train (the 17 there are at the windows):
   `mapsanity` says players and weapons may come out dark. Look at it in the game; `tools/probecover.py` does not cover it.
+- 2026-12-28: **look pass** (scripts in [look/](look/), run from `D:/work/terrortrain`; AI-generated). Compiled, looked at in CS2 on a hidden desktop from 17 places (empty map, spectator camera); not playtested, not uploaded.
+  - Materials: 36 painted from height maps by script (`mats.py`, `mats2.py`: damask, mahogany, panelling, parquet, marble, tiles, riveted steel, tread plate, beaded ceiling ...); 77 one-of-a-kind materials (train sides, doors, props)
+    upscaled x4 with Real-ESRGAN and given new normal and roughness maps (`up.py`). Nothing downloaded. The fields outside use one large painted grass tile.
+  - Rooms, all without collision: skirting, dado and cove profiles, wainscot, 184 window frames, curtains, 31 ceiling and 54 wall lamps, 7 runner carpets, 23 pictures, luggage racks with 20 suitcases, stove hoods, 10 lamp posts on the open deck,
+    330 overlays (dirt, leaks, rust, paper). About 150,000 triangles.
+  - Entities: out 31 `prison_lamp001c` props and the 17 window probe volumes; in 16 probe volumes (one per deck and carriage, one round the train), 10 `light_omni2` on the deck, 20 suitcases. 54 lamps have a warmer colour (14 of them, in the
+    engine and freight cars, also 1.8 x the lumens), the sky light is cooler and brighter. Every other entity, key and output is identical to the version of 27 December (compared one by one).
+  - Window glass is about 25 % opaque instead of 50 % (it looked white in CS2): people see more through it than before.
+  - Also done: the unconverted `train_security_decal_01` / `milswitch` overlays; the two on doors are now quads in the door meshes.
+  - Build: `python look/apply.py check | go | back | build` (10.6 min with new textures, 4.5 min without), then the cubemaps (`buildcubemaps`, last step; `create/bake_cubemaps.py --go` failed twice here, CS2 did not answer its first ping on a hidden
+    desktop; typed into a hidden CS2 it worked: `look/c_cubes.txt`). A new build drops the cubemaps.
+  - fps, same three cameras, 1000 frames, empty map, before / after: sleeping car corridor 169 / 260, open deck 150 / 179, rear platform 147 / about 171 (last 240 frames 144 / 171). Other jobs ran beside both, so read it only as "not slower".
+  - Trap: Real-ESRGAN loses picture tiles (black squares) when CS2 uses the graphics card at the same time and still exits 0; `up.py` compares every picture with its original and repeats the bad ones.
 
 ## Open / to check
 
 - Check the automatic skybox split: 30 nodes moved, box 995 23 -440.5 .. 1362 975 -308.5.
 - 1 texture has no source (WHY MISSING in `maps/ttt_terrortrain_cleanup_report.txt`).
-- Overlay materials not converted: `de_train/train_security_decal_01`, `decals/milswitch001`–`003`. Two `train_security_decal_01` overlays sit on func_doors and won't show.
+- Look pass of 28 Dec: a round with players (does anything new get in the way of a view or a shot, are the clearer windows wanted, does anything flicker), and the decals on the two sliding doors while they move.
 - 7 non-box sky brushes weren't rebuilt as moondomes.
 - Face scales fixed but texture coordinates not rewritten for `nature/water_canals_water2`.
 - In game: vis pop-in, 1 flickering light style, light brightness against CS:GO, 151 physics props (`physpush` if pushes feel wrong), split triggers feeding counters.

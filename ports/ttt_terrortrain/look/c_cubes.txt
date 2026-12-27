@@ -1,0 +1,13 @@
+#bot_quota 0
+#sv_cheats 1
+#r_always_render_all_windows 1
+#mat_fullbright 0
+#r_drawskybox 1
+#r_draw3dskybox 1
+#r_drawparticles 0
+wait 20
+#buildcubemaps
+wait 55
+find ubemap|to vpk|Re-loading
+wait 25
+#r_drawparticles 1

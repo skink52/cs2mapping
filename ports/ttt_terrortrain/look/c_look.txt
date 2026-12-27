@@ -1,0 +1,66 @@
+#bot_quota 0
+#mp_warmuptime 9999
+#cl_drawhud 0
+#r_drawviewmodel 0
+#cl_showfps 2
+wait 5
+cam -300 -1330 14 2 90
+wait 3
+#cl_resetfps
+wait 8
+#cl_printfps
+shot A
+cam -280 140 14 2 -100
+wait 3
+shot C
+cam -290 1250 14 2 92
+wait 3
+#cl_resetfps
+wait 8
+#cl_printfps
+shot D
+cam -330 950 146 2 -80
+wait 3
+#cl_resetfps
+wait 8
+#cl_printfps
+shot E
+cam -300 2180 14 2 80
+wait 3
+shot G
+cam -320 -1420 146 2 -90
+wait 3
+shot H
+cam -250 -2350 14 2 -95
+wait 3
+shot J
+cam -322 3830 40 2 -90
+wait 3
+shot M
+cam -400 -900 146 2 60
+wait 3
+shot B
+cam -330 3000 14 2 90
+wait 3
+shot K
+cam -322 -150 140 0 200
+wait 3
+shot R
+cam -300 -1150 14 3 140
+wait 3
+shot Q
+cam -300 1900 146 2 80
+wait 3
+shot F
+cam -300 2650 146 2 -90
+wait 3
+shot O
+cam -385 -1560 142 0 58
+wait 3
+shot S
+cam -370 -1500 142 0 -60
+wait 3
+shot T
+cam -330 -1700 18 0 60
+wait 3
+shot U
