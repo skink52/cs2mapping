@@ -26,7 +26,8 @@ for (const r of C.runs) {
   if (r.xml && letters === 'lat') { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hud64')); const f = path.join(tmp, path.basename(file)); fs.writeFileSync(f, inject(fs.readFileSync(file, 'utf8'), { xml: path.resolve(dir, r.xml), css: [].concat(r.css).map((x) => path.resolve(dir, x)), humans: true, every: 5, ignore: r.ignore })); file = f; opt.push('show'); }
   const p = spawnSync(process.execPath, [size, file, ...opt, '--', ...r.cmd.map((x) => x.replace('{seconds}', O.seconds || '600'))], { cwd: dir, encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, ...(r.environment || {}) } });
   if (tmp) fs.rmSync(tmp, { recursive: true, force: true });
-  const out = (p.stdout || '') + (p.stderr || ''); if (p.status) bad++;
+  const out = (p.stdout || '') + (p.stderr || ''); const died = /the mock says: .*Error/.test(out); if (p.status || died) bad++;      // a mock that fell over has not held an hour, whatever was measured until then
+  if (died) console.log(r.name + ': FAIL: the mock stopped with an error, see below');
   console.log(r.name + ', ' + { lat: 'Latin', cyr: 'Cyrillic', cjk: 'Chinese' }[letters] + ' names: ' + (tmp ? out.slice(Math.max(0, out.search(/^(pass|FAIL): fullest/m))) : out).trim());
   if (tmp) { const [ok, t] = verdict(out); if (!ok) bad++; console.log('  ' + t); }
   }
