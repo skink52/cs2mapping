@@ -1,6 +1,8 @@
 # Space Racer changelog
 
-## v0.8.1: rows that stayed empty (27 Dec 2026; all three titles; simulated, not seen in CS2, not on the Workshop)
+## v0.8.1: rows that stayed empty (27 Dec 2026; all three titles; seen in CS2 with 8 bots, not on the Workshop)
+
+- **Measured in CS2** (quiet PC, paused, waiting screen, 15 windows of 4 s each): 0.7.7 with 22 copies 3.31 ms a frame, with one 3.32; 0.8.1 with 12 copies 3.07, with one 3.33; no HUD about 2.0. The copies cost nothing worth naming there. The 11 against 6 ms under 0.8.0 were most likely other jobs on the PC. Not measured during a race.
 
 - **A watcher could be without lap, field size, team score and best lap for up to minutes** (since the budget of HUD changes a tick exists): when the tick's budget cut the emptying of the race rows short and the race HUD came back on the next
   tick, rows that were already empty counted as drawn. What they were drawn from is forgotten first now; the results board had the same gap. Found by a review; test: `node ../../create/test/hudcut.mjs .` (0.8.0: two watchers 150 s without lap; 0.8.1: none).
