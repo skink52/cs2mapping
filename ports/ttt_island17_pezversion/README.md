@@ -51,6 +51,9 @@ A CS2 Island17 is on the Workshop: [[TTT] Island17](https://steamcommunity.com/s
   - **Vis:** the first build with the new sight corridors ran past autoport's 20-minute vis limit (about 13 minutes before), so autoport rebuilt with
     `visfit_lean`. Vis then took 8 minutes (206,528 → 48,900 regions); the whole build took 10 minutes.
 - 2026-12-20: **nav seeds** (`navseed.py --apply` on ttt_island.vmap): 35 point_nav_walkable (`port_navseed_*`) 8 u above the floor under the T / CT spawn clusters, so the nav compile has somewhere to flood from (the port compiled an empty nav, so bots stood still: [nav sweep](../../docs/reference/nav-sweep-2026-12-20.md)). Entities 717 -> 752; no other entity or connection changed. The spawns are spread out, so most got their own seed. The 10 spawn_in_floor mapsanity errors were already there. Applied to the vmap, not compiled yet: Untested; next compile with `ttt_island17_pezversion ttt_island`. (a full build: entities and lighting builds make no nav), then `rcompile.py map --navcheck`; bots not In-game verified.
+- 2026-12-27: **full build prepared, not run** (`python D:/work/tttfull/full.py check | go | back ttt_island`): 33 T + 33 CT spawns (16 + 24 before), 16 HUD copies with `observable 0`, TTT script 1.2.2 with its layout and styles, the nav seeds of
+  20 Dec. The new spawns were picked and checked by script (even floor under the whole player, 74 u free above, nothing within 24 u, no drop within 64 u, one can walk to every old spawn and back, 400 u or more to the next). Of the old ones 28 were
+  raised to 8 u over the floor (`mapsanity` counted 10 in it), 6 left as they were and 6 moved out of what they stood in (8 to 56 u). The edits of 20 Dec are the 35 seeds and nothing else (compared with the backup).
 
 ## Open / to check
 
