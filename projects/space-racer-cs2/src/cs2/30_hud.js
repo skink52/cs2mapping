@@ -423,12 +423,13 @@ function hudRaceCommon(hs, slot, arena, info, car) {
 // the board's rows emptied once the results are gone (hidden panels' classes are still networked)
 function hudResultsClear(hs, slot) {
   let ok = true;
+  hs.resRank = null; hs.resMe = null;      // (first: cut short by the tick's budget it is not the board any more either. resKey stays until all is gone)
   for (let i = 0; i < 8; i++) {
     const B = RB[i];
     if (!hudVar(slot, B.p, '') || !hudVar(slot, B.n, '') || !hudVar(slot, B.t, '')) ok = false;
     if (!hudSwapK(hs, slot, B.row, B.side, null) || !hudSwapK(hs, slot, B.row, B.me, null) || !hudSwapK(hs, slot, B.row, B.pod, null)) ok = false;
   }
-  if (ok) { hs.resKey = ''; hs.resRank = null; hs.resMe = null; }
+  if (ok) hs.resKey = '';
 }
 
 // the results board: the top 8 (your own line instead of the 8th if you placed lower), with finish times and gaps
@@ -454,7 +455,7 @@ function hudResults(hs, slot, arena, me) {
       else time = c.state === 'wrecked' ? 'WRECKED' : c.state === 'withdrawn' || c.left ? 'OUT' : 'DNF';
     }
     if (!hudVar(slot, B.p, c ? ordinal(pos) : '')) ok = false;
-    if (!hudVar(slot, B.n, c ? c.name.slice(0, 20).toUpperCase() : '')) ok = false;
+    if (!hudVar(slot, B.n, c ? capName(c.name, 20) : '')) ok = false;
     if (!hudVar(slot, B.t, time)) ok = false;
     if (!hudSwapK(hs, slot, B.row, B.side, c ? (c.team === 0 ? 'T' : c.team === 1 ? 'CT' : null) : null)) ok = false;
     if (!hudSwapK(hs, slot, B.row, B.me, c && c === me ? 'me' : null)) ok = false;
@@ -593,6 +594,9 @@ const LOBBY_ROWS = ['spr_lob1', 'spr_lob2', 'spr_lob3'];
 const RACE_ROWS = ['spr_pos', 'spr_suf', 'spr_posof', 'spr_tt', 'spr_tct', 'spr_lap', 'spr_laptime', 'spr_best', 'spr_spd', 'spr_abtxt', 'spr_clock'];
 function hudRaceClear(hs, slot) {
   let ok = true;
+  // what the rows were drawn from is forgotten first: the tick's budget can cut the emptying short, and when the race is back on the next tick a row that did go out would count as drawn
+  // (until 0.8.0 a watcher could be without lap, field size and team score for up to a lap and a half; test: create/test/hudcut.mjs)
+  hs.posKey = NaN; hs.posOf = NaN; hs.tallyT = NaN; hs.tallyCT = NaN; hs.lapKey = NaN; hs.best = NaN;
   for (const id of RACE_ROWS) { hudText(slot, id, '', null, null); if (!hs.rows.has(id)) ok = false; }
   for (const [panel, key] of [['spr_shfill', K.shfill], ['spr_shield', K.shLow], ['spr_chfill', K.chfill], ['spr_charge', K.chSt], ['spr_abfill', K.abfill],
     ['spr_abil', K.abSt], ['spr_spfill', K.spfill], ['spr_speed', K.spPad], ['spr_turn', K.turn]]) if (!hudSwapK(hs, slot, panel, key, null)) ok = false;
@@ -601,7 +605,7 @@ function hudRaceClear(hs, slot) {
   hudDot(hs, slot, MAX_DOTS, DOT_LEAD, null, null, -1, 1); hudDot(hs, slot, MAX_DOTS + 1, DOT_ME, null, null, -1, 1);
   for (let k = 0; k < MAX_DOTS + 2; k++) if (hs.dots[k] !== 0) ok = false;
   if (hs.resKey !== '') { hudResultsClear(hs, slot); if (hs.resKey !== '') ok = false; }
-  if (ok) { hs.raceOn = false; hs.posKey = NaN; hs.posOf = NaN; hs.tallyT = NaN; hs.tallyCT = NaN; hs.lapKey = NaN; hs.best = NaN; }
+  if (ok) hs.raceOn = false;
 }
 // the turn arrow for a car, worked out once per tick however many players look through that car
 function turnClass(car, arena) {

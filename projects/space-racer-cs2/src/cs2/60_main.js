@@ -292,7 +292,7 @@ function handleArenaEvents(a, now) {
             const op = o.person;
             if (!op || op.bot || Math.hypot(o.x - c.x, o.y - c.y) > RULES.empRadius * 1.3) continue;
             shake(op.slot, 0.4, o === c ? 6 : 14);
-            if (o !== c && o.emp > 0) { hudFlash(op.slot, 'emp', 0.5); bottom(op.slot, 'FRIED BY ' + c.name.slice(0, 16).toUpperCase() + "'S EMP", 2); }
+            if (o !== c && o.emp > 0) { hudFlash(op.slot, 'emp', 0.5); bottom(op.slot, 'FRIED BY ' + capName(c.name, 16) + "'S EMP", 2); }
           }
           if (human) bottom(pe.slot, e.hits ? 'EMP FRIED ' + e.hits + (e.hits === 1 ? ' CAR' : ' CARS') : 'EMP - NOBODY IN RANGE', 2);
         } else if (e.kind === 'trail') {
@@ -319,7 +319,7 @@ function handleArenaEvents(a, now) {
           if (human && e.hits) bottom(pe.slot, 'SHOCKWAVE HIT ' + e.hits + (e.hits === 1 ? ' CAR' : ' CARS'), 2);
         } else if (e.kind === 'aegis') {
           if (human) bottom(pe.slot, e.hits ? 'AEGIS - ' + e.hits + ' TEAMMATE' + (e.hits === 1 ? '' : 'S') + ' +' + RULES.aegisShare + ' SHIELD' : 'AEGIS UP', 2);
-          for (const o of a.order) if (o !== c && o.person && !o.person.bot && o.team === c.team && o.team >= 0 && Math.hypot(o.x - c.x, o.y - c.y) <= RULES.aegisRange && o.state === 'racing') bottom(o.person.slot, '+' + RULES.aegisShare + ' SHIELD FROM ' + c.name.slice(0, 16).toUpperCase(), 2);
+          for (const o of a.order) if (o !== c && o.person && !o.person.bot && o.team === c.team && o.team >= 0 && Math.hypot(o.x - c.x, o.y - c.y) <= RULES.aegisRange && o.state === 'racing') bottom(o.person.slot, '+' + RULES.aegisShare + ' SHIELD FROM ' + capName(c.name, 16), 2);
         } else if (e.kind === 'nova') {
           if (human) { hudFlash(pe.slot, 'pulse', 0.3); shake(pe.slot, 0.35, 9); }
         }
@@ -330,11 +330,11 @@ function handleArenaEvents(a, now) {
         const vp = e.car.person, ap = e.owner && e.owner.person;
         if (view) sfxCar(view, e.kind === 'ink' ? 'ink' : e.kind === 'boost' ? 'scrape' : 'rail', e.car, 0.3);
         if (vp && !vp.bot) {
-          if (e.kind === 'ink') { shake(vp.slot, 0.2, 5); bottom(vp.slot, 'IN ' + (e.owner ? e.owner.name.slice(0, 14).toUpperCase() + "'S " : '') + 'INK', 1.5); }
+          if (e.kind === 'ink') { shake(vp.slot, 0.2, 5); bottom(vp.slot, 'IN ' + (e.owner ? capName(e.owner.name, 14) + "'S " : '') + 'INK', 1.5); }
           else if (e.kind === 'boost') { hudFlash(vp.slot, 'hit', 0.25); bottom(vp.slot, 'CUT ACROSS A BOOST TRAIL', 1.5); }
-          else { shake(vp.slot, 0.45, 16); hudFlash(vp.slot, 'hit', 0.4); bottom(vp.slot, 'HIT ' + (e.owner ? e.owner.name.slice(0, 14).toUpperCase() + "'S " : '') + (e.kind === 'firewall' ? 'FIREWALL' : 'LIGHT TRAIL'), 2); }
+          else { shake(vp.slot, 0.45, 16); hudFlash(vp.slot, 'hit', 0.4); bottom(vp.slot, 'HIT ' + (e.owner ? capName(e.owner.name, 14) + "'S " : '') + (e.kind === 'firewall' ? 'FIREWALL' : 'LIGHT TRAIL'), 2); }
         }
-        if (ap && !ap.bot && e.kind !== 'boost') bottom(ap.slot, e.car.name.slice(0, 16).toUpperCase() + (e.kind === 'ink' ? ' IS IN YOUR INK' : e.kind === 'firewall' ? ' HIT YOUR FIREWALL' : ' HIT YOUR TRAIL'), 2);
+        if (ap && !ap.bot && e.kind !== 'boost') bottom(ap.slot, capName(e.car.name, 16) + (e.kind === 'ink' ? ' IS IN YOUR INK' : e.kind === 'firewall' ? ' HIT YOUR FIREWALL' : ' HIT YOUR TRAIL'), 2);
         break;
       }
       case 'mineDrop': { if (view) sfxCar(view, 'mine', e.mine.owner, 0.2); break; }
@@ -346,7 +346,7 @@ function handleArenaEvents(a, now) {
           const op = o.person;
           if (!op || op.bot || Math.hypot(o.x - m.x, o.y - m.y) > RULES.mineRadius * 1.5) continue;
           shake(op.slot, 0.6, o.team === m.team ? 8 : 20);
-          if (o !== m.owner && !(o.team >= 0 && o.team === m.team)) { hudFlash(op.slot, 'hit', 0.4); bottom(op.slot, 'HIT BY ' + m.owner.name.slice(0, 14).toUpperCase() + "'S DEPTH CHARGE", 2); }
+          if (o !== m.owner && !(o.team >= 0 && o.team === m.team)) { hudFlash(op.slot, 'hit', 0.4); bottom(op.slot, 'HIT BY ' + capName(m.owner.name, 14) + "'S DEPTH CHARGE", 2); }
         }
         if (ap && !ap.bot) bottom(ap.slot, e.hits ? 'DEPTH CHARGE HIT ' + e.hits + (e.hits === 1 ? ' CAR' : ' CARS') : 'DEPTH CHARGE WENT OFF', 2);
         break;
@@ -377,8 +377,8 @@ function handleArenaEvents(a, now) {
         // a Seeker Bolt landed: a burst, a hard shake for the car hit, a line for both drivers
         const b = e.bolt, vp = e.car.person, ap = b.owner.person;
         if (view) { view.effect(b.x, b.y, b.z - RULES.boltLift, b.yaw, [CAR_MODELS.fx.boom0, CAR_MODELS.fx.boom1], 0.3, now); sfxCar(view, e.blocked ? 'aegis' : 'hit', e.car, 0.2); }
-        if (!e.blocked && vp && !vp.bot) { shake(vp.slot, 0.5, 18); hudFlash(vp.slot, 'hit', 0.4); bottom(vp.slot, 'HIT BY ' + b.owner.name.slice(0, 16).toUpperCase() + "'S SEEKER BOLT", 2); }
-        if (ap && !ap.bot) bottom(ap.slot, e.blocked ? 'BOLT BLOCKED BY AEGIS' : 'BOLT HIT ' + e.car.name.slice(0, 20).toUpperCase(), 2);
+        if (!e.blocked && vp && !vp.bot) { shake(vp.slot, 0.5, 18); hudFlash(vp.slot, 'hit', 0.4); bottom(vp.slot, 'HIT BY ' + capName(b.owner.name, 16) + "'S SEEKER BOLT", 2); }
+        if (ap && !ap.bot) bottom(ap.slot, e.blocked ? 'BOLT BLOCKED BY AEGIS' : 'BOLT HIT ' + capName(e.car.name, 20), 2);
         break;
       }
       case 'fire': {
@@ -402,7 +402,7 @@ function handleArenaEvents(a, now) {
         if (pe && !pe.bot) { center(pe.slot, 'WRECKED', 3, 'red'); shake(pe.slot, 0.6, 20); }
         if (e.attacker) {
           const ap = e.attacker.person;
-          if (ap && !ap.bot) bottom(ap.slot, 'YOU WRECKED ' + e.car.name.slice(0, 20).toUpperCase(), 3);
+          if (ap && !ap.bot) bottom(ap.slot, 'YOU WRECKED ' + capName(e.car.name, 20), 3);
           if (!(e.attacker.team >= 0 && e.attacker.team === e.car.team)) mgstat(ap, 'track_kills');   // a wreck dealt to the other side
           e.car.koBy = e.attacker;      // credited at the end of the race unless it goes out now
           if (CONFIG.KO_CREDIT_TO_ATTACKER && !koDeferred && pe && ap && !Instance.IsWarmupPeriod()) {
@@ -430,7 +430,7 @@ function handleArenaEvents(a, now) {
         // track records (kept while the map runs)
         const rec = records.get(T.id);
         if (e.last > 3 && (!rec || e.last < rec.time)) {
-          records.set(T.id, { time: e.last, name: e.car.name.slice(0, 10).toUpperCase(), who: e.car.name, arena: a });
+          records.set(T.id, { time: e.last, name: capName(e.car.name, 10), who: e.car.name, arena: a });
           a.newRecord = true;
           const rp = e.car.person;
           if (rec && rec.arena !== a && rp && !rp.bot) center(rp.slot, 'LAP RECORD!', 2, 'gold');
@@ -542,7 +542,7 @@ function standingsFor(a, now) {
   if (rows && now < rows.at + CONFIG.STANDINGS_PERIOD) return rows.list;
   const list = a.ranking.slice(0, 8).map((c, i) => ({
     slot: c.slot, team: c.team,
-    text: `${i + 1}  ${c.name.slice(0, 13).toUpperCase()}${c.state === 'gone' || c.state === 'finished' ? '  FIN' : c.state === 'wrecked' ? '  OUT' : c.state === 'withdrawn' || c.state === 'dnf' ? '  DNF' : ''}`,
+    text: `${i + 1}  ${capName(c.name, 13)}${c.state === 'gone' || c.state === 'finished' ? '  FIN' : c.state === 'wrecked' ? '  OUT' : c.state === 'withdrawn' || c.state === 'dnf' ? '  DNF' : ''}`,
   }));
   standingsCache.set(a.index, { at: now, list });
   return list;
@@ -565,7 +565,7 @@ function raceInfo(pe, car, a, now, spectating) {
   else if (car.offLine && car.state === 'racing') { info.center = 'MISSED CHECKPOINT'; info.centerCls = 'red'; }
   const sm = timed(subMsgs, pe.slot, now);
   if (sm) info.sub = sm.text;
-  else if (spectating) info.sub = 'WATCHING ' + car.name.slice(0, 12).toUpperCase() + '  M1/M2 NEXT  E ARENA  R CAR';
+  else if (spectating) info.sub = 'WATCHING ' + capName(car.name, 12) + '  M1/M2 NEXT  E ARENA  R CAR';
   // (the turbo start - gas on the third beep - is a secret: nothing on screen gives it away)
   else if (a.state === 'grid') info.sub = 'YOU START ' + ordinal((car.gridPos || 0) + 1) + ' OF ' + a.order.length + (a.countdown > 3 * TICRATE ? '  -  LIGHTS IN ' + Math.ceil(a.countdown / TICRATE - 3) : '  -  NO ATTACKS FOR ' + Math.round(RULES.attackLock) + ' SECONDS');
   else if (pe.afk) info.sub = 'AFK - TYPE !BACK TO RACE NEXT ROUND';
@@ -601,7 +601,7 @@ function lobbyInfo(pe, now) {
     const left = rem === undefined ? 0 : Math.max(0, Math.ceil(rem - CONFIG.ROUND_SLACK));
     info.line1 = `RACE ON - YOU ARE IN THE NEXT ONE  (${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} AT MOST)`;
     const a = rm.arenas[lobbyCycle % Math.max(1, rm.arenas.length)];
-    if (a && a.ranking[0]) info.line3 = `${a.track.title}: ${a.state === 'over' ? 'RESULTS' : 'LEADER ' + a.ranking[0].name.slice(0, 16).toUpperCase()}`;
+    if (a && a.ranking[0]) info.line3 = `${a.track.title}: ${a.state === 'over' ? 'RESULTS' : 'LEADER ' + capName(a.ranking[0].name, 16)}`;
   } else if (phase === 'ending') {
     info.line1 = 'RACE OVER - NEXT ONE SOON';
     const vt = rm.voteLeader();

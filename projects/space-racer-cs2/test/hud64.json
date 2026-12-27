@@ -12,6 +12,7 @@
    "count": "now",
    "limit": 12500,
    "copies": 12,
+   "cut": "HUD_BUDGET",
    "refused": "hudCapRefused",
    "cmd": [
     "node",

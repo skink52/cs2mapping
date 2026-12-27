@@ -9,6 +9,7 @@
     "CS16_OUT": "out/dust2/addon"
    },
    "copies": 32,
+   "cut": "HUD_BUDGET",
    "refused": "hudPack.held+hudPack.refused",
    "cmd": [
     "node",

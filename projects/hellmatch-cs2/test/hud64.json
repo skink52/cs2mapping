@@ -7,6 +7,8 @@
    "env": "FDM_SCRIPT",
    "count": "now",
    "limit": 12500,
+   "cut": "HUD_BUDGET",
+   "cutopts": "seed=7",
    "refused": "hudCapRefused",
    "cmd": [
     "node",

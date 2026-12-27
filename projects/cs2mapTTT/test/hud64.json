@@ -4,6 +4,7 @@
   {
    "name": "ttt, 16 copies",
    "script": "addon/maps/scripts/ttt.js",
+   "cut": "HUD_BUDGET",
    "refused": "hudPack.held+hudPack.refused",
    "press": 2048,
    "cmd": [

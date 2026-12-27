@@ -57,6 +57,8 @@ function flushSays() {
 // track titles by id (votes, chat)
 const TRACK_TITLE = {};
 for (const t of TRACKS) TRACK_TITLE[t.id] = t.title;
+// a player's name in capitals, n letters at most: cut after it was made large (one ß is two S: a name full of them pushed the rest of the line off its row) and never through the middle of a letter
+function capName(name, n) { const t = String(name).toUpperCase().slice(0, n), c = t.charCodeAt(t.length - 1); return c >= 0xd800 && c < 0xdc00 ? t.slice(0, -1) : t; }
 function trackTitle(id) { return TRACK_TITLE[id] || String(id).toUpperCase(); }
 
 // the colour shades (!shade): per side, the car skin and the colour (for the glow), from tools/cars.py

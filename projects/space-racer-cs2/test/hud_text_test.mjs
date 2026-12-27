@@ -9,9 +9,15 @@ const HUD_TEXT = table('HUD_TEXT'), TRACKS = table('TRACKS'), MODELS = table('CA
 const [ROWS, HUD_LINES, textCells] = new Function('HUD_TEXT', 'gkey', part('const GLYPH_OK', 'function hudText(') + '; return [ROWS, HUD_LINES, textCells];')(HUD_TEXT, () => '');
 const defs = new Function(part('// ---- 00_defs.js', '// ---- 10_track.js') .replace(/^/, `const GAME_THEME = '${/const GAME_THEME = '(\w+)'/.exec(src)[1]}';\n`) + '; return { CARS, CAR_KEYS, RULES, ordinal };')();
 const { CARS, CAR_KEYS, RULES, ordinal } = defs, theme = /const GAME_THEME = '(\w+)'/.exec(src)[1];
-const N = (n) => 'WJQXKZVBWJQXKZVBWJQXKZVB'.slice(0, n), titles = TRACKS.map((t) => t.title.toUpperCase()), out = [];      // a name no piece helps with
+// the names as the script cuts them: letters no piece helps with, and ß, which is two letters in capitals
+const cap = /\nfunction capName\(/.test(src) ? new Function(part('function capName(', '\n') + '; return capName;')() : (s, n) => s.slice(0, n).toUpperCase();
+let NAME = 'WJQXKZVBWJQXKZVBWJQXKZVBWJQXKZV'; const N = (n) => cap(NAME, n), titles = TRACKS.map((t) => t.title.toUpperCase()), out = [];      // a name no piece helps with
 const say = (row, col, ...t) => { for (const x of t) out.push([row, x, col]); };
 let bad = 0, most = {};
+for (const m of src.matchAll(/^.*\bname\.slice\(0, \d+\)\.toUpperCase\(\).*$/gm)) { bad++; console.log('FAIL a name cut before it is made large: ' + m[0].trim().slice(0, 140)); }
+if (cap('a\u{1f600}', 2).length === 2) { bad++; console.log('FAIL a name cut through the middle of a letter'); }
+for (const name of ['WJQXKZVBWJQXKZVBWJQXKZVBWJQXKZV', '\u00df'.repeat(31)]) {
+NAME = name;
 // ---- the bottom line (38 letters: longer ones are cut there, as they always were)
 const M = (...t) => say('spr_msg', 'cC', ...t);
 for (const k of CAR_KEYS) { const c = CARS[k]; M(`YOUR CAR: ${c.name} - E ${c.abilityName}`, `YOUR CAR: ${c.name} - ${c.perk}`, `NEXT RACE: ${c.name} - ${c.perk}`, `TOO LATE TO SWAP - ${c.name} NEXT RACE`); }
@@ -31,6 +37,7 @@ say('spr_lob1', 'cW', 'RACE ON - YOU ARE IN THE NEXT ONE  (12:59 AT MOST)', 'RAC
 for (const k of CAR_KEYS) for (const t of ['  (A / D, E TO CONFIRM)', '  (R TO CHANGE)']) say('spr_lob2', 'cY', `YOUR CAR: ${CARS[k].name} - ${CARS[k].perk}${t}`);
 for (const t of TRACKS) { const T = t.title.toUpperCase(), r = `  RECORD 0:29.84 ${N(10)}`; say('spr_lob3', 'cC', `${T}: RESULTS`, `${T}: LEADER ${N(16)}`, `VOTES SO FAR: ${T}${r}`, `NEXT: ${T}${r}`, `VOTED: ${T} - ${t.laps} LAPS${r}`, `NEXT: ${T} - ${t.laps} LAPS${r}`); }
 say('spr_lob3', 'cC', 'AFK - TYPE !BACK OR PRESS A KEY TO RACE', 'JOIN T OR CT TO RACE');
+}
 // ---- the race
 for (const t of titles) { say('spr_ctr', 'cY', t); for (let i = 0; i < 4; i++) { say('spr_vn' + i, 'cW', t); say('spr_vn' + i, 'cY', t); } }
 say('spr_ctr', 'cR', '3', '2', '1', 'AFK', 'WRECKED', 'OUT OF BOUNDS', 'FELL OFF', 'WRONG WAY', 'MISSED CHECKPOINT'); say('spr_ctr', 'cG', 'GO!'); say('spr_ctr', 'cY', 'LAP RECORD!', 'FINAL LAP');

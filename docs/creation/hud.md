@@ -108,6 +108,10 @@ Every map with a HUD has to hold 64 connected players with **nothing left out** 
 - **What belongs together goes out whole or not at all** (`HudPack.book`): a box and its text, a menu with all its lines. **Nothing takes the player's control or money before its picture is there**: the cursor, the freeze and the
   sale come after the last line. TTT's shop once held a player in front of nothing and took his credits.
 - **A default must not look real**: "INNOCENT" or "Karma 1000" for everybody is what a player reads when his own value had no room. Leave it empty.
+- **A budget of changes a tick needs a memory that knows what went out.** Remember a row as drawn only when every change of it was sent, and forget *first* when a part is emptied: the emptying can be cut short too. Space Racer up to 0.8.0 reset what its
+  rows were drawn from only after a complete emptying; when the race HUD came back a tick later, watchers had no lap, field size or team score until the text changed (150 s in the test). Nothing was "refused", so the byte count saw nothing.
+  `create/test/hudcut.mjs` plays the same game with and without the budget and compares what is on each screen; `hud64.mjs` runs it where `test/hud64.json` names the budget (`"cut": "HUD_BUDGET"`).
+- **Capitals can be longer**: one ß becomes two S. Make a name large first, then cut it. And never cut through a surrogate pair.
 - **Names are bytes**: a Cyrillic letter is two, a Chinese one three. Cut names that go to everybody by bytes (TTT `cutBytes`, 40 on the scoreboard).
 - **Test:** `node create/test/hud64.mjs projects/<project> seconds=3600`; the project's `test/hud64.json` says how to run it. It runs with Latin, Cyrillic and Chinese names, and with `xml` and `css` in the json it
   also works out what ONE client draws, all copies on top of each other (`create/test/hudclient.mjs`): his own copy and nothing of the others. Then the map: an entities-only compile, unless its `.vmap` has edits that are not built yet.

@@ -6,9 +6,10 @@
 //   "copies": HUD copies the map has (left out: the mock has them itself), "refused": what the script tells about itself, e.g. "hudPack.held", "press": buttons everybody holds,
 //   "xml", "css": the layout and its styles, for what a client draws; "ignore": panels meant to stand on every copy;
 //   "panels": 8000 (panels of all copies together, at most) and "moving": 0 (animations that run in a copy which serves somebody else): what the copies cost every client, frame for frame;
+//   "cut": the name of the script's budget of HUD changes a tick ("HUD_BUDGET"): the same game with and without it, does every row catch up (create/test/hudcut.mjs; 1500 s at the most, cut=0 leaves it out);
 //   "count": "ever" (the ceiling: ids, names and every entry that was ever set; the aim) or "now" (what is on; for a HUD whose letters are classes), "limit": 13000, "environment": {} } ] }
 // Simulated: it says nothing about CS2's own limit, which is known from three crashes only (about 16 KB a layout).
-import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawnSync } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import { idle, inject, verdict } from './hudclient.mjs';
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawnSync } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import { idle, inject, verdict } from './hudclient.mjs'; import { cutRun } from './hudcut.mjs';
 const A = process.argv.slice(2), dir = path.resolve(A[0] || '.'), O = Object.fromEntries(A.slice(1).map((a) => [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)])), size = path.join(path.dirname(fileURLToPath(import.meta.url)), 'hudsize.mjs');
 const C = JSON.parse(fs.readFileSync(path.join(dir, 'test/hud64.json'), 'utf8')); let bad = 0;
 for (const r of C.runs) {
@@ -28,5 +29,6 @@ for (const r of C.runs) {
   console.log(r.name + ', ' + { lat: 'Latin', cyr: 'Cyrillic', cjk: 'Chinese' }[letters] + ' names: ' + (tmp ? out.slice(Math.max(0, out.search(/^(pass|FAIL): fullest/m))) : out).trim());
   if (tmp) { const [ok, t] = verdict(out); if (!ok) bad++; console.log('  ' + t); }
   }
+  if (r.cut && O.cut !== '0') { const [ok, t] = cutRun(r, dir, { ...O, seconds: Math.min(1500, +(O.seconds || 600)) }); if (!ok) bad++; console.log(r.name + ', the budget of ' + r.cut + ': ' + t); }
 }
 console.log(bad ? bad + ' failed' : 'all hold for 64'); process.exit(bad ? 1 : 0);

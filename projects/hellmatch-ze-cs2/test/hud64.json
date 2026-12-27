@@ -8,6 +8,8 @@
    "count": "now",
    "limit": 12500,
    "copies": 8,
+   "cut": "HUD_BUDGET",
+   "cutopts": "seed=7",
    "refused": "hudCapRefused",
    "cmd": [
     "node",

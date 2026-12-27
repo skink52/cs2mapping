@@ -1,5 +1,12 @@
 # Space Racer changelog
 
+## v0.8.1: rows that stayed empty (27 Dec 2026; all three titles; simulated, not seen in CS2, not on the Workshop)
+
+- **A watcher could be without lap, field size, team score and best lap for up to minutes** (since the budget of HUD changes a tick exists): when the tick's budget cut the emptying of the race rows short and the race HUD came back on the next
+  tick, rows that were already empty counted as drawn. What they were drawn from is forgotten first now; the results board had the same gap. Found by a review; test: `node ../../create/test/hudcut.mjs .` (0.8.0: two watchers 150 s without lap; 0.8.1: none).
+- **A name full of ß** became twice as long in capitals and pushed `M1/M2 NEXT  E ARENA` off the line of whoever watched that player. Names are made large first, then cut (`capName`); a letter of two parts (an emoji) is never cut through.
+- `tools/hud.py` stops the build when the script could name more than 1,000 classes or panels (CS2 has room for about 1,024 of each; Space Racer can reach 951 classes, 251 panels).
+
 ## v0.8.0: a lighter HUD (27 Dec 2026; all three titles; simulated and drawn by `preview/hud_render.py`, not seen in CS2, not on the Workshop)
 
 - **Why:** with the 22 HUD copies of 0.7.6 a frame took about 11 ms in CS2, with one about 6 (a noisy look on 27 Dec). Every client held 31,800 panels, laid out 31,700 of them and ran 200 endless animations in copies nobody saw.

@@ -684,13 +684,17 @@ ids = re.findall(r'id="([^"]+)"', doc)
 assert len(ids) == len(set(ids)), 'duplicate panel ids'
 # classes the script switches on and off must never have a rule of their own (a lone ".Name { }"): the panel getting
 # the class would pick up that rule's layout (the first CS2 test's bug)
-DYNAMIC = re.compile(r'^(st[A-Z]\w*|On|sel|low|ready|boosting|charging|pad|me|T|CT|N|Out|Lead|blink|pulse|pop2?|hit|wreck|nocrt|[lr][12]|p[123]|[xyw]\d+|mm_\w+|pic_\w+|g\d+|i\d+|t\d+|o\d+|c[WYCRGP])$')
+DYNAMIC = re.compile(r'^(st[A-Z]\w*|On|sel|low|ready|boosting|charging|pad|me|T|CT|N|Out|Lead|blink|pulse|pop2?|hit|wreck|nocrt|[lr][12]|p[123]|[xyw]\d+|y\d+[OTC]|mm_\w+|pic_\w+|g\d+|i\d+|t\d+|o\d+|c[WYCRGP])$')
 lone = [m.group(1) for m in (re.match(r'^\.([\w-]+) \{', c) for c in css) if m]
 bad = sorted(set(c for c in lone if DYNAMIC.match(c)))
 assert not bad, 'switched classes with rules of their own: %s' % bad
+# CS2 keeps every class name and every panel id the script has ever named to a layout, about 1,024 of each (cs2-gotchas.md): the script must not even be able to pass that in a long game
+MAX_NAMES = int(os.environ.get('HUD_MAX_NAMES', 1000))
+switched = {n for c in css if not c.startswith('@') for n in re.findall(r'\.([A-Za-z][\w-]*)', re.sub(r'\{.*', '', c, flags=re.S)) if DYNAMIC.match(n)}
+if max(len(switched), len(ids)) > MAX_NAMES: raise SystemExit('hud: the script could name %d classes and %d panels, CS2 has room for about 1,024 of each: at most %d here' % (len(switched), len(ids), MAX_NAMES))
 json.dump(sorted(set(ids)), open(os.path.join(OUT, '_gen/hud_ids.json'), 'w'))
 json.dump(dict(slots=TEXT_SLOTS, cells=TEXT_CELLS, own=TEXT_COLOR, align=TEXT_ALIGN, pieces=PHRASES, charset=CHARSET, colors=sorted(COLORS), mm_cells=MMCELLS, max_dots=MAXDOTS, lines=LINES),
           open(os.path.join(OUT, '_gen/hud_text.json'), 'w'))
 # the layout, for the preview: every pinned class's box
 json.dump(dict(pl=_pl[0]), open(os.path.join(OUT, '_gen/hud_layout.json'), 'w'))
-print('hud: %d panels, %d css rules, %d panel ids, %d text rows, %d glyph pictures' % (len(re.findall(r'<(?:Panel|Label) ', doc)), len(css), len(set(ids)), len(TEXT_SLOTS), len(COLORS) * (len(CHARSET) - 1)))
+print('hud: %d panels, %d css rules, %d switched class names, %d panel ids, %d text rows, %d glyph pictures' % (len(re.findall(r'<(?:Panel|Label) ', doc)), len(css), len(switched), len(set(ids)), len(TEXT_SLOTS), len(COLORS) * (len(CHARSET) - 1)))
