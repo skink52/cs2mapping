@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Built with the TTT game mode, not tested in game or published |
+| Status | On the Workshop (3836605619): TTT 1.2.5, full build of 28 Dec 2026 (66 spawn points, 16 HUD copies), in-game verified with 24 bots |
 | BSP | `ttt_terrortrain_v1_csgo.bsp` |
 | Original | Author unknown; some textures by TopHATTwaffle (skink52, 27 Dec 2026) |
 | Imported | 2026-11-02 |
