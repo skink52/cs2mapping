@@ -6972,7 +6972,9 @@ function chaosTick() {
     const m = c.pawn.model, n = CH.wrong.get(c.slot) || 0; CH.wrong.delete(c.slot); if (c.spec || c.pawn.hp <= 0 || m.startsWith('agents/') || U[c.team].has(m)) continue;
     // his class uniform was asked for in the very tick in which he went over: the plugin reads that line when he is on the new side, keeps it for
     // his next life, and the script's next line puts it right a tick later (the C# plugin does the same, twin.mjs)
-    if (U[other(c.team)].has(m) && n < 2) { CH.wrong.set(c.slot, n + 1); continue; }
+    // (27 Dec: the same with a look of the shop, seen for two ticks in the briefing room; whoever keeps one longer fails)
+    const theirs = U[other(c.team)].has(m) || [...plugin.catalog.values()].some((x) => 'models/' + (x.path || x.map) + '.vmdl' === m && x.side !== (c.team === 2 ? 't' : 'ct'));
+    if (theirs && n < 2) { CH.wrong.set(c.slot, n + 1); continue; }
     const it = [...plugin.catalog.values()].find((x) => 'models/' + (x.path || x.map) + '.vmdl' === m && x.side === (c.team === 2 ? 't' : 'ct'));
     if (it && it.path) CH.n.packs++;
     if (c.bot || !it) fail('chaos: slot ' + c.slot + ' (' + (c.bot ? 'bot' : 'human') + ', team ' + c.team + ', ' + chState(c) + ') wears ' + m + ' (t ' + time.toFixed(1) + ')');
