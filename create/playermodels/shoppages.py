@@ -86,7 +86,7 @@ def main():
            'Under each: the skin, its shop id and its price as delivered (a server can change it). '
            'All guns as issued, with skin numbers: [GUNS.md](GUNS.md). Uniforms, tanks and car colours: [SHOP.md](SHOP.md).', ''] + note
     shown = [m for m in maps if any('portrait' in r for r in of('gun', m[0]))]
-    out += ['**On this page:** ' + ' · '.join(['[%s](#%s)' % (n, m) for m, n in shown] + ['[Round upgrades (not shop items)](#round-upgrades)']), '']
+    out += ['**On this page:** ' + ' · '.join(['[%s](#%s)' % (n, m) for m, n in shown] + ['[Suggested backgrounds](#backgrounds)', '[Round upgrades (not shop items)](#round-upgrades)']), '']
     for m, n in shown:
         guns = {}
         for r in of('gun', m):
@@ -97,6 +97,13 @@ def main():
             out += ['### %s%s' % (e(rs[0]['gun_name'], quote=False), both), '', '<table><tr>' + ''.join(
                 '<td align="center"><a href="%s"><img src="%s" width="200" alt="%s"></a><br><b>%s</b><br><sub>%s</sub></td>' % (
                     r['portrait'], r['portrait'], e(r['name']), e(r['skin_name']), '%s · %s' % (sid(r), format(r['price'], ','))) for r in rs) + '</tr></table>', '']
+    B = 'img/guns/backgrounds/'; pic = lambda f, w, t, sub: '<td align="center"><a href="%s"><img src="%s" width="%d" alt="%s"></a><br><sub>%s</sub></td>' % (B + f, B + f, w, e(t), e(sub))
+    out += ['<h2 id="backgrounds">Suggested backgrounds</h2>', '', 'One scene per set, in the light of the gun pictures. Lay a gun on the tall one at full height, no offset. These are small previews; the full sizes '
+            '(2880 x 4320 and 7680 x 4320) come with the pictures for the server\'s shop.', '', '<table><tr>' + pic('example_gold.jpg', 260, 'A gold gun on the jungle background', 'Type 56, Gold')
+            + pic('example_camo.jpg', 260, 'A camouflaged gun on the woodland background', 'Lee-Enfield, Woodland camo') + pic('example_white.jpg', 260, 'A white gun on the blizzard background', 'G3A3, Arctic camo') + '</tr></table>', '', '<table>']
+    for m, t in (('monsoon', 'Monsoon: jungle with an Apache'), ('trench', 'Trench Warfare: broken wood with biplanes'), ('coldfront', 'Coldfront: blizzard with a tank'), ('cs16', 'CS 1.6 maps: sandstone yard')):
+        out.append('<tr>' + pic(m + '_tall.jpg', 180, t, t) + pic(m + '_wide.jpg', 480, t + ', wide', 'wide') + '</tr>')
+    out += ['</table>', '', 'Credits: AH-64E Apache "Guardian" by [Jeyhun1985](https://sketchfab.com/Jeyhun1985) and Spad S VII by manilov.ap, both CC BY 4.0; some trees, palms and crates are Counter-Strike 2\'s (Valve).', '']
     up = [r for r in looks if 'round_upgrade' in r]
     out += ['<h2 id="round-upgrades">Round upgrades (not shop items)</h2>', '', 'Better guns that a player earns or buys with round points inside a round; they are gone afterwards and do not belong in the server\'s shop.', '', '<table>']
     out += ['<tr>' + ''.join('<td align="center"><a href="%s"><img src="%s" width="140" alt="%s"></a><br><b>%s</b><br><sub>%s<br>%s</sub></td>' % (

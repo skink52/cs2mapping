@@ -4,7 +4,7 @@ AI-generated (Claude) for skink52. A picture of every weapon skin of the shop, t
 
 The model files are not in this repo. Drawn with our own renderer on the graphics card, not in CS2: light and shine differ in the game.
 
-**On this page:** [Monsoon](#monsoon) · [Trench Warfare](#trench) · [Coldfront](#coldfront) · [The CS 1.6 maps (dust2, train, nuke)](#cs16) · [Round upgrades (not shop items)](#round-upgrades)
+**On this page:** [Monsoon](#monsoon) · [Trench Warfare](#trench) · [Coldfront](#coldfront) · [The CS 1.6 maps (dust2, train, nuke)](#cs16) · [Suggested backgrounds](#backgrounds) · [Round upgrades (not shop items)](#round-upgrades)
 
 <h2 id="monsoon">Monsoon</h2>
 
@@ -241,6 +241,21 @@ The model files are not in this repo. Drawn with our own renderer on the graphic
 ### Dual Elites
 
 <table><tr><td align="center"><a href="img/guns/portrait/cs16_elite_1.webp"><img src="img/guns/portrait/cs16_elite_1.webp" width="200" alt="Dual Elites: Nesting Dolls"></a><br><b>Nesting Dolls</b><br><sub><code>cselitea</code> · 3,000</sub></td><td align="center"><a href="img/guns/portrait/cs16_elite_2.webp"><img src="img/guns/portrait/cs16_elite_2.webp" width="200" alt="Dual Elites: Two Penguins"></a><br><b>Two Penguins</b><br><sub><code>cseliteb</code> · 3,000</sub></td><td align="center"><a href="img/guns/portrait/cs16_elite_3.webp"><img src="img/guns/portrait/cs16_elite_3.webp" width="200" alt="Dual Elites: Gold"></a><br><b>Gold</b><br><sub><code>cselitegold</code> · 15,000</sub></td></tr></table>
+
+<h2 id="backgrounds">Suggested backgrounds</h2>
+
+One scene per set, in the light of the gun pictures. Lay a gun on the tall one at full height, no offset. These are small previews; the full sizes (2880 x 4320 and 7680 x 4320) come with the pictures for the server's shop.
+
+<table><tr><td align="center"><a href="img/guns/backgrounds/example_gold.jpg"><img src="img/guns/backgrounds/example_gold.jpg" width="260" alt="A gold gun on the jungle background"></a><br><sub>Type 56, Gold</sub></td><td align="center"><a href="img/guns/backgrounds/example_camo.jpg"><img src="img/guns/backgrounds/example_camo.jpg" width="260" alt="A camouflaged gun on the woodland background"></a><br><sub>Lee-Enfield, Woodland camo</sub></td><td align="center"><a href="img/guns/backgrounds/example_white.jpg"><img src="img/guns/backgrounds/example_white.jpg" width="260" alt="A white gun on the blizzard background"></a><br><sub>G3A3, Arctic camo</sub></td></tr></table>
+
+<table>
+<tr><td align="center"><a href="img/guns/backgrounds/monsoon_tall.jpg"><img src="img/guns/backgrounds/monsoon_tall.jpg" width="180" alt="Monsoon: jungle with an Apache"></a><br><sub>Monsoon: jungle with an Apache</sub></td><td align="center"><a href="img/guns/backgrounds/monsoon_wide.jpg"><img src="img/guns/backgrounds/monsoon_wide.jpg" width="480" alt="Monsoon: jungle with an Apache, wide"></a><br><sub>wide</sub></td></tr>
+<tr><td align="center"><a href="img/guns/backgrounds/trench_tall.jpg"><img src="img/guns/backgrounds/trench_tall.jpg" width="180" alt="Trench Warfare: broken wood with biplanes"></a><br><sub>Trench Warfare: broken wood with biplanes</sub></td><td align="center"><a href="img/guns/backgrounds/trench_wide.jpg"><img src="img/guns/backgrounds/trench_wide.jpg" width="480" alt="Trench Warfare: broken wood with biplanes, wide"></a><br><sub>wide</sub></td></tr>
+<tr><td align="center"><a href="img/guns/backgrounds/coldfront_tall.jpg"><img src="img/guns/backgrounds/coldfront_tall.jpg" width="180" alt="Coldfront: blizzard with a tank"></a><br><sub>Coldfront: blizzard with a tank</sub></td><td align="center"><a href="img/guns/backgrounds/coldfront_wide.jpg"><img src="img/guns/backgrounds/coldfront_wide.jpg" width="480" alt="Coldfront: blizzard with a tank, wide"></a><br><sub>wide</sub></td></tr>
+<tr><td align="center"><a href="img/guns/backgrounds/cs16_tall.jpg"><img src="img/guns/backgrounds/cs16_tall.jpg" width="180" alt="CS 1.6 maps: sandstone yard"></a><br><sub>CS 1.6 maps: sandstone yard</sub></td><td align="center"><a href="img/guns/backgrounds/cs16_wide.jpg"><img src="img/guns/backgrounds/cs16_wide.jpg" width="480" alt="CS 1.6 maps: sandstone yard, wide"></a><br><sub>wide</sub></td></tr>
+</table>
+
+Credits: AH-64E Apache "Guardian" by [Jeyhun1985](https://sketchfab.com/Jeyhun1985) and Spad S VII by manilov.ap, both CC BY 4.0; some trees, palms and crates are Counter-Strike 2's (Valve).
 
 <h2 id="round-upgrades">Round upgrades (not shop items)</h2>
 
