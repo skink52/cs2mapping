@@ -39,7 +39,7 @@ def s_flying(im, F, B):
     W, H = 632, 672; m = paper(W, H, 44, (218, 206, 170), inset=5, rough=1.3, age=.7); head(m, 'PILOT KEYS', 34, 50, 27, INK_, kind='press'); rule(m, 32, W-32, 62, 3, INK_, 'press'); y = 98
     for k, t in B.CTRL_ROWS: typed(m, k, 36, y, 20, REDT); typed(m, SHORT.get(k, t), 220, y, 23, INK_); y += 50
     rule(m, 32, W-32, y-22, 1.6, INK_, 'press'); y += 8
-    for t in ('Lock: nose within %d degrees' % F['gate'], 'Pad: repairs, re-arms. Lost: back in %d s' % F['respawn']): y = wraptype(m, t, 36, y, 22, W-72, lead=1.18)+4
+    for t in ('Lock: nose within %d degrees' % F['gate'], 'Pad: repairs, re-arms. Lost: back in %d s' % F['respawn'], 'Gunner: E, a parachute. Pilot: none', 'A free gunner seat is a deploy point'): y = wraptype(m, t, 36, y, 22, W-72, lead=1.18)+4
     lay(im, m, 254, 284)
     W = 462; m = steel(W, 672, 28, (40, 42, 31), inset=3, r=8, chips=.4, rust=.7, rim=7); k = bar(m, 16, 62, W-16, 518); m.mix((11, 15, 11), k*.92); m.light(-G_(k, 2)*8, .12, .3); head(m, 'HELMET SIGHT', 34, 50, 27, CREAM); y = 556
     for c, t in ((AMBER, 'Amber diamond: seeking'), ((240, 116, 84), 'Red box: locked, fire'), (CREAM, 'MSL LOCK / MISSILE: locked on you')): goth(m, t, 34, y, 21, c, 'l', .3); y += 34

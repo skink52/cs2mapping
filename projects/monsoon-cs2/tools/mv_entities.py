@@ -17,6 +17,7 @@ import layout as L
 import mv_stock as S
 import mv_models as M
 import mv_places as PL
+import mv_flag_anim as FA
 
 BOOM = 'particles/explosions_fx/explosion_basic.vpcf'
 DIRT_FX = 'particles/ambient_fx/impact_dirt.vpcf'
@@ -143,7 +144,14 @@ def build(d, group, out, T, clone):
     for l, name, c in L.FLAGS:
         px, py, pz, pyaw = S_['flagpole'][l]
         E('info_target', (px, py, pz), targetname='mv_flag_' + l)
-        dyn('mv_flagpole_' + l, S.mv('flag_pole'), (px, py, pz), pyaw, solid='6', IdleAnim='flag_00', IdleAnimationLoopMode='ANIM_LOOP_MODE_LOOPING')
+        # (26 Dec, skink52: the waving started anew with every step up the pole) the bare pole and the cloth are two props; the script moves the cloth
+        # (src/60_conquest.js tickCloths), its one endless sequence is never touched. MV_FLAG_CLOTH=0: one prop with 21 poses, as before
+        if os.environ.get('MV_FLAG_CLOTH', '1') != '0' and all(os.path.exists(os.path.join(os.path.abspath(out), 'models/mv/flag_pole/flag_pole_%s.vmdl' % q)) for q in ('mast', 'cloth')):
+            dyn('mv_flagpole_' + l, 'models/mv/flag_pole/flag_pole_mast.vmdl', (px, py, pz), pyaw, solid='6')
+            dyn('mv_flagcloth_' + l, 'models/mv/flag_pole/flag_pole_cloth.vmdl', (px, py, pz + FA.CLOTH_Z - FA.TRAVEL), pyaw, IdleAnim='fly', IdleAnimationLoopMode='ANIM_LOOP_MODE_LOOPING')
+        else:
+            print('flag %s: one prop with 21 poses (MV_FLAG_CLOTH=0, or no flag_pole_mast / _cloth: mv_flag_anim.py)' % l)
+            dyn('mv_flagpole_' + l, S.mv('flag_pole'), (px, py, pz), pyaw, solid='6', IdleAnim='flag_00', IdleAnimationLoopMode='ANIM_LOOP_MODE_LOOPING')
         snd('mv_flag_snd_' + l, (px, py, pz + 120.0), 'mv.capture')
         for k, p in enumerate(L.flag_spawns(l)):
             tele('mv_flagspawn_%s_%d' % (l, k + 1), p[0], p[1], math.degrees(math.atan2(c[1] - p[1], c[0] - p[0])) + 180.0)

@@ -266,7 +266,7 @@ function drawSight(p, s) {
   // reserve what a moving sight really sends: the crosshair, then per pip on, x (2: hSwap), y (2), far / edge / arrow (fix pass 16 Dec:
   // it reserved 6 and spent 20-30, so the cap could be overshot several times over)
   let nPip = 0; if (xh && s.pips) for (const k of SIGHT_PIPS) if (s.pips[k]) nPip++;
-  if (xh && !hudRoom(p, 3 + 7 * nPip)) return;
+  if (xh && !hudRoom(p, 3 + 8 * nPip)) return;      // (26 Dec: 8 with the coarse step every twelfth)
   hSwap(p, "mv_xhair", "xh", xh ? "xh_" + xh : "");
   const cam = xh && s.cam && s.cam.pos && s.cam.ang ? s.cam : null, B = cam ? angleBasis(cam.ang) : null, pips = (xh && s.pips) || {};
   for (const k of SIGHT_PIPS) placePip(p, k, pips[k], cam, B);
@@ -287,8 +287,8 @@ function placePip(p, k, pt, cam, B) {
     dir = ((Math.round(Math.atan2(sy, sx) * R2D / 45) % 8) + 8) % 8;
   }
   hClass(p, id, "on", true);
-  hSwap(p, id, "x", "x" + clampN(Math.round(sx / S.STEP) + S.NX, 0, 2 * S.NX - 1));
-  hSwap(p, id + "y", "y", "y" + clampN(Math.round(sy / S.STEP) + S.NY, 0, 2 * S.NY));
+  hStep(p, id, id + "f", "x", clampN(Math.round(sx / S.STEP) + S.NX, 0, 2 * S.NX - 1));
+  hStep(p, id + "y", id + "z", "y", clampN(Math.round(sy / S.STEP) + S.NY, 0, 2 * S.NY));
   hClass(p, id + "a", "far", !!(pt && pt.far) && !edge);
   if (arrows) { hClass(p, id + "a", "edge", edge); hSwap(p, id + "a", "d", edge ? "d" + dir : ""); }
 }
@@ -316,10 +316,10 @@ function drawHmd(p, h, phase) {
     const pitch = camOk ? p.sightCam.ang.pitch : h.pitch * (H.PITCH_SIGN || 1);
     const roll = camOk ? (typeof p.sightCam.ang.roll === "number" ? p.sightCam.ang.roll : 0) : h.roll * (H.ROLL_SIGN || 1);
     const RS = M.ROLL_STEPS || 144, half = RS >> 1, step = 360 / RS;
-    hSwap(p, "mv_hm_roll", "x", "x" + clampN(Math.round(-wrap180(roll) / step) + half, 0, RS - 1));
-    hSwap(p, "mv_hm_pitch", "y", "y" + clampN(Math.round(-pitch) + M.PITCH, 0, 2 * M.PITCH));
+    hStep(p, "mv_hm_roll", "mv_hm_rollf", "x", clampN(Math.round(-wrap180(roll) / step) + half, 0, RS - 1));
+    hStep(p, "mv_hm_pitch", "mv_hm_pitchf", "y", clampN(Math.round(-pitch) + M.PITCH, 0, 2 * M.PITCH));
     hClass(p, "mv_hm_pitch", "hide", Math.abs(pitch) > M.PITCH + 0.5);
-    if (hudHas("mv_hm_bank")) hSwap(p, "mv_hm_bank", "x", "x" + clampN(Math.round(wrap180(h.roll) / step) + half, 0, RS - 1));
+    if (hudHas("mv_hm_bank")) hStep(p, "mv_hm_bank", "mv_hm_bankf", "x", clampN(Math.round(wrap180(h.roll) / step) + half, 0, RS - 1));
     hSwap(p, "mv_hdg", "hdg", "h" + (((Math.round((90 - h.yaw) / 5) % 72) + 72) % 72));
   }
   // (PT9 / perf B3) the number block and the lamp block on their own ticks (1 and 3 of 8), not on the attitude tick: a pilot's lamp
@@ -365,7 +365,7 @@ function drawFlight(p, h, seat) {
   // tick ~20, an attitude tick ~6; the crew dash ~10, its 8th tick ~20)
   // (PT9 / perf B3: the helmet sight's numbers on tick 1 of TXT_EVERY, its lamps on tick 3 of LAMP_EVERY, the seat list on tick 0 of 8)
   const L8 = M.LAMP_EVERY || 8, T4 = M.TXT_EVERY || 4;
-  const need = pilot ? (phase % L8 === 3 % L8 ? 26 : phase % T4 === 1 % T4 ? 22 : phase % 8 === 0 ? 22 : 8) : (phase % 8 === 0 ? 22 : 10);
+  const need = pilot ? (phase % L8 === 3 % L8 ? 26 : phase % T4 === 1 % T4 ? 22 : phase % 8 === 0 ? 24 : 10) : (phase % 8 === 0 ? 22 : 10);
   if (!hudRoom(p, need)) return;
   if (pilot) drawHmd(p, h, phase);
   else if (phase % 2 === 0) {
@@ -396,8 +396,8 @@ function stepOf(t) { return clampN(Math.floor(t * BOARD_STEPS), 0, BOARD_STEPS -
 function placeMarkerUV(p, id, u, v, on) {
   hClass(p, id, "on", on);
   if (!on) return;
-  hSwap(p, id, "x", "x" + stepOf(u));
-  hSwap(p, id + "y", "y", "y" + stepOf(v));
+  hStep(p, id, id + "f", "x", stepOf(u));      // (the reticle and the impacts have the inner panels; the marks that stand still take one step class)
+  if (hudHas(id + "z")) hStep(p, id + "y", id + "z", "y", stepOf(v)); else hSwap(p, id + "y", "y", "y" + stepOf(v));
 }
 function placeMarker(p, id, pos) {
   if (!pos) { hClass(p, id, "on", false); return; }
@@ -443,7 +443,7 @@ function classTag(p, team) {
   return cls + (armoryOpen() && (p.team === T || p.team === CT) ? "  " + (p.rq | 0) + " PTS" : "");
 }
 function drawStatus(p, team) {
-  const t = classTag(p, team), life = p.deployedAt || 0;
+  const t = gainTag(p) || classTag(p, team), life = p.deployedAt || 0;
   if (p.tagText !== t || p.tagFor !== life) { p.tagText = t; p.tagFor = life; p.tagUntil = TNOW + CONFIG.HUDCFG.TAG_SECS; }
   const on = TNOW < p.tagUntil;
   if (on) hText(p, "mv_st_role", t);

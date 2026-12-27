@@ -29,9 +29,10 @@ function loadFlags() {
     // n = men counted in the circle per side; contested = men of both sides in it; time = the flag's rule; state for the HUD
     // box (ov5 fix pass): [x0, y0, x1, y1] the capture area is cut to (flag D: the C2 enclosure inside its outer wall), or null
     flags.push({ id: f.id, name: f.name, pos, r: f.r || 350, box: Array.isArray(f.box) && f.box.length === 4 ? f.box : null, owner: 0, prog: 0, capTeam: 0, n: { 2: 0, 3: 0 }, contested: false, underAt: -99, changes: 0,
-                 time: R.time, state: "idle", pole, pose: -1, poseF: 0, skin: -1, seen: false });
+                 time: R.time, state: "idle", pole, pose: -1, poseF: 0, skin: -1, seen: false, cloth: poleCloth(f.id, pole), h: 0, v: 0, sentH: 0, goal: { skin: 0, k: 0, pose: 0 }, still: true });
     log("flag " + f.id.toUpperCase() + " at " + Math.round(pos.x) + " " + Math.round(pos.y) + " " + Math.round(pos.z) + " (" + from + "), radius " + (f.r || 350));
   }
+  log("flag cloths: " + flags.filter((f) => f.cloth).length + " of " + flags.length + " are props of their own" + (CONFIG.CONQUEST.CLOTH.ON ? "" : " (CLOTH.ON is false)"));
   for (const f of flags) drawPole(f, true);
   loadAid();
 }
@@ -129,15 +130,50 @@ function botAid(p, pawn) {
 // the flag on its pole: which team's cloth, and how high (pose 0 = at the foot, POSES-1 = at the top). The owner's flag comes down over
 // the first half of an enemy capture and the taker's goes up over the second, so it reaches the top in the taker's colour at the flip;
 // a neutral flag hangs at the foot in white until someone raises theirs. The cloth travels at most POSE_RATE poses a second.
-function poleTarget(f) {
-  const top = CONFIG.CONQUEST.POSES - 1, p = clampN(f.prog, 0, 1);
-  if (!f.owner) return { skin: f.capTeam && p > 0 ? f.capTeam : 0, pose: Math.round(top * p) };
-  if (!f.capTeam || f.capTeam === f.owner || p <= 0) return { skin: f.owner, pose: top };
-  if (CONFIG.CONQUEST.NEUTRAL_FIRST) return { skin: f.owner, pose: Math.round(top * (1 - p)) };
-  return p < 0.5 ? { skin: f.owner, pose: Math.round(top * (1 - 2 * p)) } : { skin: f.capTeam, pose: Math.round(top * (2 * p - 1)) };
+function poleTarget(f) {      // k = how high, 0 at the foot .. 1 at the top; pose = the same in steps
+  const at = (skin, k) => ({ skin, k, pose: Math.round((CONFIG.CONQUEST.POSES - 1) * k) }), p = clampN(f.prog, 0, 1);
+  if (!f.owner) return at(f.capTeam && p > 0 ? f.capTeam : 0, p);
+  if (!f.capTeam || f.capTeam === f.owner || p <= 0) return at(f.owner, 1);
+  if (CONFIG.CONQUEST.NEUTRAL_FIRST) return at(f.owner, 1 - p);
+  return p < 0.5 ? at(f.owner, 1 - 2 * p) : at(f.capTeam, 2 * p - 1);
+}
+// (26 Dec) the cloth as a prop of its own (CONFIG.CONQUEST.CLOTH); undefined: an older map, or switched off, and the pole's 21 poses show the
+// height. Switched off on a map that has the cloths: the bare pole gets the model with the cloth on it back, the loose cloth is put away
+function poleCloth(id, pole) {
+  const K = CONFIG.CONQUEST.CLOTH, e = ent("mv_flagcloth_" + id); if (!e || !pole) return undefined;
+  if (K.ON) return e;
+  parkEnt(e, 60 + "abcde".indexOf(id)); try { /** @type {any} */ (pole).SetModel(K.WHOLE); } catch (err) { logErr("flag pole model", err); }
+  return undefined;
+}
+function clothSkin(f, skin) { if (skin !== f.skin) { f.skin = skin; fireEnt(f.cloth, "Skin", skin === T ? 1 : skin === CT ? 2 : 0); } }
+function clothPut(f, snap) {
+  const K = CONFIG.CONQUEST.CLOTH;
+  try {
+    const o = f.pole.GetAbsOrigin(), position = v3(o.x, o.y, o.z + K.TOP - K.TRAVEL + f.h);
+    if (snap) f.cloth.Teleport({ position }); else f.cloth.Move({ position });
+    f.sentH = f.h;
+  } catch (e) { f.still = true; logErr("flag cloth", e); }
+}
+// each tick: a cloth on its way follows its goal like a damped spring (no overshoot, no steps from the 4 Hz bar); one that has arrived costs a comparison
+function tickCloths(dt) {
+  const K = CONFIG.CONQUEST.CLOTH, w = K.FOLLOW;
+  for (const f of flags) {
+    if (!f.cloth || f.still) continue;
+    if (f.goal.skin !== f.skin && f.h <= K.FOOT) clothSkin(f, f.goal.skin);      // the old colours came all the way down first; then the new ones go up
+    const goal = f.goal.skin !== f.skin ? 0 : f.goal.k * K.TRAVEL, x = clampN(f.h - goal, -2 * K.MAX / w, 2 * K.MAX / w), q = (f.v + w * x) * dt, e = Math.exp(-w * dt);
+    f.v = (f.v - w * q) * e; f.h = clampN(f.h - x + (x + q) * e, 0, K.TRAVEL);
+    if (Math.abs(f.h - goal) < K.EPS && Math.abs(f.v) < 1 && f.goal.skin === f.skin) { f.h = goal; f.v = 0; f.still = true; }
+    if (f.still || Math.abs(f.h - f.sentH) >= K.EPS) clothPut(f, false);
+  }
 }
 function drawPole(f, snap, dt) {
   const C = CONFIG.CONQUEST, want = poleTarget(f);
+  if (f.cloth) {
+    f.goal = want;
+    if (snap || f.skin < 0) { f.skin = -1; clothSkin(f, want.skin); f.h = want.k * C.CLOTH.TRAVEL; f.v = 0; f.still = true; clothPut(f, true); }
+    else if (want.skin !== f.skin || Math.abs(want.k * C.CLOTH.TRAVEL - f.h) > C.CLOTH.EPS) f.still = false;
+    return;
+  }
   if (snap || f.pose < 0) f.poseF = want.pose;
   else {
     const step = C.POSE_RATE * (dt || C.TICK);

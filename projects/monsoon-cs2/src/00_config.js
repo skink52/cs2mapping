@@ -2,18 +2,21 @@
 // battery, five flags, tickets. cs_script, with an optional server plugin (WarfareMode: 27_server.js, 29_shop.js; without it no armory and no shop). Rules: docs/DESIGN.md 3; names: docs/CONTRACT.md; HUD ids: docs/SCRIPT.md.
 // Every tunable is in CONFIG. Units: Hammer units (40 u = 1 m), seconds, degrees.
 
-const VERSION = "mv-2.5 (25 Dec 2026, night: a camo and a gold skin for each of our own guns, mv_skin to look at them, the server can switch to CS2's own guns; mv-2.4: the medics' own guns, Thompson and Swedish K; mv-2.3: recon run for 3 kills, a Support can blow up his own crate; mv-2.2, playtest 11: the recon run is a killstreak, boxes can be destroyed, the period guns' names, M14 in the FAMAS slot; mv-2.1: after our own look in CS2: a kit word in the field changes the class too, one recon mark that sweeps over the enemies; mv-2.0: playtest 10: HOLD E is the one ability key on foot, a MEDIC with a health box, the SNIPER's recon run, fire missions for INFANTRY only; mv-1.9: playtest 9: parachutes for helicopter passengers, helicopter guns that turn, the ZPU-4, all-round anti-air guns, no answer to unknown ! words, no round carrying, no bipod, flags go to the side with more men; mv-1.8: single grenades for round points (WarfareMode 1.3), the frag pouch is gone; mv-1.7.1: the WARFARE HUD, the guns ready for the M102, nobody put into another man; mv-1.7: half the engine calls, combat effects, an early second helicopter for the side behind, a weaker bot gunship in small games; mv-1.6: the armory and the shop looks are the server's alone (WarfareMode), no plugin = starting kits; overhaul 7: helicopter picks and class menu (PT9), fire mission killstreak, PILOT at a pad, safe spawns)";
+const VERSION = "mv-2.11 (27 Dec 2026: eight more uniforms the server can sell; mv-2.10: the lightning stays in the sky, no white screen; mv-2.9: who harms the map's guest dies; mv-2.8: a clear way out of every helicopter seat, parachutes for gunners, a free gunner's seat is a deploy point, no riders on the Apache, points in the scoreboard, real torque, 32 HUD copies that stay small; mv-2.7, playtest 14: no panel of a watched player stays on the screen, the flags climb without starting their waving anew, !class and !air answer in chat; mv-2.6: the AKM, a second camo, a sniper rifle for each side; mv-2.5: a camo and a gold skin for each of our own guns, mv_skin to look at them, the server can switch to CS2's own guns; mv-2.4: the medics' own guns, Thompson and Swedish K; mv-2.3: recon run for 3 kills, a Support can blow up his own crate; mv-2.2, playtest 11: the recon run is a killstreak, boxes can be destroyed, the period guns' names, M14 in the FAMAS slot; mv-2.1: after our own look in CS2: a kit word in the field changes the class too, one recon mark that sweeps over the enemies; mv-2.0: playtest 10: HOLD E is the one ability key on foot, a MEDIC with a health box, the SNIPER's recon run, fire missions for INFANTRY only; mv-1.9: playtest 9: parachutes for helicopter passengers, helicopter guns that turn, the ZPU-4, all-round anti-air guns, no answer to unknown ! words, no round carrying, no bipod, flags go to the side with more men; mv-1.8: single grenades for round points (WarfareMode 1.3), the frag pouch is gone; mv-1.7.1: the WARFARE HUD, the guns ready for the M102, nobody put into another man; mv-1.7: half the engine calls, combat effects, an early second helicopter for the side behind, a weaker bot gunship in small games; mv-1.6: the armory and the shop looks are the server's alone (WarfareMode), no plugin = starting kits; overhaul 7: helicopter picks and class menu (PT9), fire mission killstreak, PILOT at a pad, safe spawns)";
 
 const CONFIG = {
   HUD: "mv_hud", PARAMS: "mv_params",
-  // (PT9 / perf B2, 22 Dec) CS2 packs a custom_hud_layout into one ~16 KB buffer (every player's switched-on classes and texts plus the
+  // (PT9 / perf B2, 22 Dec) CS2 packs a custom_hud_layout into one buffer (98,304 bytes an entity, measured 27 Dec; an entry counts for ever; our budgets stay far below it: every player's switched-on classes and texts plus the
   // id / class-name tables); one layout for every player passed it at about 9-12 humans (EncodeField overflowed / PackEntity: the
   // server crashes; docs/reference/cs2-gotchas.md). The map carries HUD_COPIES copies of the layout: mv_hud, mv_hud_2 .. mv_hud_<N>
   // (tools/make_map.py), every one on the same xml; a player uses copy (slot % copies found). A map with fewer copies uses what it has
   // (the copies are counted once when the HUD is first found: mv_hud_2, _3 .. until one is missing). HUD_PACK_BUDGET: the script's
   // estimate of a copy's packed size (strings + 2, a switched-on class 4, a text + 4) is logged once when a copy passes it, and shown
   // in the perf line; test/mock.mjs fails a run whose fullest copy passes it.
-  HUD_COPIES: 8, HUD_PACK_BUDGET: 12500,
+  // HUD_ENTRIES (26 Dec): one line in the log when a copy holds more (player, panel, class) entries than this; what CS2 can take is not known
+  // (26 Dec, playtest 14) 32 copies (8 before): two men a copy. An older map with 8 plays on with 8. Fewer here than the map has: the rest is taken off the map (hudCountCopies),
+  // should so many layouts cost the players frames; 16 were enough for 64 men in simulation as long as only few fly
+  HUD_COPIES: 32, HUD_PACK_BUDGET: 12500, HUD_ENTRIES: 2000, HUD_SIZE_MAX: 12700, HUD_MARKS_MORE: 1300,      // (HUD_SIZE_MAX: bytes at which bars and needles take no new steps, sights MORE bytes later: 10_util.js hudFull)
   LOBBY_FIRST: 10, LOBBY_RESPAWN: 5,     // seconds in the briefing room (first spawn / round start, later respawns)
   STATION_RADIUS: 80,                    // E range of kit racks, ammo racks, board seats
   PARK_XY: { x: 0, y: 0 },               // pooled props are parked at LAYOUT.map.park_z under this point
@@ -55,9 +58,13 @@ const CONFIG = {
   // OnActivate and reset mp_freezetime, so the briefing ran inside a 5 s freeze in which the class keys were dropped, and warmup end
   // restarted the round again. ENFORCE: read back (Console.GetConvarNumber) and set again at OnActivate, at every round start, every
   // CHECK_EVERY s for CHECK_FOR s after OnActivate and for ROUND_FOR s after each round start (a late mode cfg or a plugin); each fix is
-  // one console line "[mv] cvar ... set". END_WARMUP: a warmup still running 1 s after OnActivate is ended (GameRules.EndWarmup), so its
+  // one console line "[mv] cvar ... set". (27 Dec) ENFORCE also holds what decides the battle: gamemode_casual.cfg sets mp_respawn_on_death_t / _ct 0, and nobody
+  // came back after a death. BOOL: read with GetConvarBoolean (GetConvarNumber on them logs an error and gives undefined). One wrong value means that a
+  // whole config came over ours (or the cvars were reset while the empty server slept): then all of CVARS goes out once more. TIMELIMIT: mp_timelimit 5 is CS2's
+  // own value (gamemode_custom.cfg) and would end the match after one round: exactly that one becomes this; any other is the server's choice and stays. END_WARMUP: a warmup still running 1 s after OnActivate is ended (GameRules.EndWarmup), so its
   // restart lands before anyone's HUD is up. An operator who wants a freeze or a warmup: END_WARMUP false and an empty ENFORCE.
-  ROUNDCFG: { ENFORCE: { mp_freezetime: 0, mp_team_intro_time: 0 }, END_WARMUP: true, CHECK_EVERY: 2, CHECK_FOR: 45, ROUND_FOR: 6 },
+  ROUNDCFG: { ENFORCE: { mp_freezetime: 0, mp_team_intro_time: 0, mp_respawn_on_death_t: 1, mp_respawn_on_death_ct: 1, mp_roundtime: 21, mp_buytime: 0, mp_free_armor: 0,
+                         mp_death_drop_gun: 0, mp_solid_teammates: 1 }, BOOL: ["mp_respawn_on_death_t", "mp_respawn_on_death_ct"], TIMELIMIT: { FROM: 5, TO: 45 }, END_WARMUP: true, CHECK_EVERY: 2, CHECK_FOR: 45, ROUND_FOR: 6 },
   // (PT9 perf B4, 22 Dec) server-side particle gating: the waterfall spray (mv_falls_fx_*, tools/mv_falls_fx.py) and the river fog
   // (mv_atmos_fog_*, tools/mv_atmos.py) emitters are stopped while no living human is within RADIUS (2D) and started again inside
   // RADIUS - HYST. Found once by class (Entities.FindByClass info_particle_system) and name prefix; checked every EVERY s, at most
@@ -183,7 +190,14 @@ const CONFIG = {
     // the flag on its pole (models/mv/flag_pole: poses flag_00 = at the foot .. flag_20 = at the top, tools/mv_flag_anim.py) follows the
     // capture: the owner's flag comes down over the first half, the taker's goes up over the second, it reaches the top at the flip.
     // POSE_RATE: poses per second the cloth may travel (smooths the 4 Hz capture steps); ANIM: input that plays a pose
+    // (only where the map has no mv_flagcloth_<id>, or CLOTH.ON is false: every pose is another sequence, so the waving starts anew with each)
     POSES: 21, POSE_RATE: 6, POSE_ANIM: "SetAnimationLooping", POSE_IDLE: "SetIdleAnimationLooping",
+    // (26 Dec, skink52: "the flags bug back to the start of their flapping animation every time they climb") the cloth is a prop of its own,
+    // mv_flagcloth_<id>, with one endless waving sequence; the script moves the prop up and down the pole (Move, each tick while it travels,
+    // the client interpolates) and never touches its animation. TOP: its origin above the pole's foot when hoisted, TRAVEL: how far it comes
+    // down (tools/mv_flag_anim.py CLOTH_Z, TRAVEL). FOLLOW: how tightly it follows the bar (1/s), MAX: u/s, FOOT: the colour changes this low.
+    // ON: false = the 21 poses as before (the pole gets the model WHOLE back)
+    CLOTH: { ON: true, TOP: 345, TRAVEL: 256, FOLLOW: 4, MAX: 130, FOOT: 4, EPS: 0.05, WHOLE: "models/mv/flag_pole/flag_pole.vmdl" },
     TICK: 0.25,                           // seconds between flag presence checks
     // TerminateRound delay (the win screen lives inside it: overhaul 1, was 6); FireWinCondition fallback; the script restarts its own round
     END_DELAY: 14, RESTART_FALLBACK: 30, SELF_RESET: 50,

@@ -303,7 +303,7 @@ animations drive them; configs `tools/weapons_mv/*.json`. Level reached: built a
 
 | Model | Class (US / NVA) | Source | Licence / rip | Path |
 |---|---|---|---|---|
-| M1911A1 | `weapon_hkp2000` (US pistol) | "Colt M1911" by Ole Gunnar Isager, Sketchfab; the mg_trenchwarfare build (`tools/weapons/colt.json`, in-game verified there), rebuilt at the monsoon path | CC BY 4.0 (credit needed) | `models/weapons/mv/m1911/` |
+| M1911A1 | `weapon_hkp2000` (US pistol) | since 26 Dec 2026 mg_trenchwarfare's own Colt, modelled in code there (`tools/mv_colt_in.py`). Before: "Colt M1911" by Ole Gunnar Isager, Sketchfab, whose slide sat back to front | ours, CC BY-NC 4.0 (old one: CC BY 4.0; keep its credit until its compiled files are gone, docs/CREDITS.md) | `models/weapons/mv/m1911/` |
 | M14 | `weapon_scar20` (US marksman) | M14 of GMod Workshop 740797619 "Bad Company 2 models: Vietnam pack" (already converted here as the prop `w_m14`), turned into a GLB by `tools/mv_weapon_glb.py` | RIP: Battlefield Bad Company 2 Vietnam (DICE / EA): private build only, like the other BC2 props | `models/weapons/mv/m14/` |
 | M21 | `weapon_g3sg1` (US sniper upgrade) | the same BC2 M14 mesh + a procedural period scope (`tools/weapons/scope2.py`, axis style) | as the M14; the scope is ours | `models/weapons/mv/m21/` |
 | period scope materials | (M21) | `materials/models/weapons/ww1/scope/{scope,glass}.vmat` + PNGs copied from mg_trenchwarfare (procedural, `tools/weapons/weather.py`); `brass.vmat` here is a copy of `scope.vmat` (blued, not brass; unused by the axis-style scope, kept for a later style that has brass bands) | ours | `materials/models/weapons/ww1/scope/` |

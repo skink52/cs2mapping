@@ -3,6 +3,9 @@
 AI-generated (Claude) for skink52's mg_monsoon addon, overhaul 6 track S1 (19 Dec 2026). **Private use**: skink52's server or a local
 one, like the map. Licence: the project's (PolyForm Noncommercial 1.0.0 for code).
 
+> **Replaced by WarfareMode** (`create/serverplugins/WarfareMode`, 22 Dec 2026), which does all of this and adds the server's shop and event
+> credits. The two never run together. This folder stays for reference; the map script still works with it (mock `plugin=old`).
+
 ## Status
 
 - **Built**: `dotnet build -c Release` with the .NET 10 SDK at `C:\dotnet10` against CounterStrikeSharp.API 1.0.379 (0 warnings).

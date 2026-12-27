@@ -33,7 +33,9 @@ Gunners: MOUSE1 fires and the mouse aims. Rounds converge on the reticle point, 
 
 1. **Collective**:
    - `h.coll` is 0..1, moved by keys at `COLL_RATE`.
-   - Torque `h.tq = coll x TQ_SCALE x Nr`.
+   - The load is `coll x TQ_SCALE x Nr`. Torque `h.tq` (26 Dec, `SIM.POWER`, `powerFactor`) = load x what the flight state asks of the engine: 1 in a hover out of ground effect, 0.9 at the ground, 0.75 at 450-560 u/s, 1.05 at 1,000 u/s, part of the saving back in a climb, up to
+     2 % for a hard turn against the rotor and riders; eased over 0.3 s. `POWER.ON = false`: the load alone, as before. Only the reading, OVERTORQUE and its damage go by it; droop, tail kick and lift stay with the load. The collective past 87 %, which speed
+     makes free of damage, lifts nothing more (`POWER.CAP`): best climb unchanged. Table: `node test/mock_heli_sim.mjs only=torque`.
    - Above `ROTOR.AVAIL` (times engine power: `WEAK_POWER` below `WEAK_HP`), the rotor RPM `h.nr` droops. Otherwise the governor holds it at 1.
    - Above `TORQUE.WARN` for longer than `GRACE` s, the airframe takes `DMG` hp/s (counted in `stats.overtorque`).
 2. **Cyclic**: the keys command a pitch or roll rate (`RATE_P`, `RATE_R`) through a first-order lag `TAU`, limited to `PITCH_MAX` / `ROLL_MAX`.

@@ -3,6 +3,49 @@
 AI-generated (Claude) for skink52. Status: the WARFARE HUD below is **simulated** (layout check, mock engine) and rendered; not seen in CS2. Earlier HUDs were compiled with
 every build up to mv-1.4. Sections headed with an overhaul or a date are the record of that day.
 
+## A HUD that stays (playtest 14, 26 Dec 2026)
+
+skink52: "the choose team hud persists on the laptop", "the infantry select screen from round one, with prepare 0:09 up the top", "fixed by reconnect". Certainty: the engine part is **read from CS2's files**
+(client.dll and server.dll of 17 Dec 2026, disassembled); the fault and the cure are **simulated** against a client written after them (`test/hudstuck.mjs`); the cure is not seen in game.
+
+- **A round restart does not re-create the layouts.** `custom_hud_layout` (as `point_script`) is on the server's list of entities a restart keeps. "HUD: 8 layout copies" came with every round because our script looked them up again.
+- **`observable 1` is the cause.** Whoever watches a player (dead, spectating, or before he has a side) is shown that player's panels, on the watched man's layout copy. When he stops, the client looks up only the classes
+  that copy holds for *him*: on another man's copy none, so nothing is taken off, and the server sends him no more changes for the watched one. The picture stands until he joins again. Simulated with the join order of that
+  evening it is the class menu, the briefing card, the strip with PREPARE and the announcement.
+- `ResetForPlayer` works: it sets each entry to "not set", and the client follows.
+
+| Layer | Where | Reaches |
+|---|---|---|
+| each visible-making class (27: `show`, the sight's `on` and `xh_`) has a value for everybody that alternates between off and not set: every client looks it up again for the man he is now. A round over all copies every 2 s, and at once after a spawn, a join, a round start | `src/15_hudguard.js`, `CONFIG.HUDCFG.COVER` | the map as it is, script only |
+| `observable 0`: nobody is ever shown another man's panels; per-player state goes to its owner only | `tools/make_map.py` (`MV_HUD_OBSERVABLE=1`: as before) | needs a map or entity compile |
+
+Left over on a map with `observable 1` and more than 8 humans: two men on one copy (slots 0 and 8) may keep a colour or a bar of the watched man inside a panel of their own until it next changes. With `observable 0` a pure spectator
+sees no HUD of the man he watches, and no strip.
+
+**Entries are never freed.** Each (player, panel, class) that was ever on stays in the layout until the map changes; off or reset only changes its value, and CS2 packs all of them, for every man who ever had that slot. **The limit is 98,304 bytes for each HUD entity** (measured on a Windows server, 27 Dec 2026: 3.9 bytes an entry), not the 16 KB we
+had assumed when the numbers below were written; the budgets stay where they are, far on the safe side. The check for 64 players: `node ../../create/test/hud64.mjs . seconds=3600` (`test/hud64.json`).
+The older estimate ("HUD pack") counts what is on. Since mv-2.8 the perf line ends with the fullest copy's entries and its whole size ("930 entries, 9.0 KB"): 5 bytes an entry (a guess), the id and class tables, the texts.
+One log line over `CONFIG.HUD_ENTRIES` (2000).
+
+What keeps it small (26 Dec 2026, mv-2.8; simulated: 64 men, 45 minutes, 30 % of them replaced by others in their slots, `test/entries_hook.mjs`):
+
+| 5 bytes an entry; whole = with the id and class tables (3.5 to 5 KB) and the texts (0.5 to 1.7 KB) | Fullest copy | whole |
+|---|---|---|
+| before: 8 copies | 3826 entries, 18.7 KB | about 24 KB |
+| marks in two panels, 8 copies | 2866, 14.0 KB | about 19.5 KB |
+| marks in two panels, 16 / 24 copies | 1504, 7.3 KB / 1354, 6.6 KB | 12.7 / 11.8 KB |
+| marks in two panels, **32 copies** | **930, 4.5 KB** | **9.0 KB** |
+| the hard case: the jobs go round every 150 s, so that nearly everybody flies, crews and shoots once: 16 / 24 / 32 copies, without the brake below | 3059 / 2274 / 1924 | 20.6 / 16.9 / 14.5 KB |
+| the hard case, **32 copies with the brake** | 1799 | 13.6 KB; the brake acts on 6 of the 32 copies in the last minutes |
+
+- **A mark in two panels** (`tools/mv_hud.py` `STEP2`, `src/10_util.js` `hStep`): the sights, the reticle, the impacts, the pilot's ladder and bank. The outer panel jumps 12 steps at a time, the inner one does the rest: 14 + 12 classes
+  instead of 160. Both run the same linear transition, so the sum is the same movement; every step lands where it did (`split_check.py` of the build), all 112 pictures of the HUD check are equal bit by bit.
+- **32 copies** (`tools/make_map.py` `HUD_COPIES`, `CONFIG.HUD_COPIES`): two men on one. A map with 8 plays on with 8. The price: every client builds all copies, 376 panels each: about 12,000 instead of 2,800, nearly all of them hidden
+  (load time, memory and frames were not measured in CS2). If they cost too much, a smaller `CONFIG.HUD_COPIES` is enough, no new map: the script takes the rest off the map at the start. On the server the guard (`15_hudguard.js`) goes through one used copy
+  every 0.25 s, as with 8 copies (27 calls each, 1.7 a tick); the quick round after each spawn is left out on such a map, which has `observable 0`. Players' own calls stay as many.
+- **The brake** (`CONFIG.HUD_SIZE_MAX`, 12,700 bytes of the whole; `hudFull`): on a copy that full no new STEP of a bar, a needle or the heading tape goes out, 1,300 bytes later (`HUD_MARKS_MORE`) none of a sight either: it keeps the step it has. Words, colours, boxes
+  and all steps used there before still go. The console says once "is full". As far as the 5 bytes an entry hold (at 6 it is still under 16 KB), the server can't run into CS2's limit any more.
+
 ## Playtest 10 (24 Dec 2026): smaller, the bar at the top edge
 
 skink52: "The top hud can become opaque and be moved to top of screen too", "detail pane below minimap showing weapon type is still quite large", "Holding C and other flag messages could move down a bit and be less wide too".
@@ -385,8 +428,10 @@ SCRIPT.md's HUD contract table (between `HUD-CONTRACT-BEGIN` / `-END`), then rer
 | mv_msl | swap | ms_seek, ms_lock | seeker hunting (amber) / locked (red, blinking text) |
 | mv_msl_txt | text | | "MSL  SEEKING" / "LOCK  -  FIRE" |
 | mv_pmsl | class | on | sight mark: the missile seeker / lock cue (missileState, the shared sight grid) |
-| mv_pmsl | swap | x0..x159 | column, 12 px a step, x80 = screen centre |
-| mv_pmsly | swap | y0..y90 | row, 12 px a step, y45 = screen centre |
+| mv_pmsl | swap | x0..x13 | coarse step: N div 12; N = column, 12 px a step, x80 = screen centre |
+| mv_pmslf | swap | x0..x11 | the rest of the step, in the panel inside: N mod 12 |
+| mv_pmsly | swap | y0..y7 | coarse step: N div 12; N = row, 12 px a step, y45 = screen centre |
+| mv_pmslz | swap | y0..y11 | the rest of the step, in the panel inside: N mod 12 |
 | mv_pmsla | class | far, edge | far = dimmed, edge = off-screen arrow |
 | mv_pmsla | swap | d0..d7 | arrow direction, N x 45 degrees clockwise from pointing right |
 | mv_pmsla | swap | ms_seek, ms_lock | dashed amber diamond (seeking) / red box and diamond (locked) |

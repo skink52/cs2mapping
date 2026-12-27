@@ -39,6 +39,13 @@ CONFIG.HELI.SIM = {
   // rotor RPM (1 = governed). Torque = coll x TQ_SCALE x Nr; above AVAIL (x engine power) the RPM droops; below LOW: LOW RPM; below STALL the
   // blades stall. Engine out: dNr/dt = (AR_DRIVE x upflow / AR_REF - AR_LOAD x (0.2 + coll) x Nr^2) / I
   ROTOR: { GOV: 0.5, DROOP: 0.6, AVAIL: 1.05, TQ_SCALE: 1.15, LOW: 0.92, STALL: 0.72, MAX: 1.12, I: 0.7, AR_DRIVE: 0.125, AR_LOAD: 0.5, AR_REF: 350 },
+  // POWER (26 Dec, skink52: "TQ and COL both react to the same inputs and so are always equivalent"): h.tq = the collective's load (coll x TQ_SCALE x Nr, all there was
+  // before; ON false = that again) x what the flight state asks of the engine: 1 in a hover out of ground effect; GE less in full ground effect; SAVE less at
+  // the best speed V1..V2 (from V0 on), back up to TOP over 1 at V3; a climb of VZ u/s under way takes CLIMB of the saving back; PEDAL for a full turn against
+  // the rotor and MAN for each man after two, together at most XTRA (the autopilot's collective, HOLD.COLL_MAX, stays under the limit with it). TAU: s it takes to follow.
+  // Only the reading, the OVERTORQUE warning and its damage go by it. The rotor's droop, the tail's kick and the lift stay with the load, so nothing flies
+  // otherwise for the same stick. CAP: the collective past the hover's limit, which speed makes free of damage, lifts nothing once there is speed (1; 0 = it does: best climb 182 -> 241 u/s for the Mi-8TV)
+  POWER: { ON: true, GE: 0.1, SAVE: 0.25, V0: 120, V1: 450, V2: 560, V3: 1000, TOP: 0.05, CLIMB: 0.4, VZ: 300, PEDAL: 0.015, MAN: 0.004, XTRA: 0.02, TAU: 0.3, CAP: 1 },
   TORQUE: { WARN: 1.0, GRACE: 2, DMG: 4 },  // over WARN for GRACE s: DMG hp/s to the airframe
   // engine: weak below WEAK_HP; at hp 0 with a human pilot and an overkill of at most OVERKILL the engine quits instead of the spin-in
   // (autorotation); KILL_AFTER more damage meanwhile ends it; a survived autorotation is scuttled after SCUTTLE s

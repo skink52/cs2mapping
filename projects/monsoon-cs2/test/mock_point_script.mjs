@@ -19,7 +19,7 @@ let ENTFILE = null;
 for (const a of args.slice(1)) { const i = a.indexOf('='); if (i < 0 && a.endsWith('.json')) ENTFILE = a; else kv.set(i < 0 ? a : a.slice(0, i), i < 0 ? '1' : a.slice(i + 1)); }
 const opt = (k, d) => (kv.has(k) ? kv.get(k) : d);
 const on = (k) => kv.has(k) && kv.get(k) !== '0';
-const KNOWN = 'hooks save savemax cmdnow panelids hudcopies packbytes hudclasses namesby players seconds seed round warm trace calls held churn silent norespawn warmup unassigned resetfirst hudwipe maskall autoents models hud css inputs noinputs fire chat scenario';
+const KNOWN = 'hooks save savemax cmdnow panelids hudcopies packbytes hudclasses namesby players seconds seed round warm trace calls held churn silent norespawn warmup unassigned resetfirst hudwipe barejoin maskall autoents models hud css inputs noinputs fire chat scenario';
 for (const k of kv.keys()) if (!KNOWN.split(' ').includes(k)) console.log('warning: unknown option ' + k);
 
 const SCRIPT = path.resolve(args[0]);
@@ -302,6 +302,7 @@ function hudActiveSnap() {
   const by = {}; for (const [k, set] of hudState) if (set.size && k.startsWith(top + '|')) { const g = k.slice(top.length + 1).replace(/\d+$/, '').replace(/_$/, ''); by[g] = (by[g] || 0) + set.size; }
   hudActiveBy = `player ${top}: ${n} on: ` + Object.entries(by).sort((x, y) => y[1] - x[1]).slice(0, 25).map(([g, c]) => g + ' ' + c).join(', ');
 }
+const hudOff = new Set();      // 'slot|panel|class' a player has "off" of his own: it goes before "on" for everybody
 const hudVars = new Map();    // 'slot|panel.name' -> dialog variable text ('all|...' for everyone); scenarios read it with api.hudVar
 const loading = new Set();    // hudwipe: slots whose client drops HUD changes until they pick a team
 function hudPanel(panel, cls) {
@@ -316,12 +317,14 @@ function hudCls(scope, panel, cls, has) {
   const k = scope + '|' + panel; let set = hudState.get(k);
   if (!set) hudState.set(k, set = new Set());
   const was = set.size;
+  if (scope !== 'all') hudOff[has === false ? 'add' : 'delete'](k + '|' + cls);
   if (has === true || has === undefined && scope === 'all') hudNamesEver.add(cls);
   if (has === true || has === undefined && scope === 'all') set.add(cls); else set.delete(cls);
   hudPackNote(); hudActive += set.size - was; if (hudActive > hudActiveMax) { hudActiveMax = hudActive; hudActiveAt = time; if (hudActiveMax % 64 === 0) hudActiveSnap(); }
   if (OBS) see('h ' + k, [...set].sort().join(' '));
 }
-function hudReset(prefix) { for (const k of [...hudState.keys()]) if (!prefix || k.startsWith(prefix)) { hudActive -= hudState.get(k).size; hudState.delete(k); if (OBS) see('h ' + k, undefined); }
+function hudReset(prefix) { for (const k of [...hudOff]) if (!prefix || k.startsWith(prefix)) hudOff.delete(k);
+  for (const k of [...hudState.keys()]) if (!prefix || k.startsWith(prefix)) { hudActive -= hudState.get(k).size; hudState.delete(k); if (OBS) see('h ' + k, undefined); }
   for (const k of [...hudVars.keys()]) if (!prefix || k.startsWith(prefix)) hudVars.delete(k);
   if (OBS) for (const k of [...state.keys()]) if (k.startsWith('v ') && (!prefix || k.startsWith('v ' + prefix))) see(k, undefined); }
 const hudByEnt = new Map();   // layout entity name -> slots it served (a map may carry copies of one layout)
@@ -426,9 +429,11 @@ function respawn(c) {
 function connect(slot, bot, team, silent) {
   const old = players[slot];
   if (old && old._ok) { old.connected = false; if (old.pawn) removeEnt(old.pawn); removeEnt(old); }   // the slot changes hands: the old controller is gone
+  // CS2 calls OnPlayerConnect for a bot before his controller exists: `player` is undefined (seen in CS2, 27 Dec 2026, cs2mapTTT). For people nobody has looked: option barejoin does the same to them
+  if (!silent && (bot || on('barejoin'))) { players[slot] = undefined; fire('OnPlayerConnect', { player: undefined }); }
   const c = add(new Controller(slot, bot)); c._team = team; players[slot] = c;
   if (team >= 2) { c.pawn = add(new Pawn(c)); revive(c.pawn); }
-  if (!silent) { fire('OnPlayerConnect', { player: c }); fire('OnPlayerActivate', { player: c }); if (c.pawn) fire('OnPlayerReset', { player: c.pawn }); }
+  if (!silent) { if (!bot && !on('barejoin')) fire('OnPlayerConnect', { player: c }); fire('OnPlayerActivate', { player: c }); if (c.pawn) fire('OnPlayerReset', { player: c.pawn }); }
   return c;
 }
 function disconnect(c) {
@@ -692,7 +697,7 @@ const api = {
   ctrl: (slot) => players[slot], pawn: (slot) => players[slot] && players[slot].pawn,
   chat: (slot, text) => { const c = players[slot]; fire('OnPlayerChat', { player: c, text, team: c._team }); },
   keys: (slot, mask) => { const p = players[slot] && players[slot].pawn; if (p) p.keys = mask; },
-  hud: (slot, panel) => new Set([...(hudState.get(slot + '|' + panel) || []), ...(hudState.get('all|' + panel) || [])]),
+  hud: (slot, panel) => new Set([...(hudState.get(slot + '|' + panel) || []), ...[...(hudState.get('all|' + panel) || [])].filter((c) => !hudOff.has(slot + '|' + panel + '|' + c))]),
   hudVar: (slot, panel, name = 'v') => { const k = slot + '|' + panel + '.' + name; return hudVars.has(k) ? hudVars.get(k) : hudVars.get('all|' + panel + '.' + name) || ''; },   // a Label's dialog variable as that player sees it
   hudIds: () => hudRef.size,     // distinct panel ids referenced so far (CS2's cap is 1024 per layout)
   fire: (name, ev) => fire(name, ev), input: (name, ev) => inputs[name] && safe('input ' + name, () => inputs[name](ev || {})),
@@ -817,7 +822,7 @@ await new Promise(setImmediate); await new Promise(setImmediate);
 // ---------------------------------------------------------------- report
 const top = (o, n = 15) => Object.entries(o).sort((x, y) => y[1] - x[1]).slice(0, n).map(([k, v]) => k + ' x' + v).join(', ');
 const ins = Object.keys(inputs);
-const scen = ['held', 'churn', 'silent', 'norespawn', 'warmup', 'unassigned', 'resetfirst', 'hudwipe', 'maskall', 'autoents'].filter(on);
+const scen = ['held', 'churn', 'silent', 'norespawn', 'warmup', 'unassigned', 'resetfirst', 'hudwipe', 'barejoin', 'maskall', 'autoents'].filter(on);
 console.log(`ran ${(ran / 64).toFixed(0)}s with ${PLAYERS} players${scen.length ? ' [' + scen.join(' ') + ']' : ''}; hooks: ${Object.keys(hooks).join(', ') || 'none'}; ${ins.length} script inputs${ins.length ? ' (' + ins.slice(0, 12).join(', ') + (ins.length > 12 ? ', ...' : '') + ')' : ''}`);
 console.log('Instance calls:', top(stats.calls) || 'none');
 console.log('EntFire:', top(stats.fired) || 'none');

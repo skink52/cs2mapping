@@ -59,7 +59,7 @@ Needles and cards use `a0..a71` = rotation in 5 degree steps clockwise (`aN` = N
 
 ### PT9 (22 Dec 2026, J4): round cvars, pick window, clickable class menu, HUD copies, particle gate
 
-- **Round cvars (issue 1a).** `enforceCvars(why)` reads `CONFIG.ROUNDCFG.ENFORCE` back with `Console.GetConvarNumber` and sets what
+- **Round cvars (issue 1a).** `enforceCvars(why)` reads `CONFIG.ROUNDCFG.ENFORCE` back with `Console.GetConvarNumber` (`BOOL`: `GetConvarBoolean`) and sets what
   differs (one `[mv] cvar ... set` line per new wrong value, `stats.cvarFix`). At OnActivate a check window opens (every 2 s for 45 s:
   the mode cfg lands after OnActivate), at OnRoundStart it runs at once and for 6 s. A warmup still on 1 s after OnActivate is ended.
 - **Pick window (1b).** `game.frozen` = `GameRules.IsFreezePeriod()` once a tick. `pickWindow(p)`: while frozen, or while a human in the
@@ -179,9 +179,12 @@ Needles and cards use `a0..a71` = rotation in 5 degree steps clockwise (`aN` = N
 | mv_clock | text | | clock "m:ss" of the phase (prep countdown, battle clock, time to the next round) |
 | mv_fly | class | show | helicopter instruments (anyone aboard) |
 | mv_fly | swap | seat_pilot, seat_gunner, seat_rider | which seat this player has (pilot = the helmet sight `mv_hm_*`, no dash; gunner / rider = the dash) |
-| mv_hm_roll | swap | x0..x143 | helmet sight: ladder roll, rotateZ((N - 72) x 2.5 deg), x72 = level, N = round(-roll / 2.5) + 72 (signed: no 0/360 seam). Cockpit view: the camera's roll (0); chase view: the airframe's |
-| mv_hm_bank | swap | x0..x143 | helmet sight: bank pointer over the fixed bank scale, rotateZ((N - 72) x 2.5 deg), N = round(airframe roll / 2.5) + 72 (right bank = clockwise) |
-| mv_hm_pitch | swap | y0..y70 | helmet sight: ladder pitch, 1 degree a step, y35 = level, N = 35 - camera pitch (nose up = horizon down), conformal at FOCAL 720 |
+| mv_hm_roll | swap | x0..x11 | coarse step: N div 12; N = helmet sight: ladder roll, rotateZ((N - 72) x 2.5 deg), x72 = level, N = round(-roll / 2.5) + 72 (signed: no 0/360 seam). Cockpit view: the camera's roll (0); chase view: the airframe's |
+| mv_hm_rollf | swap | x0..x11 | the rest of the step, in the panel inside: N mod 12 |
+| mv_hm_bank | swap | x0..x11 | coarse step: N div 12; N = helmet sight: bank pointer over the fixed bank scale, rotateZ((N - 72) x 2.5 deg), N = round(airframe roll / 2.5) + 72 (right bank = clockwise) |
+| mv_hm_bankf | swap | x0..x11 | the rest of the step, in the panel inside: N mod 12 |
+| mv_hm_pitch | swap | y0..y5 | coarse step: N div 12; N = helmet sight: ladder pitch, 1 degree a step, y35 = level, N = 35 - camera pitch (nose up = horizon down), conformal at FOCAL 720 |
+| mv_hm_pitchf | swap | y0..y11 | the rest of the step, in the panel inside: N mod 12 |
 | mv_hm_pitch | class | hide | the view is pitched past the ladder's +-35 degrees: the ladder is hidden, not pinned at its end |
 | mv_hm_ias | text | | indicated airspeed km/h |
 | mv_hm_alt | text | | radar altitude m (AGL) |
@@ -230,8 +233,10 @@ Needles and cards use `a0..a71` = rotation in 5 degree steps clockwise (`aN` = N
 | mv_board | class | show | artillery plotting board (full-screen map + read-outs) |
 | mv_board | swap | lay_idle, lay_laying, lay_laid, lay_disabled | state lamp of the player's gun |
 | mv_ret | class | on | marker: the reticle the player moves |
-| mv_ret | swap | x0..x159 | |
-| mv_rety | swap | y0..y159 | |
+| mv_ret | swap | x0..x13 | coarse step: N div 12 |
+| mv_retf | swap | x0..x11 | the rest of the step, in the panel inside: N mod 12 |
+| mv_rety | swap | y0..y13 | coarse step: N div 12 |
+| mv_retz | swap | y0..y11 | the rest of the step, in the panel inside: N mod 12 |
 | mv_lock | class | on | marker: locked target of the player's gun |
 | mv_lock | swap | x0..x159 | |
 | mv_locky | swap | y0..y159 | |
@@ -241,14 +246,20 @@ Needles and cards use `a0..a71` = rotation in 5 degree steps clockwise (`aN` = N
 | mv_gpos | swap | x0..x159 | |
 | mv_gposy | swap | y0..y159 | |
 | mv_imp0 | class | on | marker: last impact of the player's gun |
-| mv_imp0 | swap | x0..x159 | |
-| mv_imp0y | swap | y0..y159 | |
+| mv_imp0 | swap | x0..x13 | coarse step: N div 12 |
+| mv_imp0f | swap | x0..x11 | the rest of the step, in the panel inside: N mod 12 |
+| mv_imp0y | swap | y0..y13 | coarse step: N div 12 |
+| mv_imp0z | swap | y0..y11 | the rest of the step, in the panel inside: N mod 12 |
 | mv_imp1 | class | on | marker: impact before that |
-| mv_imp1 | swap | x0..x159 | |
-| mv_imp1y | swap | y0..y159 | |
+| mv_imp1 | swap | x0..x13 | coarse step: N div 12 |
+| mv_imp1f | swap | x0..x11 | the rest of the step, in the panel inside: N mod 12 |
+| mv_imp1y | swap | y0..y13 | coarse step: N div 12 |
+| mv_imp1z | swap | y0..y11 | the rest of the step, in the panel inside: N mod 12 |
 | mv_imp2 | class | on | marker: oldest impact shown |
-| mv_imp2 | swap | x0..x159 | |
-| mv_imp2y | swap | y0..y159 | |
+| mv_imp2 | swap | x0..x13 | coarse step: N div 12 |
+| mv_imp2f | swap | x0..x11 | the rest of the step, in the panel inside: N mod 12 |
+| mv_imp2y | swap | y0..y13 | coarse step: N div 12 |
+| mv_imp2z | swap | y0..y11 | the rest of the step, in the panel inside: N mod 12 |
 | mv_msn0 | class | on, sel | marker: fire mission 1 of the team (sel = the one RELOAD selected) |
 | mv_msn0 | swap | x0..x159 | |
 | mv_msn0y | swap | y0..y159 | |
@@ -316,22 +327,30 @@ Needles and cards use `a0..a71` = rotation in 5 degree steps clockwise (`aN` = N
 | mv_end_foot | text | | "NEXT ROUND IN 9" |
 | mv_xhair | swap | xh_show, xh_hot, xh_limit | shared centre crosshair of every script gun (none = off): hot = overheated, limit = at the end of its arc |
 | mv_pgun | class | on | sight mark: gun pipper (where the gun's rounds go) (drawSight) |
-| mv_pgun | swap | x0..x159 | column, 12 px a step, x80 = screen centre |
-| mv_pguny | swap | y0..y90 | row, 12 px a step, y45 = screen centre |
+| mv_pgun | swap | x0..x13 | coarse step: N div 12; N = column, 12 px a step, x80 = screen centre |
+| mv_pgunf | swap | x0..x11 | the rest of the step, in the panel inside: N mod 12 |
+| mv_pguny | swap | y0..y7 | coarse step: N div 12; N = row, 12 px a step, y45 = screen centre |
+| mv_pgunz | swap | y0..y11 | the rest of the step, in the panel inside: N mod 12 |
 | mv_pguna | class | far, edge | far = dimmed, edge = off-screen arrow |
 | mv_pguna | swap | d0..d7 | arrow direction, N x 45 degrees clockwise from pointing right |
 | mv_prkt | class | on | sight mark: rocket pipper (drawSight) |
-| mv_prkt | swap | x0..x159 | column, 12 px a step, x80 = screen centre |
-| mv_prkty | swap | y0..y90 | row, 12 px a step, y45 = screen centre |
+| mv_prkt | swap | x0..x13 | coarse step: N div 12; N = column, 12 px a step, x80 = screen centre |
+| mv_prktf | swap | x0..x11 | the rest of the step, in the panel inside: N mod 12 |
+| mv_prkty | swap | y0..y7 | coarse step: N div 12; N = row, 12 px a step, y45 = screen centre |
+| mv_prktz | swap | y0..y11 | the rest of the step, in the panel inside: N mod 12 |
 | mv_prkta | class | far, edge | far = dimmed, edge = off-screen arrow |
 | mv_prkta | swap | d0..d7 | arrow direction, N x 45 degrees clockwise from pointing right |
 | mv_pfpm | class | on | sight mark: flight path marker (drawSight) |
-| mv_pfpm | swap | x0..x159 | column, 12 px a step, x80 = screen centre |
-| mv_pfpmy | swap | y0..y90 | row, 12 px a step, y45 = screen centre |
+| mv_pfpm | swap | x0..x13 | coarse step: N div 12; N = column, 12 px a step, x80 = screen centre |
+| mv_pfpmf | swap | x0..x11 | the rest of the step, in the panel inside: N mod 12 |
+| mv_pfpmy | swap | y0..y7 | coarse step: N div 12; N = row, 12 px a step, y45 = screen centre |
+| mv_pfpmz | swap | y0..y11 | the rest of the step, in the panel inside: N mod 12 |
 | mv_pfpma | class | far | far = dimmed |
 | mv_pbore | class | on | sight mark: boresight / waterline (drawSight) |
-| mv_pbore | swap | x0..x159 | column, 12 px a step, x80 = screen centre |
-| mv_pborey | swap | y0..y90 | row, 12 px a step, y45 = screen centre |
+| mv_pbore | swap | x0..x13 | coarse step: N div 12; N = column, 12 px a step, x80 = screen centre |
+| mv_pboref | swap | x0..x11 | the rest of the step, in the panel inside: N mod 12 |
+| mv_pborey | swap | y0..y7 | coarse step: N div 12; N = row, 12 px a step, y45 = screen centre |
+| mv_pborez | swap | y0..y11 | the rest of the step, in the panel inside: N mod 12 |
 | mv_pborea | class | far | far = dimmed |
 | mv_cls | class | show | class popup (overhaul 2, classPopup): bottom centre, 700 x 252 at y 740, never clipped |
 | mv_cls | swap | hl1..hl6 | the lit line (the reader's own class in the list: a line starting with ">") |
@@ -352,8 +371,10 @@ Needles and cards use `a0..a71` = rotation in 5 degree steps clockwise (`aN` = N
 | mv_msl | swap | ms_seek, ms_lock | seeker hunting (amber) / locked (red, blinking text) |
 | mv_msl_txt | text | | "MSL  SEEKING" / "LOCK  -  FIRE" |
 | mv_pmsl | class | on | sight mark: the missile seeker / lock cue (missileState, the shared sight grid) |
-| mv_pmsl | swap | x0..x159 | column, 12 px a step, x80 = screen centre |
-| mv_pmsly | swap | y0..y90 | row, 12 px a step, y45 = screen centre |
+| mv_pmsl | swap | x0..x13 | coarse step: N div 12; N = column, 12 px a step, x80 = screen centre |
+| mv_pmslf | swap | x0..x11 | the rest of the step, in the panel inside: N mod 12 |
+| mv_pmsly | swap | y0..y7 | coarse step: N div 12; N = row, 12 px a step, y45 = screen centre |
+| mv_pmslz | swap | y0..y11 | the rest of the step, in the panel inside: N mod 12 |
 | mv_pmsla | class | far, edge | far = dimmed, edge = off-screen arrow |
 | mv_pmsla | swap | d0..d7 | arrow direction, N x 45 degrees clockwise from pointing right |
 | mv_pmsla | swap | ms_seek, ms_lock | dashed amber diamond (seeking) / red box and diamond (locked) |
@@ -387,7 +408,9 @@ Build: `node tools/build_script.mjs` joins `src/NN_*.js` in name order under one
 | `36_recon.js` | (24 Dec) the SNIPER's recon run: `reconCall`, `tickRecon`, the radar marks, the aircraft. "Abilities" below |
 | `29_shop.js` | 22 Dec: uniforms from the server's shop (`shop`, `shopSkin`, `shopWear` = payload w1, `shopTake` = i1, `shopTick`, `!looks` = `shopChat`). "Server shop" below |
 | `30_heli.js` | helicopters: pose to entities, seats and cameras, boarding / leaving / fast-rope, shared gun code (heat, tracers), rockets, damage, crash, wreck, respawn, the flight model `tickHeli` |
-| `09_cfg_chute.js`, `33_chute.js` | (23 Dec) the helicopter passengers' parachute, `CONFIG.CHUTE`. "Parachutes" below |
+| `09_cfg_chute.js`, `33_chute.js` | (23 Dec) the parachute of a helicopter's gunner and passengers, `CONFIG.CHUTE`. "Parachutes" below |
+| `09_cfg_guest.js`, `37_guest.js` | (26 Dec, mv-2.9) who harms the map's guest dies: input `guest_hurt`, `CONFIG.GUEST`. "The map's guest" below |
+| `09_cfg_gunseat.js`, `31_hull.js`, `35_gunseat.js`, `73_points.js` | (26 Dec) clear of the solid hull on the way out, the gunner's seat as a deploy point, the points on the screen. After "Parachutes" below |
 | `40_arty.js` | guns (laying, loading, firing, recoil, disable / repair), shells, `blast` (damage + assist split), fire missions, each gun's sight (overhaul 4: `enterBoard` / `tickBoard` / `leaveBoard`, `sightFields` for the HUD), auto-load while manned, the battery prompts for any soldier (`tickBattery`) |
 | `44_cfg_ground.js` | generated (`tools/mv_combatfx.py ground`): which 128-u cells are open earth, under trees or stone |
 | `45_combatfx.js` | combat effects (22 Dec, `CONFIG.CFX`): layered bursts, craters, gun flashes, near-miss cracks, burning helicopters and wrecks, smoke over fights, capture flares, the last minute. Cosmetic only. "Combat effects" below |
@@ -425,7 +448,7 @@ Things worth knowing:
   the plugin has put the grenade in his hands. `p.unlocks` holds the kinds bought this life because `s1` names them (card: OWNED; bounty: `carriesUpgrade`). `equip` / `stow` keep every class in `NADES`,
   for a pilot too; at a deployment only those bought since his spawn. `!smoke`, `!fire`, `!frag`, `!nades` are the plugin's chat words.
 - Chat: `!help [2|3]` / `!commands` (pages of the help popup, `helpPopup`), `!controls` / `!keys` (the keys
-  for the seat, gun or battery the player is on, same popup), `!infantry` / `!air` (overhaul 4: the RIFLEMAN / PILOT class, at once at the base or in the briefing room, else at the next deploy; `!artillery` only says to walk to the battery), `!rifle !mg !at`,
+  for the seat, gun or battery the player is on, same popup), `!infantry` / `!air` (overhaul 4: the RIFLEMAN / PILOT class, at once in the briefing room, a PILOT also at his own pad, else at the next deploy; `!artillery` only says to walk to the battery), `!rifle !mg !at`,
   `!class <rifleman|assault|support|sniper|rto|at>` (also `!assault` etc.), `!roles`, `!spawn <a-e|base|heli>`, `!pos` (a toast), `!looks` (the server's shop),
   and `!swap` = next free seat in a helicopter, or the next kit at an arms rack. Any other `!word` gets no answer (23 Dec, skink52: other plugins
   listen to `!` words); without an armory `!buy`, `!req` and `!upgrades` get none either. No screen and no chat line names `!help`; the first deploy shows a toast about `!controls`. The table "Chat commands" below. Overhaul 1 chat diet: `say` is server-wide, so per-player answers
@@ -449,6 +472,11 @@ Things worth knowing:
   colour): the owner's flag comes down over the first half of an enemy capture, the taker's goes up over the second; a neutral flag hangs
   white at the foot. A player in a circle sees "CAPTURING B BRIDGE 45%  x2" / "UNDER ATTACK  45%" (outnumbered at his own flag) / "DEFENDING" /
   "CLEARING" / "CONTESTED" / "HOLDING" in the prompt box. Captures are announced on the HUD (chat: `CHAT.CAPTURES`). The capture circle is centred on `mv_flag_<id>`, else the pole, else the layout point (logged at load).
+- **The cloth as a prop of its own (26 Dec 2026; simulated, not compiled, not seen in CS2).** skink52 on a real server: the waving starts anew every time a flag
+  climbs. Cause: the 21 poses are 21 sequences, and a prop starts each new one at its first frame. Now `mv_flagpole_<id>` is the bare mast and `mv_flagcloth_<id>` the
+  cloth with one endless sequence; `tickCloths` (each tick, only while a cloth travels) moves it with `Move` along the pole like a damped spring and never touches the
+  animation; the colour changes when it is down (`CONQUEST.CLOTH`: `FOLLOW`, `MAX`, `FOOT`). A map without `mv_flagcloth_*`, or `CLOTH.ON` false: the poses as before.
+  Test: `node test/flagcloth.mjs`.
 - Helicopter weapons (playtest 1): Apache pilot MOUSE1 rockets, MOUSE2 the chin gun at his crosshair while the gunner seat is empty;
   Mi-8 slick pilot MOUSE1 the A-12.7 nose gun (`PILOT_GUN`); Mi-8TV pilot MOUSE1 rockets; gunner seats MOUSE1. Impact puffs where rounds
   land, tracers every 2nd round, the seat's controls on the instruments' info line, a card on boarding, a toast when a trigger can't fire.
@@ -501,10 +529,14 @@ start and again when the battle begins, then fixed for the round (`startTickets`
 - **Limits**: pools `mv_cfx_*` (docs/CONTRACT.md) cap what is live, and a missing pool only drops its layer; added layers wait in a queue, nearest to a human first, `CALLS_TICK` engine calls a tick, dropped when `STALE` s late.
 - **Smoke added here starts 130 u or more over the ground** and is dark, never the grey `ambient_smokestack` of the WP screen, which stops rounds.
 - `mv_fx <what>` in the console (sv_cheats 1) shows each effect alone; `mv_fx off <NAME>` / `on <NAME>` switches one while playing; `mv_fx stats` prints what is live.
-- `mv_skin <0|1|2>` in the console (sv_cheats 1, mv-2.5, `src/25_weapons.js`): as issued, camo, gold on the own gun the first living human holds (input `Skin` on the weapon). Nothing with the server plugin present, nothing per tick. docs/WEAPONS.md "Skins".
+- `mv_skin <0|1|2|3>` in the console (sv_cheats 1, mv-2.5, `src/25_weapons.js`): as issued, camo, gold, second camo (mv-2.6) on the own gun the first living human holds (input `Skin` on the weapon). Nothing with the server plugin present, nothing per tick. docs/WEAPONS.md "Skins".
 - `mv_dgun` in the console (sv_cheats 1): the gun parts of the free helicopters swing 45 deg to either side for 6 s, then one line each, read back from the entity: `MOVES: turned 90 deg, aimed over 90 deg` or `STANDS STILL`. Without the command: one line `gun part <tag> ...` whenever a man leaves the gunner's seat (`src/30_heli.js` `dgSay`).
 
 ## Chat commands (23 Dec 2026)
+
+(26 Dec 2026, simulated: `test/chatans_hook.mjs`) `!class`, `!air` / `!pilot` answer on the HUD as before and also in chat (`chatAnswer`, `CONFIG.CHAT.ANSWER`): the first time a player asks on a map, when he asks again within
+30 s, and while his HUD is off. At most one line per 3 s and player, none while 4 lines wait. A pilot seat he has not earned: "PILOT: CAPTURE A FLAG" first ("OR 18 PTS" where a server sells it), wherever he stands; "AT YOUR PAD"
+only with an earned seat, "BUY AT YOUR PAD" with the points for one.
 
 Everything else is not answered. "Key" = the same without chat.
 
@@ -515,7 +547,7 @@ Everything else is not answered. "Key" = the same without chat.
 | `!class [name]`, or the name alone (`!infantry`, `!rifleman`, `!sniper` is the kit, `!support`, `!medic` (`!corpsman`), and the old `!assault` `!rto` `!radio` ...) | the class list / a class | briefing room: MOUSE1 / MOUSE2, or a click on the menu |
 | `!pilot` (`!air`) | the PILOT class when he has a seat | briefing room: MOUSE1 / MOUSE2 |
 | `!rifle` `!galil` `!famas` `!mg` `!lmg` `!smg` `!mac10` `!mp5` `!sniper` `!scout` `!ssg` `!awp` `!ak` `!m4` `!m4s` ... | a kit | E at an arms rack |
-| `!spawn a-e / base / heli` | the deploy point | briefing room: R, or a click |
+| `!spawn a-e / base / heli / gunner` | the deploy point | briefing room: R, or a click |
 | `!swap` | the next free seat in a helicopter / the next kit at a rack | rack: E; the seat: none |
 | `!crate` (`!ammo`) | SUPPORT: the ammo crate; MEDIC: the health box | HOLD E |
 | `!artillery` (`!arty`) | says to walk to a gun | E at a gun |
@@ -534,7 +566,7 @@ read it). In a seat F keeps its meaning. `CONFIG.ABILITY` in `src/09_cfg_ability
 | INFANTRY (`rifleman`) | fire mission where he looks (`missionAim`, 40_arty) | the token of 5 kills in one life. Only INFANTRY earns kills toward it and calls it (`msnStreak`, `callMission`). The guns stay everybody's |
 | SUPPORT | ammunition crate (`crateKey`, 28_crate) | one alive, 45 s between two |
 | MEDIC (`medic`, new) | health box (the same code, `c.kind` "health") | as the crate: +50 health (`HEALTHBOX.HEAL`) for a teammate short of 10 or more, once a man per 30 s, 12 men, 120 s |
-| SNIPER | recon run over the point he looks at (`reconAim`, 36_recon) | the token of 5 kills as a SNIPER in one life (`reconStreak`, `RECON.STREAK`; 25 Dec), one run a side at a time, 25 s pause for the side after it |
+| SNIPER | recon run over the point he looks at (`reconAim`, 36_recon) | the token of 3 kills as a SNIPER in one life (`reconStreak`, `RECON.STREAK`; 25 Dec), one run a side at a time, 25 s pause for the side after it |
 | PILOT | none (his hold steals helicopters, 32_steal) | |
 
 - **When a press counts** (`tickAbility`): a fresh press of E on foot, with nothing in reach that E uses (gun sight, repair, emplaced gun, helicopter, steal), and nothing in front of him
@@ -575,6 +607,12 @@ copy none of these tables while the script loads). It comes with the answer to t
 men in a seat on the way out. After the first round it is too late: the next map load. **Only a dedicated server switches fully:** on a listen server the guns' look and numbers sit in the map's `weapons.vdata`, so FAMAS and MAC-10 would come back, but the other classes would keep our models.
 Mock: `guns=0`, `guns=1`, `scenario=ownguns case=none|own|cs2|late|next`.
 
+**A sniper rifle for each side (mv-2.6, `CONFIG.OWN_GUNS.SIDES` and `LOOK`):** start rifle `weapon_ssg08` = PAVN MOSIN PU, US MODEL 70; bought rifle `weapon_awp` = US M40, PAVN VZ. 54. One class, same numbers and hands. `give()` in
+`src/20_players.js`, the only place that hands a gun out, puts the other model on in the same tick (`GiveNamedItem`, `SetModel`); on a gun held already it does nothing in first person. A gun on the ground keeps its model, whoever picks it up.
+The model must be loaded: `looksTick()` asks CS2 (`Instance.Precache`), tries it on the hidden prop `mv_cache_1` every half second for 20 s after a round's start, and only then the look and the names of that side count; else both sides keep the class's gun and name.
+Three things load it: a cache prop (`out/cache_models.json`, from the next map build), the entries `9170` / `9171` in weapons.vdata (nobody is handed them), and `Precache`. **Which of them works in CS2 was not seen.** `gunLabel()` names a kit or an unlock for a side.
+`SIDES` is false until the models are here: `D:/work/monsoon_pt13/add_guns.sh snipers` brings them and sets it. After `g1.0` nothing is put on. AKM: `weapon_ak47`, name only; chat words !akm, !ak. Mock: `scenario=sides sides=1`, `sides=1`, `looks=0` (CS2 loads nothing).
+
 ### Recon run (`src/36_recon.js`)
 
 What cs_script can do was looked up in the game's own `point_script.d.ts` and `csgo.fgd`: nothing sets or reads a player's "spotted" state, and `Glow` shows to everybody. But the radar has an entity of its
@@ -612,16 +650,48 @@ Mock: `24 300 scenario=abilities humans=10`, with `plugin=1`, `recon=0` (a map w
 - (25 Dec) with the recon run as a killstreak: 33 -> 1.2 runs a round at 32 players mixed, T wins 55 -> 43 %, tickets -4 -> -9 (+- 14), deaths the same (40 seeds each): noise. More often: `RECON.STREAK.KILLS`.
 - ASSUMED, not measured: three hits to kill, a man on the radar dies 1.2 times as fast to humans (`reconedge`), SMGs 20 % faster than a rifle under 600 u and 30 % slower beyond, how the test's men use the abilities.
 
+## The map's guest (26 Dec 2026, mv-2.9; simulated, not seen in CS2)
+
+A map may house a guest with a script of his own (skink52: whoever knifes him dies). His script sees the knife and tells ours: `RunScriptInput guest_hurt` on `mv_script`, activator = the player's pawn, caller = the guest's own
+prop_dynamic. A script input carries no value, so his targetname is the parameter: the feed reads "<player> hurt <Name>." (a targetname `guest:<words>`: other words). `src/37_guest.js`, `CONFIG.GUEST` (`ON: false`: the input does nothing).
+
+- The man dies at once, on foot, in a seat or at a gun, through deploy cover too. No killer: no kill, no assist, no points, no streak, whoever hurt him before and whoever CS2 names.
+- The first time a player and round costs no ticket, every further one the usual one. By name, so leaving and coming back does not make it free again; a script reload keeps it. Once a life.
+- Nothing happens when the call does not come from a named prop_dynamic of the map (our own are all `mv_`), when the man is more than 300 u from it, dead or still in the briefing room. The console says why, five times at most.
+- The kill comes in the same tick as the input: a guest's script may kill by itself whoever still lives a moment later (0.15 s), which costs a ticket and has no line. So in warm-up, prep and after the end he dies too, and no ticket is touched.
+- Without a guest nothing calls: not one engine call more than before.
+- Test: `test/guest_hook.mjs` (kill, second life, refusals, hurt by others before, seats, a bot, leaving, reload, everybody in one tick; `storm=1`: anybody at any moment beside churn or fuzz).
+
 ## Parachutes (23 Dec 2026; simulated, not seen in CS2)
 
-For the RIDER seats only. E in the air: under `BOARD_ALT` the door, under `ROPE_ALT` and slower than `ROPE_SPEED` the fast-rope, otherwise from `CHUTE.MIN_ALT` (200 u) up the
-parachute; also out of a helicopter that is going down (a bot passenger does it by itself). A gunner who presses E up there falls as before, a pilot is told to land.
+For the RIDER seats and, since 26 Dec (playtest 14), the GUNNER; the pilot only with `CHUTE.PILOT` (off until skink52 decides). E in the air: under `BOARD_ALT` the door, under `ROPE_ALT` and slower than `ROPE_SPEED` the fast-rope, otherwise from `CHUTE.MIN_ALT` (200 u) up the
+parachute; also out of a helicopter that is going down (a bot passenger does it by itself). A pilot is told "LAND FIRST: NO PILOT PARACHUTE".
+The prompt under the crosshair says what E does up there (`seatPrompt`, 31_hull): "E  BAIL OUT (PARACHUTE)", "E  FAST-ROPE"; under way "W A S D  STEER". No "TOO HIGH" any more. Out of one that is going down he also jumps to the side (`HELI.OUT.PUSH`).
+**The hull is solid** (`31_hull.js`, `HELI_MODELS.*.HULL` = boxes measured from the models' collision hulls; a new model needs new ones). Until mv-2.6 every way out in the air ended `ROPE_DROP` (60 u) under the seat,
+40-55 u inside the hull, and the man stayed stuck in it (playtest 14, Mi-8 gunner). Now `underHull` goes down until he is clear; `doorSpot` on the ground takes another door when his own is walled in; and whoever is
+found inside the hull within 3 s of leaving a seat is put out of it (`tickOut`, `stats.hullFreed`, one log line "out of the hull: ..."). An admin's noclip in a seat: the seat takes his legs back, the way out gives them again.
 He falls free for `OPEN_DROP` u (the canopy must clear the hull), is braked to `FALL` and steers with W A S D in the direction he looks. No fall damage until he is down; bullets
 and shells hurt him as anybody. On foot rules (out of bounds, the enemy's sanctuary, flags, prompts) start again when he is down: at the edge of the area on foot the wind
 carries him back in. It ends on the ground, a roof, a rock, in the river, after `STUCK` s hung up on a ledge, with death, a disconnect, a side change, a deploy, a round's end and a
 script reload. `leaveHeli` (30_heli) calls `chuteStart`, 90_main `thinkPlayer` calls `tickChute`, `think` calls `tickChutes` (one look at an empty list when nobody jumps).
 **Map contract (optional):** `mv_chute_1..10` (`chute_canopy`, tools/p_chute.py) and `mv_chute_snd_1..10` (event `mv.chute_open`), placed by tools/mv_entities.py. Without them he comes down the same, with nothing to see.
 Risk to look at in the game: the fall is one `Teleport({ velocity })` a tick, as the fast-rope: his own screen may tremble a little.
+
+### The gunner's seat as a deploy point (26 Dec 2026; simulated)
+
+`35_gunseat.js`, `CONFIG.GUNSEAT` (09_cfg_gunseat.js). Choice "GUNNER SEAT" in the briefing room (R or a click; `!spawn gunner`), humans only, while a helicopter of the side has a pilot (man or bot), a free gunner's seat, an engine and at least
+`HELI.SMOKE_HP`, on the ground or in the air. The first who chooses it has it until his wave; a second is offered it only when there is a second seat. Taken meanwhile by a man on foot: "NO GUNNER SEAT: BASE". The pilot reads "GUNNER ON BOARD".
+Limits: one per helicopter every `EVERY` 20 s, `SORTIE` 3 between two visits to its pad, one per man every `AGAIN` 45 s, and his choice is BASE again afterwards; every death costs its ticket. Cover `COVER` 3 s, over with his first shot; a crash is no cover.
+"HELICOPTER" now means a rider's seat in a waiting one. The Apache has no riders (skink52, 26 Dec): `CONFIG.HELI.RIDERS = { apache: false }` (`09_cfg_gunseat.js`; `true`: its two wing seats again). So
+the US side is not offered "HELICOPTER"; `!spawn heli` chooses the free gunner's seat or says "NO PASSENGER SEATS"; whoever presses E beside a full helicopter reads "NO FREE SEAT". Test: `bail_hook.mjs case=rides`.
+
+### Points on the screen (26 Dec 2026; simulated)
+
+`73_points.js`, `CONFIG.POINTS`. On a server that keeps round points: SCORE in the scoreboard (TAB) = the points he has to spend, by `GetScore` / `AddScore` of the difference, at most once a second a man (`TAB: "own"` = CS2's own). CS2 adds its own points
+for kills to the same number: overwritten within a second. Bots, and every server without points, keep CS2's score. "12 PTS  +2 KILL" in the class tag for 2.5 s when points come in (a toast in a seat); the class card's title says "YOU HAVE 12 PTS"; the PILOT line
+"18 PTS OR CAP A FLAG" with the live price, "CAP A FLAG" without an armory. Nothing new in the plugin protocol: the plugin knows the points itself.
+
+Mock for all three: `node test/mock.mjs 24 600 humans=16 scenario=fuzz fuzz=none river=1 hook=test/bail_hook.mjs` (case=exits|noclip|net|pilot|gunseat|abuse|points; points again with `plugin=1`). It has solid hulls: a man put into one can't move.
 
 ## CONFIG guide
 
@@ -634,7 +704,7 @@ Risk to look at in the game: the fall is one `Teleport({ velocity })` a tick, as
 | `AID`, `PILOT_PISTOL`, `SKIN_*`, `MOUNT.BASE_FALLOFF`, `MOUNT.FLAG_TIE` (`05_cfg_game2.js`) | overhaul 2: aid stations (cooldown, capture gift, pilots, bots' heal, reach), the pilots' side arm per side, which skin list a class wears, base guns' damage on men by range, flag guns (see "Overhaul 2") |
 | `CONQUEST` | tickets, bleed, capture time, round length, round-end fallbacks; `POSES`, `POSE_RATE`, `POSE_ANIM` / `POSE_IDLE`: the flag on its pole |
 | `CHAT`, `HUDRUN` | chat pacing, legacy chat (`CAPTURES`, `HELP`); HUD readiness and back-off after a failed call (PT9: `READY` 2 s, was 4) |
-| `ROUNDCFG` (PT9 1a) | cvars read back and set again (`ENFORCE`: mp_freezetime 0, mp_team_intro_time 0; both on Valve's Workshop read list) at OnActivate, every `CHECK_EVERY` s for `CHECK_FOR` s after it, at each round start and for `ROUND_FOR` s after; `END_WARMUP`: a warmup still on 1 s after OnActivate is ended (`GameRules.EndWarmup`) |
+| `ROUNDCFG` (PT9 1a) | cvars read back and set again (`ENFORCE`: mp_freezetime 0, mp_team_intro_time 0 and, since mv-2.11, respawning, round time, buy time, free armour, dropped guns, solid mates; all on Valve's Workshop read list; `BOOL`: read with `GetConvarBoolean`; one wrong value sends all of `CVARS` once more; `TIMELIMIT`: exactly CS2's own 5 minutes become 45) at OnActivate, every `CHECK_EVERY` s for `CHECK_FOR` s after it, at each round start and for `ROUND_FOR` s after; `END_WARMUP`: a warmup still on 1 s after OnActivate is ended (`GameRules.EndWarmup`) |
 | `HUD_COPIES`, `HUD_PACK_BUDGET` (PT9 / perf B2) | layout copies the script looks for (mv_hud, mv_hud_2 .. mv_hud_N; a player uses slot % copies found); the packed-size estimate a copy is logged at |
 | `FXGATE` (PT9 / perf B4) | the waterfall spray / river fog emitters (name prefixes) stopped beyond `RADIUS` of every living human, started inside `RADIUS - HYST`; `EVERY` s, `PER_TICK` inputs |
 | `GAME` (`03_cfg_game.js`) | overhaul 1: `PREP_SECONDS` / `PREP_FIRST`, announcement times, `LAST_TICKETS`, `FINAL_WARN`; `FLAGS` (per-flag `time`; empty since the majority rule of 23 Dec), `DEFEND_*`; `WAVE`; `CLASSES` / `CLASS_ORDER` / `RTO_ONLY_ARTY` / `BOT_RTO`; `STINGS`; `MOUNT_GEOM` (per kind `standBack`, `camBack`, `camUp`, `hide`; `LAYOUT.models.<kind>.stand_back / cam_back / cam_up / hide` override it), `MOUNT_FOLLOW`, `MOUNT_SIGHT_EVERY` |
@@ -1512,8 +1582,8 @@ is in the coverage table of `node test/mock.mjs 32 600`.
 
 Not yet tested in CS2 (every item is an assumption):
 - `GameRules.TerminateRound` with `mp_ignore_round_win_conditions`, and whether `AddTeamScore` shows on the scoreboard.
-- `SetAnimationLooping` / `SetIdleAnimationLooping` / `SetPlaybackRate` on the Apache (its rotors) and on the flag poles (the 21 poses; the
-  0.3 s fade between them should read as the cloth sliding); `Skin` on the flag poles; particle `Start` / `Stop` re-triggering (the impact
+- `SetAnimationLooping` / `SetIdleAnimationLooping` / `SetPlaybackRate` on the Apache (its rotors) and on the flag poles (the 21 poses:
+  played, but each restarts the waving, 26 Dec; `mv_flagcloth_*` replaces them); `Skin` on the flag poles; particle `Start` / `Stop` re-triggering (the impact
   puffs reuse the dirt particles of the explosion pool).
 - Whether a HUD call for a client still loading throws or is lost; `OnPlayerActivate` for a listen-server host. The script copes either way.
 - Batch G: the addon's `scripts/weapons.vdata` overriding the stock entries for this map (stats, the M1911 / M14 / M21 models in first and

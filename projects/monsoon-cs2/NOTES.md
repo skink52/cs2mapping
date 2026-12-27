@@ -2,6 +2,21 @@
 
 Read this first when resuming. Newest state at the top. Design: [docs/DESIGN.md](docs/DESIGN.md).
 
+## Eight more shop looks (27 Dec 2026, script mv-2.11; not seen in CS2)
+
+mv-2.9: whoever harms the map's guest dies. mv-2.10: the lightning stays in the sky (no white screen). mv-2.11: eight new uniforms for the server's shop, eight more hidden cache props, no new light: the map is the one of
+27 Dec with an entities-only compile, so nav, light and cubemaps are the same bytes. After the final audit: the round cvars are held against the mode's config, `!infantry` near the base
+waits for the next deploy, nothing of a man who left counts for the next one in his slot, no chat flood, no sale on the win screen (`test/mend_hook.mjs`); `test/hud64.json`. Models, hit boxes, ids: [docs/SKINS.md](docs/SKINS.md) "Eight more shop looks". Build: `D:/work/monsoon_pt17/final.sh` (`check`, `go`, `back`).
+
+## Playtest 14 (26 Dec 2026, script mv-2.8; generated, checked and simulated, not seen in CS2)
+
+After the first test on a dedicated server. Script: a way out of every helicopter seat that is clear of the hull, a parachute for the gunner (never the pilot), a free gunner's seat as a deploy point, no riders on the Apache
+(`CONFIG.HELI.RIDERS`), round points as SCORE in the scoreboard, torque that falls with speed; no panel of a watched player stays on the screen (`src/15_hudguard.js`); the flag's cloth is a model of its own that slides up the pole.
+**HUD size:** what a player was ever shown is never freed, and CS2 stops the server at 16 KB a layout: 32 copies instead of 8, fine marks in two panels, and a brake ([docs/HUD.md](docs/HUD.md) "Entries are never freed").
+Map: broken summits on the limestone towers and boulders nobody lands on (`tools/mv_crown.py`; 75 `trigger_push` on their tips; the three landing crowns stay flat), no player clip over a rock any more (`mv_check_towers.py` must say 0 fail),
+light boxes of tunnels and rooms inside their rooms (`mv_check_volumes.py`: 0 outside), HUD layouts `observable 0`. Guns: AKM, Model 70, vz. 54, mg_trenchwarfare's Colt, a third skin on all.
+Build: `D:/work/monsoon_pt14/build/night.sh` (`go`, `back`). Test sheet: `docs/PLAYTEST_14.md` (only on the PC).
+
 ## Playtest 13, map round (26 Dec 2026; compiled, looked at in CS2 by us)
 
 `tools/mv_seat.py` is the last pass over the placed props: Valve's wall-end piece (`collapsed_edge_01`) stood alone and hung in the air, now the stock pile of fallen stones; the flat wall stone (`loose_rock_11`) lies on its broad face;

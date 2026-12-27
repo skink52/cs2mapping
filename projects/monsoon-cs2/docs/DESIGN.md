@@ -132,7 +132,7 @@ old names land on INFANTRY (`!class assault`, `rto`, `at`); `!infantry`, `!pilot
 | Class (id) | Kit | Limit per side | Its one ability (the class card) |
 |---|---|---|---|
 | INFANTRY (`rifleman`) | TYPE 56 (`weapon_galilar`) / M14 (`weapon_sg556`), then the bought AK-47 / M16A1 or XM177E2 (25 Dec; `CONFIG.OWN_GUNS`) | none | HOLD E: fire mission (5 kills) |
-| SNIPER (`sniper`) | MOSIN PU (`weapon_ssg08`), then the bought M40 (`weapon_awp`), both sides (25 Dec; `OWN_GUNS.BOLT`) | 5 | HOLD E: recon run (5 kills, 25 Dec) |
+| SNIPER (`sniper`) | MOSIN PU (`weapon_ssg08`), then the bought M40 (`weapon_awp`), both sides (25 Dec; `OWN_GUNS.BOLT`) | 5 | HOLD E: recon run (3 kills) |
 | SUPPORT (`support`) | M60 (`weapon_m249`) for the US, RPD (`weapon_negev`) for the PAVN (`OWN_GUNS.RPD`) | 4 | HOLD E or `!crate`: an ammo crate (300 health, explodes) |
 | MEDIC (`medic`, 24 Dec) | MAC-10 / MP5-SD, stock (`KITS.smg`) | 4 | HOLD E or `!crate`: a health box (100 health) |
 | PILOT (`pilot`) | the pilot pistol (Tec-9 / Five-SeveN), no primary | 3 | E: fly a friendly helicopter; hold E: steal a landed, empty enemy one |

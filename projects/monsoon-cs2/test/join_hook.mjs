@@ -76,7 +76,7 @@ export function makeHook(E) {
     },
     // a human takes a mounted gun from a bot: the bot is back at his base, not pulled to the gun again; the human sits
     *gunswap() {
-      const pick = () => { const m = D().mounts.find((x) => x.user >= 0 && ctls[x.user].bot && Math.abs(x.seat.pos.z - E.ground(x.seat.pos.x, x.seat.pos.y)) < 60), c = m && foot((q) => q.team === m.team && P(q).cls !== 'pilot'); return c ? { m, c } : null; };
+      const pick = () => { const m = D().mounts.find((x) => x.user >= 0 && ctls[x.user].bot && Math.abs(x.seat.pos.z - E.ground(x.seat.pos.x, x.seat.pos.y)) < 60), c = m && foot((q) => q.team === m.team); if (c && P(c).cls === 'pilot') { P(c).cls = 'rifleman'; for (const h of D().helis[c.team]) if (h.owner === c.slot) h.owner = -1; } return c ? { m, c } : null; };      // (after two minutes all four men here are PILOTs: one of them walks)
       yield until(pick, 'a bot at a gun and a human of his side on foot', 180); const { m, c } = pick(), bot = ctls[m.user], at = m.seat.pos; c.stunt = 'gunswap'; c.q = []; c.hold = 0; c.pawn.keys = 0;
       for (let k = 0; k < 3; k++) { c.pawn.pos = { x: at.x, y: at.y, z: at.z }; yield 0; } c.pawn.keys = E.IN.USE; yield 0; yield 0;
       if (m.user !== c.slot) throw new Error('the gun is not his (user ' + m.user + ')'); if (near(bot.pawn.pos, at, 300)) throw new Error('the bot stands at the gun again, ' + Math.round(Math.hypot(bot.pawn.pos.x - at.x, bot.pawn.pos.y - at.y)) + ' u from it'); c.stunt = '';

@@ -1,6 +1,6 @@
-// ------------------------------------------------------------------ 33_chute: parachutes for helicopter passengers (CONFIG.CHUTE, 09_cfg_chute.js)
-// The way out of the seat stays leaveHeli (30_heli): door on the ground, fast-rope low and slow, and higher or faster than that a rider now
-// calls chuteStart instead of falling. Pilots cannot leave in the air; a gunner who does falls as before. While he hangs there his whole tick is tickChute
+// ------------------------------------------------------------------ 33_chute: parachutes for a helicopter's gunner and passengers (CONFIG.CHUTE, 09_cfg_chute.js)
+// The way out of the seat stays leaveHeli (30_heli): door on the ground, fast-rope low and slow, and higher or faster than that a rider or a gunner
+// calls chuteStart instead of falling. Pilots cannot leave in the air (CHUTE.PILOT). While he hangs there his whole tick is tickChute
 // (90_main thinkPlayer): one velocity a tick (as the fast-rope: cs_script has no gravity for one player), one Move of the canopy, and every EVERY
 // ticks the look ahead. With nobody in the air the script pays one look at an empty list a tick (tickChutes).
 // p.chute = { at, z0, gz, open, openAt, k, ent, yaw, px, py, z, zAt, s, pos }: jumped at, height at the jump and of the ground there, pool slot k and its prop, the
@@ -13,25 +13,31 @@ const chuteUsed = [];            // pool slot k -> true
 // would leaving seat idx now, for this reason, be a jump with the parachute? (also exitSpot's question: how far he drifts)
 function chuteFor(h, idx, why) {
   const C = CONFIG.CHUTE, H = CONFIG.HELI, s = h.seats[idx];
-  if (!C || !C.ON || !s || s.kind !== "rider" || (why !== "use" && why !== "")) return false;      // (a role change, a deploy, a crash, his death: no jump)
+  if (!C || !C.ON || !s || (s.kind === "gunner" && !C.GUNNER) || (s.kind === "pilot" && !C.PILOT) || (why !== "use" && why !== "")) return false;      // (a role change, a deploy, a crash, his death: no jump)
   if (h.landed || h.state === "dead" || h.alt < C.MIN_ALT) return false;
   return !(h.alt < H.ROPE_ALT && h.speed < H.ROPE_SPEED && h.state !== "crashing");
 }
 // how long the airframe's speed still carries him, in seconds of that speed (the free fall and the canopy taking it away)
 function chuteDrift() { return CONFIG.CHUTE.OPEN_MAX + CONFIG.CHUTE.TAU; }
-// leaveHeli's last branch: out of the door with the airframe's own speed. False: not a passenger, he jumps as before
+// leaveHeli's last branch: out of the door with the airframe's own speed. False: no parachute for him or not here
 function chuteStart(p, pawn, h, idx, sp, why) {
   if (!chuteFor(h, idx, why)) return false;
   // two men off opposite seats in one tick: the second a step further out (as at the fast-rope)
   if (manAt(menNear(p.slot, sp, 80), sp.x, sp.y, sp.z, 32)) { const d = Math.hypot(sp.x - h.pos.x, sp.y - h.pos.y) || 1; sp.x += (sp.x - h.pos.x) / d * 24; sp.y += (sp.y - h.pos.y) / d * 24; }
-  const z = sp.z - CONFIG.HELI.ROPE_DROP;
+  chuteJump(p, pawn, h, underHull(h, sp));
+  return true;
+}
+// into the air at `at`, clear of the hull, with the airframe's own speed; the canopy opens by itself (31_hull.js: also for a man found inside the hull).
+// Out of one that is going down he also jumps to the side (OUT.PUSH): it falls faster than a canopy sinks and would come down on him
+function chuteJump(p, pawn, h, at) {
+  const sp = at, z = at.z, vel = v3(h.vel.x, h.vel.y, h.vel.z);
+  if (h.state === "crashing" || (p.outH && p.outH.tries)) { const d = Math.hypot(sp.x - h.pos.x, sp.y - h.pos.y), a = d > 5 ? Math.atan2(sp.y - h.pos.y, sp.x - h.pos.x) : p.slot; vel.x += Math.cos(a) * CONFIG.HELI.OUT.PUSH; vel.y += Math.sin(a) * CONFIG.HELI.OUT.PUSH; }
   putAt(p, v3(sp.x, sp.y, sp.z));
-  pawn.Teleport({ position: v3(sp.x, sp.y, z), velocity: v3(h.vel.x, h.vel.y, h.vel.z) });
+  pawn.Teleport({ position: v3(sp.x, sp.y, z), velocity: vel });
   p.chute = { at: TNOW, z0: z, gz: h.pos.z - h.alt, open: false, openAt: 0, k: 0, ent: undefined, yaw: h.yaw, px: 0, py: 0, z, zAt: TNOW, s: 0, pos: v3(sp.x, sp.y, z) };
   chuteMen.add(p); p.noFallUntil = TNOW + CONFIG.CHUTE.SAFE;
   stats.jumps++; stats.chutes = (stats.chutes || 0) + 1;
   toast(p, "PARACHUTE", 1.5);
-  return true;
 }
 function chuteOpen(p, S) {
   const C = CONFIG.CHUTE;

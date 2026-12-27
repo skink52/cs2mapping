@@ -45,6 +45,8 @@ This work is based on "AH-64E Apache "Guardian"" (https://sketchfab.com/3d-model
 
 "Colt M1911" by Ole Gunnar Isager (Sketchfab), licensed under CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/).
 Converted for CS2 (playtest 1 batch G, 13 Nov 2026).
+**Replaced 26 Dec 2026** by mg_trenchwarfare's own Colt, modelled in code with no third-party model, texture or photograph in it (skink52, CC BY-NC 4.0 like the rest of the map). The credit stays, here and on the Workshop page, until the old
+pistol's compiled files (`materials/models/weapons/mv/m1911/m1911_lambert1*`) have left the game folder and a build without them is uploaded.
 
 ### Stone lion (the guardian lions at temple D)
 
@@ -97,10 +99,16 @@ of them and the original source of their art is not recorded; they are credited 
 | `ms_us_army_1`, `ms_us_army_3`, `ms_usmc_1`, `ms_usmc_2`, `ms_us_pilot_1` (mv-0.9 class skins) | Fritz's Rising Storm 2 Vietnam GI Playermodels \| Mr. Blue's Fix | Fritz (fix repost by Mr. Blue) | 3706952186 | CT |
 | `ms_pavn_infantry`, `ms_pavn_officer`, `ms_pavn_sf` | PAVN & ARVN Playermodels | Octavius (Steam name on 22 Dec 2026) | 2383318576 | T |
 | `ms_vc_1`, `ms_vc_5` | Rising Storm 2 Vietcong Playermodel Pack | Sleeping Sootman | 2385459724 | T |
-| `ms_pavn_airforce` (T pilot) | [PM] People's Army Of Vietnam (PAVN) Playermodels | (not recorded) | 3177224435 | T |
+| `ms_pavn_airforce` (T pilot) | [PM] People's Army Of Vietnam (PAVN) Playermodels | leeno | 3177224435 | T |
 | `ms_usboonie`, `ms_uspeace`, `ms_usgunner`, `ms_usgunbunny`, `ms_usmcace`, `ms_usvisorup` (shop looks) | Fritz's Rising Storm 2 Vietnam GI Playermodels \| Mr. Blue's Fix | Fritz (fix repost by Mr. Blue) | 3706952186 | CT |
 | `ms_pavn_inf_pith` (class uniform), `ms_pavnpith`, `ms_pavnleaf`, `ms_pavnrpg`, `ms_pavnwing` (shop looks) | PAVN & ARVN Playermodels | Octavius (Steam name on 22 Dec 2026) | 2383318576 | T |
 | `ms_vcnonla`, `ms_vcsapper` (shop looks) | Rising Storm 2 Vietcong Playermodel Pack | Sleeping Sootman | 2385459724 | T |
+| `ms_uslrrp`, `ms_usvet`, `ms_uscobra` (shop looks, 27 Dec) | Fritz's Rising Storm 2 Vietnam GI Playermodels \| Mr. Blue's Fix | Fritz (fix repost by Mr. Blue) | 3706952186 | CT |
+| `ms_usflame` (shop look, 27 Dec) | the GI pack above; tanks from PAVN & ARVN Playermodels | Fritz (Mr. Blue); Octavius | 3706952186, 2383318576 | CT |
+| `ms_usberet` (shop look, 27 Dec) | Bill Overbeck (Dead by Daylight); kit from the GI pack above | cassius; Fritz (Mr. Blue) | 1411049450, 3706952186 | CT |
+| `ms_pavnpilot` (shop look, 27 Dec) | PAVN & ARVN Playermodels; helmet, goggles, scarf from a Battlefield 1 pack; textures from the Vietcong pack above | Octavius; Fordring; Sleeping Sootman | 2383318576, 1966634203, 2385459724 | T |
+| `ms_vcmudsapper` (shop look, 27 Dec) | Vietcong pack above; grenade pouch from PAVN & ARVN Playermodels | Sleeping Sootman; Octavius | 2385459724, 2383318576 | T |
+| `ms_vcwoman` (shop look, 27 Dec) | Vietcong pack above; head from [PM] People's Army Of Vietnam (PAVN) Playermodels; chest rig from PAVN & ARVN Playermodels | Sleeping Sootman; leeno; Octavius | 2385459724, 3177224435, 2383318576 | T |
 
 The four mv-0.9 packs are rips: Rising Storm 2: Vietnam (Tripwire Interactive / Antimatter Games) for the first three, Military
 Conflict: Vietnam for the last. The class uniform and the 12 shop looks of 22 Dec 2026 come from the same first three packs, which give

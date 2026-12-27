@@ -15,10 +15,12 @@ Six Vietnam guns of our own, seen in CS2 in the gun lab (addon `mv_gunlab`), **n
 |---|---|---|---|
 | Type 56 | `weapon_galilar` | PAVN start rifle | `type56` |
 | M14 | **`weapon_sg556`** (was `weapon_famas`) | US start rifle | `m14_auto` (`m14` is the old marksman's gun) |
+| AKM (mv-2.6) | `weapon_ak47` | PAVN bought rifle; never seen in CS2 yet | `akm` |
 | M16A1 | `weapon_m4a1` | US bought rifle | `m16a1` |
 | XM177E2 | `weapon_m4a1_silencer` | US bought rifle | `xm177e2` |
 | M60 | `weapon_m249` | US SUPPORT, a US helicopter gunner's hands | `m60` |
 | Type 54 (TT-33) | `weapon_glock` | PAVN pistol | `tt33` |
+| M1911A1 (new gun 26 Dec evening) | `weapon_hkp2000` | US pistol; seen in CS2 on mg_trenchwarfare, not here yet | `m1911` |
 | RPD | `weapon_negev` | PAVN SUPPORT and door gunner; never seen in CS2 yet | `rpd` |
 | Mosin 91/30 PU | `weapon_ssg08` | SNIPER's start rifle, both sides; never seen in CS2 yet | `mosin_pu` |
 | M40 | `weapon_awp` | SNIPER's bought rifle, both sides; never seen in CS2 yet | `m40` |
@@ -44,15 +46,54 @@ Six Vietnam guns of our own, seen in CS2 in the gun lab (addon `mv_gunlab`), **n
 - **Skins:** see "Skins" below.
 - **Racks:** no rack or stand on the map shows a CS2 gun. The arms rack's four rifles are plain shapes of our own.
 
-### Skins (mv-2.5, 25 Dec 2026)
+### A sniper rifle for each side (mv-2.6, 26 Dec 2026)
 
-Each of the eleven guns has two skins as material groups in its model: **1 = `camo`** (jungle tiger stripe), **2 = `gold`**; 0 = as issued. The server plugin counts on this order and these names. The way was seen in CS2 on the M16A1 in the gun lab; these 22 skins were not.
+| | PAVN | US |
+|---|---|---|
+| start, `weapon_ssg08` | Mosin PU | Winchester Model 70 (`m70`) |
+| bought, `weapon_awp` | vz. 54 (`vz54`) | M40 |
 
-- **Switch:** the input `Skin` with the number on the weapon entity. Test on a listen server: `mv_skin <0|1|2>` (`sv_cheats 1`). Who owns a skin is the server plugin's business.
-- **Files:** `<gun>_camo.vmat`, `<gun>_gold.vmat` and three pictures each beside the gun's own; normal and occlusion are shared. `tools/mv_gun_skins.py` makes them from the cloud branch `weapon-skins` and writes the groups; `mv_guns_in.py` keeps them when a gun comes in again.
+The script puts the second model on when it hands the gun out (docs/SCRIPT.md "A sniper rifle for each side"); numbers, zoom, price and hands are the class's. The Model 70 and the vz. 54 come with `D:/work/monsoon_pt13/add_guns.sh snipers`; until then both sides carry the Mosin and the M40.
+Muzzle: flash and cartridge come from each model; `m_vecMuzzlePos0` exists once a class and stays that of the Mosin and the M40.
+
+### The M1911A1 (playtest 14, 26 Dec 2026)
+
+skink52: "the p200 has invisible sections". The pistol of 13 November carried its slide back to front: its open muzzle faced the player, and the slide and frame had no inner walls. Computed from his eye: 2.1 to 2.7 % of the gun's outline was see-through (CS2's P2000: 0).
+It is replaced by mg_trenchwarfare's Colt, modelled in code there and seen in CS2 there (`python tools/mv_colt_in.py`, then `python tools/mv_gun_skins.py --only m1911`). Same path (`models/weapons/mv/m1911/m1911.vmdl`), same class, same numbers; see-through now 0.01 %.
+- **Hands and slide (computed on CS2's own clips):** right hand 0.41 u deep in the grip at idle (CS2's own gun 0.39), the left fist closes on the slide at 1.4 to 1.6 s of the reload, 0.7 u deep (CS2 0.6 to 0.7), and on the magazine at 0.9 s. Slide, hammer and magazine hang on CS2's own bones, so the slide stays back 1.0 u when empty and goes home at 1.63 s.
+  The trigger does not move (a Colt's slides; CS2's bone turns it).
+- **Skins:** 1 jungle, 2 gold, 3 leaf, painted on the PC with the cloud's own tool (`D:/work/monsoon_pt14/colt`, picture `m1911_skins.jpg`). No engraving and no worn-off paint where the hand rubs: that list was never made for this gun. In the server's file: docs of the plugin, `from_pc.md`.
+- **Material:** `csgo_complex.vfx` as on mg_trenchwarfare, not `csgo_weapon.vfx` like the other guns. Compare its steel with the M14's.
+- `m_vecMuzzlePos0` 22.427 (CS2's 21.32, moved by as much as our barrel ends further out). Nothing else in weapons.vdata changed.
+
+### The Type 56's handle (playtest 14)
+
+**Built 26 Dec 2026 as way c (skink52's choice; computed and drawn, not seen in CS2 yet):** the cocking lever now sits on the LEFT, on the bone `bolt`, in a slot in the cover's left lower edge; thumb and first finger hold it in the reload and when drawing the gun (0.18 u pressed in to 0.29 u away), all numbers and hands as before. The right side keeps only the ejection port.
+New shape, so all textures and the three skins were made again with the same tools; names and slots are the same. Source and measurements: `D:/work/gunlab/src/guns/type56/NOTES.md`; the files of before: `D:/work/monsoon_pt14/backup/type56`. What follows is the plan of before.
+
+skink52: "the lever on the model is on the other side of where the player pulls". Right: `weapon_galilar`'s left hand pulls at (3.2, 1.4, -0.5) on the left wall; the real handle is on the right. The hand moves 4.9 u beside an empty wall, 0.45 s in every reload. A map can't change the hands.
+
+| | Hand and handle (computed with the Type 56 as it is, moved to the class's place) | Balance | Work |
+|---|---|---|---|
+| a. `weapon_ak47`'s hands | the left hand reaches over and holds the real handle, 0.41 u deep (CS2 0.54). Right thumb and left fingers 0.2 to 0.4 u deeper in the wood than on CS2's gun: slimmer wood needed | **a class has one set of numbers.** Start and bought rifle would shoot alike: 36 damage at the start, or nothing gained by buying. Only an entry of its own in weapons.vdata (`ChangeSubclass`, a number) would split them, and a dedicated server does not read the map's file | model 1 h, then the server side has no proven way |
+| **b. `weapon_sg556`'s hands, the US M14's class** | the **right** hand pulls the real handle: 0.3 to 0.9 u deep over the whole pull (CS2 0.1 to 1.0), magazine held as CS2's own. Only the right thumb 0.3 u deeper, as today. The model needs a shift by (-1.0, -0.07, +0.3) and that class's bone names, no new shape | both start rifles shoot alike: 25 rounds instead of 35, speed 220 instead of 215, tighter spread, trigger free after 2.77 s instead of 3.03. Damage 30 and 0.09 s stay; the fourth hit and the first head shot kill up to about 2,200 u instead of 4,500 | about two hours with tests, a compile, and the plugin's "two guns on one class", which the sniper rifles need anyway |
+| c. a handle on the left | fits, if one sticks out 0.55 u and runs in a slot of its own | none | an hour or two and new textures. No Type 56 had it; design/weapons_vn/SPEC.md says no |
+| d. leave it | as now | none | none |
+
+**Recommended: b.** Then all three rifles with a handle on the right (M14, Type 56, AKM) are pulled on the right, and only the PAVN's start rifle changes its numbers, to those the US has. It changes what a player feels, so skink52 decides.
+Steps: (1) `guns.json`: a second entry of the Type 56 on `sg556` (parts on `chamber`, `clip`, `trigger`), built into its own folder `type56_sg`, the old one stays; `check_fit.py`; the slot must take 5.2 u of travel, else less weight on the bolt as on the M14 (`SLOW` in `gun_build.py`). (2) Skins: the same pictures, `mv_gun_skins.py`.
+(3) Script: `OWN_GUNS.LOOK.weapon_sg556 = { 2: [model, "TYPE 56"] }`, and the PAVN's kit goes from `weapon_galilar` to `weapon_sg556` only once that model is loaded (else he keeps today's gun, never an M14). (4) Server file: `type56` with `"Base": "weapon_sg556"`, after the plugin knows two guns on one class. (5) Balance sims, look in CS2.
+Classes not measured (AUG, FAMAS, PP-Bizon, G3SG1): no numbers for their hands here.
+
+### Skins (mv-2.5, 25 Dec 2026; the second camo mv-2.6)
+
+Each of our guns has three skins as material groups in its model: **1 = `camo`** (jungle tiger stripe), **2 = `gold`**, **3 = `camo2`** (leaf); 0 = as issued. The server plugin counts on this order and these names. 1 and 2 were seen in CS2, 3 was not.
+
+- **Switch:** the input `Skin` with the number on the weapon entity. Test on a listen server: `mv_skin <0|1|2|3>` (`sv_cheats 1`). Who owns a skin is the server plugin's business.
+- **Files:** `<gun>_camo.vmat`, `_gold.vmat`, `_camo2.vmat` and three pictures each beside the gun's own; normal and occlusion are shared. `tools/mv_gun_skins.py` makes them from the cloud branch `weapon-skins` and writes the groups; `mv_guns_in.py` keeps them when a gun comes in again.
 - **Magazine:** `<gun>_mag.vmdl` has the same groups. Whether CS2 passes the gun's skin on to the dropped magazine is unknown.
 - **Unchanged:** the scopes' lenses (`_glass`). Belts and cartridges share the gun's material; the paint tool leaves them bare.
-- **Size (estimated from the guns' compiled textures):** colour 2048 with the metal map in its alpha (CS2 packs them together, so a smaller metal map saves nothing), roughness 1024; Type 54 1024 and 512. About 4.3 + 0.9 MB for a camo, 3.8 + 0.8 MB for a gold one, **about 101 MB for all 22** (everything at 2048: about 140).
+- **Size:** colour 2048, roughness and metal 1024; Type 54 half of that. CS2 packs roughness and metal into one texture: with metal at 2048 the 22 skins of mv-2.5 came out at 135 MB instead of the 101 estimated. Now about 4.4 MB a skin, **about 159 MB for all 36**, 27 MB more with the two sniper rifles (`tools/mv_gun_skins.py --size`; from compiled sizes).
 
 **mv-2.2 (25 Dec 2026): the period guns.** `CONFIG.OWN_GUNS` (`src/09_cfg_own_guns.js`, docs/SCRIPT.md "The period guns' names"): the US rifle is the M14 (`weapon_sg556`, the FAMAS's numbers), then M16A1 (`weapon_m4a1`) or
 XM177E2 (`weapon_m4a1_silencer`), M60 (`weapon_m249`), TYPE 56 (`weapon_galilar`), TYPE 54 (`weapon_glock`); RPD (`weapon_negev`, the M249's numbers; `OWN_GUNS.RPD`), MOSIN PU (`weapon_ssg08`) and M40 (`weapon_awp`; `OWN_GUNS.BOLT`), THOMPSON (`weapon_ump45`, the MAC-10's numbers) and SWEDISH K (`weapon_mp5sd`; both `OWN_GUNS.SMG`). Names below this line are the old ones.
@@ -393,11 +434,11 @@ once it is in the addon).
 
 ## Assets of batch G (13 Nov 2026)
 
-Today only the M1911A1 is handed out; the M14 and M21 are in the addon, but no kit gives them.
+Today only the M1911A1 is handed out (another gun since 26 Dec 2026, see the top); the M14 and M21 are in the addon, but no kit gives them.
 
 | Weapon | Route | Source | Status |
 |---|---|---|---|
-| M1911A1 | remodel, P2000 skeleton | Colt M1911 by Ole Gunnar Isager (Sketchfab, CC BY 4.0), the mg_trenchwarfare build config with the monsoon path | see FIX_PT1_G.md G7 |
+| M1911A1 | remodel, P2000 skeleton; **replaced 26 Dec 2026**, see "The M1911A1" at the top | was: Colt M1911 by Ole Gunnar Isager (Sketchfab, CC BY 4.0), the mg_trenchwarfare build config with the monsoon path | see FIX_PT1_G.md G7 |
 | M14 | remodel, SCAR-20 skeleton | Bad Company 2 Vietnam pack M14 (GMod Workshop 740797619, rip: private build only, ASSETS.md) via `tools/mv_weapon_glb.py` (SMD -> GLB) | see FIX_PT1_G.md G7 |
 | M21 | remodel, G3SG1 skeleton | the same M14 mesh + `scope2.py` axis-style scope; all-blued (the axis style has no brass faces; `materials/models/weapons/ww1/scope/brass.vmat` here is a blued copy of `scope.vmat` in case a later style does) | see FIX_PT1_G.md G7 |
 | every other weapon | vdata stats, stock model | - | `scripts/weapons.vdata` |

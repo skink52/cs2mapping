@@ -4,12 +4,14 @@
 
 Before, a 16-sided cylinder of 1.13 x the tower's radius stood round each, from 40 u over the ground: up to 130 u of empty air in front of the rock (measured).
 Now the clip follows the rock's outline, LIFT u outside it in every direction and height. Only over a ledge it leaves the rock: it goes on up at SLOPE degrees from the
-ledge's edge until the wall meets it again, so nobody stands on a ledge, gets over the map's edge that way or is stuck up there. AI-generated (Claude) for skink52.
+ledge's edge until the wall meets it again, so nobody stands on a ledge, gets over the map's edge that way or is stuck up there.
+Playtest 14 (skink52: "clips that go quite high"): it no longer ends in a flat lid over the rock. end='in' closes it INSIDE the rock at z1 (TUCK degrees inward, so
+its lip is no step): the rock's own steep summit (mv_karst.summit) or its landing crown is what is above. AI-generated (Claude) for skink52.
 """
 import math
 import numpy as np
 
-LIFT, SLOPE = 3.0, 66.0
+LIFT, SLOPE, TUCK, TUCK_H = 3.0, 56.0, 52.0, 110.0      # (playtest 14) SLOPE 66 -> 56: less empty air over a ledge, still too steep to stand (45.6)
 
 
 def outline(V, F, kx, ky, zs, n):
@@ -31,14 +33,18 @@ def outline(V, F, kx, ky, zs, n):
     return out
 
 
-def fit(V, F, kx, ky, z0, z1, n=44, dz=48.0, mat=None, edge=None):
-    """edge: a radius kept at least where that circle comes near or over the foot line: there the tower is the map's edge and the old cylinder stays"""
+def fit(V, F, kx, ky, z0, z1, n=44, dz=48.0, mat=None, edge=None, edge_z=None, end='flat'):
+    """edge: a radius kept at least where that circle comes near or over the foot line: there the tower is the map's edge and the old cylinder stays.
+    edge_z: up to this height only, then back onto the rock at TUCK degrees. end: 'flat' = a flat lid at z1 (before), 'in' = closed inside the rock over z1"""
     import mv_terrain as TER, layout as L
     m = max(2, int(math.ceil((z1 - z0) / dz))); zs = np.linspace(z0, z1, m + 1); r = outline(np.asarray(V, float), F, kx, ky, zs, n) + LIFT; k = (zs[1] - zs[0]) / math.tan(math.radians(SLOPE))
     for j in range(1, m + 1): r[:, j] = np.maximum(r[:, j], r[:, j - 1] - k)
     a = np.arange(n) * 2 * math.pi / n
     if edge is not None:
-        out = np.asarray(L.foot_dist(kx + edge * np.cos(a), ky + edge * np.sin(a))) > -130.0; r = np.where((out | np.roll(out, 1) | np.roll(out, -1))[:, None], np.maximum(r, edge), r)
+        out = np.asarray(L.foot_dist(kx + edge * np.cos(a), ky + edge * np.sin(a))) > -130.0; e = edge - np.maximum(0.0, zs - (1e9 if edge_z is None else edge_z))[None] / math.tan(math.radians(TUCK))
+        r = np.where((out | np.roll(out, 1) | np.roll(out, -1))[:, None], np.maximum(r, e), r)
+    if end == 'in':                                  # one more ring, inside the rock
+        r = np.concatenate([r, np.maximum(r[:, -1:] - TUCK_H / math.tan(math.radians(TUCK)), 8.0)], 1); zs = np.append(zs, zs[-1] + TUCK_H); m += 1
     v = [(kx + r[i, j] * math.cos(a[i]), ky + r[i, j] * math.sin(a[i]), float(zs[j])) for j in range(m + 1) for i in range(n)]; f = []
     for j in range(m):
         for i in range(n): b = (i + 1) % n; q = [j * n + i, j * n + b, (j + 1) * n + b, (j + 1) * n + i]; f += [[q[0], q[1], q[2]], [q[0], q[2], q[3]]]

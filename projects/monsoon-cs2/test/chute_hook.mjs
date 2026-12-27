@@ -1,4 +1,4 @@
-// chute_hook.mjs: the helicopter passengers' parachute (src/33_chute.js), in the whole game. Run it through the mock:
+// chute_hook.mjs: the parachute of a helicopter's gunner and passengers (src/33_chute.js), in the whole game. Run it through the mock:
 //   node test/mock.mjs 24 300 humans=16 scenario=fuzz fuzz=none river=1 hook=test/chute_hook.mjs [chutes=0]      (chutes=0: a map without the canopy props)
 // The mock's pawns only fall; this hook adds what CS2 does with a pawn's sideways speed, walls it does not. Every case runs on both airframes' rider seats.
 export function makeHook(E) {
@@ -16,7 +16,7 @@ export function makeHook(E) {
   const pose = (h, o) => {
     const at = o.at || HOME[h.team], r = (o.yaw || 0) * Math.PI / 180, g = E.ground(at.x, at.y); for (const q of h.seats) if (q.slot >= 0) { const c = ctls[q.slot]; if (c && !(o.keep || []).includes(c)) D().fn.unseat(P(c), c.pawn, 'seat'); }
     h.pos = { x: at.x, y: at.y, z: g + o.z }; h.vel = { x: Math.cos(r) * (o.v || 0), y: Math.sin(r) * (o.v || 0), z: o.vz || 0 }; h.yaw = o.yaw || 0; h.pitch = h.roll = 0; h.speed = o.v || 0; h.alt = o.z; h.landed = !o.z; h.state = o.state || (o.z ? 'flying' : 'parked'); h.hp = h.maxHp; h.owner = -1; h.ai = null;
-    h.B = { f: { x: Math.cos(r), y: Math.sin(r), z: 0 }, l: { x: -Math.sin(r), y: Math.cos(r), z: 0 }, u: { x: 0, y: 0, z: 1 } }; h.guardUntil = 1e9;
+    h.B = { f: { x: Math.cos(r), y: Math.sin(r), z: 0 }, l: { x: -Math.sin(r), y: Math.cos(r), z: 0 }, u: { x: 0, y: 0, z: 1 } }; h.guardUntil = 1e9; if (o.z) { h.nr = h.rotorSpeed = 1; h.coll = 0.6; }      // (its rotor turns: without it the hull drops like a stone on the man who just jumped)
   };
   const seats = (h, kind) => h.seats.map((s, i) => [s, i]).filter(([s]) => s.kind === kind).map(([, i]) => i);
   const sit = (c, h, i) => { D().fn.unseat(P(c), c.pawn, 'seat'); c.pawn.hp = 100; if (!D().fn.enterHeli(P(c), c.pawn, h, i)) no('not aboard, seat ' + i); };
@@ -30,11 +30,11 @@ export function makeHook(E) {
     // E on the seat, high and fast: the canopy opens clear of the hull, he comes down slowly where he steers, unhurt and armed
     *bail(team) {
       const h = yield* heli(team), c = yield* man(team), i = seats(h, 'rider')[0], n0 = S().chutes || 0; pose(h, { z: 1600, v: 420, yaw: 30 }); sit(c, h, i); yield 0.05; pose(h, { z: 1600, v: 420, yaw: 30, keep: [c] });
-      yield 0.3; const hint = E.hudText(c.slot, 'mv_fly_info'); if (!/PARACHUTE/.test(hint) && !h.warn) no('the seat says "' + hint + '" at 1600 u');
+      yield 0.3; const hint = E.hudText(c.slot, 'mv_prompt_text'); if (hint !== 'E  BAIL OUT (PARACHUTE)') no('the seat says "' + hint + '" at 1600 u');
       pose(h, { z: 1600, v: 420, yaw: 30, keep: [c] }); c.hold = IN.USE; yield 0.05; c.hold = 0; const S0 = P(c).chute; if (P(c).heli || !S0 || S().chutes !== n0 + 1) no('E at 1600 u opened no parachute');
       const z0 = c.pawn.pos.z; let fast = 0; while (P(c).chute && !P(c).chute.open) { fast = Math.max(fast, -c.pawn.vel.z); yield 0; } const fell = z0 - c.pawn.pos.z; if (fell < 250 || fell > 420) no('opened after ' + Math.round(fell) + ' u');
       yield 0.8; if (!bare) { if (out().length !== 1) no(out().length + ' canopies'); }
-      if (!/WASD {2}STEER/.test(E.hudText(c.slot, 'mv_prompt_text'))) no('no word of the steering: "' + E.hudText(c.slot, 'mv_prompt_text') + '"');
+      if (!/W A S D {2}STEER/.test(E.hudText(c.slot, 'mv_prompt_text'))) no('no word of the steering: "' + E.hudText(c.slot, 'mv_prompt_text') + '"');
       const a = { ...c.pawn.pos }, t = E.time(); c.pawn.eye = { pitch: 0, yaw: 90, roll: 0 }; c.hold = IN.FORWARD; let off = 0;
       for (let k = 0; k < 128 && P(c).chute; k++) { yield 0; const e = out()[0]; if (e) off = Math.max(off, d2(e.pos, c.pawn.pos), Math.abs(e.pos.z - c.pawn.pos.z - C().UP)); }
       const b = { ...c.pawn.pos }, sink = (a.z - b.z) / (E.time() - t); if (sink < 170 || sink > 230) no('sinks ' + Math.round(sink) + ' u/s'); if (off > 12) no('the canopy is ' + Math.round(off) + ' u off him');
@@ -42,10 +42,10 @@ export function makeHook(E) {
       const all = E.time() - t + (yield* down(c, 12)); yield 0.05; whole(c, 'down'); if (stats.falls && c.pawn.hp < 100) no('fall damage'); yield 0.8; parked('0.8 s after the landing');
       if ((c.pawn.scale || 1) !== 1) no('scale ' + c.pawn.scale); said.push(h.M.label + ': free fall ' + Math.round(fell) + ' u to ' + Math.round(fast) + ' u/s, sinks ' + Math.round(sink) + ' u/s, ' + Math.round(b.y - a.y) + ' u of W in 2 s, down after ' + (all + 1).toFixed(1) + ' s'); done(c); home(h);
     },
-    // nobody else gets one: the gunner falls as before, the pilot is told to land; a role change, a side change or a deploy is no jump either
+    // (26 Dec) the gunner gets one too; the pilot is told to land; a role change, a side change or a deploy is no jump either
     *others(team) {
-      const h = yield* heli(team), g = seats(h, 'gunner')[0], c = yield* man(team), n0 = S().chutes || 0, j0 = S().jumps; pose(h, { z: 1200, v: 100 }); sit(c, h, g); leave(c); if (P(c).chute || P(c).heli) no('the gunner got a parachute, or stayed'); if (S().jumps !== j0 + 1) no('the gunner did not jump as before');
-      for (let k = 0; k < 40 && c.pawn.hp > 0; k++) yield 0.1; if (c.pawn.hp > 0) no('the gunner fell 1200 u and lives'); done(c);
+      const h = yield* heli(team), g = seats(h, 'gunner')[0], c = yield* man(team), j0 = S().jumps; pose(h, { z: 1200, v: 100 }); sit(c, h, g); leave(c); if (!P(c).chute || P(c).heli) no('the gunner got no parachute, or stayed'); if (S().jumps !== j0 + 1) no('the gunner did not jump');
+      yield* down(c, 10); yield 0.1; whole(c, 'the gunner'); done(c); const n0 = S().chutes || 0;
       const q = yield* man(team); pose(h, { z: 1200 }); sit(q, h, 0); h.owner = -1; q.hold = IN.USE; yield 0.05; q.hold = 0; if (!P(q).heli || P(q).chute) no('the pilot left in the air'); if (!/LAND FIRST/.test(E.hudText(q.slot, 'mv_toast_text'))) no('pilot: "' + E.hudText(q.slot, 'mv_toast_text') + '"');
       for (const why of ['role', 'deploy', 'seat']) { pose(h, { z: 1200 }); sit(q, h, seats(h, 'rider')[0]); D().fn.unseat(P(q), q.pawn, why); if (P(q).chute) no('a parachute for "' + why + '"'); E.world.get('mv_kit_t'); const p = D().flags[0].pos; q.pawn.pos = { ...p }; q.pawn.vel = { x: 0, y: 0, z: 0 }; }
       if ((S().chutes || 0) !== n0) no('counted'); kill(q); done(q); home(h);

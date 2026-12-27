@@ -95,6 +95,7 @@ def expected(n_mounts):
     for l in 'abcde':
         e['mv_flag_' + l] = I; e['mv_flagpole_' + l] = D; e['mv_kit_' + l] = I; e['mv_flag_snd_' + l] = Sn
         for i in range(1, 9): e['mv_flagspawn_%s_%d' % (l, i)] = T
+        if os.environ.get('MV_FLAG_CLOTH', '1') != '0' and os.path.exists(os.path.join(OUT, 'addon', 'models/mv/flag_pole/flag_pole_cloth.vmdl')): e['mv_flagcloth_' + l] = D      # (26 Dec) the cloth is a prop of its own
     for i in range(1, n_mounts + 1):
         e['mv_mount_%d' % i] = D; e['mv_mountseat_%d' % i] = T; e['mv_mount_snd_%d' % i] = Sn; e['mv_mountinfo_%d' % i] = I
     for i in range(1, 17):

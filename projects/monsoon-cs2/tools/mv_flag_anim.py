@@ -12,17 +12,26 @@ usage: python mv_flag_anim.py [<addon content out>]        (default: $MV_OUT or 
           models/mv/flag_pole/flag_pole.vmdl          rewritten: the rig mesh, an AnimationList of the 21 poses (looping, 0.3 s fades),
                                                       model_archetype "animated_model" for prop_dynamic; material groups and hulls kept
 
-The map keeps its prop_dynamic mv_flagpole_<a..e> on this model. The script (src/60_conquest.js drawPole) fires SetAnimationLooping and
+          models/mv/flag_pole/flag_pole_mast.vmdl + _mast.smd    (26 Dec) the pole, cairn and sandbags without the cloth; hulls and skins as flag_pole
+          models/mv/flag_pole/flag_pole_cloth.vmdl + _cloth.smd  the cloth and its ties alone, one endless sequence "fly", no physics, its origin on
+                                                      the pole's axis at the middle of the cloth (CLOTH_Z above the foot of the pole when hoisted)
+
+(26 Dec 2026, skink52: "the flags bug back to the start of their flapping animation every time they climb") The 21 poses are 21 sequences, and a
+prop_dynamic starts each new one at its first frame. Now the bare mast is mv_flagpole_<a..e> and the cloth a second prop, mv_flagcloth_<a..e>, that the
+script moves up and down (src/60_conquest.js tickCloths); its one sequence is never touched. mv_entities places both (MV_FLAG_CLOTH=0: one prop with
+poses, as before). flag_pole itself stays: the two base flags (idle flag_20) and the way back.
+The old way: the map keeps its prop_dynamic mv_flagpole_<a..e> on flag_pole. The script (src/60_conquest.js drawPole) fires SetAnimationLooping and
 SetIdleAnimationLooping "flag_NN" as a capture goes on (CS2's prop_dynamic has no SetAnimation input), and Skin for the colour. Run after
 p_jungle.py (which writes flag_pole.vmdl afresh without the rig). Offline check: the poses are verified by re-posing the rig in numpy and
 comparing with the source mesh (nothing but the cloth may move) and with the simulated cloth (the skinned sheet within FIT u of it).
 """
-import os, re, sys
+import json, os, re, sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 POSES = 21
 TRAVEL = 256.0            # overhaul 1: the 140 x 90 cloth spans z ~281..390 on the 400-u pole; at flag_00 it hangs at ~25..134, clear of the cairn
+CLOTH_Z = 345.0           # the loose cloth's origin above the pole's foot when hoisted: the middle of the 90-u cloth (CONFIG.CONQUEST.CLOTH.TOP in src/00_config.js)
 BAND = (270.0, 397.0)    # the cloth and its two halyard ties sit wholly in this z band (the truck block at 392..399 and the finial do not)
 FADE = 0.3
 REL = 'models/mv/flag_pole'
@@ -166,6 +175,54 @@ def anim_block(names):
     return '\t\t\t{\n\t\t\t\t_class = "AnimationList"\n\t\t\t\tchildren =\n\t\t\t\t[\n%s\t\t\t\t]\n\t\t\t\tdefault_root_bone_name = ""\n\t\t\t},\n' % items
 
 
+def smd_parts(path):
+    """a rig SMD -> (header lines up to 'triangles', [(material, three vertex lines)])"""
+    L = open(path).read().split('\n'); i = L.index('triangles'); out = []; k = i + 1
+    while L[k].strip() != 'end': out.append((L[k], L[k + 1:k + 4])); k += 4
+    return L[:i], out
+
+
+def write_split(d):
+    """flag_pole.vmdl and its rig, as main() leaves them -> flag_pole_mast (static) and flag_pole_cloth (one sequence, origin at CLOTH_Z). -> (mast, cloth) triangles"""
+    _, tris = smd_parts(os.path.join(d, 'flag_pole_rig.smd'))
+    of = lambda v: int(v.split()[0])                      # parent bone: 0 root, 1 the cloth and its ties
+    mast = [t for t in tris if of(t[1][0]) == 0]; cloth = [t for t in tris if of(t[1][0]) == 1]
+    assert mast and len(cloth) >= 600 and len(mast) + len(cloth) == len(tris)
+    low = lambda v: ' '.join(v.split()[:3] + ['%.4f' % (float(v.split()[3]) - CLOTH_Z)] + v.split()[4:])
+    head = lambda nodes, sk: ['version 1'] + nodes + ['skeleton', 'time 0'] + sk + ['end', 'triangles']
+    body = lambda T, f: [x for m, v in T for x in [m] + [f(q) for q in v]] + ['end']
+    sk = ['0 0 0 0 0 0 0', '1 0 0 %.4f 0 0 0' % 0.0] + ['%d %.4f %.4f %.4f 0 0 0' % (k + 2, *(A_ @ flat(i, j) - np.array([0.0, 0.0, CLOTH_Z]))) for k, (i, j) in enumerate(BONES)]
+    write = lambda n, L: open(os.path.join(d, n), 'w', newline='\n').write('\n'.join(L) + '\n')
+    write('flag_pole_mast.smd', head(['nodes', '0 "root" -1', 'end'], ['0 0 0 0 0 0 0']) + body(mast, lambda v: v))
+    write('flag_pole_cloth.smd', head(NODES, sk) + body(cloth, low))
+    # the one sequence: flag_20's, lowered by the same CLOTH_Z (bone 1 stays on the origin, the cloth's bones carry their own places)
+    L = open(os.path.join(d, 'anims', 'flag_%02d.smd' % (POSES - 1))).read().split('\n'); i = L.index('skeleton'); out = L[:i + 1]
+    for q in L[i + 1:]:
+        c = q.split()
+        if len(c) == 7 and int(c[0]) >= 2: c[3] = '%.3f' % (float(c[3]) - CLOTH_Z); q = ' '.join(c)
+        out.append(q)
+    write('anims/fly.smd', out[:-1] if not out[-1] else out)
+    src = open(os.path.join(d, 'flag_pole.vmdl')).read(); lst = r'\t\t\t\{\n\t\t\t\t_class = "%s"\n.*?\n\t\t\t\},\n'
+    bare = re.sub(lst % 'AnimationList', '', src, flags=re.S); assert 'flag_00' not in bare
+    m = bare.replace('flag_pole_rig.smd', 'flag_pole_mast.smd'); m = re.sub(r'model_archetype = "[^"]*"', 'model_archetype = ""', m)
+    c = re.sub(lst % 'PhysicsShapeList', anim_block(['fly']).replace('\\', ''), bare.replace('flag_pole_rig.smd', 'flag_pole_cloth.smd'), flags=re.S)
+    assert 'PhysicsShapeList' in m and 'PhysicsShapeList' not in c and '"fly"' in c and c.count('MaterialGroup"') == 3 and m.count('{') == m.count('}') and c.count('{') == c.count('}')
+    for n, t in (('mast', m), ('cloth', c)): open(os.path.join(d, 'flag_pole_%s.vmdl' % n), 'w', newline='\n').write(t)
+    check_split(d); return len(mast), len(cloth)
+
+
+def check_split(d):
+    """mast + cloth at CLOTH_Z must be flag_pole again: same triangles; and "fly" at CLOTH_Z is flag_20 in every frame"""
+    V = lambda n: [[float(x) for x in v.split()] for _, t in smd_parts(os.path.join(d, n))[1] for v in t]
+    a, b, c = V('flag_pole_rig.smd'), V('flag_pole_mast.smd'), V('flag_pole_cloth.smd')
+    for q in c: q[3] += CLOTH_Z
+    key = lambda Q: sorted(tuple(round(x, 2) for x in q[1:9]) for q in Q)
+    assert len(a) == len(b) + len(c) and max(abs(x - y) for p, q in zip(key(a), key(b + c)) for x, y in zip(p, q)) < 0.02, 'mast + cloth are not the old flag pole'
+    F = lambda n: [[float(x) for x in l.split()] for l in open(os.path.join(d, 'anims', n)).read().split('\n') if len(l.split()) == 7]
+    p, q = F('flag_%02d.smd' % (POSES - 1)), F('fly.smd'); assert len(p) == len(q) and all(int(x[0]) == int(y[0]) and max(abs(x[k] - y[k] - (CLOTH_Z if k == 3 and x[0] >= 2 else 0.0)) for k in range(1, 7)) < 0.002 for x, y in zip(p, q)), 'fly is not flag_20'
+    z = [v[3] - CLOTH_Z for v in c]; assert min(z) > -80 and max(z) < 60, 'the origin is not in the cloth (z %.0f..%.0f)' % (min(z), max(z))
+
+
 def rewrite_vmdl(txt, names):
     txt = re.sub(r'filename = "models/mv/flag_pole_n/flag_pole_n_lod0\.smd"', 'filename = "%s/flag_pole_rig.smd"' % REL, txt)
     assert 'flag_pole_rig.smd' in txt, 'flag_pole.vmdl: no flag_pole_n_lod0.smd render mesh to replace'
@@ -203,6 +260,9 @@ def main(argv):
     names = write_anims(os.path.join(d, 'anims'))
     txt = rewrite_vmdl(open(vm).read(), names)
     open(vm, 'w', newline='\n').write(txt)
+    pj = os.path.join(os.path.dirname(out), 'props.json'); info = json.load(open(pj)) if os.path.exists(pj) else {}
+    if 'flag_pole' in info: info['flag_pole_mast'] = dict(info['flag_pole'], model=REL + '/flag_pole_mast.vmdl'); json.dump(info, open(pj, 'w'), indent=1)      # the checks know the bare pole by the same bounds
+    print('flag_pole_mast %d triangles, flag_pole_cloth %d (one sequence, "fly")' % write_split(d))
     print('flag_pole: rig %d triangles (%d on the flag bone), %d poses %s..%s, travel %.0f (cloth bottom at z %.0f in flag_00) -> %s'
           % (len(rows), int(flag.sum()), len(names), names[0], names[-1], TRAVEL, lo, vm))
     return 0

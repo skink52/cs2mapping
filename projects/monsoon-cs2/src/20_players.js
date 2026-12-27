@@ -14,7 +14,7 @@ function P(slot) {
           uniformAt: 0, uniformDone: false, skinKey: "", skinModel: "", skinPend: "", spawnAt: TNOW,     /* (S4) a record first made at its spawn (a slot that changed hands) gets the grace too */ aidAt: -999, aidBotAt: 0, kitNext: "", protectUntil: 0, sane: false,
           afk: false, afkAt: 0, afkEye: 0, afkPos: null, afkCheck: 0, statusAt: 0, tagText: "", tagFor: -1, tagUntil: 0,
           fired: 0, hits: 0, missions: 0, here: "",
-          msnTok: 0, msnStreak: 0, reconTok: 0, reconStreak: 0, reconAt: -999, gateSayAt: -99,     // (21 Dec) the fire mission killstreak (40_arty msnStreak); pilotGate's chat line
+          msnTok: 0, msnStreak: 0, reconTok: 0, reconStreak: 0, reconAt: -999, gateSayAt: -99, ansAt: -99, ansSaid: -99, ansN: 0, posSaid: -99, hudSaid: -99,     // (26 Dec: chatAnswer) (21 Dec) the fire mission killstreak (40_arty msnStreak); pilotGate's chat line
           // (PT9) the clickable class menu's cursor (capOn since capAt, granted once a stay in the briefing room: capStay = that stay's
           // lobbyAt); his share of his HUD copy's packed-size estimate (classes on, text bytes); the lives the PILOT seat of a flag capture still lasts (25_weapons)
           capOn: false, capAt: 0, capStay: -1, hudOn: 0, hudTxt: 0, seatLives: 0,
@@ -57,14 +57,28 @@ function pilotGate(p, pawn) {
   if (!up || !p.deployed) return "";
   let o; try { o = pawn.GetAbsOrigin(); } catch (e) {}
   // (22 Dec review) in a helicopter in the air: refused, even over the pad (the class would wait for a deploy his death ends: the seat paid for nothing)
-  if (!nearOwnPad(p.team, o) || (p.heli && !p.heli.landed)) return "PILOT: AT YOUR PAD";
+  // (26 Dec, skink52: "says At your pad, not that you need a cap") who only has the points for a seat has not earned it: he buys it there
+  if (!nearOwnPad(p.team, o) || (p.heli && !p.heli.landed)) return classLocked(p, "pilot") ? "PILOT: BUY AT YOUR PAD" : "PILOT: AT YOUR PAD";
   if (TNOW - p.lastCombat < (S.COMBAT || 0)) return "PILOT: IN COMBAT";
   return "";
 }
-// the refusal on his screen; a chat line (server-wide, at most every 5 s) while his HUD is not up
+// (26 Dec, playtest 14: "!class etc isn't working": the answer stood on the HUD only, under a card that would not go away) a word typed in chat is
+// answered in chat too, where the HUD cannot be trusted: the script cannot see what a client draws, but a man who asks for the first time on this map, or
+// asks again within AGAIN s, may not have seen the first answer. Chat is read by everybody: at most one line per GAP s and player, never while the queue is long
+CONFIG.CHAT.ANSWER = { ON: true, AGAIN: 30, GAP: 3, QUEUE: 4 };
+function chatAnswer(p, text) {
+  const A = CONFIG.CHAT.ANSWER; if (!A || !A.ON || p.bot) return;
+  const again = TNOW - p.ansAt < A.AGAIN, first = !p.ansN; p.ansN++;
+  if (p.ansN > 1 && TNOW - p.ansSaid < A.GAP) return;
+  p.ansAt = TNOW;
+  if ((!again && !first && hudReady(p)) || sayQueue.length >= A.QUEUE) return;
+  p.ansSaid = TNOW; stats.chatAnswers = (stats.chatAnswers || 0) + 1; sayLater("[mv] " + nameOf(p.slot) + ": " + text);
+}
+const GATE_CHAT = { "PILOT: AT YOUR PAD": "you have the pilot seat: type !pilot at your helipad, or while you are dead", "PILOT: BUY AT YOUR PAD": "a pilot seat: capture a flag, or buy it at your helipad (!pilot there)", "PILOT: IN COMBAT": "not in a fight: wait a moment, then !pilot again" };
+// the refusal on his screen, and in chat as above; only a chat line (server-wide, at most every 5 s) while his HUD is not up
 function gateTell(p, text) {
   if (p.bot) return;
-  if (hudReady(p)) { toast(p, text, 3); return; }
+  if (hudReady(p)) { toast(p, text, 3); chatAnswer(p, GATE_CHAT[text] || (text.startsWith("PILOT: CAPTURE A FLAG") ? "the pilot seat is earned first: capture a flag" + text.slice(21).toLowerCase() + ", then !pilot" : text)); return; }
   if (TNOW - (p.gateSayAt || -99) < 5) return;
   p.gateSayAt = TNOW; sayLater("[mv] " + nameOf(p.slot) + ": " + text);
 }
@@ -176,8 +190,8 @@ function chooseRole(p, team) {
   setRole(p, "infantry", team);
 }
 // the old role commands (overhaul 4): !air / !pilot = the PILOT class, !infantry = RIFLEMAN, !artillery = a pointer to the guns (anyone
-// may use them). A class picked in the briefing room, or at the base on foot, takes effect at once (a redeploy where he stands: a
-// PILOT goes to the pad); out in the field it waits for the next deploy (not a way out of a fight).
+// may use them). A class picked in the briefing room takes effect at once, a PILOT's also on foot at his own pad (he goes to the pad). Any other
+// class waits for the next deploy, at the base too (27 Dec: !infantry there put a man at the flag he had chosen, at once and as often as he liked).
 // (21 Dec) the PILOT class: pilotGate first (dead, or alive at his own helipad; else refused with nothing charged). bought = reqIssue
 // after a purchase that passed the gate already (the plugin's answer may come a moment later): no second gate.
 function requestRole(p, role, bought) {
@@ -186,7 +200,8 @@ function requestRole(p, role, bought) {
   if (role === "artillery") { toast(p, "GUNS: AT THE BATTERY", 3); return; }
   const c = role === "air" ? "pilot" : "rifleman";
   if (c !== "pilot") cancelAirWait(p);
-  if (costOf("pilot") === undefined && lockedAsk(p, c)) return;      // no seat and none for sale: a flag earns it, wherever he stands
+  // no seat, and none for sale or not the points for one: a flag earns it, wherever he stands (26 Dec: with a server's armory the pad came first)
+  if (classLocked(p, c) && !(p.rq >= costOf("pilot"))) { lockedAsk(p, c); return; }
   if (c === "pilot" && !bought && !(p.cls === c && p.clsPick)) {
     const why = pilotGate(p, pawnOf(p.slot));
     if (why) { stats.pilotGated = (stats.pilotGated || 0) + 1; gateTell(p, why); return; }
@@ -198,7 +213,7 @@ function requestRole(p, role, bought) {
   const pawn = pawnOf(p.slot);
   let up = false; try { up = !!pawn && pawn.IsAlive(); } catch (e) {}
   if (!up || !p.deployed) { classCard(p, c, ""); return; }
-  const here = c === "pilot" ? nearOwnPad(team, pawn.GetAbsOrigin()) : atBase(p, pawn.GetAbsOrigin());     // (21 Dec: a PILOT only from his pad)
+  const here = c === "pilot" && nearOwnPad(team, pawn.GetAbsOrigin());     // (21 Dec: a PILOT only from his pad)
   if (!((!p.heli || p.heli.landed) && here)) { stats.roleDeferred++; toast(p, classOf(c).label + ": NEXT DEPLOY", 3); return; }
   unseat(p, pawn, "role");
   deploy(p, pawn);
@@ -318,7 +333,7 @@ function classWeapon(p, c) {
 function classLine(p, c) {
   const C = classOf(c), n = teamCount(p.team, (q) => q.cls === c && q.role === "infantry" && !q.afk), lim = classLimit(p.team, c);
   // (S5) the PILOT still to buy while no airframe is open to him: "NO HELI" (the purchase is refused then; 7 characters keep the line to 56)
-  const cost = costOf(C.unlock), tail = classLocked(p, c) ? (cost === undefined ? "NEEDS A FLAG" : c === "pilot" && !airframeOpen(p) ? "NO HELI" : cost + " PTS") : lim >= 99 ? "" : n + "/" + lim;
+  const cost = costOf(C.unlock), tail = classLocked(p, c) ? (cost === undefined ? "CAP A FLAG" : c === "pilot" && !airframeOpen(p) ? "NO HELI" : cost + " PTS" + (c === "pilot" ? " OR CAP A FLAG" : "")) : lim >= 99 ? "" : n + "/" + lim;
   return (p.cls === c ? "> " : "   ") + C.label + "  " + classWeapon(p, c) + (C.card ? "  " + C.card : "") + (tail ? "  " + tail : "");
 }
 function classMenuLines(p) { return CONFIG.GAME.CLASS_ORDER.map((c) => classLine(p, c)); }
@@ -326,7 +341,7 @@ function classMenuLines(p) { return CONFIG.GAME.CLASS_ORDER.map((c) => classLine
 // (PT9 1c) secs: how long it stays (the briefing room keeps it up while the cursor is on); the footer says to click while it is
 function classCard(p, c, note, secs) {
   if (p.bot) return;
-  const title = note ? String(note).toUpperCase() : "CLASS: " + classOf(c).label;
+  const title = note ? String(note).toUpperCase() : "CLASS: " + classOf(c).label + (armoryOpen() ? "   YOU HAVE " + (p.rq | 0) + " PTS" : "");
   const foot = p.deployed ? "!class <name>: NEXT DEPLOY" : p.capOn ? "CLICK  CLASS / DEPLOY POINT" : "MOUSE1 / MOUSE2  CLASS";
   stats.classCards = (stats.classCards || 0) + 1;
   uiClass(p, title, classMenuLines(p), foot, secs || CONFIG.GAME.CLASS_POPUP_SECS + (p.deployed ? 2 : 0));
@@ -424,7 +439,7 @@ function setKit(p, pawn, kit, atFlag) {
   if (!kitAllowed(p, kit, atFlag)) {
     stats.kitDenied++;
     const K = CONFIG.KITS[kit], id = K && K.unlock ? kitUnlockId(kit) : "";
-    if (id && !p.unlocks.has(id)) upgradeTell(p, K.label, id); else toast(p, !K ? "NO SUCH KIT" : K.label + ": ALL ISSUED", 3);
+    if (id && !p.unlocks.has(id)) upgradeTell(p, gunLabel(K, p.team), id); else toast(p, !K ? "NO SUCH KIT" : gunLabel(K, p.team) + ": ALL ISSUED", 3);
     return false;
   }
   const nc = classOfKit(kit, p.cls);                // a kit command or a rack sets the class the kit belongs to
@@ -439,7 +454,7 @@ function setKit(p, pawn, kit, atFlag) {
   if (p.team === CT && (kit === "ak" || kit === "m4s")) p.rifleAlt = kit === "m4s";     // (S2) the US rifle he picked, kept for his deploys
   if (nc !== p.cls) { p.cls = nc; p.clsPick = false; if (!p.bot && nc !== "pilot") { leaveHeliRole(p); cancelAirWait(p); } }   // (overhaul 4: a PILOT who takes a rack's kit lets his airframe go)
   if (pawn && pawn.IsAlive() && p.deployed && p.role === "infantry" && !p.heli && p.mount < 0 && !p.board) equip(p, pawn, true);
-  toast(p, CONFIG.KITS[kit].label + " - " + CONFIG.KITS[kit].name[p.team], 3);
+  { const K = CONFIG.KITS[kit], l = gunLabel(K, p.team), n = K.name[p.team]; toast(p, l === n ? n : l + " - " + n, 3); }
   return true;
 }
 function nextKit(p, atFlag) {
@@ -447,7 +462,33 @@ function nextKit(p, atFlag) {
   for (let k = 1; k <= order.length; k++) { const kit = order[(i + k) % order.length]; if (kit !== p.kit && kitAllowed(p, kit, atFlag)) return kit; }
   return "";
 }
-function give(pawn, cls, deployIt) { try { if (!pawn.FindWeapon(cls)) pawn.GiveNamedItem(cls, !!deployIt); } catch (e) {} }
+// CS2 calls a weapon_mp5sd in the hand "weapon_mp7" (seen 26 Dec), and nobody carries a real MP7 here: so ask for guns with this
+function findGun(pawn, cls) { return pawn.FindWeapon(cls) || (cls === "weapon_mp5sd" ? pawn.FindWeapon("weapon_mp7") : undefined); }
+function give(pawn, cls, deployIt) {
+  try {
+    if (findGun(pawn, cls)) return;
+    pawn.GiveNamedItem(cls, !!deployIt);
+    const m = ownLook[cls] && ownLook[cls][pawn.GetTeamNumber()]; if (!m) return;      // (a rifle that differs by side: in this very tick, or his own hands go on showing the class's)
+    const w = findGun(pawn, cls); if (!w) return;
+    w.SetModel(m); if (w.GetModelName() !== m) { stats.lookMissed = (stats.lookMissed || 0) + 1; if (stats.lookMissed === 1) log("own guns: CS2 did not put " + m + " on"); }
+  } catch (e) {}
+}
+// the models of CONFIG.OWN_GUNS.LOOK: no entry of weapons.vdata that is handed out names them. A map built after mv-2.6 holds them by a cache prop; else CS2 is asked to load them, and they count
+// when a hidden prop has really taken them: SetModel to a model that is not loaded does nothing. Every half second for LOOK_FOR s after a round's start, then not again before the next one
+const LOOK_FOR = 20;
+let looksAsked = false, looksUntil = -1, looksNext = 0;
+function looksTick() {
+  if (TNOW < looksNext) return; looksNext = TNOW + 0.5;
+  if (TNOW > looksUntil) { looksUntil = -1; return; }
+  const want = ownLooksWanted(); if (!want.length) { looksUntil = -1; return; }
+  if (!looksAsked) { looksAsked = true; try { if (typeof Instance.Precache === "function") Instance.Precache({ resources: want.map((x) => x.model) }); } catch (e) { logErr("own guns: load", e); } }
+  const prop = /** @type {any} */ (ent("mv_cache_1"));
+  for (const x of want) {
+    let ok = cachedModels.has(x.model);
+    if (!ok && prop) try { const was = prop.GetModelName(); prop.SetModel(x.model); ok = prop.GetModelName() === x.model; if (ok) prop.SetModel(was); } catch (e) {}
+    if (ok) { ownLookOn(x); log("own guns: " + x.name + " for the " + TEAM_NAME[x.side]); for (const p of players.values()) p.rqDrawAt = 0; }
+  }
+}
 // fresh = a new issue (deploy, kit change at a rack): armour and a loaded launcher. Otherwise the weapons come back as they were
 // (leaving a seat does not reload the AT launcher or mend armour). The grenades he still had come back, a pilot's too (one he bought must
 // not go with a seat). deployIssue: only those he bought in this life (in the briefing room, by chat); what he carried out of the last round goes.
@@ -541,6 +582,7 @@ function loadUniforms() {
   // the generator's own list of precached models (world-geo / skins tracks), if it exports one
   const add = (v) => { if (typeof v === "string" && /\.vmdl$/.test(v)) cachedModels.add(v); else if (Array.isArray(v)) v.forEach(add); else if (v && typeof v === "object") Object.values(v).forEach(add); };
   add(LAYOUT.precache); add(LAYOUT.skins);
+  looksUntil = TNOW + LOOK_FOR; looksNext = 0;
 }
 function modelUsable(m) { return typeof m === "string" && cachedModels.has(m); }
 // the list a player wears now: "PILOT" for an aircrew pilot (role air) or anyone in a pilot seat, else his class's list
@@ -796,13 +838,20 @@ function flagOpen(f, team) { return !!f && f.owner === team && !(f.n[otherTeam(t
 function spawnChoices(p) {
   const out = ["base"];
   for (const f of flags) if (flagOpen(f, p.team)) out.push(f.id);
-  if ((helis[p.team] || []).some((h) => h.state === "parked" && !h.engineOut && h.ent && freeSeat(h, false) >= 0 && h.seats[0].slot >= 0)) out.push("heli");
+  if ((helis[p.team] || []).some((h) => aboardSeat(h) >= 0)) out.push("heli");
+  if (gunSeatFor(p)) out.push("gunner");           // (35_gunseat.js) a free gunner's seat, in the air too
   return out;
 }
 function spawnLabel(sel) {
   if (sel === "base") return "BASE";
   if (sel === "heli") return "HELICOPTER";
+  if (sel === "gunner") return "GUNNER SEAT";
   const f = flagById(sel); return f ? f.id.toUpperCase() + " " + f.name.toUpperCase() : "BASE";
+}
+// the seat "HELICOPTER" gives in a waiting transport, -1 = none. The gunner's seat has a choice of its own (CONFIG.GUNSEAT; off: this one, first)
+function aboardSeat(h) {
+  if (h.state !== "parked" || h.engineOut || !h.ent || h.seats[0].slot < 0) return -1;
+  return CONFIG.GUNSEAT && CONFIG.GUNSEAT.ON ? h.seats.findIndex((s) => s.kind === "rider" && s.slot < 0) : freeSeat(h, false);
 }
 function spawnPoint(p, team) {
   const sel = p.bot ? botSpawnChoice(p, team) : p.spawnSel;
@@ -823,6 +872,7 @@ function deploy(p, pawn) {
   if (p.capOn) hudCapture(p, false);             // (PT9 1c) the cursor never goes into the field
   const team = pawn.GetTeamNumber();
   unseat(p, pawn, "deploy");
+  const gunIn = !p.bot && p.spawnSel === "gunner" && !isPilot(p), gunHeli = gunIn ? gunSeatFor(p) : null;      // (asked while he still waits)
   freeze(p, pawn, false); hidePawn(p, pawn, false); setTint(p, pawn, 255);
   applyClass(p);
   settleKit(p);
@@ -842,10 +892,11 @@ function deploy(p, pawn) {
     if (h) { const B = angleBasis({ pitch: 0, yaw: h.pad.yaw, roll: 0 }); place(pawn, { pos: local(h.pad.pos, B, [0, 190, 0]), ang: { pitch: 0, yaw: h.pad.yaw - 90, roll: 0 } }, 8, p); ssCover(p, "pilot"); }
     else place(pawn, leastCrowded(points.spawn[team], team), undefined, p);
   } else {
-    if (!p.bot && p.spawnSel === "heli") {
-      const h = (helis[team] || []).find((x) => x.state === "parked" && !x.engineOut && x.ent && freeSeat(x, false) >= 0 && x.seats[0].slot >= 0);
-      if (h) { place(pawn, { pos: h.pad.pos, ang: { pitch: 0, yaw: h.pad.yaw, roll: 0 } }, 8); ssCover(p, "pilot"); if (enterHeli(p, pawn, h, freeSeat(h, false))) stats.spawnAboard++; else { place(pawn, leastCrowded(points.spawn[team], team), undefined, p); ssCover(p, "base"); } }
-      else place(pawn, leastCrowded(points.spawn[team], team), undefined, p);
+    if (gunIn) { if (!gunSeatIn(p, pawn, gunHeli)) place(pawn, leastCrowded(points.spawn[team], team), undefined, p); }
+    else if (!p.bot && p.spawnSel === "heli") {
+      const h = (helis[team] || []).find((x) => aboardSeat(x) >= 0);
+      if (h) { place(pawn, { pos: h.pad.pos, ang: { pitch: 0, yaw: h.pad.yaw, roll: 0 } }, 8); ssCover(p, "pilot"); if (enterHeli(p, pawn, h, aboardSeat(h))) stats.spawnAboard++; else { place(pawn, leastCrowded(points.spawn[team], team), undefined, p); ssCover(p, "base"); } }
+      else { if (!sideRides(team)) p.spawnSel = "base"; toast(p, "NO SEAT FREE: BASE", 3); place(pawn, leastCrowded(points.spawn[team], team), undefined, p); }
     } else { const sp = spawnPoint(p, team); place(pawn, sp, undefined, p); if (sp && !points.spawn[team].includes(sp)) ssCover(p, "flag"); }
   }
   abilityHint(p);                                  // (34_ability) HOLD E and what it does, once a class

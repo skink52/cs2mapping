@@ -21,6 +21,7 @@ import layout as L
 import mv_terrain as TER
 from noise import fbm
 
+HUD_COPIES = 32           # = CONFIG.HUD_COPIES in src/00_config.js
 GROUP = 'mv_gen'
 USER_GROUP = 'mv_user'
 NAME = 'mg_monsoon'
@@ -192,7 +193,7 @@ def main(src, out_vmap, out_addon, prev=None):
     # ---------------------------------------------------------------- finish
     stamp('finish')
     counts = G.finish(d, out_vmap, group=GROUP, keeper=keeper, drop_classes=G.GENERATOR_OWNS_EXAMPLE + EN.DROP_CLASSES,     # overhaul 2: + the template's bomb sites
-                      extra_refs=[G.NAVATTR, G.LMRES, TER.CLIP, TER.NODRAW, TER.SKYBOX],
+                      extra_refs=[G.NAVATTR, G.LMRES, TER.CLIP, TER.NODRAW, TER.SKYBOX, 'materials/tools/toolstrigger.vmat'],
                       entities_json=os.path.join(json_out(), 'entities.json'))      # out/entities.json (the mock reads it)
     L.export(os.path.join(json_out(), 'layout.json'))
     stamp('layout.json / entities.json -> %s' % json_out())
@@ -218,7 +219,11 @@ def main(src, out_vmap, out_addon, prev=None):
 # outside the fgd list are honoured, not snapped (the 21 Dec compile log, cs2port/logs/mg_monsoon_final_watch.log: the tunnel's
 # 408-u height at 32 u bakes 13 voxels, the valley tiles' 2,320 u at 64 bake 37, the karst's 2,088 at 96 bake 22), so they stay.
 ROOM_MODELS = ('/hooch_a.vmdl', '/hooch_b.vmdl', '/hooch_c.vmdl', '/bunker_large.vmdl', '/bunker_small.vmdl', '/french_bunker.vmdl')
+# playtest 14: sideways the box ends at the building's own bounds (ROOM_PAD_XY 0; it passed them by 16 u plus the 4..24 u the placer
+# keeps clear, so a man against the outer wall could stand in the room's volume); ROOM_PAD is what it keeps under the floor and over
+# the roof. Checked by mv_check_volumes.py. MV_ROOM_PAD_XY=16: nearly as before
 ROOM_PAD, ROOM_VOXEL, SITE_VOXEL = 16.0, 24.0, 24.0
+ROOM_PAD_XY = float(os.environ.get('MV_ROOM_PAD_XY', '0'))
 PROBE_STATS = {}
 
 
@@ -234,12 +239,12 @@ def room_probes(clone, W):
             key = (round(f['c'][0]), round(f['c'][1]))
             if key in seen: continue
             seen.add(key)
-            z0, z1 = f['z']; hx, hy = f['h']
+            z0, z1 = f['z']; lo_, hi_ = W.B(f['model']); hx, hy = min(f['h'][0], (hi_[0] - lo_[0]) / 2), min(f['h'][1], (hi_[1] - lo_[1]) / 2)
             rooms.append((f['model'].split('/')[-1][:-5], (f['c'][0], f['c'][1], (z0 + z1) / 2), round(math.degrees(f['a']) % 360.0, 2),
-                          (hx + ROOM_PAD, hy + ROOM_PAD, (z1 - z0) / 2 + ROOM_PAD)))
+                          (hx + ROOM_PAD_XY, hy + ROOM_PAD_XY, (z1 - z0) / 2 + ROOM_PAD)))
         for wp in (getattr(W, 'sites', {}) or {}).get('waypoints', []):
             if wp[0] == 'temple library':
-                rooms.append(('temple_library', (wp[1], wp[2], wp[3] + 110.0), 0.0, (110.0 + ROOM_PAD, 110.0 + ROOM_PAD, 110.0 + ROOM_PAD)))
+                rooms.append(('temple_library', (wp[1], wp[2], wp[3] + 110.0), 0.0, (110.0 + ROOM_PAD_XY, 110.0 + ROOM_PAD_XY, 110.0 + ROOM_PAD)))
         for k, (nm, c, yaw, h) in enumerate(rooms):
             clone('env_combined_light_probe_volume', c, (0, yaw, 0), box_mins='%g %g %g' % tuple(-v for v in h), box_maxs='%g %g %g' % h,
                   voxel_size='%.1f' % ROOM_VOXEL, targetname='room_probe_%d' % k, indoor_outdoor_level='2', flood_fill='0')
@@ -354,10 +359,14 @@ def lobby(d, clone):
     G.hint((-LW / 2 - 64, ty0 - 64, LZ - 64, LW / 2 + 64, cy1 + 64, LZ + LH + 64), 'Low', GROUP)
     # script, HUD, params (point entities: inside the CT room, under its ceiling)
     ent('point_script', (0, cy0 + 100, LZ + 300), group=GROUP, targetname='mv_script', cs_script='maps/scripts/%s.vjs' % NAME)
-    ent('custom_hud_layout', (32, cy0 + 100, LZ + 300), group=GROUP, targetname='mv_hud', layout='panorama/layout/custom_game/%s.vxml' % NAME, observable='1')
-    # (PT9 / perf B2) layout copies mv_hud_2 .. mv_hud_8 on the same xml: the script spreads players over them (slot % copies; CONFIG.HUD_COPIES 8)
-    for k in range(2, 9):
-        ent('custom_hud_layout', (32 + 16 * k, cy0 + 100, LZ + 300), group=GROUP, targetname='mv_hud_%d' % k, layout='panorama/layout/custom_game/%s.vxml' % NAME, observable='1')
+    # (26 Dec 2026, playtest 14) observable '0': with '1' whoever watches a player gets that player's panels, and CS2's client never takes them off again when he stops
+    # (they stood frozen until he joined again: docs/HUD.md "A HUD that stays"). A dead player and a spectator see their own HUD, which the script draws. MV_HUD_OBSERVABLE=1: as before
+    seen = '1' if os.environ.get('MV_HUD_OBSERVABLE') == '1' else '0'
+    ent('custom_hud_layout', (32, cy0 + 100, LZ + 300), group=GROUP, targetname='mv_hud', layout='panorama/layout/custom_game/%s.vxml' % NAME, observable=seen)
+    # (PT9 / perf B2) layout copies mv_hud_2 .. mv_hud_32 on the same xml: the script spreads players over them (slot % copies; CONFIG.HUD_COPIES). 8 until playtest 14: what a player was ever
+    # shown is never freed, and a copy must stay under CS2's 16 KB (docs/HUD.md "Entries are never freed")
+    for k in range(2, HUD_COPIES + 1):
+        ent('custom_hud_layout', (32 + 16 * ((k - 1) % 16 + 1), cy0 + 100 + 16 * ((k - 1) // 16), LZ + 300), group=GROUP, targetname='mv_hud_%d' % k, layout='panorama/layout/custom_game/%s.vxml' % NAME, observable=seen)
     ent('info_map_parameters', (-32, cy0 + 100, LZ + 300), group=GROUP, targetname='mv_params', buying='3', usenormalspawnsfordm='1', disableautogenerateddmspawns='1')
     for team in ('t', 'ct'): banner_png(team)
 

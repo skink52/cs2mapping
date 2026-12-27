@@ -680,9 +680,11 @@ def karst_boulder(W, x, y, r, H, seed, name):
     W.keep_disc(x, y, r * 1.12, z=kk['z0'], name='boulder', h=H + 200.0)
     g = float(K.ground(x, y)[0])
     # (playtest 10) on the rock's own outline (mv_rockclip), not a cylinder in front of it
-    import mv_karst, mv_rockclip; q_ = getattr(mv_karst.finish, 'last', None)
-    if q_ is None or _os.environ.get('MV_INNER_CLIPS', '0') == '1': W.clip(P.cylinder((x, y), r * 1.08, g + 60.0, kk['top'] + 200.0, sides=16, mat=TER.CLIP))
-    else: W.clip(mv_rockclip.fit(q_['V'], q_['F'], x, y, g + 60.0, kk['top'] + 200.0, n=32, dz=40.0, edge=r * 1.08)); c_ = P.cylinder((x, y), r * 1.08, g + 60.0, kk['top'] + 200.0, sides=16, mat=TER.CLIP); W.solid_tris(c_[0], c_[1])
+    # (playtest 14) under a summit (mv_karst.summit) the clip ends where the summit begins, closed inside the rock; before, a flat invisible lid stood 200 u
+    # over the top. old_: that lid's height, still what the placing and the mounds' crest clips go by, so nothing else moves
+    import mv_karst, mv_rockclip; q_ = getattr(mv_karst.finish, 'last', None); old_ = kk.get('old_top', kk['top']) + 200.0; cz_ = kk.get('cap_z')
+    if q_ is None or _os.environ.get('MV_INNER_CLIPS', '0') == '1': W.clip(P.cylinder((x, y), r * 1.08, g + 60.0, old_, sides=16, mat=TER.CLIP))
+    else: W.clip(mv_rockclip.fit(q_['V'], q_['F'], x, y, g + 60.0, old_ if cz_ is None else cz_ - 40.0, n=32, dz=40.0, edge=r * 1.08, edge_z=None if cz_ is None else cz_ - 110.0, end='flat' if cz_ is None else 'in')); c_ = P.cylinder((x, y), r * 1.08, g + 60.0, old_, sides=16, mat=TER.CLIP); W.solid_tris(c_[0], c_[1])
     STATS['clips'] += 1
     top = float(min(kk['rim_z']))
     _blk(W, dict(kind='disc', c=[float(x), float(y)], r=round(r * 0.8, 1), top=round(top, 1), name=name))
@@ -783,7 +785,7 @@ def foot_natural(W, a, b, er, ek, tag):
         ok = bool(_clear(np.array([c[0]]), np.array([c[1]]), pad=40.0 + r)[0]) and float(L.karst_dist(c[0], c[1])) > r * 0.5
         if ok:
             kk_ = karst_boulder(W, float(c[0]), float(c[1]), r, H, 7000 + (ek + j) % 9000, 'foot_boulder_%s_%d' % (tag, j))
-            _NAT_BOULDERS.append((float(c[0]), float(c[1]), r, float(kk_['top']) + 200.0))     # (gen 10) its clip's top (karst_boulder)
+            _NAT_BOULDERS.append((float(c[0]), float(c[1]), r, float(kk_.get('old_top', kk_['top'])) + 200.0))     # (gen 10) its clip's top (karst_boulder; since playtest 14 the old one)
             dress_boulder(W, float(c[0]), float(c[1]), r, np.random.RandomState((ek + 977 * (j + 1)) % (2 ** 31)))
             ends += [t - r * 0.85, t + r * 0.85]; n_ += 1
     ends.append(l_); gaps = []

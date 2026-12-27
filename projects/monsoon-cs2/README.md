@@ -3,12 +3,13 @@
 > **AI-generated code.** Everything here (map generator, procedural props and textures, HUD and the cs_script) is being written by an AI
 > agent (Claude) for skink52's mg_monsoon addon, the second map of the series that started with mg_trenchwarfare.
 
-Status (12 Nov 2026): the map, its 3D skybox and the assets are **compiled**; the script (mv-0.5) is **simulated** on the mock
-engine. Nothing has been opened in Hammer or loaded in CS2, so nothing is in-game verified. Resume from [NOTES.md](NOTES.md)
+Status (27 Dec 2026): generator gen 11, script mv-2.11: **built, started in CS2 by us up to mv-2.10**; many rules are only simulated, a full server is not tested.
+Resume from [NOTES.md](NOTES.md)
 ("Resume here"); the design is [docs/DESIGN.md](docs/DESIGN.md); build and first launch: [docs/BUILD.md](docs/BUILD.md).
+Round points, the armory and the shop come from the server plugin `create/serverplugins/WarfareMode`; without it the map plays with starting weapons. The map brings no bots.
 
 **Not ready for the public Steam Workshop.** The current build places models converted from Garry's Mod Workshop packs (mostly
-commercial-game rips) and four GMod player models: fine for skink52's private server, not for a public upload. What to drop or swap,
+commercial-game rips) and 36 GMod player models: fine for skink52's private server, not for a public upload. What to drop or swap,
 and what `MV_NO_EXT=1` does and does not remove: [docs/WORKSHOP_COMPLIANCE.md](docs/WORKSHOP_COMPLIANCE.md).
 
 Release docs (the first four ship in both addon folders through `tools/deploy_monsoon.py`): [docs/README_MONSOON.md](docs/README_MONSOON.md)
@@ -17,7 +18,7 @@ Release docs (the first four ship in both addon folders through `tools/deploy_mo
 [docs/WORKSHOP_DESCRIPTION.txt](docs/WORKSHOP_DESCRIPTION.txt) (copied to `mg_monsoon STEAM DESCRIPTION.txt` in the content addon);
 [docs/SERVER_ISSUES.md](docs/SERVER_ISSUES.md).
 
-Needs Python 3 with numpy, scipy, Pillow; Node 18+ for the tests. Run tools from `tools/` (`cd tools`).
+Needs Python 3 with numpy, scipy, Pillow and what `tools/warfare/requirements.txt` lists; Node 18+ for the tests. All steps, in order: [docs/BUILD.md](docs/BUILD.md). Run tools from `tools/` (`cd tools`).
 
 | Step | Command |
 |---|---|

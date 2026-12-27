@@ -15,9 +15,11 @@ WALL_MAX x r (the clip's flat sides stand at 1.108 r). The small boulders of mv_
 whole and take only the paint, the uvs and the material.
 
 MV_KARST_V2=0: everything as before (mv_terrain and make_sky both read it). MV_KARST_GREEN=0: no greenery only.
+MV_KARST_SUMMIT=0: the open crowns of before (playtest 14, summit()): every tower nobody lands on and every boulder now ends in a pointed summit.
 Own random streams (seeded per tower): nothing else in the map re-rolls. Not compiled or seen in game. AI-generated (Claude) for skink52."""
 import os, math
 import numpy as np
+import mv_crown
 from noise import fbm, smoothstep
 
 ON = os.environ.get('MV_KARST_V2', '1') != '0'
@@ -29,6 +31,11 @@ KEEP_Z, KEEP_TOP = 170.0, 18 # rows of the 22-row sheet kept: up to this far ove
                             # sight line changes: check_spawn S1a) and 18..22 (from 81 % up)
 WALL_MAX, WALL_MIN = 1.095, 0.62
 EDGE = 40.0                 # smoothing angle: slab edges and ledge lips stay crisp
+# playtest 14 (26 Dec 2026, skink52: "have the tops be convex, so that it's hard for players to stand on them"): the crowns were open bowls with a
+# jagged rim under a flat, invisible clip 160-260 u higher. Now every rock nobody lands on ends in a broken crown (mv_crown.py) too steep to stand on. The
+# wall draws in a little on its way up to SUM_T of the height, so that the crown (50 degrees at least) needs no more than SUM_UP over the old mean rim
+SUMMIT = os.environ.get('MV_KARST_SUMMIT', '1') != '0'
+SUM_T, SUM_T_B, SUM_UP, SUM_UP_B, SUM_MINR = 0.73, 0.70, 190.0, 155.0, 0.44      # _B: the boulders
 
 
 # ---------------------------------------------------------------- the wall
@@ -72,9 +79,9 @@ def wall_radius(th, t, sto, seed, prof=None):
     return p * (1.07 * slab_r(th, sto) + 0.085 * lumps - 0.050 * groove - 0.055 * crack + 0.030 * chips), groove
 
 
-def tower_rows(seed, th, lo, hi, step):
+def tower_rows(seed, th, lo, hi, step, pad=0.03):
     """row heights per column and the storey each row belongs to, from lo to hi: 3 rows at every ledge, plain rows between"""
-    L_ = ledge_lines(seed, th, lo + 0.05, hi - 0.03); edge = [np.full(th.shape, lo)] + L_ + [np.full(th.shape, hi)]; T, sid = [], []
+    L_ = ledge_lines(seed, th, lo + 0.05, hi - pad); edge = [np.full(th.shape, lo)] + L_ + [np.full(th.shape, hi)]; T, sid = [], []
     for s in range(len(edge) - 1):
         a = edge[s] + (0.011 if s else 0.0); b = edge[s + 1] - (0.004 if s < len(edge) - 2 else 0.0)
         n = max(1, int(round(float((b - a).mean()) / step)))
@@ -91,7 +98,7 @@ def vnormals(V, F):
     return N / (np.linalg.norm(N, axis=1, keepdims=True) + 1e-9)
 
 
-def paint(V, N, tt, kx, ky, r, h, seed, groove, ledge_d, boulder=False):
+def paint(V, N, tt, kx, ky, r, h, seed, groove, ledge_d, boulder=False, cap_t=None):
     """-> (moss 0..1, tint rgb) per vertex. ledge_d: how far under the next ledge or the crown (in t), 9 = none"""
     th = np.arctan2(V[:, 1] - ky, V[:, 0] - kx); C, S = np.cos(th), np.sin(th); up = N[:, 2]; k = 1.0 if not boulder else 0.45
     n1 = fbm(V[:, 0] / (170.0 * k), V[:, 1] / (170.0 * k), V[:, 2] / (230.0 * k), 3, seed=80 + seed)
@@ -103,6 +110,9 @@ def paint(V, N, tt, kx, ky, r, h, seed, groove, ledge_d, boulder=False):
         run = np.maximum(smoothstep(0.02, 0.30, streak + 0.35 * wide) * np.exp(-np.clip(ledge_d, 0, 9) / 0.30), smoothstep(0.04, 0.30, n1 + 0.7 * wide - 0.10))
         foot = smoothstep(0.52, 0.10, tt + 0.55 * n1 - 0.25 * streak)
     moss = np.clip(np.maximum(top, np.maximum(0.88 * run, 0.80 * foot)) * (up > -0.35), 0, 1)
+    if cap_t is not None:                                                             # the crown: rock, with moss on its shelves and in its cracks, and running down a little from both
+        cq = tt > cap_t + 1e-6; sh = smoothstep(0.50, 0.66, up + 0.34 * n1); ck = 0.85 * smoothstep(0.35, 0.9, groove) * smoothstep(-0.10, 0.18, n1 + 0.5 * wide); rn = 0.75 * smoothstep(0.06, 0.30, streak + 0.35 * wide) * np.exp(-np.clip(ledge_d, 0, 9) / 0.035)
+        moss = np.where(cq, np.clip(np.maximum(np.maximum(sh, ck), rn), 0, 1), moss)
     stain = smoothstep(0.05, 0.34, -streak + 0.25 * n1) * (0.55 + 0.45 * np.exp(-np.clip(ledge_d, 0, 9) / 0.20)) * smoothstep(0.55, 0.2, up)      # black water stains
     ochre = smoothstep(0.10, 0.45, wide + 0.4 * n1) * (1 - stain)
     val = np.clip(1.0 - 0.36 * groove - (0.18 if boulder else 0.34) * stain - 0.22 * smoothstep(-0.12, -0.45, up) + 0.06 * n1, 0.42, 1.0)
@@ -115,6 +125,11 @@ def wrap_uvs(U, W, faces, crown, V, kx, ky, rep):
     """per face corner uvs: U = angle x repeats round (integer), W = the row's running length / rep; the crown faces are planar"""
     out = []
     for f, cr in zip(faces, crown):
+        if cr == 'c':                                                              # a crown face: straight onto the nearest of 8 upright planes, true to scale (wrapped, the picture would squeeze toward the peak)
+            p = V[f]; nx, ny, nz = np.cross(p[1] - p[0], p[2] - p[0])
+            if abs(nz) > 5 * math.hypot(nx, ny): out.append([(float(q[0] / rep), float(-q[1] / rep)) for q in p]); continue      # a pinnacle's foot, inside the rock
+            a = round(math.atan2(ny, nx) / (math.pi / 4)) * math.pi / 4; k = 1.0 / max(0.5, math.hypot(nx, ny) / (math.sqrt(nx * nx + ny * ny + nz * nz) + 1e-9))
+            out.append([(float((-q[0] * math.sin(a) + q[1] * math.cos(a)) / rep), float(-q[2] * k / rep)) for q in p]); continue
         if cr: out.append([(float(V[i, 0] / rep), float(-V[i, 1] / rep)) for i in f]); continue
         us = [float(U[i]) for i in f]; m = max(us)
         P_ = wrap_uvs.period
@@ -128,9 +143,24 @@ def finish(wet_z, X, Y, zz, kx, ky, r, h, seed, landable, group, z0):
     run = []                                                                      # per vertex: how far the wall stands inside r there, smoothed round
     foot_rows = int(math.ceil((KEEP_Z + 70.0) / (h + 70.0) * 22))
     n_th, n_r = X.shape; n_t = n_r - 1; tower = n_th >= 40 and n_t == 22
-    cz = zz[:, -1].mean() + (14.0 if landable else -40.0)
+    cz = zz[:, -1].mean() + (14.0 if landable else -40.0); was = dict(rim=float(zz[:, -1].mean()), rim_r=np.hypot(X[:, -1] - kx, Y[:, -1] - ky), rim_z=zz[:, -1].tolist(), top=float(cz))
+    n_t0, js, t_old = n_t, KEEP_TOP, np.linspace(0, 1, n_r); cap = SUMMIT and not landable
+    cxy = (kx, ky)
+    apex = float(cz) + 40.0 + (SUM_UP if tower else SUM_UP_B); cr_ = None
+    if cap: js = 0 if tower else int(round((SUM_T if h > 500 else SUM_T_B) * n_t)); hi_t = SUM_T if tower else t_old[js]
     vmesh.TEX_SIZE.setdefault(MAT, (1024, 1024))
     V, F, crown, tt, gro, led = [], [], [], [], [], []; info = None
+    crn = [False]
+    def put_crown(P0, prev):
+        """the broken crown over the wall's top ring P0 (vertex rows prev): rings, knob and pinnacles -> its dict"""
+        flute = lambda th, z: wall_radius(th, (z - z0) / (h + 70.0), storeys(seed)[-1], seed)[1]
+        c = mv_crown.crown(P0, kx, ky, seed, apex, tower, flute); crn[0] = 'c'; zl = float(P0[:, 2].min()); ct = hi_t; tz = lambda z: ct + (1 - ct) * np.clip((z - zl) / (c['top'] - zl), 0, 0.999); b0 = np.mean(run[-len(P0):]); q0 = None
+        for q, (g, l) in zip(c['rings'][1:], c['rows'][1:]):
+            row = ring(q[:, 0], q[:, 1], q[:, 2], tz(q[:, 2]), g, np.where(l > 0, l, 0.0) / (h + 70.0)); quads(prev, row); prev = row
+        for (pv, pf) in c['pins']:
+            i0 = len(V); V.extend(map(tuple, pv.tolist())); tt.extend(np.maximum(tz(pv[:, 2]), ct + 0.3 * (1 - ct)).tolist()); gro.extend([0.0] * len(pv)); led.extend(((pv[:, 2].max() - pv[:, 2]) / (h + 70.0)).tolist()); run.extend([0.0] * len(pv))
+            F.extend([[i0 + k for k in f] for f in pf]); crown.extend(['c'] * len(pf))
+        TIPS.extend(t for t in c['tips'] if t[:2] not in [u[:2] for u in TIPS]); return c, prev
     def ring(xs, ys, zs, t, g, l):
         i0 = len(V); n = len(xs)
         V.extend(zip(xs.tolist(), ys.tolist(), zs.tolist())); tt.extend(np.broadcast_to(t, (n,)).tolist()); gro.extend(np.broadcast_to(g, (n,)).tolist()); led.extend(np.broadcast_to(l, (n,)).tolist())
@@ -140,31 +170,36 @@ def finish(wet_z, X, Y, zz, kx, ky, r, h, seed, landable, group, z0):
         return np.arange(i0, i0 + n)
     def quads(a, b):
         n = len(a)
-        for i in range(n): j = (i + 1) % n; F.append([a[i], a[j], b[j], b[i]]); crown.append(False)
-    t_old = np.linspace(0, 1, n_r)
+        if n == 2 * len(b):                                                       # half as many columns in the upper row
+            for i in range(len(b)): j_ = (i + 1) % len(b); p, q, s_ = a[2 * i], a[2 * i + 1], a[(2 * i + 2) % n]; F.extend([[p, q, b[i]], [q, b[j_], b[i]], [q, s_, b[j_]]]); crown.extend([crn[0]] * 3)
+            return
+        for i in range(n): j = (i + 1) % n; F.append([a[i], a[j], b[j], b[i]]); crown.append(crn[0])
     if not tower:
-        R_ = [ring(X[:, j], Y[:, j], zz[:, j], t_old[j], 0.0, 1.0 - t_old[j]) for j in range(n_r)]
+        R_ = [ring(X[:, j], Y[:, j], zz[:, j], t_old[j], 0.0, 1.0 - t_old[j]) for j in range(js + 1 if cap else n_r)]
         for a, b in zip(R_, R_[1:]): quads(a, b)
         # grooves: where the sheet lies inside its own ring's running mean
         Rr = np.hypot(X - kx, Y - ky); m_ = sum(np.roll(Rr, k, 0) for k in (-2, -1, 0, 1, 2)) / 5.0
         # 11 rows only, so its ledges span whole faces: the rows' mean running length keeps the picture from smearing over them
-        arc = np.concatenate([np.zeros((n_th, 1)), np.cumsum(np.hypot(np.diff(Rr, axis=1), np.diff(zz, axis=1)), 1)], 1).mean(0); run = np.repeat(arc + zz[:, 0].mean() - zz.mean(0), n_th).tolist()
-        gro = np.clip((m_ - Rr) / (0.05 * r), 0, 1).T.ravel().tolist()
+        nk = len(R_); arc = np.concatenate([np.zeros((n_th, 1)), np.cumsum(np.hypot(np.diff(Rr, axis=1), np.diff(zz, axis=1)), 1)], 1).mean(0); run = np.repeat((arc + zz[:, 0].mean() - zz.mean(0))[:nk], n_th).tolist()
+        gro = np.clip((m_ - Rr) / (0.05 * r), 0, 1)[:, :nk].T.ravel().tolist()
+        if cap: cr_, last = put_crown(np.array(V)[R_[-1]], R_[-1]); R_ = [None, last]
     else:
         lo_r = [ring(X[:, j], Y[:, j], zz[:, j], t_old[j], 0.0, 9.0) for j in range(foot_rows + 1)]
         for a, b in zip(lo_r, lo_r[1:]): quads(a, b)
-        n2 = 2 * n_th; th2 = np.arange(n2) * 2 * np.pi / n2; lo, hi = t_old[foot_rows], t_old[KEEP_TOP]
-        T_, sid = tower_rows(seed, th2, lo, hi, 0.052); st = storeys(seed); led_t = ledge_lines(seed, th2, lo + 0.05, hi - 0.03)
+        n2 = 2 * n_th; th2 = np.arange(n2) * 2 * np.pi / n2; lo, hi = t_old[foot_rows], hi_t if cap else t_old[js]
+        pad = 0.10 if cap else 0.03; T_, sid = tower_rows(seed, th2, lo, hi, 0.052, pad); st = storeys(seed); led_t = ledge_lines(seed, th2, lo + 0.05, hi - pad)      # (the clip closes under a crown: no ledge above that)
         # gen 10's wall at (column, t), for the two ends of the new part
         mid = lambda A: np.stack([A, (A + np.roll(A, -1, 0)) / 2], 1).reshape(n2, -1)
         ro = np.hypot(mid(X) - kx, mid(Y) - ky)
-        prev = None
+        prev = None; tap = 0.0
+        if cap:                                                                   # the wall draws in, mostly at its ledges (the walls between them stay upright): the crown on it needs its edge this near
+            q_ = np.clip(wall_radius(th2, np.full(n2, hi), st[sid[-1]], seed)[0], WALL_MIN, WALL_MAX); tap = float(np.clip(1 - mv_crown.need(apex - z0 - (h + 70.0) * hi, True) / 1.42 / (q_.mean() * r), 0.0, 1 - SUM_MINR))
         for k in range(T_.shape[1]):
             t = T_[:, k]; rad, g = wall_radius(th2, t, st[sid[k]], seed)
-            w = smoothstep(lo - 0.01, lo + 0.09, t) * (1 - smoothstep(hi - 0.085, hi, t))
-            jf = np.clip(t * n_t, 0, n_t - 1e-6); j = jf.astype(int); f = jf - j; c = np.arange(n2)
+            w = smoothstep(lo - 0.01, lo + 0.09, t) * (1.0 if cap else 1 - smoothstep(hi - 0.085, hi, t))
+            jf = np.clip(t * n_t0, 0, n_t0 - 1e-6); j = jf.astype(int); f = jf - j; c = np.arange(n2)
             old = ro[c, j] * (1 - f) + ro[c, j + 1] * f
-            R1 = np.clip(rad * r, WALL_MIN * r, WALL_MAX * r); rr = w * R1 + (1 - w) * old
+            R1 = np.clip(rad * r, WALL_MIN * r, WALL_MAX * r) * (1 - tap * (0.30 * np.clip((t - lo) / (hi - lo), 0, 1) + 0.70 * sid[k] / max(1, sid[-1]))); rr = w * R1 + (1 - w) * old
             z = z0 + (h + 70.0) * t
             dl = np.full(n2, 9.0)
             for ll in led_t + [np.full(n2, 1.0)]: dl = np.where((ll - t > -0.003), np.minimum(dl, ll - t), dl)
@@ -176,21 +211,24 @@ def finish(wet_z, X, Y, zz, kx, ky, r, h, seed, landable, group, z0):
                     F.extend([[a[i], q, p], [a[i], a[j_], q], [a[j_], s_, q]]); crown.extend([False] * 3)
             else: quads(prev, row)
             prev = row
-        hi_r = [ring(X[:, j], Y[:, j], zz[:, j], t_old[j], 0.0, 1.0 - t_old[j]) for j in range(KEEP_TOP, n_r)]
-        a = hi_r[0]
-        for i in range(n_th):                                                     # 88 below, 44 above
-            j_ = (i + 1) % n_th; p, q, s_ = prev[2 * i], prev[2 * i + 1], prev[(2 * i + 2) % n2]
-            F.extend([[p, q, a[i]], [q, a[j_], a[i]], [q, s_, a[j_]]]); crown.extend([False] * 3)
-        for a, b in zip(hi_r, hi_r[1:]): quads(a, b)
-        R_ = [None, hi_r[-1]]
-    ci = len(V); V.append((kx, ky, cz)); tt.append(1.0); gro.append(0.0); led.append(0.0); run.append(0.0); rim = R_[-1]
-    for i in range(n_th): F.append([rim[i], rim[(i + 1) % n_th], ci]); crown.append(True)
+        if cap: cr_, last = put_crown(np.array(V)[prev], prev); R_ = [None, last]
+        else:
+            hi_r = [ring(X[:, j], Y[:, j], zz[:, j], t_old[j], 0.0, 1.0 - t_old[j]) for j in range(js, n_r)]
+            a = hi_r[0]
+            for i in range(n_th):                                                     # 88 below, 44 above
+                j_ = (i + 1) % n_th; p, q, s_ = prev[2 * i], prev[2 * i + 1], prev[(2 * i + 2) % n2]
+                F.extend([[p, q, a[i]], [q, a[j_], a[i]], [q, s_, a[j_]]]); crown.extend([False] * 3)
+            for a, b in zip(hi_r, hi_r[1:]): quads(a, b)
+            R_ = [None, hi_r[-1]]
+    if cr_: cxy, cz = cr_['tips'][0][:2], cr_['top']
+    ci = len(V); V.append(cxy + (cz,)); tt.append(1.0); gro.append(0.0); led.append(0.0); run.append(0.0); rim = R_[-1]
+    for i in range(len(rim)): F.append([rim[i], rim[(i + 1) % len(rim)], ci]); crown.append('c' if cap else True)
     V = np.asarray(V, float); F = [[int(i) for i in f] for f in F]
     p = V[F[0]]; nrm = np.cross(p[1] - p[0], p[2] - p[0])
     if nrm @ np.array([p[0][0] - kx, p[0][1] - ky, 0.0]) < 0: F = [f[::-1] for f in F]
     N = vnormals(V, F); tt, gro, led = np.asarray(tt), np.asarray(gro), np.asarray(led)
-    moss, rgb = paint(V, N, tt, kx, ky, r, h, seed, gro, led, not tower)
-    moss[ci] = 0.9 if landable else 0.5; moss[rim] = np.maximum(moss[rim], 0.75 if landable else 0.5)
+    moss, rgb = paint(V, N, tt, kx, ky, r, h, seed, gro, led, not tower, hi_t if cap else None)
+    if not cap: moss[ci] = 0.9 if landable else 0.5; moss[rim] = np.maximum(moss[rim], 0.75 if landable else 0.5)
     pa = np.zeros((len(V), 4)); pa[:, 0] = moss; pa[:, 2] = wet_z(V[:, 0], V[:, 1], V[:, 2]); ti = np.ones((len(V), 4)); ti[:, :3] = rgb
     # uvs: whole repeats round; up: the mean running length of the sheet's rows (ledges included), so a ledge does not smear the rock
     rep = REP if tower else REP_BOULDER; wrap_uvs.period = float(max(1, round(2 * math.pi * r * 0.95 / rep)))
@@ -200,17 +238,39 @@ def finish(wet_z, X, Y, zz, kx, ky, r, h, seed, landable, group, z0):
     uvs = wrap_uvs(U, W_, F, crown, V, kx, ky, rep)
     m = vmesh.polymesh_open(V, F, [MAT] * len(F), scale=0.5, paint=pa, tint=ti, uvs=uvs, smooth=EDGE if tower else 60.0)
     vmesh.mesh_node(m, group, bake=True, shadows=True, smoothing=EDGE if tower else 60.0)
-    rim_r = np.hypot(X[:, -1] - kx, Y[:, -1] - ky)
-    kk = dict(x=kx, y=ky, r=r, top=float(cz), rim=float(zz[:, -1].mean()), z0=z0, rim_r=rim_r.tolist(), rim_z=zz[:, -1].tolist(), rim_min=float(rim_r.min()),
-              z_min=float(zz[:, 0].min()), foot_z=zz[:, 0].tolist())
-    finish.last = dict(V=V, N=N, F=F, tt=tt, moss=moss, tris=sum(len(f) - 2 for f in F), rmax=float(np.hypot(V[:, 0] - kx, V[:, 1] - ky)[tt > 0.12].max() / r))
+    # rim*: gen 10's rim, also under a summit (nothing that is placed or recorded by it moves); top: the rock's highest point; old_top: the top before the
+    # summits; cap_z: where a summit begins (its lowest corner), None = a crown
+    kk = dict(x=kx, y=ky, r=r, top=float(cz), rim=was['rim'], z0=z0, rim_r=was['rim_r'].tolist(), rim_z=was['rim_z'], rim_min=float(was['rim_r'].min()),
+              z_min=float(zz[:, 0].min()), foot_z=zz[:, 0].tolist(), old_top=was['top'], cap_z=float(V[tt < hi_t + 1e-6][-(2 * n_th if tower else n_th):, 2].min()) if cap else None)
+    finish.last = dict(V=V, N=N, F=F, tt=tt, moss=moss, cap_t=float(hi_t) if cap else None, crown=cr_, gro=gro, led=led, rgb=rgb, tris=sum(len(f) - 2 for f in F), rmax=float(np.hypot(V[:, 0] - kx, V[:, 1] - ky)[tt > 0.12].max() / r))
     if tower: _SPOTS[seed] = finish.last
+    if cap: CROWNS.append((finish.last, seed, tower))
     return kk
+
+
+# ---------------------------------------------------------------- the tips
+TIPS = []                                                       # (x, y, z, bearing of the push) of every peak and pinnacle made in this run
+TIP_HALF, TIP_UP, TIP_SPEED = 10.0, 22.0, 140
+
+
+def tip_pushes(group):
+    """any shape has a highest point, and CS2's flat-bottomed player box can balance on it. So a trigger_push of 20 x 20 x 28 u sits on each knob: it touches only
+    who stands exactly there and slides him off to the free side. Nothing solid, no thing in the air; helicopters are moved by the script. -> number"""
+    import vmesh
+    from vmaplib import ent
+    for k, (x, y, z, yaw) in enumerate(TIPS):
+        lo, hi = (x - TIP_HALF, y - TIP_HALF, z - 6.0), (x + TIP_HALF, y + TIP_HALF, z + TIP_UP)
+        e = ent('trigger_push', (x, y, z + TIP_UP / 2 - 3.0), (0.0, 0.0, 0.0), group=group, targetname='mv_tip_%d' % k, spawnflags='4097', StartDisabled='0', speed='%d' % TIP_SPEED,
+                pushdir='0 %g 0' % round(yaw % 360.0, 1), triggeronstarttouch='0')
+        e.attr('children')[2].append(vmesh.mesh_node(vmesh.box_mesh(*lo, *hi, 'materials/tools/toolstrigger.vmat'), group, attach=False, bake=False, shadows=False))
+    print('summits (playtest 14): %d peaks and pinnacles, a trigger_push on each' % len(TIPS))
+    return len(TIPS)
 
 
 # ---------------------------------------------------------------- greenery
 GREEN_N = {1: 14, 2: 13, 3: 10, 4: 13, 6: 10}                      # plants per tower (60 in all: the plan's cap)
 PLANTS = ('karst_shrub_a', 'karst_shrub_b', 'karst_tree')
+CROWNS = []                                                     # (finish.last, seed, a tower?) of every broken crown made in this run
 _SPOTS = {}                                                     # tower seed -> the wall's (V, N, tt) as built
 
 
@@ -244,15 +304,37 @@ def spots(seed, kx, ky, r, landable, rim_z, top, n):
             yaw = math.degrees(math.atan2(oh[i, 1], oh[i, 0])) + float(rng.uniform(-14, 14))
             out.append((model, (float(p[0] - inset * oh[i, 0]), float(p[1] - inset * oh[i, 1]), z), yaw, s)); used.append(p); m += 1
         return m
-    body = (tt > 0.24) & (tt < 0.90)
+    body = (tt > 0.24) & (tt < (0.90 if q.get('cap_t') is None else q['cap_t'] - 0.02))                # (a broken crown has its own: crown_spots)
     take(body & (up > 0.42), 'karst_tree', 2 if landable else 3, 420.0, (0.9, 1.35))
     take(body & (up > 0.34), 'karst_shrub_a', 5, 230.0, (0.9, 1.45))
     take((tt > 0.88) & (tt < 0.999), 'karst_shrub_b', 4 if landable else 2, 230.0, (1.0, 1.5), w=moss)
-    if not landable:                                                                  # crowns nobody lands on: scrub and trees on the rim
+    if q.get('cap_t') is None and not landable:                                                                # crowns nobody lands on: scrub and trees on the rim
         rim = np.abs(tt - 1.0) < 1e-6; fits = rim & (rr > 1.0); take(rim, 'karst_tree', 3, 170.0, (1.1, 1.6), dz=-16.0, w=0 * up, inset=46.0); fits = rim & (rr > 1.0)
         take(rim, 'karst_shrub_a', 2, 150.0, (1.1, 1.5), dz=-6.0, w=0 * up, inset=26.0); fits = (oh * side).sum(1) > 0.35
     take(body & (tt > 0.42) & (moss > 0.45), 'karst_shrub_b', 4, 230.0, (0.9, 1.4), w=moss)
     take(body & (up > 0.15), 'karst_shrub_a', n, 210.0, (0.8, 1.2))
+    return out
+
+
+def crown_spots(q, seed, big):
+    """what hangs on a broken crown, so that its outline is broken too: small trees leaning out just under the knobs, scrub on the shelves, creepers over the
+    shelves' edges (tilted with the rock under them). -> [(model, position, (pitch, yaw, roll), scale)]"""
+    V, N, tt, gro, led, c = q['V'], q['N'], q['tt'], q['gro'], q['led'], q['crown']; rng = np.random.RandomState(9900 + seed); ct = q['cap_t']; on = tt > ct + 1e-6
+    T = np.array(c['tips'][0][:2]); o = N[:, :2] / (np.linalg.norm(N[:, :2], axis=1, keepdims=True) + 1e-9); lean = np.degrees(np.arcsin(np.clip(N[:, 2], 0, 0.9))); out, used = [], []
+    def put(I, k, model, sc, inset, dz, gap, tilt=0.0, turn=0.0):
+        m = 0
+        for i in I:
+            if m >= k: break
+            p = V[i]; s_ = float(rng.uniform(*sc)); x = (float(p[0] - inset * o[i, 0]), float(p[1] - inset * o[i, 1]), float(p[2] + dz * s_))
+            if any(np.linalg.norm(p - u) < gap for u in used) or in_wall(x): continue
+            y = math.degrees(math.atan2(o[i, 1], o[i, 0])) + float(rng.uniform(-18, 18)); l = min(float(lean[i]) * tilt, 12.0); used.append(p); m += 1
+            out.append((model, x, (0.0, y - 90.0, l) if turn else (-l, y, 0.0), s_))
+    f = 1.0 if big else 0.72; shuffle = lambda sel: rng.permutation(np.nonzero(sel & on)[0])
+    for k, (x, y, z, b) in enumerate(c['tips']):                                          # trees: on the sides of each peak
+        d = z - V[:, 2]; near = (np.hypot(V[:, 0] - x, V[:, 1] - y) < (85 if big else 50)) & (d > 14) & (d < (90 if big else 48)); put(shuffle(near), (2 if k == 0 else 1) if big or k < 2 else 0, 'karst_tree', (0.62 * f, 0.95 * f), 9.0, -8.0, 34.0 * f)
+    edge = (led < 1e-6) & (N[:, 2] > 0.30); put(shuffle(edge & (tt < 0.97)), 3 if big else 1, 'creeper_curtain_b', (0.50 * f, 0.72 * f), 5.0, 2.0, 95.0 * f, 0.8, 1)
+    put(shuffle((N[:, 2] > 0.42) & (tt < 0.97)), 5 if big else 2, 'karst_shrub_a', (0.70 * f, 1.10 * f), 7.0, -3.0, 70.0 * f)
+    put(shuffle((gro > 0.4) | (N[:, 2] > 0.25)), 5 if big else 2, 'karst_shrub_b', (0.75 * f, 1.15 * f), 5.0, 0.0, 62.0 * f, 0.7)
     return out
 
 
@@ -262,25 +344,32 @@ TOP_H = {'karst_shrub_a': 92.0, 'karst_shrub_b': 56.0, 'karst_tree': 205.0}
 def dress(W):
     """make_map calls it after mv_places.build (so no other pass sees these props and nothing re-rolls). Non-solid; no fade, one
     shared material and three LODs, so they merge into one batch. They cast shadows: that is what sets them on the rock. -> number placed"""
+    tip_pushes(W.group)
     if not GREEN: return 0
     import layout as L
     from vmaplib import ent
     gone = [m for m in PLANTS if m not in W.built]
     if gone: print('karst greenery (round 7 A): NOT placed, build first: %s' % ', '.join(gone)); return 0
-    n = 0
+    n = nb = 0
+    def hang(name, p, ang, s, rng):
+        model = 'models/mv/%s/%s.vmdl' % (name, name); v = rng.uniform(0.80, 0.98); warm = rng.uniform(-0.05, 0.06)
+        rc = '%d %d %d' % tuple(int(np.clip(255 * v * c, 60, 255)) for c in (1.0 + warm, 1.0, 0.92 - warm))
+        e = ent('prop_static', p, ang, group=W.group, model=model, rendercolor=rc, skin='default', solid='0', bakelighting='0', disableshadows='0', lodlevel='-1',
+                baketoworld='0', rendertocubemaps='1')
+        e.attr('scales')[2] = (s, s, s)
+        W.count[model] = W.count.get(model, 0) + 1; W.exc.append([model, round(p[0], 1), round(p[1], 1), round(p[2], 1), 'wall'])
     for kk, (kx, ky, kr, kh, ks) in zip(W.karst, L.KARST):
         if ks not in _SPOTS: continue
         rng = np.random.RandomState(9600 + ks)
         # tag 'wall' = ornament hung on a world-mesh wall face (check_play 6 then does not ask for ground under it)
         for (name, p, yaw, s) in spots(ks, kx, ky, kr, ks in L.KARST_LANDABLE, kk['rim_z'], kk['top'], GREEN_N.get(ks, 10)):
-            model = 'models/mv/%s/%s.vmdl' % (name, name); v = rng.uniform(0.80, 0.98); warm = rng.uniform(-0.05, 0.06)
-            rc = '%d %d %d' % tuple(int(np.clip(255 * v * c, 60, 255)) for c in (1.0 + warm, 1.0, 0.92 - warm))
-            e = ent('prop_static', p, (0.0, yaw, 0.0), group=W.group, model=model, rendercolor=rc, skin='default', solid='0', bakelighting='0', disableshadows='0', lodlevel='-1',
-                    baketoworld='0', rendertocubemaps='1')
-            e.attr('scales')[2] = (s, s, s)
-            W.count[model] = W.count.get(model, 0) + 1; W.exc.append([model, round(p[0], 1), round(p[1], 1), round(p[2], 1), 'wall']); n += 1
-    print('karst greenery (round 7 A): %d plants on %d towers' % (n, len(_SPOTS)))
-    return n
+            hang(name, p, (0.0, yaw, 0.0), s, rng); n += 1
+    for (q, sd, big) in CROWNS:                                                          # the broken crowns: towers and boulders
+        rng = np.random.RandomState(9950 + sd)
+        for (name, p, ang, s) in crown_spots(q, sd, big):
+            if name in W.built or name in PLANTS: hang(name, p, ang, s, rng); nb += 1
+    print('karst greenery: %d plants on the walls of %d towers, %d on %d broken crowns' % (n, len(_SPOTS), nb, len(CROWNS)))
+    return n + nb
 
 
 # ---------------------------------------------------------------- the skybox towers

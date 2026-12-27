@@ -625,7 +625,7 @@ def karst_mesh(kx, ky, r, h, seed, landable, group, n_th=44, n_t=22):
     # z0 keeps its meaning (axis ground - 70: the clip cylinders and keep-outs in mv_places start from it); z_min is the lowest foot
     # vertex (overhaul 5 Q1: make_map sizes the tower's light probe box from it), foot_z the foot ring per column
     return dict(x=kx, y=ky, r=r, top=top_z, rim=float(zz[:, -1].mean()), z0=z0, rim_r=rim_r.tolist(), rim_z=zz[:, -1].tolist(), rim_min=float(rim_r.min()),
-                z_min=float(zz[:, 0].min()), foot_z=zz[:, 0].tolist())
+                z_min=float(zz[:, 0].min()), foot_z=zz[:, 0].tolist(), old_top=top_z, cap_z=None)
 
 
 def crown_z(kk, x, y):

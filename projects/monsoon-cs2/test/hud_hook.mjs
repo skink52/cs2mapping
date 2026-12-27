@@ -20,7 +20,7 @@ export function makeHook(E) {
         n.foot++;
         if (!on('mv_status')) { since.delete(c.slot); continue; }
         const t = E.hudText(c.slot, 'mv_st_role'), q = since.get(c.slot); n.tagOn++; n.tags.add(t);
-        if (!/^(INFANTRY|SNIPER|SUPPORT|MEDIC|PILOT|GUNNER)(  \d+ PTS)?$/.test(t)) E.fail('the class tag says "' + t + '"');
+        if (!/^((INFANTRY|SNIPER|SUPPORT|MEDIC|PILOT|GUNNER)(  \d+ PTS)?|\d+ PTS  \+\d+( (KILL|ASSIST|BOUNTY|FLAG|DEFEND|HELI|GUN|SPOT|REPAIR|AMMO|HEAL|FIELD))?)$/.test(t)) E.fail('the class tag says "' + t + '"');
         if (!q || q.t !== t || q.life !== p.deployedAt) since.set(c.slot, { t, life: p.deployedAt, at: E.time() });
         else { const s = E.time() - q.at; n.worst = Math.max(n.worst, s); if (s > E.D().CONFIG.HUDCFG.TAG_SECS + 1.1) E.fail('the class tag "' + t + '" stands for ' + s.toFixed(1) + ' s'); }
       }

@@ -204,8 +204,9 @@ function srvGuns(v) {
 function gunsOff() {
   if (!CONFIG.OWN_GUNS.ON) return;
   const all = () => new Set(Object.values(CONFIG.KITS).flatMap((K) => Object.values(K.weapon || {}))), ours = [...all()];
+  const looks = Object.keys(ownLook);      // (a gun with one side's own model on it goes too, though its class stays)
   ownGunsOff();
-  const cs2 = all(), gone = ours.filter((c) => !cs2.has(c));
+  const cs2 = all(), gone = [...ours.filter((c) => !cs2.has(c)), ...looks];
   for (const p of players.values()) {
     p.rqDrawAt = 0; if (!p.bot && p.clsUntil > TNOW) classCard(p, p.cls, "", p.clsUntil - TNOW);
     const pawn = pawnOf(p.slot); if (!pawn || p.stowed) continue;      // (in a seat: he gets his kit on the way out)
@@ -290,6 +291,7 @@ function srvMail(pl) {
 function srvState(p, f) {
   const pts = Math.max(0, +f[2] || 0), ids = f[3] && f[3] !== "0" ? f[3].split("-").filter((id) => !!CONFIG.UNLOCKS[id]) : [];
   p.rq = pts;
+  if (+f[4] > 0) pointGain(p, Math.round(+f[4]), f[5]);            // (73_points.js) "+2 KILL" beside the points
   if (f[5] === "death" && nadesBought(p)) p.nadeDied = TNOW;       // (the kill event may come after this line: carriesUpgrade)
   p.unlocks.clear(); for (const id of ids) p.unlocks.add(id);
   if (f[5] === "resupply" && +f[4] > 0) toast(p, "+" + (+f[4]) + " RESUPPLY", 1.5);      // (28_crate.js: what the refill paid)

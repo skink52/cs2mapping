@@ -99,7 +99,7 @@ const LOWPOP = N < 16 && opt.humans === undefined;
 let HUD_WORDS_ON = false;      // hud.json lists the titles that are pictures
 let HUDNEW = opt.hudnew === '1' || SCEN === 'edge';     // also turned on below when out/hud.json already lists every addition
 const FEATURES = !BAL && !SCEN && N >= 16;
-const PIECED = FEATURES || ['nobots', 'fuzzbugs', 'fulltickets', 'edge', 'review2', 'review3', 'pt1', 'weapons', 'server', 'shop', 'events', 'armory', 'nades', 'overhaul1', 'overhaul2', 'arty4', 'classes', 'abilities', 'pt9', 'spawnsafe', 'chaos', 'review4', 'ownguns'].includes(SCEN);      // runs set pieces
+const PIECED = FEATURES || ['nobots', 'fuzzbugs', 'fulltickets', 'edge', 'review2', 'review3', 'pt1', 'weapons', 'server', 'shop', 'events', 'armory', 'nades', 'overhaul1', 'overhaul2', 'arty4', 'classes', 'abilities', 'pt9', 'spawnsafe', 'chaos', 'review4', 'ownguns', 'sides'].includes(SCEN);      // runs set pieces
 let seed = +(opt.seed || 7); Math.random = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
 // (overhaul 6, S5 balance pass) world=<dir>: read layout.json / entities.json / hud.json from that folder instead of out/ (a snapshot, so a
 // map generation running at the same time cannot change the world between the runs of one balance comparison)
@@ -250,13 +250,13 @@ class Ent {
   IsValid() { return this.valid; } GetAbsOrigin() { this.use(); return { ...this.pos }; } GetAbsAngles() { this.use(); return { ...this.ang }; } GetAbsVelocity() { return { ...this.vel }; }
   GetClassName() { return this.cls; } GetEntityName() { return this.name; }
   use() { if (!this.valid) throw new Error('method on an invalid entity ' + (this.name || this.cls)); }
-  SetModelScale(v) { this.use(); if (!Number.isFinite(v) || v <= 0) throw new Error('bad scale ' + v); this.scale = v; } GetModelName() { return this.model; }
+  SetModelScale(v) { this.use(); if (!Number.isFinite(v) || v <= 0) throw new Error('bad scale ' + v); this.scale = v; } GetModelName() { return this.model; } SetModel(m) { if (modelLoaded(m)) this.model = m; }
   Teleport(o) { this.use(); if (o.position) { checkPos(o.position, 'Teleport ' + (this.name || this.cls)); this.pos = { ...o.position }; } if (o.angles) { checkAng(o.angles, this.name); this.ang = { ...o.angles }; } if (o.velocity) { if (!fin(o.velocity)) throw new Error('bad velocity'); this.vel = { ...o.velocity }; } stats.teleports++; }
   Move(o) { this.use(); if (o.position) { checkPos(o.position, 'Move ' + (this.name || this.cls)); this.pos = { ...o.position }; } if (o.angles) { checkAng(o.angles, this.name); this.ang = { ...o.angles }; } if (o.velocity) { if (!fin(o.velocity)) throw new Error('bad velocity'); this.vel = { ...o.velocity }; } stats.moves++; }
   SetParent(p) { this.parent = p; } GetParent() { return this.parent; }
   GetTeamNumber() { return 0; }
   // (S3) a spawned entity (Entities.Spawn: the ammo crate) is removed; a map entity removed by a script is a failure (it never comes back)
-  Remove() { this.use(); if (!this.spawned) fail('Remove on a map entity ' + (this.name || this.cls)); this.valid = false; if (world.get(this.name) === this) world.delete(this.name); stats.removed = (stats.removed || 0) + 1; }
+  Remove() { this.use(); if (!this.spawned && !/^mv_hud_\d+$/.test(this.name || '')) fail('Remove on a map entity ' + (this.name || this.cls)); this.valid = false; if (world.get(this.name) === this) world.delete(this.name); stats.removed = (stats.removed || 0) + 1; }
   // overhaul 1: render alpha (the emplaced gunner is drawn at 254, the quad .50 gunner at 0)
   SetColor(c) { this.use(); if (!c || ![c.r, c.g, c.b, c.a === undefined ? 255 : c.a].every((v) => Number.isInteger(v) && v >= 0 && v <= 255)) throw new Error('bad colour ' + JSON.stringify(c)); this.alpha = c.a === undefined ? 255 : c.a; }
   FireInput(o) {
@@ -305,6 +305,7 @@ class Hud extends Ent {
     const k = this.pk();
     const add = (str) => { if (str && !k.tbl.has(str)) { k.tbl.add(str); k.bytes += str.length + 2; } };
     add(panel); if (kind === 'c' && v) add(cls);
+    if (kind === 'g') { add(cls); const key = '*|' + panel + '#' + cls; if (!k.on.has(key)) { k.on.set(key, true); k.bytes += 4; } if (!(packPeak[this.name] >= k.bytes)) packPeak[this.name] = k.bytes; return; }
     if (kind === 'c') { const key = slot + '|' + panel + '#' + cls, was = !!k.on.get(key); if (was !== v) { k.bytes += v ? 4 : -4; k.on.set(key, v); } }
     else { const key = slot + '|' + panel, was = k.txt.get(key) || ''; k.bytes += (v ? v.length + 4 : 0) - (was ? was.length + 4 : 0); k.txt.set(key, v); }
     if (!(packPeak[this.name] >= k.bytes)) packPeak[this.name] = k.bytes;
@@ -343,6 +344,8 @@ class Hud extends Ent {
   // hudthrow=1 (scenario pt1): a call for a client that has not finished loading THROWS instead of being lost (unconfirmed CS2 behaviour; either
   // way the script must keep its HUD for everyone: the pass-1 build switched the HUD off for the whole map after 20 throws)
   lost(slot) { if (!loading.has(slot)) return false; if (HUDTHROW) { stats.hudThrows = (stats.hudThrows || 0) + 1; throw new Error('client ' + slot + ' is not ready'); } return true; }
+  // for everybody; without a flag: not set. A player's own value goes before it, so it must never switch something on (15_hudguard.js); what it does on a client's screen: test/hudstuck_hook.mjs
+  SetHasClass(panel, cls, on) { this.use(); if (on !== undefined && typeof on !== 'boolean') throw new Error('class flag not boolean'); if (on) fail('a class switched on for everybody: ' + panel + ' .' + cls); this.chk(-1, panel, cls); this.note(-1, panel, cls, 'g', on); stats.hudAll = (stats.hudAll || 0) + 1; }
   SetHasClassForPlayer(slot, panel, cls, on) { stats.hud++; if (typeof on !== 'boolean') throw new Error('class flag not boolean'); this.chk(slot, panel, cls); this.note(slot, panel, cls, 'c', on); if (this.lost(slot)) return; this.st(slot).set(panel + '#' + cls, on); }
   SetDialogVariableStringForPlayer(slot, panel, n, v) {
     stats.vars++; if (GONE.test(v) && !opt.script) throw new Error('a text that is gone, on ' + panel + ': ' + v); if (n !== 'v' || typeof v !== 'string') throw new Error('bad dialog variable'); if (/undefined|NaN|\[object|null/.test(v)) throw new Error('bad HUD text for ' + panel + ': ' + v);
@@ -413,9 +416,10 @@ function synthesise() {
 const entsPath = path.join(WORLD, 'entities.json');
 const SYNTH = !fs.existsSync(entsPath);
 const entDefs = SYNTH ? synthesise() : JSON.parse(fs.readFileSync(entsPath, 'utf8'));
-// (PT9 / perf B2) hudcopies=<n> (default 8, the PT9 map patch: mv_hud, mv_hud_2 .. mv_hud_8 in tools/make_map.py): the copies a map
+// (PT9 / perf B2) hudcopies=<n> (default 32 since playtest 14: mv_hud, mv_hud_2 .. mv_hud_32 in tools/make_map.py; 8 before): the copies a map
 // carries; added here when out/entities.json does not have them yet. hudcopies=1: the map as it was (one layout for everyone).
-const HUDCOPIES = Math.max(1, +(opt.hudcopies || 8));
+const HUDCOPIES = Math.max(1, +(opt.hudcopies || 32));
+if (opt.looks === '0') for (let i = entDefs.length - 1; i >= 0; i--) if (/^mv_cache_/.test(entDefs[i].name || '') && /\/(m70|vz54)\//.test(entDefs[i].model || '')) entDefs.splice(i, 1);      // (looks=0: the map holds neither rifle; since playtest 14 it does)
 {
   const h0 = entDefs.find((e) => e.name === 'mv_hud');
   if (h0) for (let k = 2; k <= HUDCOPIES; k++) if (!entDefs.some((e) => e.name === 'mv_hud_' + k)) entDefs.push({ ...h0, name: 'mv_hud_' + k, origin: [h0.origin[0] + 16 * k, h0.origin[1], h0.origin[2]] });
@@ -462,8 +466,11 @@ else if (!entDefs.some((e) => e.name === 'mv_radar_1')) {
   entDefs.push({ name: 'mv_medbox_model', cls: 'prop_dynamic', origin: at, angles, model: 'models/mv/med_box/med_box.vmdl' });
 }
 let lobby = [];
+// (26 Dec) a round restart leaves the custom_hud_layout entities alone (they are on CS2's list of entities to keep, server.dll), with every player's state.
+// hudremake=1: they are made anew, as this stand-in and the script believed until then
 function makeWorld() {
-  for (const e of world.values()) e.valid = false;
+  const kept = opt.hudremake === '1' ? [] : [...world.values()].filter((e) => e instanceof Hud);
+  for (const e of world.values()) if (!kept.includes(e)) e.valid = false;
   world.clear();
   for (const e of entDefs) {
     if (!e.name) continue;
@@ -471,8 +478,9 @@ function makeWorld() {
     const ent = e.cls === 'custom_hud_layout' ? new Hud(e.name, e.cls, o, a) : e.cls === 'radar_element' ? new RadarPoint(e.name, e.cls, o, a) : new Ent(e.name, e.cls, o, a);
     ent.model = e.model || ''; world.set(e.name, ent);
   }
+  for (const e of kept) world.set(e.name, e);
   lobby = entDefs.filter((e) => e.cls.startsWith('info_player'));
-  hudState.clear(); slotLayout.clear(); capturedBy.clear();        // (new layout entities: their per-player state and captures are gone)
+  if (!kept.length) { hudState.clear(); slotLayout.clear(); capturedBy.clear(); }        // (new layout entities: their per-player state and captures are gone)
 }
 makeWorld();
 
@@ -491,11 +499,15 @@ const WEAPONS = new Set(['weapon_knife', 'weapon_glock', 'weapon_hkp2000', 'weap
 // (S3) GetData's ammo maxima and the ammo getters: the SUPPORT's ammo crate refills the reserve to the weapon's own maximum.
 // (overhaul 6 final fix) MOCK_CLIPS=1: the reserve is counted in magazines (4), as this addon's vdata sets m_bReserveAmmoAsClips
 const RESMAX = process.env.MOCK_CLIPS ? 4 : 90;
-class Weapon { constructor(n, owner) { this.n = n; this.owner = owner; this.clip = 30; this.reserve = RESMAX; this.removed = false; } GetClassName() { return this.n; } GetOwner() { return this.owner; }
+class Weapon { constructor(n, owner) { this.n = n; this.owner = owner; this.given = time; this.model = 'class/' + n; this.clip = 30; this.reserve = RESMAX; this.removed = false; } GetClassName() { return this.n; } GetOwner() { return this.owner; }
   GetData() { return { GetDamage: () => 30, GetMaxClipAmmo: () => 30, GetMaxReserveAmmo: () => RESMAX }; } IsValid() { return !this.removed; } Remove() { this.removed = true; }
   GetClipAmmo() { return this.clip; } GetReserveAmmo() { return this.reserve; }
   SetClipAmmo(v) { if (!Number.isInteger(v) || v < 0) throw new Error('bad clip ' + v); this.clip = v; } SetReserveAmmo(v) { if (!Number.isInteger(v) || v < 0) throw new Error('bad reserve ' + v); this.reserve = v; }
-  FireInput(o) { if (o.input !== 'Skin' || ![0, 1, 2].includes(o.value)) throw new Error('weapon input ' + JSON.stringify(o)); this.skin = o.value; } }      // (mv-2.5) mv_skin
+  FireInput(o) { if (o.input !== 'Skin' || ![0, 1, 2, 3].includes(o.value)) throw new Error('weapon input ' + JSON.stringify(o)); this.skin = o.value; }      // (mv-2.5) mv_skin
+  // (mv-2.6) a gun takes another model only in the tick it is given; a model that is not loaded changes nothing (cs2-gotchas)
+  GetModelName() { return this.model; } SetModel(m) { if (this.given !== time) fail('SetModel on a gun held already: ' + this.n); if (modelLoaded(m)) { this.model = m; stats.gunModels = (stats.gunModels || 0) + 1; } } }
+function modelLoaded(m) { return precached.has(m) || [...world.values()].some((e) => e.model === m) || !!(plugin && plugin.precached.has(m)); }
+const precached = new Set();
 class Cam extends Ent {
   constructor(p) { super('', 'camera', { x: 0, y: 0, z: 0 }); this.p = p; this.mode = 0; this.parent = p; }
   SetMode(m) { if (![0, 1, 2, 3].includes(m)) throw new Error('bad camera mode'); this.mode = m; stats.cam++; } GetMode() { return this.mode; }
@@ -550,6 +562,7 @@ class Ctl extends Ent {
   IsControllingBot() { return !!this.ctrl; } GetControlledBotPawn() { return this.ctrl || undefined; }
   GetPlayerSlot() { return this.slot; } GetPlayerPawn() { return this.spec || this.gone ? undefined : this.ctrl || this.pawn; } IsBot() { return this.bot; } GetPlayerName() { return this.name || (this.bot ? 'bot' : 'p') + this.slot; } GetTeamNumber() { return this.team; }
   IsConnected() { return !this.gone; }
+  GetScore() { return this.score || 0; } AddScore(n) { if (!Number.isInteger(n)) throw new Error('AddScore ' + n); this.score = Math.max(0, (this.score || 0) + n); }      // (26 Dec: 73_points.js)
 }
 const worldEnt = new Ent('world', 'worldent', { x: 0, y: 0, z: 0 });
 const ctls = [];                                  // by slot; a slot can be empty (undefined) for a while in the churn scenario
@@ -641,6 +654,7 @@ const OPTIONAL = [/^mv_hud_\d+$/, /^mv_flag_snd_/, /^mv_cache_\d+$/, /^mv_mount_
   /^mv_rocket_fx_\d+$/,
   /^mv_cfx_/,                                     // the combat effects' pools (45_combatfx.js): a map without them plays without the added layers
   /^mv_gunseat_/, /^mv_gun_load_snd_/,
+  /^mv_flagcloth_/,                                // (26 Dec) the flag's cloth as a prop of its own: without it the pole's 21 poses show the height
   /^mv_radar_\d+$/, /^mv_recon_(snd_)?\d$/, /^mv_medbox_/,      // (24 Dec) the recon run's radar marks and aircraft, the health box: recon=0 takes them out
   /^mv_chute_(snd_)?\d+$/,      // (23 Dec) the canopies: without them the passenger comes down unseen
   /^mv_crate_\d+$/];   // (overhaul 6, S3) the ammo crate pool is optional: without it the crate is spawned (Entities.Spawn)   // (overhaul 4, track A) the sight seat has a fallback beside the breech until the map is regenerated; the load sound is optional   // (overhaul 4) the rocket trails are cosmetic: trail() skips a map without them
@@ -658,8 +672,8 @@ const Instance = strict('Instance', {
   OnGrenadeThrow: (f) => { hooks.nade = f; },      // (25 Dec) the boxes' grenades (28_crate)
   OnKnifeAttack: (f) => { hooks.knife = f; },      // (overhaul 6, S4) the seat's knife backstop
   OnCustomHudClicked: (f) => { if (typeof f !== 'function') throw new Error('bad OnCustomHudClicked'); hooks.click = f; },      // (PT9 1c)
-  GetPlayerController: (s) => ctls[s], TraceLine: traceLine,
-  Precache: (o) => { if (!o || (o.resources && !o.resources.every((r) => typeof r === 'string' && /\.(vmdl|vpcf|vmat|vsnd)$/.test(r)))) throw new Error('bad Precache ' + JSON.stringify(o)); stats.precache = (stats.precache || 0) + 1; return undefined; },
+  GetPlayerController: (s) => ctls[s], GetAllPlayerControllers: () => ctls.filter((c) => c && !c.gone), TraceLine: traceLine,
+  Precache: (o) => { if (!o || (o.resources && !o.resources.every((r) => typeof r === 'string' && /\.(vmdl|vpcf|vmat|vsnd)$/.test(r)))) throw new Error('bad Precache ' + JSON.stringify(o)); stats.precache = (stats.precache || 0) + 1; if (opt.looks !== '0') for (const r of o.resources || []) precached.add(r); return undefined; },
   // a box: the stand-in world has no props, so only the terrain and the test's own blocks (mockBlocks: { x, y, r }) are solid
   TraceBox: (o) => {
     stats.traces++;
@@ -707,14 +721,16 @@ let quota = 0, quotaMode = 'normal';
 // (PT9 1a) the server's cvars as CS2 starts the map (gamemode_casual: mp_freezetime 5, warmup); modecfg=1 (scenario pt9) applies the
 // mode config 0.5 s AFTER OnActivate (what playtest 9 saw: it reset mp_freezetime and started a warmup). Only cvars on Valve's Workshop
 // list can be read (others print DISALLOWED WORKSHOP CONVAR in CS2 and throw): the mock fails a read of one it does not know.
-const cvars = { mp_freezetime: 5, mp_team_intro_time: 6.5, mp_warmuptime: 60, mp_roundtime: 5, mp_maxrounds: 30, mp_respawn_on_death_ct: 0, mp_respawn_on_death_t: 0, bot_quota: 0, bot_quota_mode: 'normal' };
-const CVAR_READ_OK = new Set(['mp_freezetime', 'mp_team_intro_time', 'mp_warmuptime', 'mp_roundtime', 'mp_maxrounds', 'mp_respawn_on_death_ct', 'mp_respawn_on_death_t', 'mp_warmup_end', 'bot_quota', 'bot_quota_mode']);
+const BOOLCV = new Set(['mp_respawn_on_death_ct', 'mp_respawn_on_death_t']);      // CS2 (23 Dec): GetConvarNumber on a boolean logs an error and gives undefined, and the other way round
+const cvars = { mp_timelimit: 5, mp_freezetime: 5, mp_team_intro_time: 6.5, mp_warmuptime: 60, mp_roundtime: 5, mp_maxrounds: 30, mp_respawn_on_death_ct: 0, mp_respawn_on_death_t: 0, bot_quota: 0, bot_quota_mode: 'normal' };
+const CVAR_READ_OK = new Set(['mp_freezetime', 'mp_team_intro_time', 'mp_warmuptime', 'mp_roundtime', 'mp_maxrounds', 'mp_respawn_on_death_ct', 'mp_respawn_on_death_t', 'mp_warmup_end', 'bot_quota', 'bot_quota_mode', 'mp_buytime', 'mp_free_armor', 'mp_death_drop_gun', 'mp_solid_teammates', 'mp_timelimit']);
 const BOTSIM = SCEN === 'nobots';      // bot_quota, bot_quota_mode and bot_kick do what they do in CS2, whoever sets them; else the bots of a run are the test's
 const MODECFG = opt.modecfg === '1' || SCEN === 'pt9' || BOTSIM, FREEZEINPUT = opt.freezeinput === '1';
 let freezeUntil = -1, warmup = false, warmupEndAt = -1;
 const frozenNow = () => time < freezeUntil;
 const Console = strict('Console', {
-  GetConvarNumber: (n) => { if (typeof n !== 'string') throw new Error('bad GetConvarNumber'); if (!CVAR_READ_OK.has(n)) { fail('GetConvarNumber of a cvar not on the Workshop list: ' + n); throw new Error('DISALLOWED WORKSHOP CONVAR: ' + n); } stats.cvarReads = (stats.cvarReads || 0) + 1; return cvars[n]; },
+  GetConvarNumber: (n) => { if (typeof n !== 'string') throw new Error('bad GetConvarNumber'); if (!CVAR_READ_OK.has(n)) { fail('GetConvarNumber of a cvar not on the Workshop list: ' + n); throw new Error('DISALLOWED WORKSHOP CONVAR: ' + n); } stats.cvarReads = (stats.cvarReads || 0) + 1; if (BOOLCV.has(n)) { fail('GetConvarNumber of a boolean cvar: ' + n); return undefined; } return cvars[n]; },
+  GetConvarBoolean: (n) => { if (!CVAR_READ_OK.has(n)) { fail('GetConvarBoolean of a cvar not on the Workshop list: ' + n); throw new Error('DISALLOWED WORKSHOP CONVAR: ' + n); } stats.cvarReads = (stats.cvarReads || 0) + 1; if (!BOOLCV.has(n)) { fail('GetConvarBoolean of a cvar that is a number: ' + n); return undefined; } return !!cvars[n]; },
   GetConvarString: (n) => { if (typeof n !== 'string') throw new Error('bad GetConvarString'); if (!CVAR_READ_OK.has(n)) { fail('GetConvarString of a cvar not on the Workshop list: ' + n); throw new Error('DISALLOWED WORKSHOP CONVAR: ' + n); } if (opt.botcfg === 'unread' && n === 'bot_quota_mode') throw new Error('DISALLOWED WORKSHOP CONVAR: ' + n); return n in cvars ? String(cvars[n]) : undefined; },
   RegisterCheatCommand: (n, f) => { if (typeof n !== 'string' || typeof f !== 'function') throw new Error('bad RegisterCheatCommand'); (hooks.cheats || (hooks.cheats = {}))[n] = f; },
   Log: (m) => { stats.msgs.push(String(m)); if (process.env.MOCK_LOG) console.log(time.toFixed(2), String(m)); },
@@ -733,7 +749,7 @@ const Console = strict('Console', {
 });
 let restartAt = -1, reloadNow = false, reloadedAt = -99, endReload = null;
 // (overhaul 6, S1) the stand-in server plugin (test/mock_plugin.mjs): plugin=1 on any run, always in the scenarios about it
-const PLUGIN = ['1', 'old', '1.1', '1.2', 'real'].includes(opt.plugin) || ['server', 'shop', 'events', 'armory', 'weapons', 'nades', 'spawnsafe', 'chaos', 'review4', 'ownguns'].includes(SCEN);
+const PLUGIN = ['1', 'old', '1.1', '1.2', 'real'].includes(opt.plugin) || ['server', 'shop', 'events', 'armory', 'weapons', 'nades', 'spawnsafe', 'chaos', 'review4', 'ownguns', 'sides'].includes(SCEN);
 // the prices this map shows: the plugin's own (the frag pouch of 1.2 is for older builds of the map)
 const COSTS = { ...COSTS1, ...NADES.costs };
 let pluginSetting = false;
@@ -780,6 +796,8 @@ const GameRules = strict('GameRules', {
 const dest = path.join(root, 'test/_run' + (opt.tag || (BAL ? '_' + process.pid : '')) + '.mjs');
 const built = opt.script ? (() => { const t = fs.readFileSync(path.resolve(root, opt.script), 'utf8'); fs.writeFileSync(dest, t); return { dest, lines: t.split('\n').length }; })() : build(dest);
 // (25 Dec) own=0: the old guns and names; own=rpd: the PAVN machine gunner's RPD, own=bolt: the names of the two sniper rifles, own=smg: the medics' two, each without the others (CONFIG.OWN_GUNS works while the script loads, so cfg. comes too late)
+// (26 Dec) sides=1 / sides=0: CONFIG.OWN_GUNS.SIDES, a sniper rifle for each side; looks=0: CS2 does not load its models
+if (opt.sides) { const t = fs.readFileSync(dest, 'utf8'), a = /CONFIG\.OWN_GUNS\.SIDES = \w+;/; if (!a.test(t)) throw new Error('sides=: no such line in the script'); fs.writeFileSync(dest, t.replace(a, 'CONFIG.OWN_GUNS.SIDES = ' + (opt.sides === '1') + ';')); }
 if (opt.own) { const t = fs.readFileSync(dest, 'utf8'), a = /CONFIG\.OWN_GUNS = \{ ON: \w+, RPD: \w+, BOLT: \w+, SMG: \w+ \};/; if (!a.test(t)) throw new Error('own=: no such line in the script'); fs.writeFileSync(dest, t.replace(a, 'CONFIG.OWN_GUNS = { ON: ' + (opt.own !== '0') + ', RPD: ' + (opt.own === 'rpd') + ', BOLT: ' + (opt.own === 'bolt') + ', SMG: ' + (opt.own === 'smg') + ' };')); }
 {
   let src = fs.readFileSync(dest, 'utf8').replace(/import \{([^}]*)\} from "cs_script\/point_script";/, 'const {$1} = globalThis.__cs;');
@@ -853,8 +871,8 @@ const humans = (team) => everyone().filter((c) => !c.bot && c.team === team);
 const jobCache = new Map();
 // (S5 balance pass) balance matches: a second pilot driver only while a side has more than one live airframe (CONFIG.HELI.PER_SIDE). With
 // one a side he had no airframe to fly and stood at the pad with a pistol all round (diagnosis C10): he walks with the infantry instead.
-const jobOf = (c) => {
-  const i = humans(c.team).indexOf(c);
+const jobOf = (c) => {      // jobturn=<s>: every that many seconds the jobs go one man on (test/entries_hook.mjs: how full the HUD layouts get when everybody flies once)
+  const hs = humans(c.team), i = opt.jobturn && hs.length ? (hs.indexOf(c) + Math.floor(time / +opt.jobturn)) % hs.length : hs.indexOf(c);
   if (LOWPOP) return ['pilot', 'observer'][i] || 'walker';
   // (22 Dec) a small balance match: the list below made all four humans a side pilot, crew and rider, so no human ever went for a flag
   if (BAL && opt.jobs === 'all' && N >= 20) return ['pilot', 'crew', 'observer', 'crew'][i - (i > 2 && N < 28 ? 9 : 0)] || 'walker';      // (23 Dec) jobs=all: nobody is a bot: a pilot, a gun crewman (two from 28 players), an observer, the rest infantry
@@ -1492,7 +1510,7 @@ const isAir = (q) => !!q && (q.role === 'air' || (!q.bot && q.cls === 'pilot'));
 function* pilotSeat(f, ok, what, secs, want) {
   const t0 = time, C = CONFIG.GAME.CLASSES.pilot, keep = C.max; f.askedYield = false;
   // the flight pieces need this man to be a PILOT: the PILOT limit (2 a side) may already be taken by the pilot drivers
-  if (!f.bot && P(f) && P(f).cls !== 'pilot') { C.max = 99; say(f, '!air'); yield 0.3; C.max = keep; }
+  if (!f.bot && P(f) && P(f).cls !== 'pilot') { C.max = 99; P(f).lastCombat = -99; say(f, '!air'); yield 0.3; C.max = keep; }      // (26 Dec: shot at a moment ago, beside the pad: "PILOT: IN COMBAT", and nobody asked again)
   while (!(alive(f) && isAir(P(f)) && P(f).heli && P(f).seat === 0 && ok(P(f).heli))) {
     if (time - t0 > secs) { const q = P(f) || {}; throw new Error('timed out waiting for: ' + what + ' (alive ' + alive(f) + ', cls ' + q.cls + ', role ' + q.role + ', deployed ' + q.deployed + ', seat ' + q.seat + ', owns ' + D.helis[f.team].filter((x) => x.owner === f.slot).map((x) => x.tag + ':' + x.state).join() + ', prompt "' + textOf(f.slot, 'mv_prompt_text') + '"' + (want ? ', want ' + want.tag + ' ' + want.state + ' owner ' + want.owner + ' yieldTo ' + want.yieldTo + ' seat0 ' + want.seats[0].slot : '') + ')'); }
     if (alive(f) && P(f).deployed && P(f).heli && P(f).seat !== 0 && P(f).heli.landed) { press(f, IN.USE); yield 0.5; continue; }
@@ -1765,6 +1783,7 @@ if (FEATURES) {
     // no token: no mission, the count once a life
     // (mockfix review, 22 Dec) a mission he called earlier with a token he had earned (still on the board) is not this hold's: only one
     // called from here counts (streakgift=0 seed 17)
+    for (let k = 0; k < 60 && D.missions[2].some((m) => m.owner === a.slot && !(m.splashAt && time - m.splashAt > 3)); k++) yield 0.5;      // (its "SPLASH" would stand over the answer looked for here)
     const tN = time;
     yield* holdE();
     if (D.missions[2].some((m) => m.owner === a.slot && m.at >= tN)) throw new Error('a fire mission without a token');
@@ -1885,7 +1904,7 @@ if (FEATURES) {
       if (pr.cls === 'pilot' || held() === eco || left() !== rq0) throw new Error('the armory sold the seat 701 u from the pad');
       hit('pilot switch: refused alive 701 u from the pad, nothing charged');
       // (22 Dec review) aboard a helicopter in the air over the pad: refused (the class would wait for a deploy his death ends)
-      { const stub = { IsAlive: () => true, GetAbsOrigin: () => ({ x: pad.x, y: pad.y, z: pad.z + 50 }) }, fake = { bot: false, deployed: true, team: 3, lastCombat: -99 };
+      { const stub = { IsAlive: () => true, GetAbsOrigin: () => ({ x: pad.x, y: pad.y, z: pad.z + 50 }) }, fake = { bot: false, deployed: true, team: 3, lastCombat: -99, unlocks: new Set(), seatLives: 1 };
         if (D.fn.pilotGate({ ...fake, heli: { landed: false } }, stub) === '') throw new Error('pilotGate let a man in a flying helicopter take PILOT');
         if (D.fn.pilotGate({ ...fake, heli: { landed: true } }, stub) !== '' || D.fn.pilotGate({ ...fake, heli: null }, stub) !== '') throw new Error('pilotGate refused a man on the pad');
         hit('pilot switch: refused in a flying helicopter, allowed landed at the pad'); }
@@ -2408,9 +2427,8 @@ if (SCEN === 'edge') {
   piece('pilot quits mid-air', 70, function* () {
     yield until(() => full(3), 'a CT helicopter flying', 120);
     const h = full(3), pilot = ctls[h.seats[0].slot];
-    const rider = humans(3).find((x) => free(x) && !P(x).heli && P(x).mount < 0 && !P(x).board && jobOf(x) === 'walker');
-    if (rider) { rider.stunt = curPiece.name; curPiece.actors.push(rider); rider.god = true; const i = h.seats.findIndex((s, k) => k > 0 && s.slot < 0);
-      seatHack(rider, h, i); }
+    const seat = h.seats.findIndex((s, k) => k > 0 && s.slot < 0), rider = seat < 0 ? null : humans(3).find((x) => free(x) && !P(x).heli && P(x).mount < 0 && !P(x).board && jobOf(x) === 'walker');      // (26 Dec: the Apache has a gunner's seat only, a bot may sit there)
+    if (rider) { rider.stunt = curPiece.name; curPiece.actors.push(rider); rider.god = true; seatHack(rider, h, seat); }
     h.guardUntil = time + 200;
     hooks.disc({ playerSlot: pilot.slot }); pilot.pawn.valid = false; ctls[pilot.slot] = undefined;
     at(6, () => addPlayer(false, pilot.slot));
@@ -2524,7 +2542,7 @@ if (SCEN === 'review2') {
     const n0 = stats.cmds.say || 0, keep = c.name;
     const legacy = CONFIG.CHAT.HELP; CONFIG.CHAT.HELP = true;      // (overhaul 1: !pos goes to his HUD; the chat path is what this tests)
     c.name = 'Tom";quit;"\x1b[2J\x00\tx'; say(c, '!pos'); c.name = keep;
-    CONFIG.CHAT.HELP = legacy;
+    CONFIG.CHAT.HELP = legacy; yield until(() => (stats.cmds.say || 0) > n0, '!pos to come out of the chat queue', 15);      // (27 Dec: queued, no longer said at once)
     if ((stats.cmds.say || 0) <= n0) throw new Error('!pos said nothing');
     hit('say strips control characters');
   });
@@ -3236,7 +3254,7 @@ if (SCEN === 'server') {
     // a price he cannot pay: refused at once with the server's price in the toast
     plugin.rules.costs.pilot = 99; plugin.sendCosts(); plugin.setPoints(a.slot, 30); yield 0.1;
     say(a, '!armory pilot'); yield 0.3;
-    if (acc(a).unlocks.has('pilot') || !/: 99 POINTS/.test(textOf(a.slot, 'mv_toast_text'))) throw new Error('pilot at 99 with 30: "' + textOf(a.slot, 'mv_toast_text') + '"');
+    if (acc(a).unlocks.has('pilot') || !/^PILOT: CAPTURE A FLAG OR 99 PTS$/.test(textOf(a.slot, 'mv_toast_text'))) throw new Error('pilot at 99 with 30: "' + textOf(a.slot, 'mv_toast_text') + '"');
     plugin.rules.costs = {}; plugin.sendCosts(); yield 0.1;
     if (D.fn.costOf('awp') !== COSTS.awp) throw new Error('the plugin\'s own price did not come back');
     // an upgrade the server took off sale: off the card, refused with one line, nothing sent
@@ -3387,7 +3405,7 @@ if (SCEN === 'armory') {
     for (const w of ['!buy rifle', '!req', '!upgrades']) { pr.toastUntil = 0; chat(a, w); yield 0.1; if (pr.toastUntil > time) throw new Error(w + ' (it may be a server plugin\'s) got an answer: "' + toastOf(a) + '"'); }
     for (const w of ['!armory', '!armory pilot', '!ak', '!m4', '!m4s', '!awp']) { pr.toastUntil = 0; chat(a, w); yield 0.1; if (toastOf(a) !== 'NO ARMORY HERE' || !(pr.toastUntil > time)) throw new Error(w + ': "' + toastOf(a) + '"'); }
     for (const w of ['!pilot', '!air', '!class pilot']) { pr.toastUntil = 0; chat(a, w); yield 0.1; if (toastOf(a) !== 'PILOT: CAPTURE A FLAG' || !(pr.toastUntil > time) || pr.cls === 'pilot') throw new Error(w + ': "' + toastOf(a) + '" ' + pr.cls); }
-    yield 0.5; const t = tag(a); if (t.some((l) => PTS.test(l)) || !t.some((l) => /PILOT .* {2}NEEDS A FLAG$/.test(l)) || t.some((l) => l.length > 56)) throw new Error('the tag or the class card: ' + t.join(' | '));
+    yield 0.5; const t = tag(a); if (t.some((l) => PTS.test(l)) || !t.some((l) => /PILOT .* {2}CAP A FLAG$/.test(l)) || t.some((l) => l.length > 56)) throw new Error('the tag or the class card: ' + t.join(' | '));
     putAt(a, world.get('mv_kit_ct').pos); yield arm(a);
     if (pr.armory || !/^E {2}/.test(textOf(a.slot, 'mv_prompt_text')) || /ARMORY/.test(textOf(a.slot, 'mv_prompt_text'))) throw new Error('F at the rack: "' + textOf(a.slot, 'mv_prompt_text') + '"');
     for (const p of D.players.values()) if (p.unlocks.size || (CONFIG.KITS[p.kit] || {}).unlock || p.rq) throw new Error('slot ' + p.slot + ' (bot ' + p.bot + ') has ' + p.kit + ' ' + [...p.unlocks] + ' ' + p.rq);
@@ -4335,7 +4353,7 @@ if (SCEN === 'classes') {
     const a = yield* soldier(3);
     const lines = D.fn.classMenuLines(P(a));
     if (lines.length !== 5) throw new Error(lines.length + ' card lines');
-    const want = [new RegExp('INFANTRY  ' + CONFIG.KITS.rifle.name[3] + '  HOLD E  FIRE MISSION \\(5 KILLS\\)$'), new RegExp('SNIPER  ' + CONFIG.KITS.scout.name[3] + '  HOLD E  RECON RUN \\(' + CONFIG.RECON.STREAK.KILLS + ' KILLS\\)  \\d+/5$'), /SUPPORT  M(60|249)  HOLD E  AMMO CRATE  \d+\/4$/, new RegExp('MEDIC  ' + CONFIG.KITS.smg.name[3] + '  HOLD E  HEALTH BOX  \\d+/4$'), ECO ? new RegExp('PILOT  FIVE-SEVEN  ' + D.fn.costOf('pilot') + ' PTS$') : /PILOT  FIVE-SEVEN  NEEDS A FLAG$/];
+    const want = [new RegExp('INFANTRY  ' + CONFIG.KITS.rifle.name[3] + '  HOLD E  FIRE MISSION \\(5 KILLS\\)$'), new RegExp('SNIPER  ' + CONFIG.KITS.scout.name[3] + '  HOLD E  RECON RUN \\(' + CONFIG.RECON.STREAK.KILLS + ' KILLS\\)  \\d+/5$'), /SUPPORT  M(60|249)  HOLD E  AMMO CRATE  \d+\/4$/, new RegExp('MEDIC  ' + CONFIG.KITS.smg.name[3] + '  HOLD E  HEALTH BOX  \\d+/4$'), ECO ? new RegExp('PILOT  FIVE-SEVEN  ' + D.fn.costOf('pilot') + ' PTS OR CAP A FLAG$') : /PILOT  FIVE-SEVEN  CAP A FLAG$/];
     if (ECO) { P(a).seatLives = 0; plugin.acc(a.slot).unlocks.delete('pilot'); plugin.state(a.slot, 0, 'test'); }
     lines.forEach((l, i) => { if (!want[i].test(l)) throw new Error('card line ' + (i + 1) + ': "' + l + '"'); if (l.length > CONFIG.HUDCFG.CLS.CHARS) throw new Error('card line over ' + CONFIG.HUDCFG.CLS.CHARS + ': ' + l); });
     if (!/^> INFANTRY/.test(lines[0])) throw new Error('his own class is not lit: ' + lines[0]);
@@ -4370,7 +4388,7 @@ if (SCEN === 'classes') {
     const deadNow = () => { a.god = false; a.pawn.hp = 0; die(a.pawn); };
     const bare = (n) => { pr.seatLives = 0; if (ECO) { plugin.acc(a.slot).unlocks.delete('pilot'); plugin.setPoints(a.slot, n); } };
     bare(0); yield 0.1; const no = ask(); yield 0.3;
-    if (pr.cls === 'pilot' || !locked() || !(ECO ? new RegExp('^PILOT: ' + D.fn.costOf('pilot') + ' POINTS$') : /^PILOT: CAPTURE A FLAG$/).test(no)) throw new Error('PILOT with no seat: ' + pr.cls + ', "' + no + '"');
+    if (pr.cls === 'pilot' || !locked() || !(ECO ? new RegExp('^PILOT: CAPTURE A FLAG OR ' + D.fn.costOf('pilot') + ' PTS$') : /^PILOT: CAPTURE A FLAG$/).test(no)) throw new Error('PILOT with no seat: ' + pr.cls + ', "' + no + '"');
     // (S5) the "PILOT EARNED" toast only while an airframe is open to him, once a round (the seat is his either way)
     const open = D.fn.airframeOpen(pr) && D.fn.classFree(pr, 'pilot'); pr.grantToldRound = -1; pr.toastUntil = 0; const rq0 = pr.rq;
     D.fn.grantSeat(pr);
@@ -4419,7 +4437,7 @@ if (SCEN === 'classes') {
     if (got[0] === 'pilot' || got[1] || got[2] !== 20 || got[3] !== 1 || !/NO AIRFRAME FREE/.test(got[4])) throw new Error('S5: a PILOT seat with no airframe: ' + JSON.stringify(got));
     if (!/NO HELI$/.test(line) || line.length > CONFIG.HUDCFG.CLS.CHARS) throw new Error('S5: the PILOT card line "' + line + '"');
     const line2 = D.fn.classLine(pr, 'pilot');
-    if (!line2.endsWith(' ' + D.fn.costOf('pilot') + ' PTS') && D.fn.airframeOpen(pr)) throw new Error('S5: the card line with an airframe open "' + line2 + '"');
+    if (!line2.endsWith(' ' + D.fn.costOf('pilot') + ' PTS OR CAP A FLAG') && D.fn.airframeOpen(pr)) throw new Error('S5: the card line with an airframe open "' + line2 + '"');
     hit('S5 pilot seat: refused with no airframe (points kept, "NO AIRFRAME FREE"), card "' + line.trim() + '"');
   });
   // (3) the SUPPORT's ammo crate: F puts it down (a prop), teammates refilled, +1 per teammate, one alive, the cooldown
@@ -4911,6 +4929,8 @@ if (SCEN === 'pt9') {
     if (!(D.stats.cvarFix >= 2)) throw new Error('cvarFix ' + D.stats.cvarFix);
     if (!(stats.endWarmup >= 1) || !(D.stats.warmupEnded >= 1)) throw new Error('the warmup was not ended (EndWarmup ' + (stats.endWarmup || 0) + ')');
     if (!stats.msgs.some((m) => /cvar mp_freezetime was 5/.test(m))) throw new Error('no console line for the cvar fix');
+    for (const [k, v] of Object.entries({ mp_respawn_on_death_t: 1, mp_respawn_on_death_ct: 1, mp_roundtime: 21, mp_buytime: 0, mp_startmoney: 0, mp_free_armor: 0, mp_death_drop_gun: 0, mp_solid_teammates: 1, mp_respawnwavetime_t: 0, mp_timelimit: 45 })) if (cvars[k] !== v) throw new Error('after casual\'s config ' + k + ' is ' + cvars[k] + ', wanted ' + v);
+    cvars.mp_timelimit = 30; yield 5; if (cvars.mp_timelimit !== 30) throw new Error('the server\'s own mp_timelimit was changed');
     hit('PT9 1a: a mode cfg after OnActivate (freeze 5, warmup) undone: cvars set again (' + D.stats.cvarFix + '), warmup ended');
   });
   piece('PT9 1b/1c freeze, click menu, fallback', 16, function* () {
@@ -4950,7 +4970,7 @@ if (SCEN === 'pt9') {
     if (CONFIG.KITS.mg.weapon[2] !== (CONFIG.OWN_GUNS.ON && CONFIG.OWN_GUNS.RPD ? 'weapon_negev' : 'weapon_m249') || CONFIG.KITS.mg.weapon[3] !== 'weapon_m249') throw new Error('KITS.mg ' + JSON.stringify(CONFIG.KITS.mg));
     // (25 Dec, 09_cfg_own_guns.js) what every text calls the guns
     { const O = CONFIG.OWN_GUNS, K = CONFIG.KITS, is = [2, 3].map((t) => ['rifle', 'ak', 'm4s', 'mg', 'scout', 'awp', 'smg'].map((k) => K[k].name[t]).concat(CONFIG.PISTOL_NAME[t]).join('/')).join(' '),
-        want = !O.ON ? 'GALIL AR/AK-47/AK-47/M249/SSG 08/AWP/MAC-10/TT-33 FAMAS/M4A4/M4A1-S/M249/SSG 08/AWP/MP5-SD/M1911A1' : 'TYPE 56/AK-47/AK-47/' + (O.RPD ? 'RPD' : 'M60') + '/' + (O.BOLT ? 'MOSIN PU/M40' : 'SSG 08/AWP') + (O.SMG ? '/THOMPSON' : '/MAC-10') + '/TYPE 54 M14/M16A1/XM177E2/M60/' + (O.BOLT ? 'MOSIN PU/M40' : 'SSG 08/AWP') + (O.SMG ? '/SWEDISH K' : '/MP5-SD') + '/M1911A1', B = CONFIG.BULLET_VS_HELI;
+        want = !O.ON ? 'GALIL AR/AK-47/AK-47/M249/SSG 08/AWP/MAC-10/TT-33 FAMAS/M4A4/M4A1-S/M249/SSG 08/AWP/MP5-SD/M1911A1' : 'TYPE 56/AKM/AKM/' + (O.RPD ? 'RPD' : 'M60') + '/' + (O.BOLT ? 'MOSIN PU/' + (sided() ? 'VZ. 54' : 'M40') : 'SSG 08/AWP') + (O.SMG ? '/THOMPSON' : '/MAC-10') + '/TYPE 54 M14/M16A1/XM177E2/M60/' + (O.BOLT ? (sided() ? 'MODEL 70' : 'MOSIN PU') + '/M40' : 'SSG 08/AWP') + (O.SMG ? '/SWEDISH K' : '/MP5-SD') + '/M1911A1', B = CONFIG.BULLET_VS_HELI;
       if (is !== want) throw new Error('names: ' + is); if (K.rifle.weapon[3] !== (O.ON ? 'weapon_sg556' : 'weapon_famas') || B[K.rifle.weapon[3]] !== B.weapon_famas || B[K.mg.weapon[2]] !== B.weapon_m249) throw new Error('the M14\'s slot: ' + K.rifle.weapon[3]);
       if (K.smg.weapon[2] !== (O.ON && O.SMG ? 'weapon_ump45' : 'weapon_mac10') || K.smg.weapon[3] !== 'weapon_mp5sd' || !(B[K.smg.weapon[2]] === B.weapon_mac10 && B[K.smg.weapon[3]] === B.weapon_mac10)) throw new Error('the medics\' guns: ' + JSON.stringify(K.smg) + ' ' + B[K.smg.weapon[2]]);
       const w = CONFIG.KIT_WORDS || {}, on = O.ON && O.SMG ? 'smg' : undefined; if (w.thompson !== on || w.swedishk !== on) throw new Error('!thompson / !swedishk: ' + w.thompson + ' ' + w.swedishk); }
@@ -5075,13 +5095,13 @@ if (SCEN === 'nades') {
       yield* ask(c, 'frag', 'FRAG: ON FOOT ONLY', 0); if (plugin.chat(c.slot, 'frag') !== 8) throw new Error('sold in chat at the plotting board'); D.fn.unseat(pr, c.pawn, ''); yield 0.2; holds(c, both, 'away from the plotting board'); plugin.ops.clear();
       // the PILOT class taken from a seat of a helicopter on his pad: he deploys anew, in the same life, with what he bought
       for (const kind of ['rider', 'gunner']) {
-        let h = null; yield until(() => (h = D.helis[team].find((x) => x.ent && x.state === 'parked' && !x.engineOut)), 'a helicopter on the pad', 90); const i = h.seats.findIndex((s) => s.kind === kind), who = ctls[h.seats[i].slot]; if (who) D.fn.unseat(P(who), who.pawn, 'exit'); putAt(c, { x: h.pos.x + 150, y: h.pos.y, z: h.pos.z }); if (!D.fn.enterHeli(pr, c.pawn, h, i)) throw new Error('he could not board as ' + kind); yield 0.2;
+        let h = null; yield until(() => (h = D.helis[team].find((x) => x.ent && x.state === 'parked' && !x.engineOut)), 'a helicopter on the pad', 90); const i = h.seats.findIndex((s) => s.kind === kind); if (i < 0) continue; const who = ctls[h.seats[i].slot]; if (who) D.fn.unseat(P(who), who.pawn, 'exit');      /* (the Apache has no riders) */ putAt(c, { x: h.pos.x + 150, y: h.pos.y, z: h.pos.z }); if (!D.fn.enterHeli(pr, c.pawn, h, i)) throw new Error('he could not board as ' + kind); yield 0.2;
         pr.seatLives = 2; pr.lastCombat = -99; chat(c, '!pilot'); yield 0.3; if (pr.cls !== 'pilot' || pr.heli || !pr.deployed) throw new Error('!pilot in the ' + kind + '\'s seat: "' + toastOf(c) + '", ' + pr.cls); holds(c, both, '!pilot in the ' + kind + '\'s seat');
         pr.seatLives = 0; pr.cls = 'rifleman'; for (const x of D.helis[team]) if (x.owner === c.slot) x.owner = -1;
       }
       yield flyable(team); const h = heliOf(team);
       for (const kind of ['rider', 'gunner', 'pilot']) {
-        const i = h.seats.findIndex((s) => s.kind === kind), who = ctls[h.seats[i].slot]; if (who) D.fn.unseat(P(who), who.pawn, 'exit'); const cls = pr.cls; if (kind === 'pilot') { pr.seatLives = 2; pr.cls = 'pilot'; for (const x of D.helis[team]) if (x.owner === c.slot) x.owner = -1; h.owner = c.slot; }
+        const i = h.seats.findIndex((s) => s.kind === kind); if (i < 0) continue; const who = ctls[h.seats[i].slot]; if (who) D.fn.unseat(P(who), who.pawn, 'exit');      /* (the Apache has no riders) */ const cls = pr.cls; if (kind === 'pilot') { pr.seatLives = 2; pr.cls = 'pilot'; for (const x of D.helis[team]) if (x.owner === c.slot) x.owner = -1; h.owner = c.slot; }
         putAt(c, { x: h.pos.x + 150, y: h.pos.y, z: h.pos.z }); if (!D.fn.enterHeli(pr, c.pawn, h, i)) throw new Error('he could not board as ' + kind); yield 0.2; holds(c, '', 'in the ' + kind + '\'s seat');
         yield* ask(c, 'frag', 'FRAG: ON FOOT ONLY', 0); if (plugin.chat(c.slot, 'frag') !== 8) throw new Error('sold in chat in the ' + kind + '\'s seat: ' + c.pawn.weapons.map((w) => w.n));
         D.fn.unseat(pr, c.pawn, 'exit'); yield 0.2; holds(c, both, 'out of the ' + kind + '\'s seat'); if (kind === 'pilot') { pr.seatLives = 0; pr.cls = cls; h.owner = -1; }
@@ -5160,7 +5180,7 @@ if (SCEN === 'nades') {
     for (const k of Object.keys(late)) delete pw[k];
     // his side changed while he lives (a server's team tool): from a seat as on foot, what he bought is in his hands and deploys with him
     for (const kind of ['rider', 'gunner', '']) {
-      const to = 5 - c.team; if (kind) { yield flyable(c.team); board(c, heliOf(c.team), kind); yield 0.2; holds(c, '', 'in the ' + kind + '\'s seat'); }
+      const to = 5 - c.team; if (kind) { yield flyable(c.team); if (!heliOf(c.team).seats.some((q) => q.kind === kind)) { if (kind === 'rider' && to === 2) { c.team = to; yield 0.3; yield ready(c); yield 0.2; } continue; } board(c, heliOf(c.team), kind); yield 0.2; holds(c, '', 'in the ' + kind + '\'s seat'); }
       c.team = to; yield 0.3; if (c.pawn !== pw || pw.hp <= 0) throw new Error('not alive on the other side'); holds(c, both, 'the side changed ' + (kind ? 'in the ' + kind + '\'s seat' : 'on foot')); yield ready(c); yield 0.2; if (c.pawn !== pw) throw new Error('another body'); holds(c, both, 'deployed on the other side, changed ' + (kind || 'on foot'));
     }
     hit('nades: seat to seat, gun to kit and gun to seat in one tick, each grenade shown a tick late: all kept, the medi-shot too; a side changed alive in a seat or on foot keeps what he bought');
@@ -5168,15 +5188,42 @@ if (SCEN === 'nades') {
 }
 // The plugin is silent until piece 'the server comes'. Points and unlocks are its ledger's: pts() and own() set them there, its s1 shows them.
 // node test/mock.mjs 20 200 scenario=ownguns humans=10 case=none|own|cs2|late|next     (mv-2.5) the server's switch "own guns or CS2's own": g1.1 / g1.0, WarfareMode docs/CONTRACT.md section 21
+// the rifles that differ by side are on (CONFIG.OWN_GUNS.SIDES and their models loaded)
+function sided() { const O = CONFIG.OWN_GUNS; return O.ON && O.BOLT && O.SIDES && opt.looks !== '0'; }
+// node test/mock.mjs 20 200 scenario=sides humans=12 sides=1    (mv-2.6) a sniper rifle for each side: every way to a gun, a picked-up one, names and words by side, the swap for g1.0
+if (SCEN === 'sides') piece('sniper rifles by side', 0, function* () {
+  const R = { scout: { 2: ['class/weapon_ssg08', 'MOSIN PU'], 3: ['models/weapons/mv/m70/m70.vmdl', 'MODEL 70'] }, awp: { 2: ['models/weapons/mv/vz54/vz54.vmdl', 'VZ. 54'], 3: ['class/weapon_awp', 'M40'] } };
+  const gun = (c) => c.pawn.weapons.find((w) => w.n === 'weapon_ssg08' || w.n === 'weapon_awp'), is = (c, kit, what) => { const w = gun(c), [m, n] = R[kit][c.team]; if (!w || w.n !== CONFIG.KITS[kit].weapon[c.team] || w.model !== m || CONFIG.KITS[kit].name[c.team] !== n) throw new Error(what + ', team ' + c.team + ': ' + (w ? w.n + ' ' + w.model : 'no rifle but ' + c.pawn.weapons.map((q) => q.n) + ', kit ' + P(c).kit + '/' + P(c).kitNext + ' cls ' + P(c).cls + ' role ' + P(c).role + ' seat ' + !!P(c).heli) + ', ' + CONFIG.KITS[kit].name[c.team]); };
+  CONFIG.GAME.CLASSES.sniper.max = CONFIG.KITS.scout.max = CONFIG.KITS.awp.max = 40; plugin.limits = {}; yield until(() => D.srv.on, 'the plugin', 5);
+  for (const team of [2, 3]) {
+    const can = (c) => !c.stunt && c.pawn.hp > 0 && P(c) && P(c).deployed && P(c).role === 'infantry' && P(c).cls !== 'pilot' && !P(c).heli && P(c).mount < 0 && !P(c).board; yield until(() => humans(team).some(can), 'a man of team ' + team, 90);
+    const a = humans(team).find(can), p = P(a), F = D.fn; a.stunt = curPiece.name; a.q = []; a.hold = 0; curPiece.actors.push(a); a.god = true; yield 0.1;
+    const issue = function* (cls, kit, what) { say(a, '!class ' + cls); yield 0.2; if (kit === 'awp') p.kitNext = 'awp'; a.pawn.hp = 0; a.god = false; die(a.pawn); yield 0.3; yield until(() => p.deployed && a.pawn.hp > 0, 'him in the field again', 60); a.god = true; yield 0.1; is(a, kit, what); };
+    yield* issue('sniper', 'scout', 'deploy'); if (!F.classLine(p, 'sniper').includes(R.scout[team][1])) throw new Error('the card: ' + F.classLine(p, 'sniper'));
+    const eq = gun(a); a.pawn.weapons = []; D.fn.equip(p, a.pawn, false); is(a, 'scout', 'given back (seat, briefing)'); if (gun(a) === eq) throw new Error('the same gun');
+    plugin.setPoints(a.slot, 40); yield 0.2; const L = F.armoryLines(p); if (!L.some((l) => l.includes(R.awp[team][1])) || L.some((l) => l.includes(R.awp[5 - team][1]))) throw new Error('the armory: ' + L);
+    p.kitNext = ''; p.toastUntil = 0; say(a, team === 2 ? '!armory vz54' : '!armory m40'); yield 0.4; if (!p.unlocks.has('awp')) throw new Error('the word for the bought rifle sold nothing: ' + textOf(a.slot, 'mv_toast_text')); if (textOf(a.slot, 'mv_toast_text').includes(R.awp[5 - team][1])) throw new Error('the message: ' + textOf(a.slot, 'mv_toast_text'));
+    yield* issue('sniper', 'awp', 'the bought one');
+    // the other side's rifle from the ground: it stays what it is, nobody touches it
+    const x = new Weapon('weapon_ssg08', a.pawn); x.model = R.scout[5 - team][0]; x.found = true; x.given = -1; a.pawn.weapons = a.pawn.weapons.filter((w) => w !== gun(a)); a.pawn.weapons.push(x); a.pawn.active = x; yield 3; if (!a.pawn.weapons.includes(x) || x.model !== R.scout[5 - team][0]) throw new Error('the found rifle changed');
+    hooks.cheats.mv_skin('3'); a.stunt = ''; hit('sides: team ' + team);
+  }
+  yield 20; const bad = everyone().filter((c) => c.pawn.hp > 0 && P(c) && P(c).deployed).flatMap((c) => c.pawn.weapons.filter((w) => !w.found && ['weapon_ssg08', 'weapon_awp'].includes(w.n) && w.model !== (w.n === 'weapon_ssg08' ? R.scout : R.awp)[c.team][0])); if (bad.length) throw new Error(bad.length + ' wrong rifles, bots too');
+  if (everyone().some((c) => c.pawn.weapons.some((w) => w.n === 'weapon_ak47')) && CONFIG.KITS.ak.name[2] !== 'AKM') throw new Error('AKM');
+  const h = humans(2).find((c) => c.pawn.hp > 0 && P(c) && P(c).deployed && P(c).role === 'infantry' && !P(c).stowed && P(c).cls !== 'pilot'); if (h) { const p = P(h); D.fn.applyClass(p, 'sniper'); p.unlocks.add('awp'); p.kit = 'awp'; D.fn.equip(p, h.pawn, true); is(h, 'awp', 'before g1.0'); plugin.send('g1.0'); yield 0.1; const w = gun(h); if (!w || w.model !== 'class/weapon_awp' || CONFIG.KITS.awp.name[2] !== 'AWP' || CONFIG.KITS.scout.name[3] !== 'SSG 08' || CONFIG.UNLOCKS.awp.bySide) throw new Error('g1.0: ' + (w && w.model) + ' ' + CONFIG.KITS.awp.name[2]); hit('sides: g1.0'); }
+});
 if (SCEN === 'ownguns') piece('own guns: ' + opt.case, 0, function* () {
   const C = opt.case, OURS = ['weapon_sg556', 'weapon_ump45'], CS2 = ['weapon_famas', 'weapon_mac10'], said = (t) => stats.msgs.filter((m) => m.includes(t)).length;
   const foot = () => everyone().filter((c) => !c.gone && c.pawn.hp > 0 && P(c) && P(c).deployed && !P(c).stowed), has = (c, l) => c.pawn.weapons.some((w) => l.includes(w.n)), n = (l) => foot().filter((c) => has(c, l)).length;
   let on = true;
-  const look = (what) => { const K = CONFIG.KITS, names = [K.rifle.name[3], K.rifle.name[2], K.ak.name[3], K.m4s.name[3], K.mg.name[2], K.awp.name[2], K.scout.name[3], K.smg.name[2], K.smg.name[3], CONFIG.PISTOL_NAME[2], CONFIG.UNLOCKS.awp.label, K.awp.label].join('/');
-    if (CONFIG.OWN_GUNS.ON !== on || names !== (on ? 'M14/TYPE 56/M16A1/XM177E2/RPD/M40/MOSIN PU/THOMPSON/SWEDISH K/TYPE 54/M40/M40' : 'FAMAS/GALIL AR/M4A4/M4A1-S/M249/AWP/SSG 08/MAC-10/MP5-SD/TT-33/AWP/AWP')) throw new Error(what + ': ' + names);
+  const look = (what) => { const K = CONFIG.KITS, sd = sided(), names = [K.rifle.name[3], K.rifle.name[2], K.ak.name[2], K.ak.name[3], K.m4s.name[3], K.mg.name[2], K.awp.name[2], K.awp.name[3], K.scout.name[2], K.scout.name[3], K.smg.name[2], K.smg.name[3], CONFIG.PISTOL_NAME[2], CONFIG.UNLOCKS.awp.label, K.awp.label].join('/');
+    if (CONFIG.OWN_GUNS.ON !== on || names !== (on ? 'M14/TYPE 56/AKM/M16A1/XM177E2/RPD/' + (sd ? 'VZ. 54' : 'M40') + '/M40/MOSIN PU/' + (sd ? 'MODEL 70' : 'MOSIN PU') + '/THOMPSON/SWEDISH K/TYPE 54/M40/M40' : 'FAMAS/GALIL AR/AK-47/M4A4/M4A1-S/M249/AWP/AWP/SSG 08/SSG 08/MAC-10/MP5-SD/TT-33/AWP/AWP')) throw new Error(what + ': ' + names);
     if ([K.rifle.weapon[3], K.mg.weapon[2], K.smg.weapon[2]].join() !== (on ? 'weapon_sg556,weapon_negev,weapon_ump45' : 'weapon_famas,weapon_m249,weapon_mac10')) throw new Error(what + ': the classes');
     const B = CONFIG.BULLET_VS_HELI; if (on !== ('weapon_sg556' in B) || on !== ('weapon_ump45' in B) || B.weapon_negev !== 3) throw new Error(what + ': BULLET_VS_HELI');
     for (const c of foot()) if (has(c, on ? CS2 : [...OURS, 'weapon_negev'])) throw new Error(what + ': slot ' + c.slot + ' holds ' + c.pawn.weapons.map((w) => w.n));
+    // every sniper rifle in a hand is his own side's (a picked-up one is marked), on the ground it stays what it was
+    for (const c of foot()) for (const w of c.pawn.weapons) if ((w.n === 'weapon_ssg08' || w.n === 'weapon_awp') && !w.found) { const t = P(c).team, m = sd && { weapon_ssg08: { 3: '/m70.vmdl' }, weapon_awp: { 2: '/vz54.vmdl' } }[w.n][t];
+      if (m ? !w.model.endsWith(m) : w.model !== 'class/' + w.n) throw new Error(what + ': slot ' + c.slot + ' of team ' + t + ' has ' + w.n + ' as ' + w.model); stats['rifle ' + t + w.n] = 1; }
     for (const c of everyone()) if (!c.bot && P(c)) { const l = D.fn.classLine(P(c), 'rifleman'), w = (on ? ['TYPE 56', 'M14'] : ['GALIL AR', 'FAMAS'])[P(c).team - 2]; if (w && P(c).cls !== 'rifleman' && !l.includes(w)) throw new Error(what + ': the card says ' + l); } };
   const words = (what) => { const a = foot().find((c) => !c.bot && P(c).role === 'infantry' && P(c).cls === 'rifleman' && P(c).team === 3); if (!a) return; const p = P(a), t0 = textOf(a.slot, 'mv_toast_text') || '';
     p.kitNext = 'x'; p.toastUntil = 0; say(a, '!thompson'); const known = p.kitNext !== 'x' || p.toastUntil > time; p.kitNext = ''; if (known !== on) throw new Error(what + ': !thompson ' + known); };
@@ -5208,10 +5255,10 @@ if (SCEN === 'weapons') {
   piece('mv_skin', 20, function* () {
     const cmd = hooks.cheats && hooks.cheats.mv_skin; if (!cmd) throw new Error('no console command mv_skin');
     const men = () => everyone().filter((c) => !c.bot && !c.gone && c.pawn.hp > 0); yield until(() => men().length, 'a living human', 60); yield 0.1;
-    const L = men().map((c) => [c.pawn, c.pawn.active]), was = D.srv.on, pw = L[0][0], g = new Weapon('weapon_m4a1', pw), k = new Weapon('weapon_ak47', pw), hold = (w) => { for (const [p] of L) p.active = w; };
+    const L = men().map((c) => [c.pawn, c.pawn.active]), was = D.srv.on, pw = L[0][0], g = new Weapon('weapon_m4a1', pw), k = new Weapon('weapon_nova', pw), hold = (w) => { for (const [p] of L) p.active = w; };
     try {
       hold(g); D.srv.on = true; cmd('2'); if (g.skin !== undefined) throw new Error('mv_skin works beside the plugin');
-      D.srv.on = false; for (const [a, n] of [['2', 2], ['mv_skin 1', 1], ['"0"', 0], ['3', 0], ['', 0], ['12', 0]]) { cmd(a); if (g.skin !== (CONFIG.OWN_GUNS.ON ? n : undefined)) throw new Error('mv_skin ' + a + ' gives ' + g.skin); }
+      D.srv.on = false; for (const [a, n] of [['2', 2], ['mv_skin 1', 1], ['"0"', 0], ['3', 3], ['0', 0], ['4', 0], ['', 0], ['12', 0]]) { cmd(a); if (g.skin !== (CONFIG.OWN_GUNS.ON ? n : undefined)) throw new Error('mv_skin ' + a + ' gives ' + g.skin); }
       hold(k); cmd('1'); if (k.skin !== undefined) throw new Error('a stock gun got a skin'); hold(null); cmd('1');
     } finally { D.srv.on = was; for (const [p, w] of L) p.active = w; }
   });
@@ -5271,7 +5318,7 @@ if (SCEN === 'weapons') {
       }
       yield arm(a); P(a).statusAt = 0; yield 0.4;
       if (P(a).armory || /ARMORY|BUY/.test(textOf(a.slot, 'mv_prompt_text')) || !/^E {2}/.test(textOf(a.slot, 'mv_prompt_text'))) throw new Error('F at the rack with no armory: "' + textOf(a.slot, 'mv_prompt_text') + '"');
-      if (/PTS|REQ/.test(textOf(a.slot, 'mv_st_role')) || !D.fn.classMenuLines(P(a)).some((l) => /^ +PILOT .* {2}NEEDS A FLAG$/.test(l))) throw new Error('points with no armory: "' + textOf(a.slot, 'mv_st_role') + '" ' + D.fn.classMenuLines(P(a)).join(' | '));
+      if (/PTS|REQ/.test(textOf(a.slot, 'mv_st_role')) || !D.fn.classMenuLines(P(a)).some((l) => /^ +PILOT .* {2}CAP A FLAG$/.test(l))) throw new Error('points with no armory: "' + textOf(a.slot, 'mv_st_role') + '" ' + D.fn.classMenuLines(P(a)).join(' | '));
       release(curPiece);
     }
     if (plugin.said.some((l) => !/ hello /.test(l))) throw new Error('lines although nobody answered: ' + plugin.said.find((l) => !/ hello /.test(l)));
@@ -5440,6 +5487,7 @@ if (SCEN === 'weapons') {
   // (6b) S2: the rifle upgrade (15): the US player picks the M4A4 or the M4A1-S (one unlock, two lines); the NVA gets the AK-47
   piece('S2 rifle upgrade: M4A4 or M4A1-S, AK-47', 100, function* () {
     yield after('script reload: points from the server');
+    for (const t of [2, 3]) D.game.tickets[t] = Math.max(D.game.tickets[t], 300);      // (27 Dec: the pieces before had drained them, the round ended here, and nothing is sold on the win screen)
     const a = yield* infantryman(3);
     // (integration round 2) the reload piece's man can be picked here on his M4A1-S: back on the starting rifle first (a free swap while
     // he still owns it), so taking the unlock away leaves no kit / weapon held without it (the per-tick check caught that on the round-2
@@ -5464,7 +5512,7 @@ if (SCEN === 'weapons') {
     yield* backToRifle(t);
     putAt(t, rack(2)); yield 0.2; without(t, 'rifle'); pts(t, 15);
     const tl = D.fn.armoryLines(P(t));
-    if (tl.length !== 6 || !/ RGD-5 FRAG   6$/.test(tl[5]) || !/ RDG-2 SMOKE   5$/.test(tl[3]) || !/ MOLOTOV   8$/.test(tl[4]) || !/ AK-47   15$/.test(tl[0]) || tl.some((l) => [CONFIG.KITS.ak.name[3], CONFIG.KITS.m4s.name[3]].some((n) => l.includes(n)))) throw new Error('the NVA armory card: ' + tl.join(' | '));
+    if (tl.length !== 6 || !/ RGD-5 FRAG   6$/.test(tl[5]) || !/ RDG-2 SMOKE   5$/.test(tl[3]) || !/ MOLOTOV   8$/.test(tl[4]) || !tl[0].endsWith(' ' + CONFIG.KITS.ak.name[2] + '   15') || tl.some((l) => [CONFIG.KITS.ak.name[3], CONFIG.KITS.m4s.name[3]].some((n) => l.includes(n)))) throw new Error('the NVA armory card: ' + tl.join(' | '));
     say(t, '!armory m4s'); yield 0.3;           // (the NVA's rifle is the AK-47 whatever the word)
     if (P(t).kit !== 'ak' || !hasW(t, 'weapon_ak47') || P(t).rq !== 0) throw new Error('the NVA rifle purchase: kit ' + P(t).kit + ', points ' + P(t).rq);
     hit('S2 rifle: US M4A1-S bought, M4A4 / M4A1-S swapped free, pick kept through a deploy; NVA AK-47');
@@ -5476,7 +5524,7 @@ if (SCEN === 'weapons') {
     without(a, 'pilot'); P(a).seatLives = 0; pts(a, 17); putAt(a, baseSpot(3)); padHop(a); yield 0.2;     // (21 Dec: at his pad, pilotGate)
     hooks.chat({ player: a, text: '!pilot', team: a.team }); yield 0.3;       // (not say(): the test's pilot top-up must not help him)
     if (P(a).cls === 'pilot' || P(a).unlocks.has('pilot')) throw new Error('a PILOT with 17 points');
-    if (!/PILOT: 18 POINTS/.test(textOf(a.slot, 'mv_toast_text'))) throw new Error('the locked PILOT toast "' + textOf(a.slot, 'mv_toast_text') + '"');
+    if (!/^PILOT: CAPTURE A FLAG OR 18 PTS$/.test(textOf(a.slot, 'mv_toast_text'))) throw new Error('the locked PILOT toast "' + textOf(a.slot, 'mv_toast_text') + '"');
     hooks.chat({ player: a, text: '!class pilot', team: a.team }); yield 0.3;
     if (P(a).cls === 'pilot') throw new Error('!class pilot with 17 points');
     const lp = D.fn.classLimit(3, 'pilot'), held = [...D.players.values()].filter((q) => q.team === 3 && q.cls === 'pilot' && q.role === 'infantry' && !q.afk && q !== P(a)).length;
@@ -5609,7 +5657,7 @@ if (SCEN === 'pt1') {
     const pole = world.get('mv_flagpole_' + f.id); if (!pole) throw new Error('no mv_flagpole_' + f.id + ' in the map');
     const clear = () => { for (const c of everyone()) if (c !== a && c.pawn.hp > 0 && d2(c.pawn.pos, pole.pos) < f.r + 150) putAt(c, { x: pole.pos.x + 1400, y: pole.pos.y + 1400 }); };
     clear(); f.prog = 0; f.capTeam = 0; f.owner = 0;
-    pole.anims = []; const t0 = time;
+    pole.anims = []; const t0 = time, cloth = world.get('mv_flagcloth_' + f.id), z0 = cloth && cloth.pos.z;      // (26 Dec) the cloth a prop of its own: it climbs, its animation is left alone
     putAt(a, { x: pole.pos.x + 70, y: pole.pos.y + 20, z: pole.pos.z });
     let promptSeen = '', ringSeen = false, annSeen = '';
     while (f.owner !== team) {
@@ -5626,10 +5674,11 @@ if (SCEN === 'pt1') {
     if (!promptSeen) throw new Error('no "CAPTURING ..." prompt on his screen');
     yield 3;
     const poses = pole.anims.filter((x) => /^flag_\d\d$/.test(x)).map((x) => +x.slice(5));
-    if (poses.length < 5) throw new Error('the flag did not move on its pole (' + poses.length + ' pose changes: ' + pole.anims.slice(0, 8).join(' ') + ')');
-    if (poses[poses.length - 1] !== CONFIG.CONQUEST.POSES - 1) throw new Error('the flag did not end at the top (last pose ' + poses[poses.length - 1] + ')');
+    if (cloth) { const up = cloth.pos.z - pole.pos.z; if (cloth.pos.z - z0 < 200 || Math.abs(up - C.CLOTH.TOP) > 1) throw new Error('the cloth is ' + up.toFixed(0) + ' u up its pole after the capture, ' + C.CLOTH.TOP + ' expected (it started at ' + (z0 - pole.pos.z).toFixed(0) + ')'); if (pole.anims.length || (cloth.anims || []).length) throw new Error('the animation was touched: ' + pole.anims.concat(cloth.anims || []).slice(0, 5).join(' ')); }
+    else if (poses.length < 5) throw new Error('the flag did not move on its pole (' + poses.length + ' pose changes: ' + pole.anims.slice(0, 8).join(' ') + ')');
+    if (!cloth && poses[poses.length - 1] !== CONFIG.CONQUEST.POSES - 1) throw new Error('the flag did not end at the top (last pose ' + poses[poses.length - 1] + ')');
     for (let i = 1; i < poses.length; i++) if (poses[i] < poses[i - 1] - 0 && poses[i - 1] !== 0) {}   // (a neutral flag only rises)
-    if (pole.skin !== 2) throw new Error('the pole shows skin ' + pole.skin + ', not CT (2)');
+    if ((cloth || pole).skin !== 2) throw new Error('the pole shows skin ' + (cloth || pole).skin + ', not CT (2)');
     // overhaul 1: the taker sees a big announcement; chat carries it only with CHAT.CAPTURES (legacy) or for a screen not up yet
     if (!annSeen) throw new Error('no "' + f.name.toUpperCase() + ' CAPTURED" announcement on his screen');
     const capChat = chatSince(t0, new RegExp('took ' + f.id.toUpperCase())).length;
@@ -6724,7 +6773,7 @@ if (SCEN === 'overhaul2') {
     say(a, '!class rifleman');
   });
 
-  // (6) !class: the bottom-centre popup (6 lines, 56 characters), a class card, timed out, nothing in chat
+  // (6) !class: the bottom-centre popup (6 lines, 56 characters), a class card, timed out, one line in chat
   piece('!class popup, no chat', 8, function* () {
     const a = need(actor(2), 'T walker'), t0 = time;
     say(a, '!class'); yield 0.3;
@@ -6738,7 +6787,8 @@ if (SCEN === 'overhaul2') {
     if (!/SUPPORT|MG/.test(textOf(a.slot, 'mv_cls_title'))) throw new Error('!class support showed "' + textOf(a.slot, 'mv_cls_title') + '"');
     yield CONFIG.GAME.CLASS_POPUP_SECS + 3;
     if (shows(a.slot, 'mv_cls')) throw new Error('the class popup did not time out');
-    if (chatSince(t0, /./).length) throw new Error('!class wrote to chat: ' + chatSince(t0, /./).map((m) => m.text).join(' | ').slice(0, 160));
+    // (26 Dec, playtest 14) at most one answer in chat for each man who asked in these seconds (20_players.js chatAnswer), never the list of lines
+    const ans = chatSince(t0, /./).map((m) => m.text); if (new Set(ans.map((t) => t.split(':')[0])).size !== ans.length || ans.some((t) => !/^\[mv\] \S+: (you are|\w+ (from your next|is full)|\w+: this is how|leave the gun)/.test(t))) throw new Error('!class wrote to chat: ' + chatSince(t0, /./).map((m) => m.text).join(' | ').slice(0, 160));
     if (shows(a.slot, 'mv_help') && /CLASS/.test(textOf(a.slot, 'mv_help_title'))) throw new Error('the class answer went to the old help popup');
     hit('!class: bottom-centre popup, one line a class (the S3 card), timed out, 0 chat lines');
     say(a, '!class rifleman');
@@ -6777,7 +6827,7 @@ if (SCEN === 'fuzzbugs') {
   });
   piece('a script reload leaves no crate and no cursor', 70, function* () {
     yield until(() => foot(), 'a human on foot', 20); const a = foot(); a.stunt = 'crate'; const spawned = () => [...world.values()].filter((e) => e.spawned && e.valid).length;
-    putAt(a, { x: D.flags[2].pos.x + 300, y: D.flags[2].pos.y + 300 }); D.fn.applyClass(P(a), a.pawn, 'support'); P(a).cls = 'support'; P(a).kit = 'mg'; yield 0.3; P(a).crateSpot = { pos: { ...a.pawn.pos }, yaw: 0 }; P(a).crateAskAt = time;
+    putAt(a, { x: D.flags[2].pos.x + 300, y: D.flags[2].pos.y + 300 }); for (const h of D.helis[a.team]) if (h.owner === a.slot) h.owner = -1;      /* (a PILOT made a SUPPORT by hand gives his airframe back, as the script would) */ D.fn.applyClass(P(a), a.pawn, 'support'); P(a).cls = 'support'; P(a).kit = 'mg'; yield 0.3; P(a).crateSpot = { pos: { ...a.pawn.pos }, yaw: 0 }; P(a).crateAskAt = time;
     D.crateHooks.granted(P(a)); yield 0.3; const n = spawned(); if (!n) throw new Error('no crate came down (' + JSON.stringify(D.crates) + ')');
     const v = foot(); if (v) { v.pawn.hp = 0; die(v.pawn, undefined); } yield until(() => capturedBy.size > 0, 'a cursor in the briefing room', 30);
     reloadNow = true; yield 0.05; if (spawned()) throw new Error(spawned() + ' of ' + n + ' spawned crates still stand after the reload'); if (capturedBy.size) throw new Error(capturedBy.size + ' cursors outlived the reload'); a.stunt = ''; hit('fuzz: reload with ' + n + ' crate(s) and a cursor');
@@ -6825,7 +6875,7 @@ if (SCEN === 'fulltickets') piece('more tickets on a full server', 2, function* 
 const FUZZ = SCEN === 'fuzz' ? (await import('./mock_fuzz.mjs')).makeFuzz({ opt, IN, DT, DF, hooks, ctls, stats, world, L, plugin, D: () => D, time: () => time, ground, fail, fails, at, spawn, die, addPlayer, depart,
   restart: () => { if (restartAt < 0) restartAt = time + 0.05; }, reload: () => { reloadNow = true; } }) : null;
 // hook=<module>: makeHook(engine) -> { act(step), after(step), end() }, called before and after each think (test/combatfx_hook.mjs)
-const HOOK = opt.hook ? (await import(pathToFileURL(path.resolve(root, opt.hook)).href)).makeHook({ opt, IN, Instance, die, hooks, ctls, stats, world, Ent, fail, ground, plugin, addPlayer, depart, waterZ: L.map.water_z, footOut: (x, y) => D.fn.footOut(x, y), hardRound: () => { restartAt = time; }, softRound: () => D.fn.resetRound(true), hudText: (slot, id) => textOf(slot, id), reload: () => { reloadNow = true; }, D: () => D, time: () => time }) : null;
+const HOOK = opt.hook ? (await import(pathToFileURL(path.resolve(root, opt.hook)).href)).makeHook({ cvars, opt, IN, Instance, die, hooks, ctls, stats, world, Ent, fail, ground, plugin, addPlayer, depart, waterZ: L.map.water_z, footOut: (x, y) => D.fn.footOut(x, y), hardRound: () => { restartAt = time; }, softRound: () => D.fn.resetRound(true), hudText: (slot, id) => textOf(slot, id), reload: () => { reloadNow = true; }, D: () => D, time: () => time }) : null;
 // ------------------------------------------------------------------ chaos (mv-1.6): the bridge, the armory and the shop under random play
 // `32 300 scenario=chaos plugin=1`, 16 to 64 players. Turns of 30 s of random events and 18 s of calm. The plugin goes quiet (its lines and
 // answers are lost, as when it is unloaded), comes back as a new copy with an empty ledger, is reloaded between two pings, loses and regains
@@ -6966,7 +7016,7 @@ for (let step = 0; step < SECONDS * 64 && !balDone; step++) {
     for (const c of everyone()) spawn(c);
   }
   // (PT9 1a) the mode config lands after OnActivate (modecfg=1, scenario pt9): mp_freezetime back to 5, a warmup that restarts the round
-  if (MODECFG && step === 32) { cvars.mp_freezetime = 5; cvars.mp_team_intro_time = 6.5; if (BOTSIM) { const k = opt.botcfg || 'fill'; if (!k.startsWith('late')) botCfg(...({ comp: [10, 'competitive'], normal10: [10, 'normal'], normal14: [14, 'normal'] }[k] || [10, 'fill'])); } warmup = true; warmupEndAt = time + (cvars.mp_warmuptime || 60); restartAt = time + 0.1; stats.modeCfg = 1; }
+  if (MODECFG && step === 32) { Object.assign(cvars, { mp_respawn_on_death_t: 0, mp_respawn_on_death_ct: 0, mp_roundtime: 3, mp_buytime: 45, mp_startmoney: 1000, mp_free_armor: 2, mp_death_drop_gun: 1, mp_solid_teammates: 2, mp_respawnwavetime_t: 10, mp_timelimit: 5 }); cvars.mp_freezetime = 5; cvars.mp_team_intro_time = 6.5; if (BOTSIM) { const k = opt.botcfg || 'fill'; if (!k.startsWith('late')) botCfg(...({ comp: [10, 'competitive'], normal10: [10, 'normal'], normal14: [14, 'normal'] }[k] || [10, 'fill'])); } warmup = true; warmupEndAt = time + (cvars.mp_warmuptime || 60); restartAt = time + 0.1; stats.modeCfg = 1; }
   if (warmup && warmupEndAt > 0 && time >= warmupEndAt) { warmup = false; warmupEndAt = -1; restartAt = time + 0.1; stats.warmupRestarts = (stats.warmupRestarts || 0) + 1; }
   // (PT9 1c) a cursor must never stay on a player who is in the field, dead, or gone (a quarter second of grace for the deploy tick)
   for (const [slot] of capturedBy) {

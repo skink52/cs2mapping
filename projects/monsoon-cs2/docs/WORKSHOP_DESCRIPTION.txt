@@ -30,10 +30,10 @@ The US holds a firebase on the hill, the PAVN a camp under the jungle canopy. PA
 [/list]
 [b]Hold E[/b] on foot to use your class's ability. Everyone also has a pistol and a medi-shot; walk onto the aid crate at one of your flags for a new one.
 
-[b]Heavy weapons for everyone:[/b] two US howitzers (high explosive, smoke, beehive), three PAVN rocket launchers and ten mounted machine guns. Guns beside a flag belong to the side that holds it.
+[b]Heavy weapons for everyone:[/b] two US howitzers (high explosive, smoke, beehive), three PAVN rocket launchers and eleven mounted machine guns. Guns beside a flag belong to the side that holds it.
 
 [h2]Helicopters[/h2]
-The US flies the [b]AH-64[/b] (pilot and gunner), the PAVN the [b]Mi-8TV[/b] (pilot, gunner and two riders). Both have rockets, homing missiles and guns for pilot and gunner. Each side has one, back 60 seconds after it is lost; a side that falls far behind gets a second. Land on your own pad to repair and re-arm.
+The US flies the [b]AH-64[/b] (pilot and gunner), the PAVN the [b]Mi-8TV[/b] (pilot, gunner and two riders). Both have rockets, homing missiles and guns for pilot and gunner. Each side has one, back 60 seconds after it is lost; a side that falls far behind or below 200 tickets gets a second. Land on your own pad to repair and re-arm.
 [list]
 [*]SPACE / CTRL - climb / sink
 [*]W / S - nose down / up, A / D - bank, mouse - turn
@@ -56,7 +56,8 @@ Shot down but in one piece? The engine is dead, but the rotor still turns: glide
 
 [h2]For server owners[/h2]
 [list]
-[*]Map [b]mg_monsoon[/b], game type Custom, up to 64 players. The map sets its own cvars.
+[*]Map [b]mg_monsoon[/b], game type Custom, up to 64 players. The map sets its own cvars and holds them; a mp_timelimit of 5 (the default) becomes 45, any other value stays yours.
+[*]Before you change to another map: mp_ignore_round_win_conditions 0 and mp_give_player_c4 1.
 [*]Bots: none by default. To add some, use bot_quota_mode normal and any bot_quota except 10.
 [*]Optional: the WarfareMode plugin (CounterStrikeSharp) adds round points. Players spend them on the AKM, M16A1, XM177E2, M40 or vz. 54, grenades or a pilot seat; the scoreboard (TAB) shows them as the score.
 [*]May conflict: AFK managers that judge by position, noblock / anti-stuck, third-person or FOV changers, loadout givers, spawn protection.
@@ -67,11 +68,11 @@ Map, script and original assets: skink52. Code written by an AI coding agent (Cl
 
 This work is based on "AH-64E Apache "Guardian"" (https://sketchfab.com/3d-models/ah-64e-apache-guardian-9eb641f9179d413e87367ebd9b96347a) by Jeyhun1985 (https://sketchfab.com/Jeyhun1985) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/).
 "Colt M1911" by Ole Gunnar Isager (Sketchfab), CC BY 4.0. "Stone lion" by DailyArt (Sketchfab), CC BY-NC 4.0.
-Private use, credited, no licence granted: Garry's Mod Workshop packs by Gredwitch (2165664559, 2125035846, 1391460275), Kally (127682564), Moon. (740797619), Zackrovich (1671748726), Ryuunosuke (3366544842), Hugh Tamlin / Piggo (1978220591, 1920174934), Quarantine (887209835), GenericName (3677941897), huan.bb (1923196118), Neiremberg (933819302, 944539940); player models by Blue_Skies (129903045) and Giga Sigma Goon (754145149) and [CZ] Colonel Clanny (669868438); player skins from Fritz's Rising Storm 2 Vietnam GI Playermodels with Mr. Blue's fix (3706952186), PAVN & ARVN Playermodels by Octavius (2383318576), Sleeping Sootman's Rising Storm 2 Vietcong pack (2385459724) and the PAVN pack 3177224435. Lettering: Courier Prime (reworked) and Noto Sans JP, SIL OFL 1.1. Waterfall texture from the mg_kohztec_course port. Helicopter and gun sounds layer Counter-Strike: Global Offensive recordings under synthesised parts. Trees, foliage, ground and water materials, particles, weapons and agents are Counter-Strike 2 stock assets (Valve). Full list: CREDITS.md in the addon folder.
+Private use, credited, no licence granted: Garry's Mod Workshop packs by Gredwitch (2165664559, 2125035846, 1391460275), Kally (127682564), Moon. (740797619), Zackrovich (1671748726), Ryuunosuke (3366544842), Hugh Tamlin / Piggo (1978220591, 1920174934), Quarantine (887209835), GenericName (3677941897), huan.bb (1923196118), Neiremberg (933819302, 944539940); player models by Blue_Skies (129903045) and Giga Sigma Goon (754145149) and [CZ] Colonel Clanny (669868438); player skins from Fritz's Rising Storm 2 Vietnam GI Playermodels with Mr. Blue's fix (3706952186), PAVN & ARVN Playermodels by Octavius (2383318576), Sleeping Sootman's Rising Storm 2 Vietcong pack (2385459724) and the PAVN pack by leeno (3177224435). Lettering: Courier Prime (reworked) and Noto Sans JP, SIL OFL 1.1. Waterfall texture from the mg_kohztec_course port. Helicopter and gun sounds layer Counter-Strike: Global Offensive recordings under synthesised parts. Trees, foliage, ground and water materials, particles, weapons and agents are Counter-Strike 2 stock assets (Valve). Full list: CREDITS.md in the addon folder.
 
 Licence: free for non-commercial use, including community servers (donation and VIP servers are fine) as long as the map is not sold or paywalled. Code: PolyForm Noncommercial 1.0.0. Original art, sounds and map: CC BY-NC 4.0, "mg_monsoon by skink52". Not affiliated with or endorsed by Valve or any author named above.
 
 [h2]Status[/h2]
-[i]Version mv-2.10 (27 Dec 2026), still being tested: please report faults.[/i]
+[i]Version mv-2.11 (27 Dec 2026), still being tested: please report faults.[/i]
 
 [i]Private server build: shared with friends only, not for public release.[/i]

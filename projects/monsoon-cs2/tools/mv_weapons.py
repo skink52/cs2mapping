@@ -27,12 +27,16 @@ STOCK = ('weapon_famas', 'weapon_mac10')      # (24 Dec: the MEDIC's MAC-10, who
 # get bolt-action rifles, full-auto classes only full-auto guns (skink52). A model that is not in the addon leaves the stock gun, muzzle included.
 LOOK = {
     'weapon_galilar': ('Type 56', 'type56', 38.663, {}),
+    # (playtest 13) the PAVN's bought rifle: CS2's own AK-47 hands, sound and numbers (W keeps the 4 magazines); the muzzle 22.58 for 22.67
+    'weapon_ak47': ('AKM', 'akm', 37.330, {}),
     'weapon_sg556': ('M14', 'm14_auto', 48.586, {}),
     'weapon_m4a1': ('M16A1', 'm16a1', 43.780, {}),
     # no silencer to screw off: right click does nothing (seen in the gun lab)
     'weapon_m4a1_silencer': ('XM177E2', 'xm177e2', 37.233, {'m_eSilencerType': '"WEAPONSILENCER_NONE"'}),
     'weapon_m249': ('M60', 'm60', 55.165, {}),
     'weapon_glock': ('TT-33', 'tt33', 22.035, {}),
+    # (playtest 14) mg_trenchwarfare's Colt (tools/mv_colt_in.py) for the open-backed one of 13 November; its numbers stay in W. The muzzle: 5.367 for CS2's 4.260
+    'weapon_hkp2000': ('M1911A1', 'm1911', 22.427, {}),
     # the RPD comes with gunlab's add_rpd.sh; the muzzle: None = the lab's own weapons.vdata says it (rpd_muzzle.txt beside the model)
     'weapon_negev': ('RPD', 'rpd', None, {}),
     # the snipers' two, with the script's OWN_GUNS.BOLT (src/09_cfg_own_guns.js): false = CS2's own models, the entries byte for byte stock.
@@ -45,7 +49,11 @@ LOOK = {
     'weapon_ump45': ('Thompson', 'thompson', 39.684, {}),
     'weapon_mp5sd': ('Swedish K', 'swedish_k', 36.615, {'WEAPON_SOUND_SINGLE': 'soundevent:"Weapon_MP9.Single"', 'WEAPON_SOUND_SPECIAL1': 'soundevent:"Weapon_MP9.Single"'}),
 }
-BOLT_CLASSES, BOLT_GUNS = ('weapon_ssg08', 'weapon_awp'), ('mosin', 'm40', 'm700', 'm1903')      # bolt-action rifles only here, and only here
+BOLT_CLASSES, BOLT_GUNS = ('weapon_ssg08', 'weapon_awp'), ('mosin', 'm40', 'm700', 'm1903', 'm70', 'vz54')      # bolt-action rifles only here, and only here
+# (playtest 13) the rifles one side gets by script (src/09_cfg_own_guns.js SIDES, LOOK): CS2 has one model a class. Each gets an entry of its own under a number, a copy of its class with this
+# model: nobody is handed that entry, but the file names the model, so CS2 loads it with the file (hoped, not seen; the script asks for it too and looks whether it is there).
+# number -> (class, folder, muzzle: CS2's own number moved by as much as our barrel ends elsewhere)
+SIDES = {'9170': ('weapon_ssg08', 'm70'), '9171': ('weapon_awp', 'vz54')}
 SMG_CLASSES = ('weapon_ump45', 'weapon_mp5sd')
 _sw = re.search(r'OWN_GUNS = \{ ON: (\w+), RPD: \w+, BOLT: (\w+), SMG: (\w+) \}', open(os.path.join(HERE, '..', 'src', '09_cfg_own_guns.js'), encoding='utf-8').read())
 if not _sw: raise SystemExit('mv_weapons: src/09_cfg_own_guns.js: no line OWN_GUNS = { ON, RPD, BOLT, SMG }')
@@ -85,8 +93,7 @@ W = {
         'model': 'models/weapons/mv/m14/m14.vmdl'}),
     'weapon_hkp2000': ('M1911A1', 'US pistol', {
         'm_nDamage': '40', 'm_iMaxClip1': '7', 'm_nPrimaryReserveAmmoMax': '5', 'm_flCycleTime': '0.2', 'm_flRangeModifier': '0.85',
-        'm_flArmorRatio': '0.95', 'm_flRecoilMagnitude': '[ 30.0, 30.0 ]',
-        'model': 'models/weapons/mv/m1911/m1911.vmdl'}),
+        'm_flArmorRatio': '0.95', 'm_flRecoilMagnitude': '[ 30.0, 30.0 ]'}),
     'weapon_glock': ('TT-33', 'NVA pistol', {
         'm_nDamage': '34', 'm_iMaxClip1': '8', 'm_nPrimaryReserveAmmoMax': '5', 'm_bHasBurstMode': 'false', 'm_flCycleTime': '[ 0.17, 0.3 ]',
         'm_flArmorRatio': '1.2', 'm_flPenetration': '1.5'}),
@@ -159,8 +166,15 @@ def same_numbers(base, out):
     for cls, (name, folder, _, _) in LOOK.items():      # skink52's rule: what the model is, the class does
         (a, b), rifle = block(out, cls), folder.split('_')[0] in BOLT_GUNS; auto = 'm_bIsFullAuto = true' in out[a:b]
         if (cls in BOLT_CLASSES) != rifle: bad.append('%s: %s breaks the rule bolt-action rifles on the bolt-action classes, and nowhere else' % (cls, name))
-        elif auto != (not rifle and cls != 'weapon_glock'): bad.append('%s: %s and m_bIsFullAuto = %s do not go together' % (cls, name, auto))
+        elif auto != (not rifle and cls not in ('weapon_glock', 'weapon_hkp2000')): bad.append('%s: %s and m_bIsFullAuto = %s do not go together' % (cls, name, auto))
     return bad
+
+
+def side_muzzle(base, addon, cls, folder):
+    """m_vecMuzzlePos0's first number for our barrel: CS2's own, moved by as much as the model's muzzle_flash lies elsewhere"""
+    stock = {'weapon_ssg08': 'weapon_snip_ssg08', 'weapon_awp': 'weapon_snip_awp'}[cls]; at = lambda p: float(re.search(r'name = "muzzle_flash".*?relative_origin = \[([^,]*),', open(p, encoding='utf-8').read(), re.S)[1])
+    a, b = block(base, cls); m0 = float(re.search(r'm_vecMuzzlePos0 = \[ ([-\d.]+)', base[a:b])[1])
+    return m0 + at(os.path.join(addon, 'models/weapons/mv/%s/%s.vmdl' % (folder, folder))) - at('D:/work/gunlab/stock/%s.vmdl' % stock)
 
 
 def main(argv):
@@ -186,6 +200,13 @@ def main(argv):
         head = '\n\tweapon_sg556 = '; a = out.index(head) + len(head); b = out.index('\n\t}', a) + 3; key = '"%s"' % SUBCLASS_TEST
         if out.count(head) != 1 or key + ' =' in out: raise SystemExit('mv_weapons: the entry %s cannot be made' % key)
         out = out[:b] + '\n\t' + key + ' = ' + out[a:b] + out[b:]; print('one more entry %s: a copy of weapon_sg556 (%d bytes)' % (key, b - a))
+    for num, (cls, folder) in SIDES.items():
+        mdl = 'models/weapons/mv/%s/%s.vmdl' % (folder, folder); key = '"%s"' % num
+        if not os.path.exists(os.path.join(addon, *mdl.split('/'))): print('%s: %s not built, no entry' % (key, folder)); continue
+        head = '\n\t%s = ' % cls; a = out.index(head) + len(head); b = out.index('\n\t}', a) + 3; e, n = re.subn(r'(\n\t\tm_szWorldModel = )[^\n]*', lambda m: m[1] + 'resource_name:"%s"' % mdl, out[a:b])
+        if n != 1 or key + ' =' in out: raise SystemExit('mv_weapons: the entry %s cannot be made' % key)
+        e, n = re.subn(r'(\n\t\tm_vecMuzzlePos0 = \[ )[-\d.]+', lambda m: m[1] + '%.3f' % side_muzzle(text, addon, cls, folder), e); assert n == 1
+        out = out[:b] + '\n\t' + key + ' = ' + e + out[b:]; print('one more entry %s: %s as %s' % (key, cls, folder))
     dst = os.path.join(addon, 'scripts', 'weapons.vdata'); os.makedirs(os.path.dirname(dst), exist_ok=True)
     open(dst, 'w', encoding='utf-8', newline='\n').write(out)
     json.dump(rows, open(os.path.join(HERE, '..', 'out', 'weapons.json'), 'w'), indent=1)

@@ -1,7 +1,7 @@
 # mg_monsoon: possible server / plugin interactions
 
 Come back to this once a server runs the map. Each item: what could go wrong, how it shows up, the likely workaround.
-Written 12 Nov 2026 from the script source, brought up to mv-1.8 on 23 Dec. No run of it on a server with plugins is recorded, so
+Written 12 Nov 2026 from the script source, brought up to mv-2.11 on 27 Dec. One run on a dedicated server with plugins is recorded (26 Dec, mv-2.5, two players), so most of
 the items are expectations. The script's behaviour is **simulated** (mock engine) unless an item says otherwise. The plugin made for this map, WarfareMode:
 `create/serverplugins/WarfareMode/docs/MANAGER_GUIDE.md`; its first test on a server: `SERVER_TEST.md` there.
 
@@ -52,13 +52,13 @@ What the script does that plugins tend to trip over:
     teammates aboard. Whether CS2 counts those as team kills by the pilot or the enemy depends on the credit rule: untested.
 12. **Damage plugins** hooking damage may block scripted hits. Symptom: explosions with no casualties. The script itself logs
     its own blocks: `[mv] blocked N damage to aboard / fast-rope / briefing room / battery crew (...)`, first 40 only.
-13. **Assists**: the loader and the fire-mission caller get a non-lethal share of the damage so CS2 awards an assist. A plugin
+13. **Assists**: the fire-mission caller gets a non-lethal share of the damage so CS2 awards an assist. A plugin
     that normalises or caps damage per hit breaks that. (Unverified on the sibling map as well.)
 
 ## Pawn handling (pawns parked in seats)
 14. **AFK managers (high risk).** A pilot's pawn is frozen at the seat and only its view moves; a battery crewman at the board
-    does not move at all for minutes; riders sit still. Position-based AFK checks will flag all of them. The map has no AFK
-    check of its own. Fix: input-based AFK detection, or an exception.
+    does not move at all for minutes; riders sit still. Position-based AFK checks will flag all of them. The map has its
+    own check, by input: no key, no look and no step for 120 s frees the seat ("AFK: SEAT RELEASED"); nobody is kicked. Fix: input-based AFK detection, or an exception.
 15. **Anti-stuck / noblock / anti-camp** plugins that move, unfreeze or collide-toggle pawns fight the seat code. Symptom: players
     falling out of helicopters, or standing on the pad while "flying". The script sets `mp_solid_teammates 1`.
 16. **Third-person, FOV and camera plugins** fight the custom camera (chase view, gun cameras, the board view).
@@ -67,8 +67,8 @@ What the script does that plugins tend to trip over:
     Scaling the pawn to 0.02 while seated may interact with plugins that set model scale.
 18. **Team balancers** moving a seated player mid-flight: the script sees the team change at the next reset; until then a
     pilot could be flying the other team's helicopter. `mp_autoteambalance 1` is set by the map; plugin balancers are extra.
-19. **Speed / gravity / movement plugins** (bhop, speedometers that set velocity): the loader's slow walk is a velocity cap by
-    teleport and the fast-rope caps fall speed the same way.
+19. **Speed / gravity / movement plugins** (bhop, speedometers that set velocity): the fast-rope and the parachute cap the fall
+    speed by teleport.
 
 ## HUD and input
 20. **Loadout givers, knife and weapon-skin plugins** put weapons on parked pawns (a viewmodel over the instruments) and undo
@@ -109,9 +109,11 @@ What the script does that plugins tend to trip over:
     FastDL or Workshop item only the compiled game folder matters.
 
 ## Things to check together on first server launch
-- [ ] Console at map start: `[mv] mg_monsoon script mv-1.8 ...`, `[mv] points: spawns 16/16, helicopters 1/1, guns 3/2, mounts 10, ...`, no `[mv] missing entity`
+- [ ] Console at map start: `[mv] mg_monsoon script mv-2.11 ...`, `[mv] points: spawns 16/16, helicopters 1/1, guns 3/2, mounts 11, ...`, no `[mv] missing entity`
 - [ ] A rifle kill, a shell kill, a rocket kill and a crash kill each appear in the kill feed with the right killer and victim
 - [ ] A rank plugin records each of those
+- [ ] Cvars: the map holds its own round cvars against the mode's config (`[mv] cvar ... set` in the console: respawning, freeze, round and buy time ...). `mp_timelimit` 5, CS2's own, becomes 45; any other value is yours and stays.
+      Before another map: `mp_ignore_round_win_conditions 0` and `mp_give_player_c4 1`, or rounds there never end and nobody gets the bomb
 - [ ] Respawn after a death goes through the briefing room and deploys within about 5 s
 - [ ] The AFK plugin leaves pilots, riders and battery crews alone for a whole round
 - [ ] Rounds end at 0 tickets and at the 20-minute limit, and a new round starts without the fallback console lines

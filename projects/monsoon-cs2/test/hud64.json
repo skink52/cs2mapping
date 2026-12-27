@@ -1,0 +1,15 @@
+{
+ "about": "The HUD for 64 players: node ../../create/test/hud64.mjs . seconds=3600 (build the script first). Everybody a human, coming and going (turnover). limit: the script's own brake (HUD_SIZE_MAX + HUD_MARKS_MORE = 14,000 bytes a copy; CS2 holds 98,304). panels: 377 x 32 copies = 12,064, over the tool's 8,000: 32 copies of Monsoon cost nothing that showed in CS2 (docs/creation/hud.md)",
+ "runs": [
+  {
+   "name": "mg_monsoon, 32 copies",
+   "script": "out/addon/maps/scripts/mg_monsoon.js",
+   "limit": 14000,
+   "refused": "(stats.hudStepsKept || 0)",
+   "panels": 12100,
+   "xml": "out/addon/panorama/layout/custom_game/mg_monsoon.xml",
+   "css": "out/addon/panorama/styles/custom_game/mg_monsoon.css",
+   "cmd": ["node", "test/mock.mjs", "64", "{seconds}", "humans=64", "plugin=1", "scenario=fuzz", "fuzz=none", "hook=test/entries_hook.mjs", "turnover=1", "script={script}"]
+  }
+ ]
+}

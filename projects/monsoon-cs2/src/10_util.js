@@ -234,45 +234,56 @@ const hudRecent = [];                            // [slot, time] of recent failu
 // (PT9 / perf B2) the layout copies: k -> { name, ent, bytes (packed-size estimate), ids / names (its tables: never freed), said }.
 // hudCount = copies this map has (counted once the first copy is found; 0 = not yet). A player always uses copy slot % hudCount.
 const hudCopies = [];
-let hudCount = 0, hudSwept = false;
+let hudCount = 0, hudSwept = false, hudSaid = "";
 function hudCopyName(k) { return k ? CONFIG.HUD + "_" + (k + 1) : CONFIG.HUD; }
 function hudCopy(k) {
   let c = hudCopies[k];
-  if (!c) { c = { name: hudCopyName(k), ent: undefined, bytes: 0, ids: new Set(), names: new Set(), said: false }; hudCopies[k] = c; }
+  if (!c) { c = { name: hudCopyName(k), ent: undefined, bytes: 0, ids: new Set(), names: new Set(), said: false, cover: undefined, seen: new Map(), entries: 0, on4: 0, full: false, saidEnt: false }; hudCopies[k] = c; }
   return c;
 }
-// a round restart re-creates the layouts (their state goes with them): everything is looked up and counted again
+// a round restart leaves the layouts alone (26 Dec 2026, read from server.dll: custom_hud_layout is on the list of entities a restart keeps), with every
+// player's state, their id / name tables and so their size. They are looked up again all the same; only a copy that is really another entity starts empty
+// (hudCopyEnt), and every screen is reset after this (90_main resetRound)
 function hudForget() {
-  // (J4 review) a cursor still on is let go on its copy first, while that entity lives: whether a round restart re-creates the layouts
-  // (and drops their captures) is not confirmed in CS2, and a capture left on takes the player's movement until every layout lets go
+  // (J4 review) a cursor still on is let go on its copy first: a capture left on takes the player's movement until every layout lets go
   for (const p of players.values()) {
     if (!p.capOn || !hudCount) continue;
     const c = hudCopies[p.slot % hudCount];
     if (c && live(c.ent)) { try { c.ent.SetInputCaptureEnabled(p.slot, false); stats.capReleases = (stats.capReleases || 0) + 1; } catch (e) {} }
   }
-  hudEnt = undefined; hudCount = 0; hudCopies.length = 0;
-  for (const p of players.values()) { p.hudOn = 0; p.hudTxt = 0; p.capOn = false; }
+  hudEnt = undefined; hudCount = 0;
+  for (const p of players.values()) p.capOn = false;
 }
 function hudCopyEnt(k) {
   const c = hudCopy(k);
   if (live(c.ent)) return c.ent;
-  if (c.ent) { c.ent = undefined; c.bytes = 0; c.ids.clear(); c.names.clear(); c.said = false; }
-  entCache.delete(c.name);                       // never trust a cached layout entity that is no longer valid (a round restart re-creates it)
+  if (c.ent) { c.ent = undefined; c.bytes = 0; c.ids.clear(); c.names.clear(); c.said = false; c.cover = undefined; c.seen.clear(); c.entries = 0; c.on4 = 0; c.full = false; c.saidEnt = false; stats.hudRemade = (stats.hudRemade || 0) + 1; if (hudCount) for (const p of players.values()) if (p.slot % hudCount === k) { p.hudOn = 0; p.hudTxt = 0; } }
+  entCache.delete(c.name);                       // never trust a cached layout entity that is no longer valid
   c.ent = /** @type {any} */ (ent(c.name));
   if (!c.ent) entCache.delete(c.name);
   return c.ent;
 }
 // the copy count: mv_hud, then mv_hud_2, _3 .. up to CONFIG.HUD_COPIES while each exists. The first time in this script's life every slot's
 // input capture is let go on every copy (a script reload must not leave anyone in cursor mode: PT9 1c)
+// (26 Dec) one copy a tick (tickHudSweep, from think): the first call for a layout often comes out of the first human's own join message, and CS2 drops a player
+// whose message takes too long (about 200 ms). It was 64 calls for every copy at once in there. A cursor given out meanwhile stays
+let hudSweepAt = -1;
+function tickHudSweep() {
+  if (hudSweepAt < 0 || !hudCount) return;
+  if (hudSweepAt >= hudCount) { hudSweepAt = -1; return; }
+  const k = hudSweepAt++, e = hudCopyEnt(k); if (!e) return;
+  for (let s = 0; s < 64; s++) { const p = players.get(s); if (p && p.capOn && s % hudCount === k) continue; try { e.SetInputCaptureEnabled(s, false); } catch (err) {} }
+}
 function hudCountCopies() {
   let n = 1;
   for (let k = 1; k < Math.max(1, CONFIG.HUD_COPIES || 1); k++) { if (!ent(hudCopyName(k))) { entCache.delete(hudCopyName(k)); break; } n = k + 1; }
   hudCount = n;
-  if (!hudSwept) {
-    hudSwept = true;
-    for (let k = 0; k < n; k++) { const e = hudCopyEnt(k); if (!e) continue; for (let s = 0; s < 64; s++) { try { e.SetInputCaptureEnabled(s, false); } catch (err) {} } }
-  }
-  log("HUD: " + n + " layout cop" + (n === 1 ? "y" : "ies") + " (" + hudCopyName(0) + (n > 1 ? " .. " + hudCopyName(n - 1) : "") + ")");
+  // a map with more copies than the script wants: gone, every client builds each of them
+  if (!hudSwept && n === CONFIG.HUD_COPIES) for (let k = n, e; k < 64 && (e = ent(hudCopyName(k))); k++) { entCache.delete(hudCopyName(k)); try { e.Remove(); stats.hudSpare = (stats.hudSpare || 0) + 1; } catch (err) { logErr("spare layout", err); break; } }
+  if (!hudSwept) { hudSwept = true; hudSweepAt = 0; }
+  // (once a map, and again only when the layouts really are other entities: until mv-2.6 this line came with every round and read as if they had been made anew)
+  const made = stats.hudRemade || 0;
+  if (hudSaid !== n + ":" + made) { hudSaid = n + ":" + made; log("HUD: " + n + " layout cop" + (n === 1 ? "y" : "ies") + " (" + hudCopyName(0) + (n > 1 ? " .. " + hudCopyName(n - 1) : "") + ")" + (made ? ", other entities than before" : "")); }
 }
 function hud(p) {
   if (TNOW < hudRetryAt) return undefined;
@@ -287,7 +298,7 @@ function hud(p) {
 function hudReady(p) { return !p.bot && !p.hudOff && TNOW >= p.hudBlockUntil && (p.hudReady || (p.seenAt > 0 && TNOW - p.seenAt >= CONFIG.HUDRUN.READY)); }
 // p's share of his copy's estimate goes when the layout forgets him (ResetForPlayer)
 function hudUncount(p) {
-  if (hudCount && (p.hudOn || p.hudTxt)) { const c = hudCopies[p.slot % hudCount]; if (c) c.bytes = Math.max(0, c.bytes - 4 * (p.hudOn || 0) - (p.hudTxt || 0)); }
+  if (hudCount && (p.hudOn || p.hudTxt)) { const c = hudCopies[p.slot % hudCount]; if (c) { c.bytes = Math.max(0, c.bytes - 4 * (p.hudOn || 0) - (p.hudTxt || 0)); c.on4 = Math.max(0, c.on4 - 4 * (p.hudOn || 0)); } }
   p.hudOn = 0; p.hudTxt = 0;
 }
 // the layout for calls to p now, or undefined; a player held back after a failure gets his screen reset (and his cache emptied) first
@@ -338,12 +349,31 @@ function hudKept(p) { return p.hudMiss ? -1 : p.hudGen; }
 // string, which was the largest single cost of the script at 64 players (a no-op hClass ran about a thousand times a tick)
 function hudRec(p, id) { let r = p.hud.get(id); if (!r) { r = { t: undefined, w: undefined, c: Object.create(null), s: Object.create(null) }; p.hud.set(id, r); } return r; }
 function hudShown(p, id) { const r = p.hud.get(id); return !!(r && r.c.show); }
+// (26 Dec, playtest 14) what CS2 has to pack for a copy: its tables and texts, and 5 bytes for every entry there ever was, on or off (docs/HUD.md "Entries are never
+// freed"). Its buffer is 98,304 bytes an entity (measured 27 Dec 2026; we took it for 16 KB), and over it the server stops; the budget stays. At HUD_SIZE_MAX no new STEP class of a bar, a needle or the heading tape (w7, hp3, a12) goes out on that copy, HUD_MARKS_MORE later none
+// of a sight or board mark either (x3, y5): it keeps the step it has. Words, colours, boxes and every class that was used there before still go
+function hudSize(c) { return c.bytes - c.on4 + 5 * c.entries; }
+const HUD_STEP = /^(?!cap|hl|pop)[a-z]+\d+$/;
+function hudFull(p, id, cls) {
+  const c = hudCount ? hudCopies[p.slot % hudCount] : undefined; if (!c || !c.full || !HUD_STEP.test(cls) || (/^[xy]\d/.test(cls) && hudSize(c) < CONFIG.HUD_SIZE_MAX + CONFIG.HUD_MARKS_MORE)) return false;
+  const s = c.seen.get(p.slot); if (s && s.has(id + "#" + cls)) return false;
+  stats.hudStepsKept = (stats.hudStepsKept || 0) + 1; return true;
+}
 // the copy's tables and size estimate (strings + 2 per new id / class name, 4 per class on, a text + 4); a copy past the budget says so once
-function hudNote(p, id, cls, bytes) {
+function hudNote(p, id, cls, bytes, text) {
   const c = hudCount ? hudCopies[p.slot % hudCount] : undefined; if (!c) return;
   if (!c.ids.has(id)) { c.ids.add(id); c.bytes += id.length + 2; }
   if (cls && !c.names.has(cls)) { c.names.add(cls); c.bytes += cls.length + 2; }
-  c.bytes += bytes;
+  // (26 Dec, read from server.dll) an entry (player, panel, class) that was ever switched on stays in the layout for the rest of the map: off, a reset or the
+  // player leaving only change its value, and CS2 packs them all. The estimate above counts what is on; this is the count of all, in the perf line
+  if (cls) {
+    let s = c.seen.get(p.slot); if (!s) c.seen.set(p.slot, s = new Set());
+    const key = id + "#" + cls; if (!s.has(key)) { s.add(key); c.entries++; }
+    const size = hudSize(c); if (size > (stats.hudSizeMax || 0)) stats.hudSizeMax = size;
+    if (!c.full && size > (CONFIG.HUD_SIZE_MAX || 1e9)) { c.full = true; stats.hudFull = (stats.hudFull || 0) + 1; log("HUD: " + c.name + " is full (about " + (size / 1024).toFixed(1) + " KB of 16, " + c.entries + " entries): its bars and marks take no new steps until the map changes"); }
+    if (!c.saidEnt && c.entries > (CONFIG.HUD_ENTRIES || 3000)) { c.saidEnt = true; stats.hudEntOver = (stats.hudEntOver || 0) + 1; log("HUD entries: " + c.name + " holds " + c.entries + " (about " + (size / 1024).toFixed(1) + " KB of 16, never freed while this map runs): if the server ever stops with PackEntity, this is why"); }
+  }
+  c.bytes += bytes; if (!text) c.on4 += bytes;
   if (c.bytes > (stats.hudPackMax || 0)) stats.hudPackMax = c.bytes;
   if (!c.said && c.bytes > (CONFIG.HUD_PACK_BUDGET || 1e9)) {
     c.said = true; stats.hudPackOver = (stats.hudPackOver || 0) + 1;
@@ -354,7 +384,7 @@ function hSend(p, h, id, r, text) {
   try { h.SetDialogVariableStringForPlayer(p.slot, id, "v", text); hudCalls++; } catch (e) { hudFailed(p, e); return false; }
   if (p.hudErr) hudOk(p);
   const d = (text ? text.length + 4 : 0) - (r.t ? r.t.length + 4 : 0);
-  p.hudTxt = (p.hudTxt || 0) + d; hudNote(p, id, "", d);
+  p.hudTxt = (p.hudTxt || 0) + d; hudNote(p, id, "", d, true);
   r.t = text; hudBump(p);
   return true;
 }
@@ -389,7 +419,7 @@ function hClass(p, id, cls, on) {
   if (old === on || (old === undefined && !on)) return;
   const h = hudFor(p); if (!h) { p.hudMiss = true; return; }
   const r = hudRec(p, id); old = r.c[cls];
-  if (old === on || (old === undefined && !on)) return;
+  if (old === on || (old === undefined && !on) || (on && hudFull(p, id, cls))) return;
   try { h.SetHasClassForPlayer(p.slot, id, cls, on); hudCalls++; } catch (e) { hudFailed(p, e); return; }
   if (p.hudErr) hudOk(p);
   r.c[cls] = on; hudBump(p);
@@ -401,7 +431,7 @@ function hSwap(p, id, group, cls) {   // one class per group (marker positions, 
   if (hudRec(p, id).s[group] === cls) return;
   const h = hudFor(p); if (!h) { p.hudMiss = true; return; }
   const r = hudRec(p, id), old = r.s[group];
-  if (old === cls) return;
+  if (old === cls || (cls && hudFull(p, id, cls))) return;
   try {
     if (old) { h.SetHasClassForPlayer(p.slot, id, old, false); hudCalls++; }
     if (cls) { h.SetHasClassForPlayer(p.slot, id, cls, true); hudCalls++; }
@@ -409,6 +439,15 @@ function hSwap(p, id, group, cls) {   // one class per group (marker positions, 
   if (p.hudErr) hudOk(p);
   r.s[group] = cls; hudBump(p);
   const d = (cls ? 1 : 0) - (old ? 1 : 0); p.hudOn = (p.hudOn || 0) + d; hudNote(p, id, cls || "", 4 * d);
+}
+// (26 Dec, playtest 14) a mark that moves over many steps: two panels, one in the other. The outer one (id) has a class every STEP2 steps, the inner one (fid) does the
+// rest: 14 + 12 classes instead of 160. An entry (player, panel, class) is never freed while the map runs, and one flight left 700 of them (docs/HUD.md
+// "Entries are never freed"). tools/mv_hud.py STEP2 builds the panels; a layout without the inner one gets the single step, as before
+const STEP2 = 12;
+function hStep(p, id, fid, ch, n) {
+  if (!hudHas(fid)) { hSwap(p, id, ch, ch + n); return; }
+  const f = n % STEP2;
+  hSwap(p, id, ch, ch + (n - f) / STEP2); hSwap(p, fid, ch, ch + f);
 }
 // (PT9 1c) the cursor for the clickable class menu, on p's own layout copy. Off is sent even while his HUD is held back (whatever the
 // readiness), and a copy that is gone took the capture with it.
@@ -443,7 +482,8 @@ function hudLeave(p) {
 function hudPackLine() {
   let best = null;
   for (let k = 0; k < hudCount; k++) { const c = hudCopies[k]; if (c && (!best || c.bytes > best.bytes)) best = c; }
-  return best ? "HUD pack " + (best.bytes / 1024).toFixed(1) + " KB max (" + best.name + "), " + hudCount + " cop" + (hudCount === 1 ? "y" : "ies") : "HUD pack -";
+  let ent = 0, size = 0; for (let k = 0; k < hudCount; k++) if (hudCopies[k]) { ent = Math.max(ent, hudCopies[k].entries); size = Math.max(size, hudSize(hudCopies[k])); }
+  return best ? "HUD pack " + (best.bytes / 1024).toFixed(1) + " KB max (" + best.name + "), " + hudCount + " cop" + (hudCount === 1 ? "y" : "ies") + ", " + ent + " entries, " + (size / 1024).toFixed(1) + " KB" : "HUD pack -";
 }
 // the texts are gone after a reset, so the timers that keep a toast / banner / card up go too (a round restart left them running:
 // the new round opened with an empty banner and toast box on screen, review 2)

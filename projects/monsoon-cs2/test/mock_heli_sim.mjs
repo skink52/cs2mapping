@@ -1423,6 +1423,36 @@ scenario('R6 review: EXIT_M margin and downed airframe', () => {
   X.leaveHeli(pl.p, pl.pawn, 'use'); check(!pl.p.heli, 'R6rv: a downed engine-out airframe in the band: E OUT is allowed'); h.engineOut = false;
   unseatAll();
 });
+// (26 Dec) TQ is the engine's load in this flight state, COL the stick (CONFIG.HELI.SIM.POWER). Steady states with the attitude and the collective held, the place
+// too (the soft box is not the test's): the hover as before to the digit, less near the ground and with speed, and no more climb or speed to be had than before
+scenario('torque: COL and TQ apart', () => {
+  const S = CONFIG.HELI.SIM, P = S.POWER;
+  // the steady state at this pitch, collective and height: { v, vz, load, tq, nr, hp }
+  const steady = (h, pl, o) => {
+    resetHeli(h, { x: 0, y: 0, z: 0 }, 0); h.landed = false; h.state = 'flying'; h.pos.z = h.alt = o.alt; h.vel = { x: o.v0 || 0, y: 0, z: 0 }; h.coll = o.coll; h.pitch = o.pitch || 0; h.pw = 1; h.pwS = 0; h.ai = null;
+    let ot = 0; for (let i = 0; i < 64 * (o.secs || 30); i++) { if (o.find) h.coll = Math.max(0, Math.min(o.max || 1, h.coll - h.vel.z * 0.00004 * 64 / 64)); else h.coll = o.coll; h.pitch = o.pitch || 0; h.pRate = 0; h.roll = 0; h.rRate = 0; h.hp = h.maxHp; h.lookYaw = undefined; pl.pawn.eye = { pitch: 0, yaw: 0, roll: 0 }; pl.pawn.keys = 0; step(h, [pl]); h.pos.x = h.pos.y = 0; h.pos.z = h.alt = o.alt; if (h.tq > 1) ot++; }
+    return { v: h.ias, vz: h.vel.z, coll: h.coll, load: h.coll * S.ROTOR.TQ_SCALE * h.nr, tq: h.tq, nr: h.nr };
+  };
+  for (const [team, n] of [[2, 1], [3, 1]]) {
+    const h = heliOf(team, n), pl = seat(h, 0), row = {}, on = P.ON, cap = P.CAP, pc = (r) => 'COL ' + fmt(r.coll * 100) + ' TQ ' + fmt(r.load * 100) + ' -> ' + fmt(r.tq * 100) + ' (' + fmt(r.v) + ' u/s, climb ' + fmt(r.vz) + ')';
+    const at = (o) => { P.ON = false; const a = steady(h, pl, o); P.ON = true; const b = steady(h, pl, o); if (Math.abs(a.v - b.v) + Math.abs(a.vz - b.vz) > 2 && !o.over) check(false, h.M.label + ': flies otherwise at ' + JSON.stringify(o) + ': ' + JSON.stringify([a, b])); return b; };
+    // the top speed in level flight with the collective free of damage, and the best climb, before and after: over all attitudes
+    const best = (over) => { let top = 0, climb = 0, topAt, climbAt; for (let p = 0; p <= 35; p += 5) for (const c of [0.7, 0.75, 0.8, 0.85, 0.8695, 0.9, 0.95, 1]) { const r = steady(h, pl, { alt: 1500, pitch: p, coll: c, v0: 700, secs: 14 }); if (r.tq > 1.0001) continue; if (r.vz >= 0 && r.v > top) { top = r.v; topAt = [p, c]; } if (r.vz > climb) { climb = r.vz; climbAt = [p, c, r.v]; } } return { top, climb, topAt, climbAt }; };
+    row.high = at({ alt: 1500, coll: 0.65, find: true }); row.low = at({ alt: 60, coll: 0.6, find: true });
+    P.ON = false; const b0 = best(); P.ON = true; P.CAP = 0; const b1 = best(); P.CAP = cap; const b2 = best();
+    const level = (v) => { let lo = 0, hi = 35, r; for (let k = 0; k < 9; k++) { const p = (lo + hi) / 2; r = steady(h, pl, { alt: 1500, pitch: p, coll: 0.7, find: true, v0: v, secs: 16, max: 1 }); if (r.v < v) lo = p; else hi = p; } return r; };
+    row['60 % speed'] = level(b0.top * 0.6); row.top = level(b0.top * 0.98); row['climb, hover'] = at({ alt: 1500, coll: 0.86 }); row['climb, fast'] = at({ alt: 1500, coll: 0.86, pitch: 8, v0: 450 });
+    for (const k in row) notes.push('torque ' + h.M.label + ' ' + k + ': ' + pc(row[k]) + ', rotor ' + fmt(row[k].nr * 100));
+    const w = (b) => 'top speed ' + fmt(b.top) + ', best climb ' + fmt(b.climb) + ' u/s at ' + fmt(b.climbAt[2]); notes.push('torque ' + h.M.label + ' without damage: before ' + w(b0) + '; new, lift not capped ' + w(b1) + '; new ' + w(b2));
+    check(Math.abs(row.high.tq - row.high.load) < 0.002, h.M.label + ': the hover high up reads as before'); check(row.low.tq / row.low.load > 0.88 && row.low.tq / row.low.load < 0.94, h.M.label + ': about 0.9 near the ground');
+    const s = row['60 % speed']; check(s.tq / s.load > 0.72 && s.tq / s.load < 0.85, h.M.label + ': less at medium speed (' + fmt(s.tq / s.load, 2) + ')');
+    check(b2.climb <= b0.climb * 1.03 && b2.top <= b0.top * 1.03, h.M.label + ': no more climb or speed than before: ' + w(b0) + ' / ' + w(b2));
+    // never jumpy: from the hover to full speed and back
+    resetHeli(h, { x: 0, y: 0, z: 0 }, 0); h.landed = false; h.state = 'flying'; h.pos.z = h.alt = 1500; h.coll = 0.75; let last = null, jump = 0;
+    for (let i = 0; i < 64 * 30; i++) { h.vel.x = i < 960 ? i : 1920 - i; h.coll = 0.75; h.hp = h.maxHp; step(h, [pl]); h.pos.x = h.pos.y = 0; h.pos.z = h.alt = 1500; const f = h.tq / Math.max(0.01, h.coll * S.ROTOR.TQ_SCALE * h.nr); if (last !== null) jump = Math.max(jump, Math.abs(f - last)); last = f; }
+    check(jump < 0.01, h.M.label + ': the factor moves at most ' + fmt(jump, 4) + ' a tick'); P.ON = on; unseatAll();
+  }
+});
 // ------------------------------------------------------------------ run
 for (const s of scen) {
   const f0 = fails.length;

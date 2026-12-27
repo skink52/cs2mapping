@@ -9,7 +9,7 @@ export function makeFuzz(E) {
   const note = (k, c, x) => { done[k] = (done[k] || 0) + 1; trail.push(E.time().toFixed(2) + ' ' + k + (c ? ' s' + c.slot + (c.bot ? 'b' : '') + '/' + c.team : '') + (x ? ' ' + x : '')); if (trail.length > 400) trail.shift(); };
   const alive = (c) => c && !c.gone && !c.spec && c.pawn.hp > 0, P = (c) => E.D().players.get(c.slot);
   const WORDS = ['!help', '!help 2', '!commands', '!controls', '!roles', '!class', '!class rifleman', '!class support', '!class sniper', '!class pilot', '!class constructor', '!class __proto__', '!pilot', '!air', '!infantry', '!artillery', '!rifle', '!mg', '!at', '!ak', '!m4',
-    '!m4s', '!awp', '!sniper', '!constructor', '!__proto__', '!spawn', '!spawn a', '!spawn b', '!spawn e', '!spawn base', '!spawn heli', '!spawn constructor', '!swap', '!pos', '!armory', '!armory ak', '!armory awp', '!armory pilot', '!armory frag', '!armory smoke', '!buy molotov', '!armory constructor', '!buy rifle', '!req',
+    '!m4s', '!awp', '!sniper', '!constructor', '!__proto__', '!spawn', '!spawn a', '!spawn b', '!spawn e', '!spawn base', '!spawn heli', '!spawn gunner', '!spawn constructor', '!swap', '!pos', '!armory', '!armory ak', '!armory awp', '!armory pilot', '!armory frag', '!armory smoke', '!buy molotov', '!armory constructor', '!buy rifle', '!req',
     '!crate', '!ammo', '!looks', '!looks list', '!looks 1', '!looks constructor', '!bots 5', '!bots -3', '!bots 1e9', '!bots x', '!nohud', '!hud', '!', '!!', '! help', 'hello', '!keys', '!swap 2', '/help'];
   const spots = () => {
     const D = E.D(), l = [], add = (p, z) => { if (p) l.push({ x: p.x + (R() - 0.5) * 120, y: p.y + (R() - 0.5) * 120, z: (p.z || 0) + (z || 4) }); };

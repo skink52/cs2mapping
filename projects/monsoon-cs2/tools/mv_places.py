@@ -1463,9 +1463,82 @@ TUN_PROBE_TILES = os.environ.get('MV_TUN_PROBE_TILES', '1') != '0'
 TUN_PROBE_STEP, TUN_PROBE_PAD = 320.0, 56.0
 
 
-def tunnel_probes(t, G_, Hm):
-    boxes = []; nmouth = 0
+# playtest 14 ("a really dark shadow spot", US base, 2729 -2517): a piece at a mouth that _pp_box could not fit got a box up to its HIGHEST
+# roof (tunnel_probe_ct: z 355..701 over ground at 612). It flood-filled from its origin down in the tunnel, so its probes above the
+# ground baked black (0.007 against the 0.187 of the volume under it) and lit hands, guns, players and grass there. Now every probe box
+# is fitted under the OPEN surface (the terrain with the mouths' cut-outs in it, not the uncut terrain) and there is no way round that:
+# a mouth's first box starts where one fits under the roof; the open cut itself is lit by the outdoor volumes. The exposure volumes
+# (tunnel_exposure) stay: they were always clipped under the uncut terrain, and reach into the open cut on purpose (overhaul 5 Q2).
+# Checked on the map by tools/mv_check_volumes.py. MV_TUN_BOX_FIT=0: the boxes of before
+TUN_BOX_FIT = os.environ.get('MV_TUN_BOX_FIT', '1') != '0'
+TUN_BOX_GAP, TUN_BOX_GRID = 8.0, 8.0
+
+
+def tunnel_open(t, Hm):
+    """-> f(x, y): the surface open to the sky: the uncut terrain, and inside the replaced terrain cells the top of the cut-out's mesh"""
+    import mv_check_volumes as CV
+    V, faces = t['mesh']; V = np.asarray(V, float); hb = t['region']; bx0, by0 = t['reg_origin']
+    ii, jj = np.nonzero(hb); x0, y0 = (ii.min() + bx0) * 32.0, (jj.min() + by0) * 32.0
+    nx, ny = int((ii.max() - ii.min() + 1) * 32 / TUN_BOX_GRID) + 1, int((jj.max() - jj.min() + 1) * 32 / TUN_BOX_GRID) + 1
+    T = np.array([V[[lp[0], lp[k], lp[k + 1]]] for lp in faces for k in range(1, len(lp) - 1)])
+    Z = CV.top(T, x0, y0, nx, ny, TUN_BOX_GRID)
+    def Ho(x, y):
+        x, y = np.asarray(x, float), np.asarray(y, float); h = np.asarray(Hm(x, y), float).copy()
+        ci, cj = np.floor(x / 32.0).astype(int) - bx0, np.floor(y / 32.0).astype(int) - by0
+        cut = (ci >= 0) & (cj >= 0) & (ci < hb.shape[0]) & (cj < hb.shape[1]); cut[cut] = hb[ci[cut], cj[cut]]
+        if cut.any():
+            i = np.clip(np.round((x[cut] - x0) / TUN_BOX_GRID).astype(int), 0, nx - 1); j = np.clip(np.round((y[cut] - y0) / TUN_BOX_GRID).astype(int), 0, ny - 1); z = Z[j, i]
+            h[cut] = np.where(z > -1e8, z, h[cut])
+        return h
+    return Ho
+
+
+def tunnel_boxes(t, G_, Ho, step):
+    """[(lo, hi)]: boxes along every gallery (and one over the chamber), each from under the floor to over the roof and nowhere within
+    TUN_BOX_GAP of the open surface Ho (tunnel_probes). Greedy: the longest piece (step, down to 16 u) and the widest pad that fit; where none does (an
+    open cut, a lip) it moves on 8 u"""
+    def fit(P_, fz_, tz_, pad):
+        lo_ = np.array([P_[:, 0].min() - pad, P_[:, 1].min() - pad, float(fz_.min()) - 16.0]); hi_ = np.array([P_[:, 0].max() + pad, P_[:, 1].max() + pad, float(tz_.max()) + 12.0])
+        gx_, gy_ = np.meshgrid(*(np.arange(lo_[k] - TUN_BOX_GRID, hi_[k] + 2 * TUN_BOX_GRID, TUN_BOX_GRID) for k in (0, 1)))      # and a step round it: the lips are steep
+        hi_[2] = min(hi_[2], float(Ho(gx_.ravel(), gy_.ravel()).min()) - TUN_BOX_GAP)
+        return (lo_, hi_) if hi_[2] >= float(fz_.max()) + TUN_PP_MIN_H else None
+    boxes = []
     for G in G_:
+        if len(G['cum']) < 2: continue
+        tz = G['f'] + np.maximum(G['top'], G['frtop']); at = lambda s, v: np.interp(s, G['cum'], v); s_end = float(G['cum'][-1]); s0 = 0.0
+        while s0 < s_end - 8.0:
+            got = None; L_ = min(step, s_end - s0)
+            if 0.0 < s_end - s0 - L_ < 0.35 * step: L_ = s_end - s0                # no sliver at the end
+            while got is None and L_ >= 16.0:
+                s = np.append(np.arange(s0, s0 + L_, 8.0), s0 + L_); P_ = np.c_[at(s, G['P'][:, 0]), at(s, G['P'][:, 1])]
+                for pad in (56.0, 40.0, 30.0):
+                    got = fit(P_, at(s, G['f']), at(s, tz), pad)
+                    if got is not None: break
+                if got is None: L_ = L_ / 2 if L_ > 64.0 else L_ - 16.0
+            if got is None: s0 += 8.0; continue
+            boxes.append(got); s0 += L_
+    if t.get('chamber') is not None and t.get('f_ch') is not None:
+        cx_, cy_ = t['chamber']; R_ = CH_R + 8.0; f_ = np.array([float(t['f_ch'])]); b_ = fit(np.array([[cx_, cy_]], float), f_, f_ + TUN_CH_H, R_)
+        if b_ is not None: boxes.append(b_)
+    # a box wholly inside another (the galleries meet at the junctions) lights nothing of its own
+    return [b for k, b in enumerate(boxes) if not any(k != q and (c[0] <= b[0] + 0.1).all() and (c[1] >= b[1] - 0.1).all() and (q < k or not (np.allclose(b[0], c[0]) and np.allclose(b[1], c[1]))) for q, c in enumerate(boxes))]
+
+
+def tunnel_cover(G_, Ho, boxes):
+    """per gallery (index, u of centre line under a real roof, u of it with an eye TUN_PP_EYE over the floor in a box)"""
+    out = []
+    for G in G_:
+        s = np.arange(0.0, float(G['cum'][-1]) + 0.1, 8.0); x, y, f = (np.interp(s, G['cum'], v) for v in (G['P'][:, 0], G['P'][:, 1], G['f'])); z = f + TUN_PP_EYE; r = Ho(x, y) > f + 80.0
+        i = np.zeros(len(s), bool)
+        for lo_, hi_ in boxes: i |= (x >= lo_[0]) & (x <= hi_[0]) & (y >= lo_[1]) & (y <= hi_[1]) & (z >= lo_[2]) & (z <= hi_[2])
+        out.append((int(G['gi']), 8.0 * int(r.sum()), 8.0 * int((r & i).sum())))
+    return out
+
+
+def tunnel_probes(t, G_, Hm):
+    boxes = []; nmouth = 0; Ho = tunnel_open(t, Hm) if TUN_BOX_FIT else None
+    if TUN_BOX_FIT: boxes = tunnel_boxes(t, G_, Ho, TUN_PROBE_STEP)
+    for G in (() if TUN_BOX_FIT else G_):
         n_ = len(G['cum'])
         if n_ < 2: continue
         s_end = float(G['cum'][-1]); s0 = 0.0
@@ -1480,7 +1553,7 @@ def tunnel_probes(t, G_, Hm):
                       np.array([P_[:, 0].max() + 30.0, P_[:, 1].max() + 30.0, float(tz_.max()) + 12.0])); nmouth += 1
             if b_ is not None: boxes.append(b_)
             s0 = s1
-    if t.get('chamber') is not None and t.get('f_ch') is not None:
+    if not TUN_BOX_FIT and t.get('chamber') is not None and t.get('f_ch') is not None:
         cx_, cy_ = t['chamber']; fch_ = float(t['f_ch']); R_ = CH_R + 8.0
         boxes.append((np.array([cx_ - R_, cy_ - R_, fch_ - 16.0]), np.array([cx_ + R_, cy_ + R_, fch_ + TUN_CH_H + 12.0])))
     base = 'tunnel_probe' if t['si'] == 0 else 'tunnel_probe_' + t['name']
@@ -1492,6 +1565,7 @@ def tunnel_probes(t, G_, Hm):
     print('tunnels %s: %d light probe volumes (%d mouth pieces), %.0f k u3 (the one box: %.0f k u3)' % (
         t['name'], len(boxes), nmouth, sum(float(np.prod(hi_ - lo_)) for lo_, hi_ in boxes) / 1e3,
         (t['box'][3] - t['box'][0]) * (t['box'][4] - t['box'][1]) * (t['box'][5] - t['box'][2] + 16) / 1e3))
+    if TUN_BOX_FIT: print('  under the open surface; roofed centre line in a probe volume at eye height: ' + ', '.join('g%d %.0f of %.0f u' % (g, c, r) for g, r, c in tunnel_cover(G_, Ho, boxes)))
 
 
 def tunnel_exposure(t, G_, Hm):
@@ -3710,13 +3784,16 @@ def marsh():
     print('marsh: %d reeds, %d dead trees, %d mangroves / nypa palms' % (n, nd, nm_))
 
 
-def rock_clip(kx, ky, kr, ks, z0, z1):
-    """(playtest 10) the tower's clip on the rock's own outline (mv_rockclip): the old cylinder stood up to 130 u in front of it, from 40 u over the ground"""
+def rock_clip(kx, ky, kr, ks, z0, z1, old_z1=None):
+    """(playtest 10) the tower's clip on the rock's own outline (mv_rockclip): the old cylinder stood up to 130 u in front of it, from 40 u over the ground.
+    (playtest 14) it ends at z1, closed inside the rock: a flat, invisible lid stood 260 u over the towers nobody lands on. The map-edge part (kr * 1.13)
+    stands 260 u over the ground (nobody on foot gets higher) and goes back onto the rock above that. old_z1: the old top, for the placing only"""
     import mv_karst, mv_rockclip
     q = mv_karst._SPOTS.get(ks)
     if INNER_CLIPS or q is None: return P.cylinder((kx, ky), kr * 1.13, z0, z1, sides=16, mat=TER.CLIP)
-    c_ = P.cylinder((kx, ky), kr * 1.13, z0, z1, sides=16, mat=TER.CLIP); W.solid_tris(c_[0], c_[1])      # (the old volume still counts for the placing: nothing else moves)
-    return mv_rockclip.fit(q['V'], q['F'], kx, ky, z0, z1, edge=kr * 1.13)
+    c_ = P.cylinder((kx, ky), kr * 1.13, z0, z1 if old_z1 is None else old_z1, sides=16, mat=TER.CLIP); W.solid_tris(c_[0], c_[1])      # (the old volume still counts for the placing: nothing else moves)
+    if not mv_karst.SUMMIT: return mv_rockclip.fit(q['V'], q['F'], kx, ky, z0, z1 if old_z1 is None else old_z1, edge=kr * 1.13)
+    return mv_rockclip.fit(q['V'], q['F'], kx, ky, z0, z1, dz=24.0, edge=kr * 1.13, edge_z=z0 - 40.0 + 260.0, end='in')
 
 
 def karst_dressing():
@@ -3744,7 +3821,7 @@ def karst_dressing():
             dl_ = max(0.0, min(rm - 156.0, 60.0))
             W.sites['landing'].append((kx - fc * dl_, ky - fs * dl_, kk['top'], ks))
         else:
-            W.clip(rock_clip(kx, ky, kr, ks, z0, kk['top'] + 260.0))
+            old_ = kk.get('old_top', kk['top']) + 260.0; W.clip(rock_clip(kx, ky, kr, ks, z0, kk['cap_z'] - 70.0 if kk.get('cap_z') is not None else old_, old_))
         W.keep(kx, ky, kr * 1.05, z=kk['z0'], h=kh + 200.0, name='karst')
         W.sites['nonav'].append((kx - kr * 1.3, ky - kr * 1.3, kx + kr * 1.3, ky + kr * 1.3))
 

@@ -11,6 +11,11 @@ const isV3 = (q) => Array.isArray(q) && q.length === 3 && q.every(Number.isFinit
 function heliModel(kind) {
   const M = CONFIG.HELI_MODELS[kind];
   if (!M || M._merged) return M;
+  heliModelData(kind, M);
+  if ((CONFIG.HELI.RIDERS || {})[kind] === false) M.SEATS = M.SEATS.filter((s) => s.kind !== "rider");      // (26 Dec, skink52: "The Apache has no riders": 09_cfg_gunseat.js)
+  return M;
+}
+function heliModelData(kind, M) {
   M._merged = true;
   const D = LAYOUT.models && LAYOUT.models[kind];
   try {
@@ -626,6 +631,7 @@ function leaveHeli(p, pawn, why) {
   if (exitRefused(p, h, idx, why)) return;      // (round 6 J1) he stays in his seat
   const sp = seatPos(h, idx);
   if (h.seats[idx] && h.seats[idx].slot === p.slot) h.seats[idx].slot = -1;
+  if (why === "use" && h.landed && !p.bot && h.seats[idx] && h.seats[idx].kind === "gunner") h.gsHold = TNOW + CONFIG.GUNSEAT.HOLD;      // (35_gunseat.js)
   if (h.dgLog && h.seats[idx] && h.seats[idx].kind === "gunner" && !p.bot) { if (h.dgun) dgSay(h, h.dgLog, "gun part"); h.dgLog = null; }
   p.heli = null; p.seat = -1;
   // (overhaul 6 integration) a PILOT whose seat unlock ended while he sat in it (server mode: the plugin's s1 at a new round, 27_server
@@ -639,30 +645,31 @@ function leaveHeli(p, pawn, why) {
   if (idx === 0) uiMissile(p, { state: "off", pip: null });   // (fix pass) no LOCK cue lingering on foot
   if (!pawn || !live(pawn)) { p.hidden = false; return; }
   hidePawn(p, pawn, false);
+  if (why === "crash") { p.protectUntil = 0; p.protectBase = false; p.protectPilot = false; }      // (26 Dec) a gunner's deploy cover does not carry him through the crash
   let alive = false; try { alive = pawn.IsAlive(); } catch (e) {}
   if (!alive) return;                             // moveNone stays set: OnPlayerReset gives the new life its legs back
   if (why === "crash") return;                    // about to be killed where it sits
-  freeze(p, pawn, false);
+  p.moveNone = true; freeze(p, pawn, false);      // (26 Dec: always sent, whatever an admin's noclip did to his legs meanwhile)
   if (why === "role" || why === "deploy") give(pawn, "weapon_knife", false);     // (S4: the seat took the knife too; a role change re-equips, a bare AI hand-off keeps the knife as before; S4 review R2: a soft round reset unseats with "deploy" and no deploy follows until the lobby ends, so the knife comes back here too: deploy()'s equip replaces it anyway)
   if (why === "deploy") return;                   // deploy() places the pawn itself
-  const ex = h.M.EXIT[idx] || [0, 160, 0];
+  watchOut(p, h, idx);                            // (31_hull.js) whoever is still inside the hull in a moment is put out of it
   try {
-    if (h.landed || h.alt < H.BOARD_ALT) {
-      const out = local(h.pos, h.B, ex);
-      const at = exitTo(p, pawn, v3(out.x, out.y, groundZ(out.x, out.y, h.pos.z + 120)));      // (somebody may wait to board there)
+    let low = h.landed || h.alt < H.BOARD_ALT;
+    if (!low && h.alt < H.ROPE_ALT) { const u = underHull(h, sp); low = u.z < groundZ(u.x, u.y, h.pos.z + 20) + 4; }      // (a slope or a roof close under him: no room under the hull)
+    if (low) {
+      const at = doorSpot(p, pawn, h, idx);      // (somebody may wait to board there, or a wall stands there)
       pawn.Teleport({ position: v3(at.x, at.y, at.z + 6), velocity: v3(0, 0, 0) });
     } else if (h.alt < H.ROPE_ALT && h.speed < H.ROPE_SPEED && h.state !== "crashing") {      // no rope from a helicopter that is spinning in
       // two men off opposite seats in one tick can come down a little into each other when the hull stands askew to the map: the second a step further out
       if (manAt(menNear(p.slot, sp, 80), sp.x, sp.y, sp.z, 32)) { const d = Math.hypot(sp.x - h.pos.x, sp.y - h.pos.y) || 1; sp.x += (sp.x - h.pos.x) / d * 24; sp.y += (sp.y - h.pos.y) / d * 24; }
       putAt(p, v3(sp.x, sp.y, sp.z));
       p.ropeUntil = TNOW + H.ROPE_SAFE; p.noFallUntil = TNOW + H.ROPE_SAFE + 1;
-      pawn.Teleport({ position: v3(sp.x, sp.y, sp.z - H.ROPE_DROP), velocity: v3(0, 0, -H.ROPE_FALL) });
+      pawn.Teleport({ position: underHull(h, sp), velocity: v3(0, 0, -H.ROPE_FALL) });
       stats.ropes++;
       if (!p.bot) toast(p, "FAST-ROPE", 1.5);
-    } else if (!chuteStart(p, pawn, h, idx, sp, why)) {      // (23 Dec) a passenger jumps with a parachute (33_chute.js)
-      pawn.Teleport({ position: v3(sp.x, sp.y, sp.z - H.ROPE_DROP), velocity: v3(h.vel.x, h.vel.y, h.vel.z) });
+    } else if (!chuteStart(p, pawn, h, idx, sp, why)) {      // (23 Dec) out with a parachute (33_chute.js); else he just falls (a role change, a seat closed over him, a low hop)
+      pawn.Teleport({ position: underHull(h, sp), velocity: v3(h.vel.x, h.vel.y, h.vel.z) });
       stats.jumps++;
-      if (!p.bot) toast(p, "TOO HIGH", 2);
     }
   } catch (e) {}
   if (why !== "role") { equip(p, pawn, false); if (pilotClass(p)) pilotKit(p, pawn); }
@@ -767,6 +774,14 @@ function boardable(p, pos) {
   }
   return best;
 }
+
+// he stands at a friendly helicopter that waits on the ground, and every seat he could have is taken
+function heliFull(p, pos) {
+  const H = CONFIG.HELI;
+  return (helis[p.team] || []).some((h) => h.ent && !h.engineOut && h.landed && (h.state === "parked" || h.state === "flying") && dist2(pos, h.pos) < H.BOARD_RADIUS && Math.abs(pos.z - h.pos.z) <= 220 && freeSeat(h, pilotSeatFor(p, h), !p.bot) < 0);
+}
+// has any helicopter of this side a seat for a passenger at all?
+function sideRides(team) { return (helis[team] || []).some((h) => h.ent && h.seats.some((s) => s.kind === "rider")); }
 
 // ------------------------------------------------------------------ guns shared by door guns, the chin gun and emplaced guns
 // st = { heat, locked, next, shots, ammo, reloadAt }. Heat locks the gun at 1 until it cools to 0.25; a belt (G.belt rounds) runs
@@ -1240,8 +1255,8 @@ function gunnerSight(p, h, eye, camPos, r) {
 // the seat's info line on the instruments when nothing is wrong (overhaul 4, R2: at most 5 words, no key list) and the first-time hint
 function seatHint(h, kind) {
   if (kind === "pilot") return h.landed && !h.hold ? "E  OUT" : "";      // (the hover hold has its own lamp)
-  if (kind === "gunner") return "R  RELOAD   E  OUT";
-  return h.landed || h.alt < CONFIG.HELI.BOARD_ALT ? "E  OUT" : h.alt < CONFIG.HELI.ROPE_ALT && h.speed < CONFIG.HELI.ROPE_SPEED ? "E  FAST-ROPE" : "E  PARACHUTE";
+  const low = h.landed || h.alt < CONFIG.HELI.BOARD_ALT ? "E  OUT" : "";      // (26 Dec: what E does in the air is the prompt under the crosshair, 31_hull seatPrompt)
+  return kind === "gunner" ? "R  RELOAD" + (low ? "   " + low : "") : low;
 }
 function seatToast(h, kind) {
   if (kind === "pilot") return simOn() ? "SPACE  LIFT   MOUSE1  FIRE   !controls" : "MOUSE1  FIRE   !controls";
@@ -1260,7 +1275,7 @@ function heliKeyHelp(h, kind) {
       (M.ROCKETS ? "MOUSE1  ROCKETS" : PG && typeof PG === "object" ? "MOUSE1  NOSE GUN" : "R  HOVER HOLD   F  VIEW"),
       M.ROCKETS || (PG && typeof PG === "object") ? (PG === "chin" ? "MOUSE2  GUN   R  HOLD   F  VIEW" : "R  HOVER HOLD   F  VIEW") : "E  OUT"];
   }
-  if (kind === "gunner") return ["MOUSE1  FIRE", "R  RELOAD", "E  OUT", "", ""];
+  if (kind === "gunner") return ["MOUSE1  FIRE", "R  RELOAD", "E  OUT", "E  LOW AND SLOW: FAST-ROPE", CONFIG.CHUTE.GUNNER ? "E  HIGHER: PARACHUTE, WASD STEERS" : ""];
   return ["E  OUT", "E  LOW AND SLOW: FAST-ROPE", "E  HIGHER: PARACHUTE, WASD STEERS", "!swap  SEAT", ""];
 }
 
@@ -1407,6 +1422,7 @@ function respawnHeli(h) {
   h.state = "parked"; h.landed = true; h.hp = h.maxHp; h.rockets = h.M.ROCKETS; h.rearmAcc = 0; h.brg = 0; h.brgAt = 0;
   h.msl = h.M.MSL ? h.M.MSL.COUNT | 0 : 0; h.mslAcc = 0; h.mslAt = 0; h.mslTgt = null; h.lockedAt = 0; h.mslInAt = 0; h.pgun = gunFresh();
   h.pos = v3(h.pad.pos.x, h.pad.pos.y, h.pad.pos.z); h.vel = v3(0, 0, 0); h.yaw = h.pad.yaw; h.pitch = 0; h.roll = 0; h.spin = 0;
+  h.gsN = 0; h.gsAt = undefined; h.gsHold = 0;
   h.lastHitBy = -1; h.padT = 0; h.gun = gunFresh(); h.alt = 0; h.speed = 0;
   h.guardUntil = TNOW + H.SPAWN_GUARD; h.stealGuardUntil = TNOW + ((CONFIG.STEAL && CONFIG.STEAL.RESPAWN_GUARD) || 0); h.idleT = 0; h.firstFlightAt = 0; h.overWater = false;
   simReset(h);
@@ -1463,6 +1479,7 @@ const simOn = () => CONFIG.HELI.MODEL === "sim";
 // the sim state of a helicopter (load, respawn, recall): collective, rotor RPM, torque, attitude rates, hover hold, engine, HUD read-outs
 function simReset(h) {
   h.coll = 0; h.nr = 0; h.tq = 0; h.tqPrev = 0; h.pRate = 0; h.rRate = 0; h.yRate = 0; h.hold = false; h.holdZ = 0;
+  h.pw = 1; h.pwS = 0;
   h.engineOut = false; h.outDmg = 0; h.downAt = 0; h.otT = 0; h.otAcc = 0; h.vrs = 0;
   h.ias = 0; h.vs = 0; h.hdg = ((90 - h.yaw) % 360 + 360) % 360; h.slip = 0; h.warns = []; h.view = "chase";
   h.ccip = null; h.ccipOn = false; h.gunPip = null; h.gunnerPip = null; h.lookYaw = undefined; h.trimP = null; h.trimR = null; h.trimOn = false;
@@ -1527,6 +1544,19 @@ function inpToWant(h, inp) {
 // the short warnings (h.warns, contract) and the one line the info strip shows (h.warn, unless something louder set it)
 const SIM_WARN_TEXT = { "ENGINE OUT": "ENGINE OUT", "PULL UP": "PULL UP", "VRS": "VORTEX RING: NOSE DOWN",
                         "LOW RPM": "LOW RPM: LESS COLLECTIVE", "OVERTORQUE": "OVERTORQUE: LESS COLLECTIVE", "ENGINE": "ENGINE DAMAGED" };
+// (26 Dec) what the flight state asks of the engine for the same collective (CONFIG.HELI.SIM.POWER): h.pw, 1 = the hover out of ground effect; h.pwS = how much of
+// the speed's saving is there (0-1). Eased, so it never jumps
+function powerFactor(h, dt) {
+  const S = CONFIG.HELI.SIM, P = S.POWER;
+  if (!P || !P.ON) { h.pwS = 0; return (h.pw = 1); }
+  const sm = (a, b, x) => { const t = clampN((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const up = sm(P.V2, P.V3, h.ias), save = sm(P.V0, P.V1, h.ias) * (1 - up), ge = Math.pow(Math.max(0, 1 - h.alt / (2 * (h.M.ROTOR_R || 400))), 2);
+  const turn = P.PEDAL * clampN((h.M.ROTOR_DIR || 1) * h.yRate / S.YAW.RATE, 0, 1), men = P.MAN * Math.max(0, crewCount(h) - 2);
+  const want = 1 - P.GE * ge * (1 - save) - P.SAVE * save * (1 - P.CLIMB * clampN(h.vel.z / P.VZ, 0, 1)) + P.TOP * up + Math.min(P.XTRA, turn + men);
+  const k = 1 - Math.exp(-dt / P.TAU);
+  h.pw += (want - h.pw) * k; h.pwS += (save - h.pwS) * k;
+  return h.pw;
+}
 // one tick of the sim model in the air: collective, cyclic (rate command + SAS, or attitude targets from velHold), pedals, rotor RPM and
 // torque, thrust along the disc, drag, gravity. Changes h.vel (the caller integrates the position, collisions and touchdown). Returns
 // false when the airframe was lost on the way (overtorque damage).
@@ -1606,7 +1636,7 @@ function flightSim(h, inp, dt, bw) {
   if (!h.engineOut) dn = R.GOV * (1 - h.nr) - R.DROOP * Math.max(0, load - R.AVAIL * power);
   else dn = (R.AR_DRIVE * Math.max(0, -vzb) / R.AR_REF - R.AR_LOAD * (0.2 + h.coll) * h.nr * h.nr) / R.I;
   h.nr = clampN(h.nr + dn * dt, 0, R.MAX);
-  h.tq = h.engineOut ? 0 : load; h.vrs = L.vrs;
+  h.tq = h.engineOut ? 0 : load * powerFactor(h, dt); h.vrs = L.vrs;
   // pedals: the nose follows the heading asked for (mouse), at most YAW.RATE x RPM, accelerating at YAW.ACC; the nose turns into the
   // relative wind above ETL (weathercock), and a collective jerk kicks the tail against the rotor's turn (torque)
   const gs = Math.hypot(h.vel.x, h.vel.y);
@@ -1615,11 +1645,12 @@ function flightSim(h, inp, dt, bw) {
   let yc = clampN(wrap180(yawT - h.yaw) * Y.GAIN, -Y.RATE, Y.RATE) * clampN(h.nr, 0, 1);
   if (Math.abs(slipL) < 120) yc += Y.WEATHERCOCK * slipL * etlF;
   h.yRate += clampN(yc - h.yRate, -Y.ACC * dt, Y.ACC * dt);
-  h.yRate += -(M.ROTOR_DIR || 1) * Y.TQ_KICK * (h.tq - h.tqPrev);
-  h.tqPrev = h.tq;
+  h.yRate += -(M.ROTOR_DIR || 1) * Y.TQ_KICK * ((h.engineOut ? 0 : load) - h.tqPrev);
+  h.tqPrev = h.engineOut ? 0 : load;
   h.yaw = wrap180(h.yaw + h.yRate * dt);
   // thrust along the rotor axis, gravity, quadratic + linear drag per body axis
-  const thrust = g * thrustRatio(h, L, h.coll);
+  const free = S.TORQUE.WARN / R.TQ_SCALE, cap = S.POWER && S.POWER.ON ? S.POWER.CAP * Math.min(1, 2.5 * h.pwS) * Math.max(0, h.coll - free) : 0;      // (POWER.CAP)
+  const thrust = g * thrustRatio(h, L, h.coll - cap);
   const vf = vdot(h.vel, B.f), vl = vdot(h.vel, B.l), vu = vzb, D = S.DRAG;
   const df = D.F * vf * Math.abs(vf) + D.LIN * vf, dl = D.S * vl * Math.abs(vl) + D.LIN * vl, du = D.V * vu * Math.abs(vu);
   h.vel = v3(h.vel.x + (B.u.x * thrust - B.f.x * df - B.l.x * dl - B.u.x * du) * dt,
@@ -1661,7 +1692,7 @@ function simGround(h, inp, dt) {
   h.ias = 0; h.vs = 0; h.slip = 0; h.hdg = ((90 - h.yaw) % 360 + 360) % 360; h.warns = h.engineOut ? ["ENGINE OUT"] : [];
   if (inp.mode === "keys") h.coll = clampN(h.coll + (inp.coll || 0) * S.COLL_RATE * (inp.fine ? S.COLL_FINE : 1) * dt, 0, 1);
   else if (!(inp.coll > 0.1)) h.coll = Math.max(0, h.coll - 2 * S.COLL_RATE * dt);
-  h.tq = h.coll * S.ROTOR.TQ_SCALE * h.nr; h.tqPrev = h.tq;
+  h.tqPrev = h.coll * S.ROTOR.TQ_SCALE * h.nr; h.tq = h.tqPrev * powerFactor(h, dt);      // (ground effect: about 0.9 of it on the pad, as just over it)
   if (h.engineOut || h.rotorSpeed <= 0.9) return false;
   if (inp.mode === "keys") return thrustRatio(h, simLift(h, 0, 0, h.coll), h.coll) > S.LAND.LIFT;
   if (inp.coll > 0.1) { h.coll = clampN(collFor(h, 60, simLift(h, 0, 0, 0.6), 1), 0, S.HOLD.COLL_MAX); return true; }
@@ -1725,7 +1756,7 @@ function tickHeliCore(h, dt) {
     } else {
       // on the own pad: repair and re-arm
       if (onOwnPad(h) && !h.engineOut) {
-        h.padT += dt;
+        h.padT += dt; h.gsN = 0;
         if (h.padT >= H.REPAIR_TIME && h.hp < h.maxHp) { h.hp = h.maxHp; stats.padRepairs++; setSmoke(h, false); for (const s of h.seats) if (s.slot >= 0) toastSlot(s.slot, "REPAIRED", 2); }
         // (overhaul 4) a barrage token held by the pilot: the pad loads the barrage in place of the rockets (barrageLoad); while one is
         // on the rails the rockets are not re-armed. Rockets one at a time: ROCKETS in REARM_TIME s.
@@ -1946,8 +1977,8 @@ function tickSeat(p, pawn, dt, pressed, held) {
     easeCamera(p, h, dt);
     h.view = p.camKind === "cockpit" ? "cockpit" : "chase";
     if (pressed & CSInputs.USE) {
-      if (h.landed) { leaveHeli(p, pawn, "use"); if (!p.heli) return; }
-      else toast(p, "LAND FIRST", 1.5);
+      if (h.landed || (CONFIG.CHUTE.PILOT && wayOut(h, p.seat) === "chute")) { leaveHeli(p, pawn, "use"); if (!p.heli) return; }
+      else toast(p, CONFIG.CHUTE.PILOT ? "LAND FIRST" : "LAND FIRST: NO PILOT PARACHUTE", 2.5);
     }
     if ((h.tick + p.slot) % CONFIG.HUDCFG.SIGHT_EVERY === 0) pilotSight(p, h, eye, camPos);      // (perf pass: 32 times a second, on the attitude's tick)
     tickMissileSeat(p, h, mslMode && (pressed & CSInputs.ATTACK) !== 0, camPos, eye, aimPt);
@@ -1960,7 +1991,10 @@ function tickSeat(p, pawn, dt, pressed, held) {
       if ((h.tick + p.slot) % CONFIG.HUDCFG.SIGHT_EVERY === 0) gunnerSight(p, h, eye, camPos, r);
       if (h.dgun && h.dgLog && (h.tick & 7) === 0) dgNote(h, h.dgLog);
     }
-    if (pressed & CSInputs.USE) { leaveHeli(p, pawn, "use"); if (!p.heli) return; }
+    // (26 Dec) no way down without a parachute (CONFIG.CHUTE off for his seat): he stays, instead of falling to his death
+    if (pressed & CSInputs.USE) { if (!wayOut(h, p.seat)) toast(p, "LAND FIRST: NO PARACHUTE", 2.5); else { leaveHeli(p, pawn, "use"); if (!p.heli) return; } }
   }
+  // somebody else gave him his legs back while he sits (an admin's noclip): the seat takes them again, or he and the hull push each other about
+  if ((h.tick + p.slot) % 16 === 0) { try { if (pawn.GetMoveType() !== CSMoveType.NONE) { pawn.SetMoveType(CSMoveType.NONE); p.moveNone = true; stats.seatLegs = (stats.seatLegs || 0) + 1; } } catch (e) {} }
   drawFlight(p, h, s);
 }

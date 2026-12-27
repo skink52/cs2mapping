@@ -79,7 +79,9 @@ KARST_SKY = (5, 7, 8)
 KARST_ALL = KARST
 KARST = [k for k in KARST_ALL if k[4] not in KARST_SKY]
 # karst tops you can land on (the three biggest get a flat crown; others are jagged)
-KARST_LANDABLE = (1, 4, 6)
+# (playtest 14) MV_KARST_FLAT=0: none, they end in a steep summit like the others (mv_karst.summit): no landing disc, no sniper nest up there
+CROWN_UP = (220.0, 35.0) if os.environ.get('MV_KARST_SUMMIT', '1') != '0' else (0.0, 0.0)      # (playtest 14) how far the broken crowns (mv_crown) of the towers nobody lands on / the outcrops pass the tops the AI pilots are told
+KARST_LANDABLE = (1, 4, 6) if os.environ.get('MV_KARST_FLAT', '1') != '0' else ()
 
 # paddies: terraced cells on the south bank west of the bridge, in river-relative coordinates (x, yr = y - river_y(x))
 PADDY_X0, PADDY_X1 = -3500.0, -1800.0
@@ -1409,7 +1411,7 @@ def export(path):
         ct=dict(centre=list(CT_BASE), z=CT_Z, guns=[list(g) for g in fb['guns']], fdc=list(fb['fdc']), pads=[list(p) for p in fb['pads']], pad_yaw=fb['pad_yaw']),
         t=dict(centre=list(T_BASE), z=T_Z, guns=[list(g) for g in cp['rockets']], fdc=list(cp['fdc']), pads=[list(p) for p in cp['pads']], pad_yaw=cp['pad_yaw'],
                **({'cmd': {k: (v if isinstance(v, dict) else list(v) if isinstance(v, tuple) else [list(q) for q in v]) for k, v in cmd_world(cp['cmd']).items()}} if cp.get('cmd') else {})),
-        karst=[dict(x=k[0], y=k[1], r=k[2], h=k[3], top=gz(k[0], k[1]) + k[3]) for k in KARST],
+        karst=[dict(x=k[0], y=k[1], r=k[2], h=k[3], top=gz(k[0], k[1]) + k[3] + (0.0 if k[4] in KARST_LANDABLE else CROWN_UP[0])) for k in KARST],
         tunnels=[list(p) for p in TUNNEL_PORTALS], bridge=dict(x=BRIDGE_X, y=BRIDGE_Y, deck_z=BRIDGE_DECK_Z, length=BRIDGE_LEN),
         river=[[float(x), float(river_y(x))] for x in np.linspace(-MAP_X, MAP_X, 65)],
     )
@@ -1429,7 +1431,7 @@ def export(path):
     # (final fix) the CT-hill outcrops in the grid too, one cell wider than their base, at their top
     data['outcrops'] = []
     for (ox, oy, orr, oh) in CT_OUTCROPS:
-        top = max([float(gz(ox, oy))] + [float(gz(ox + orr * math.cos(a_), oy + orr * math.sin(a_))) for a_ in np.linspace(0, 2 * math.pi, 12, endpoint=False)]) + oh   # the highest ground under it + H: errs high
+        top = max([float(gz(ox, oy))] + [float(gz(ox + orr * math.cos(a_), oy + orr * math.sin(a_))) for a_ in np.linspace(0, 2 * math.pi, 12, endpoint=False)]) + oh + CROWN_UP[1]   # the highest ground under it + H: errs high
         data['outcrops'].append(dict(x=ox, y=oy, r=orr, h=oh, top=round(top, 1)))
         m_ = (np.hypot(GX - ox, GY - oy) <= orr + cell * 0.75)
         ZG = np.where(m_, np.maximum(ZG, top), ZG)

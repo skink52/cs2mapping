@@ -113,6 +113,24 @@ GIs 32-34 % (pack and webbing behind the back; head 3-5 %, arms 6-8 %, legs 1-2 
 In-game check: superseded, see "Hit box fix (21 Dec 2026)" below (`sv_showplayerhitboxes` draws nothing on a dedicated server;
 use `sv_showhitregistration 1`). The US GIs' converter warns the right hand may clip into the vest.
 
+## Eight more shop looks (mv-2.11, 27 Dec 2026; simulated and drawn, not compiled, not seen in CS2)
+
+Built from parts of the packs above (sources: [CREDITS.md](CREDITS.md)), private use only. No class wears them by itself: the server plugin sells them. Hidden cache props `mv_cache_35` to `mv_cache_42`.
+
+| Look | Model | Shop id | Classes | Head hit box |
+|---|---|---|---|---|
+| Flamethrower man | `ms_usflame` | `usflame` | infantry, support | 5.22 |
+| LRRP recon | `ms_uslrrp` | `uslrrp` | sniper, infantry | 5.77 |
+| Old Green Beret | `ms_usberet` | `usberet` | infantry, support | 4.58 |
+| Platoon veteran | `ms_usvet` | `usvet` | support, infantry | 5.43 (raised from 4.35) |
+| Mustangs gunship pilot | `ms_uscobra` | `uscobra` | pilot | 5.54 |
+| PAVN fighter pilot | `ms_pavnpilot` | `pavnpilot` | pilot | 5.46 (raised from 4.30) |
+| VC sapper caked in mud | `ms_vcmudsapper` | `vcmudsapper` | infantry, support | 4.49 |
+| VC woman fighter | `ms_vcwoman` | `vcwoman` | sniper, infantry | 5.46 (raised from 4.30) |
+
+The free infantry has 5.43 (US) and 5.45 (PAVN). They are the first uniforms with far meshes (`LODGroupList`: US at 45 and 130, PAVN and VC at 22 and 55) and with first-person hands and sleeves of their own.
+Off sale since then, but still in the map for whoever owns one: `usmcerdla`, `usmcerdlb`, `vcblacka`, `vcblackb`, `pavnpith`.
+
 ## Hit box fix (21 Dec 2026)
 
 skink52 (in game): "the hitbox is standing still behind the in-game model". Cause: the 11 skins were converted on 16 Dec, before the

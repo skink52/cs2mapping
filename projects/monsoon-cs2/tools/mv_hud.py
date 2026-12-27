@@ -82,6 +82,13 @@ HMD_PPD = SIGHT['FOCAL'] * math.pi / 180.0                  # pitch ladder px pe
 HMD_W = 1000                                                # pilot symbology: a centred 1000 px column (fits 4:3: 220-1220 of 1440)
 HUDG = (205, 240, 174)                                      # helmet sight labels
 NEON = (128, 255, 150)                                      # what its pictures are drawn in: resight() turns it into the etched phosphor
+# (26 Dec 2026, playtest 14) an entry (player, panel, class) is never freed (docs/HUD.md "Entries are never freed"), and a mark that moves over 160 + 91 steps left 251 of them for
+# every man who ever flew. These marks are two panels, one in the other: the outer one jumps SPLIT steps at a time, the inner one does the rest: 14 + 12 classes instead of 160. Both
+# move with the same linear transition, so the sum is the same movement. id -> (the fine panel's id, class letter, steps of the outer one); src/70_hud.js hStep does the same
+SPLIT = 12
+STEP2 = {**{'mv_p' + k: ('mv_p%sf' % k, 'x', SPLIT) for k in ('gun', 'rkt', 'fpm', 'bore', 'msl')}, **{'mv_p%sy' % k: ('mv_p%sz' % k, 'y', SPLIT) for k in ('gun', 'rkt', 'fpm', 'bore', 'msl')},
+         **{i: (i + 'f', 'x', SPLIT) for i in ('mv_ret', 'mv_imp0', 'mv_imp1', 'mv_imp2')}, **{i + 'y': (i + 'z', 'y', SPLIT) for i in ('mv_ret', 'mv_imp0', 'mv_imp1', 'mv_imp2')},
+         'mv_hm_roll': ('mv_hm_rollf', 'x', SPLIT), 'mv_hm_bank': ('mv_hm_bankf', 'x', SPLIT), 'mv_hm_pitch': ('mv_hm_pitchf', 'y', SPLIT)}
 HMD_PITCH, HMD_ROLL_STEPS = 35, 144                          # ladder y0..y70 (+-35 degrees, 1 a step); roll x0..x143 = -180..+177.5 degrees, x72 level
 HMD_BANK_R = 210                                             # bank scale radius about the screen centre (px at 1080 high)
 BOARD_Y = 208
@@ -861,10 +868,14 @@ def build(out, art=True):
     #    (the cockpit view does not roll, so the ladder stays level with the world there and the bank reads off this scale)
     R('.Hmd', opacity='0', transition_property='opacity', transition_duration='0.2s'); R('.Fly.seat_pilot .Hmd', opacity='1')
     R('.HmRoll', transition_property='transform', transition_duration='0.1s', transition_timing_function='linear')
-    for n in range(HMD_ROLL_STEPS): R('.HmRoll.x%d' % n, transform='rotateZ(%gdeg)' % ((n - HMD_ROLL_STEPS // 2) * 360.0 / HMD_ROLL_STEPS))
+    for n in range((HMD_ROLL_STEPS + SPLIT - 1) // SPLIT): R('.HmRoC.x%d' % n, transform='rotateZ(%gdeg)' % ((n * SPLIT - HMD_ROLL_STEPS // 2) * 360.0 / HMD_ROLL_STEPS))
+    for n in range(SPLIT): R('.HmRoF.x%d' % n, transform='rotateZ(%gdeg)' % (n * 360.0 / HMD_ROLL_STEPS))
+    R('.HmRoC', overflow='noclip noclip'); R('.HmLadC', overflow='noclip noclip')
+    R('.HmLadC', transition_property='transform', transition_duration='0.1s', transition_timing_function='linear')
     R('.HmLadder', background_image=url('hm_ladder'), transition_property='transform', transition_duration='0.1s', transition_timing_function='linear')
-    for n in range(2 * HMD_PITCH + 1): R('.HmLadder.y%d' % n, transform='translatey(%.1fpx)' % ((n - HMD_PITCH) * HMD_PPD))
-    R('.HmLadder.hide', opacity='0')
+    for n in range((2 * HMD_PITCH + SPLIT) // SPLIT): R('.HmLadC.y%d' % n, transform='translatey(%.1fpx)' % ((n * SPLIT - HMD_PITCH) * HMD_PPD))
+    for n in range(SPLIT): R('.HmLadder.y%d' % n, transform='translatey(%.1fpx)' % (n * HMD_PPD))
+    R('.HmLadC.hide', opacity='0')
     R('.VsiPtr', transition_property='transform', transition_duration='0.15s')
     for n in range(21): R('.VsiPtr.p%d' % n, transform='translatey(%dpx)' % ((10 - n) * 11))
     for nm, cls in (('tq', 'TqFill'), ('nr', 'NrFill'), ('col', 'ColFill')):
@@ -878,9 +889,9 @@ def build(out, art=True):
     hmt = dict(text_shadow='0px 0px 3px 3.0 #000000d0'); hmh = dict(text_shadow=HALO); GLASS = '#12140ca8'      # dark glass behind the read-outs that stand over sky
     C2 = HMD_W // 2
     hmd = P(None, 'Hmd ' + pin(None, 0, HMD_W, 1080, center=True), [
-        P('mv_hm_roll', 'HmRoll ' + pin(C2 - 460, 80, 920, 920), [P('mv_hm_pitch', 'Pic HmLadder ' + pin(200, 0, 520, 920))]),
+        P('mv_hm_roll', 'HmRoll HmRoC ' + pin(C2 - 460, 80, 920, 920), [P('mv_hm_rollf', 'HmRoll HmRoF ' + pin(0, 0, 920, 920), [P('mv_hm_pitch', 'HmLadC ' + pin(200, 0, 520, 920), [P('mv_hm_pitchf', 'Pic HmLadder ' + pin(0, 0, 520, 920))])])]),
         img('hm_bank', C2 - HMD_BANK_R - 30, 540 - HMD_BANK_R - 30, 2 * HMD_BANK_R + 60, 150),
-        P('mv_hm_bank', 'Pic HmRoll ' + pic('hm_bank_ptr') + ' ' + pin(C2 - HMD_BANK_R, 540 - HMD_BANK_R, 2 * HMD_BANK_R, 2 * HMD_BANK_R)),
+        P('mv_hm_bank', 'HmRoll HmRoC ' + pin(C2 - HMD_BANK_R, 540 - HMD_BANK_R, 2 * HMD_BANK_R, 2 * HMD_BANK_R), [P('mv_hm_bankf', 'Pic HmRoll HmRoF ' + pic('hm_bank_ptr') + ' ' + pin(0, 0, 2 * HMD_BANK_R, 2 * HMD_BANK_R))]),
         img('hm_box_ias', C2 - 390, 500, 120, 66), lab('mv_hm_ias', C2 - 390, 518, 120, 46, 32, HUDG, 'center'),
         img('hm_box_alt', C2 + 270, 500, 120, 66), lab('mv_hm_alt', C2 + 270, 518, 120, 46, 32, HUDG, 'center'),
         lab('mv_hm_vs', C2 + 270, 570, 120, 26, 17, HUDG, 'right', background_color=GLASS, padding='0px 9px 0px 0px', **hmt),
@@ -909,19 +920,29 @@ def build(out, art=True):
     for n in range(BOARD_STEPS):
         t = int(round((n + 0.5) * STEP - MK / 2))
         R('.MCol.x%d' % n, transform='translatex(%dpx)' % t); R('.MSq.y%d' % n, transform='translatey(%dpx)' % t)
+    # (STEP2) the reticle and the impacts, classes of their own: .MCo > .MCoF (columns) > .MRo > .MRoF (rows, with the picture); coarse + fine = (n + 0.5) x STEP - MK / 2
+    R('.MCo', overflow='noclip', opacity='0', transition_property='transform', transition_duration='0.08s'); R('.MCo.on', opacity='1')
+    for c_ in ('.MCoF', '.MRo'): R(c_, overflow='noclip', transition_property='transform', transition_duration='0.08s')
+    R('.MRoF', background_size='100% 100%', overflow='noclip', transition_property='transform', transition_duration='0.08s')
+    for a_, k_, fn in (('.MCo', 'x', 'translatex'), ('.MRo', 'y', 'translatey')):
+        for n in range((BOARD_STEPS + SPLIT - 1) // SPLIT): R('%s.%s%d' % (a_, k_, n), transform='%s(%dpx)' % (fn, int(round((n * SPLIT + 0.5) * STEP - MK / 2))))
+        for n in range(SPLIT): R('%sF.%s%d' % (a_, k_, n), transform='%s(%dpx)' % (fn, int(round(n * STEP))))
     R('.MCol.sel .MsnSq', background_image=url('m_msn_sel')); R('.MCol.sel .FlSq', background_image=url('m_fl_sel'))
     R('.Cep', background_size='100% 100%', opacity='0'); R('.Cep.on', opacity='1')
     for n in range(CEP_N): R('.Cep.cep%d' % n, background_image=url('cep%d' % n))
     R('.Lamp', opacity='0', transition_property='opacity', transition_duration='0.15s')
     for nm, lab_, col, lx, ly in LAMPS: R('.Board.lay_%s .Lamp_%s' % (nm, nm), opacity='1')
-    R('.MCol.Old1.on', opacity='0.62'); R('.MCol.Old2.on', opacity='0.36')
+    R('.MCo.Old1.on', opacity='0.62'); R('.MCo.Old2.on', opacity='0.36')
 
     def mk(id_, kind, extra='', child=None):
         return P(id_, ' '.join(c for c in ('MCol', extra, pin(0, 0, MK, BOARD_PX)) if c),
                  [P(id_ + 'y', 'MSq %sSq %s %s' % (kind.capitalize(), pic('m_' + kind), pin(0, 0, MK, MK)), child)])
+    def mk2(id_, kind, extra=''):
+        col = pin(0, 0, MK, BOARD_PX); sq = pin(0, 0, MK, MK)
+        return P(id_, ' '.join(c for c in ('MCo', extra, col) if c), [P(id_ + 'f', 'MCoF ' + col, [P(id_ + 'y', 'MRo ' + sq, [P(id_ + 'z', 'MRoF %sSq %s %s' % (kind.capitalize(), pic('m_' + kind), sq))])])])
     marks = [mk('mv_fl%d' % i, 'fl') for i in range(4)] + [mk('mv_msn%d' % i, 'msn') for i in range(5)] + \
-            [mk('mv_imp2', 'imp', 'Old2'), mk('mv_imp1', 'imp', 'Old1'), mk('mv_imp0', 'imp'), mk('mv_gpos', 'gpos'),
-             mk('mv_lock', 'lock', child=[P('mv_cep', 'Cep ' + pin(0, 0, MK, MK))]), mk('mv_ret', 'ret')]
+            [mk2('mv_imp2', 'imp', 'Old2'), mk2('mv_imp1', 'imp', 'Old1'), mk2('mv_imp0', 'imp'), mk('mv_gpos', 'gpos'),
+             mk('mv_lock', 'lock', child=[P('mv_cep', 'Cep ' + pin(0, 0, MK, MK))]), mk2('mv_ret', 'ret')]
     bmap = P(None, 'Pic Clip ' + pic('board') + ' ' + pin(MX, MY, BOARD_PX, BOARD_PX), marks + [img('board_glass', 0, 0, BOARD_PX, BOARD_PX)])
     side = [img('lamp_' + nm, SX + lx, MY + ly, 108, 32, 'Lamp Lamp_' + nm) for nm, lab_, col, lx, ly in LAMPS] + [
         lab('mv_b_gun', SX, MY + 94, 224, 30, 22, AMBER, 'left', letter_spacing='0px'),
@@ -962,8 +983,11 @@ def build(out, art=True):
     R('.SCol.on', opacity='1')
     R('.SRow', width=px(SB), height=px(SB), margin_top=px(540 - SB // 2), overflow='noclip noclip',
       transition_property='transform', transition_duration='0.06s', transition_timing_function='linear')
-    for k in range(2 * S['NX']): R('.SCol.x%d' % k, transform='translatex(%dpx)' % ((k - S['NX']) * S['STEP']))
-    for k in range(2 * S['NY'] + 1): R('.SRow.y%d' % k, transform='translatey(%dpx)' % ((k - S['NY']) * S['STEP']))
+    R('.SColF', width=px(SB), height='1080px', overflow='noclip noclip', transition_property='transform', transition_duration='0.06s', transition_timing_function='linear')
+    R('.SRowF', width=px(SB), height=px(SB), overflow='noclip noclip', transition_property='transform', transition_duration='0.06s', transition_timing_function='linear')
+    for k in range((2 * S['NX'] + SPLIT - 1) // SPLIT): R('.SCol.x%d' % k, transform='translatex(%dpx)' % ((k * SPLIT - S['NX']) * S['STEP']))
+    for k in range((2 * S['NY'] + SPLIT) // SPLIT): R('.SRow.y%d' % k, transform='translatey(%dpx)' % ((k * SPLIT - S['NY']) * S['STEP']))
+    for k in range(SPLIT): R('.SColF.x%d' % k, transform='translatex(%dpx)' % (k * S['STEP'])); R('.SRowF.y%d' % k, transform='translatey(%dpx)' % (k * S['STEP']))
     R('.SArt', width=px(SB), height=px(SB), background_size='100% 100%', background_repeat='no-repeat')
     for k in PIPS: R('.SArt.P_' + k, background_image=url('pip_' + k))
     R('.SArt.far', opacity='0.45')
@@ -972,7 +996,7 @@ def build(out, art=True):
     R('.SArt.P_msl.edge', background_image=url('pip_edge_msl'))       # (after ms_*: the same weight, the later rule wins)
     for k in range(8): R('.SArt.edge.d%d' % k, transform='rotateZ(%ddeg)' % (k * 45))
     marks_ = [P('mv_xhair', 'Xhair ' + pin(None, 540 - 36, 72, 72, center=True))]
-    for k in PIPS + ('msl',): marks_.append(P('mv_p' + k, 'SCol', [P('mv_p%sy' % k, 'SRow', [P('mv_p%sa' % k, 'SArt P_' + k)])]))
+    for k in PIPS + ('msl',): marks_.append(P('mv_p' + k, 'SCol', [P('mv_p%sf' % k, 'SColF', [P('mv_p%sy' % k, 'SRow', [P('mv_p%sz' % k, 'SRowF', [P('mv_p%sa' % k, 'SArt P_' + k)])])])]))
     body.append(P(None, 'SightLayer', marks_))
 
     body.append(h.preload(NAME, slides=SLIDES, radar=False, icon=True, prefix='MvPre'))
@@ -1443,7 +1467,22 @@ def states():
             if t: v[p_] = dict(v.get(p_) or {}, add=[c for c in (v.get(p_) or {}).get('add', []) if not re.match(r'w\d$', c)] + ['w%d' % msg_step(t, p_ == 'mv_prompt')])
         # on foot, alive, no card asked for: nothing round the crosshair. (The briefing room's card, the board, the helmet sight and the win screen are the screen)
         if n not in ('lobby', 'round_start', 'board', 'end', 'end_defeat') and not n.startswith('fly_pilot') and not n.startswith('fly_missile'): v['_clear_centre'] = CENTRE
-    return st
+    return {k: split(v) for k, v in st.items()}
+
+
+def split(state):
+    """a state's marks as the script sends them (70_hud.js hStep): one step number becomes the outer panel's and the inner one's"""
+    if not isinstance(state, dict): return state
+    out = {i: dict(e) if isinstance(e, dict) else e for i, e in state.items()}
+    for i, e in state.items():
+        if i not in STEP2 or not e.get('add'): continue
+        fid, ch, n = STEP2[i]; keep = []
+        for c in e['add']:
+            m = re.match('^%s([0-9]+)$' % ch, c)
+            if m: k = int(m.group(1)); keep.append('%s%d' % (ch, k // n)); out[fid] = {'add': ['%s%d' % (ch, k % n)]}
+            else: keep.append(c)
+        out[i] = dict(e, add=keep)
+    return out
 
 
 def fly_preview(D, path, roll=15, pitch=-6, alt=132, hdg=45, hp=6):

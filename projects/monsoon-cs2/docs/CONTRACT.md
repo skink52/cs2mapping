@@ -22,14 +22,17 @@ Teams: T = 2, CT = 3. Coordinates/POIs come from `tools/layout.py` (`out/layout.
 - Flag pole: `models/mv/flag_pole/flag_pole.vmdl` = p_jungle.py's pole with skins (0 neutral, 1 T, 2 CT), re-rigged by
   `tools/mv_flag_anim.py` (run after p_jungle.py): 21 looping animations `flag_00` (cloth at the foot) ..
   `flag_20` (at the top), archetype `animated_model`. Since playtest 10 each is a 5 s loop of the waving cloth (tools/mv_cloth.py), not one still frame; the names and the script are unchanged.
+  26 Dec: the same tool also writes `flag_pole_mast.vmdl` (no cloth, static) and `flag_pole_cloth.vmdl` (the cloth, one 5 s loop `fly`, origin at its middle, 345 u over the pole's foot when hoisted).
 
 ## Entities (targetnames)
 | Name | Class | Notes |
 |---|---|---|
-| `mv_script`, `mv_hud`, `mv_params` | point_script, custom_hud_layout, info_map_parameters | lobby. The layout has copies `mv_hud_2` .. `mv_hud_8` (22 Dec, `CONFIG.HUD_COPIES`), all on the same xml |
+| `mv_script`, `mv_hud`, `mv_params` | point_script, custom_hud_layout, info_map_parameters | lobby. The layout has copies `mv_hud_2` .. `mv_hud_32` (22 Dec, `CONFIG.HUD_COPIES`), all on the same xml |
+| (a guest, optional) | a named prop_dynamic with a point_script of its own | not ours: it calls `RunScriptInput guest_hurt` on `mv_script` (docs/SCRIPT.md "The map's guest") |
 | `mv_spawn_<tg>_1..16` | info_teleport_destination | base deploy points |
 | `mv_flag_<a..e>` | info_target at the flag pole base | + `mv_flagspawn_<a..e>_1..8` info_teleport_destination |
-| `mv_flagpole_<a..e>` | prop_dynamic `flag_pole` | Skin 0 neutral, 1 T, 2 CT (script fires `Skin`); the cloth's height: script fires `SetAnimationLooping` / `SetIdleAnimationLooping` `flag_00..20`. Optional map key `IdleAnim flag_00` |
+| `mv_flagpole_<a..e>` | prop_dynamic `flag_pole` | Skin 0 neutral, 1 T, 2 CT (script fires `Skin`); the cloth's height: script fires `SetAnimationLooping` / `SetIdleAnimationLooping` `flag_00..20`. Optional map key `IdleAnim flag_00`. Since 26 Dec on `flag_pole_mast`, with: |
+| `mv_flagcloth_<a..e>` | prop_dynamic `flag_pole_cloth` | not solid, `IdleAnim fly` looping, placed at the foot (pole z + 89), same yaw. The script moves it (89..345 over the pole's origin) and fires `Skin`, nothing else. Absent: the poses above. `MV_FLAG_CLOTH=0`: not placed |
 | `mv_flag_snd_<a..e>` | point_soundevent `mv.capture` at the pole | script fires `StartSound` on capture |
 | `mv_snd_cap_us`, `mv_snd_cap_pavn`, `mv_snd_round_prep`, `mv_snd_round_go_us`, `mv_snd_round_go_pavn`, `mv_snd_last_tickets`, `mv_snd_win_us`, `mv_snd_win_pavn`, `mv_snd_flag_lost` | point_soundevent in the lobby, events `mv.<same suffix>` | overhaul 1 team calls: script `sting(event)` fires `StartSound` on `mv_snd_<event>` (or an `_a`/`_b` pair); a missing emitter is skipped. `mv_snd_flag_lost` placed in the fix pass (16 Dec; the `mv.flag_lost` event already existed) |
 | `mv_kit_<tg>` and `mv_kit_<a..e>` | info_target at each arms rack / flag supply crate | kit station (E within 80 u: next kit; HOLD E: the armory card, then E steps and HOLD E buys: only on a server with an armory) |
@@ -82,7 +85,7 @@ Overhaul 1 adds `models/mv/zone_stake/zone_stake.vmdl` (unnamed prop_static capt
 (pre-scaled tall elephant grass, placed at a uniform scale so it instances).
 
 ## Seats
-- Apache: pilot (flies, rockets ATTACK), gunner (chin 30 mm, own aim), 2 wing riders (hang on the stub wings).
+- Apache: pilot (flies, rockets ATTACK), gunner (chin 30 mm, own aim), 2 wing riders (hang on the stub wings): switched off since 26 Dec, `CONFIG.HELI.RIDERS`).
 - Hip gunship: pilot (rockets, A-12.7 nose gun on MOUSE2), 1 door gunner, 2 riders. Hip slick (on no pad since 22 Dec): pilot (fixed nose gun), 1 door gunner (PK, left door), 4 riders. The Apache pilot also fires the chin gun (MOUSE2) while the gunner seat is empty.
 - Seat offsets come from `layout.json` `models` (model space, nose frame); the script CONFIG holds the same numbers as defaults.
 

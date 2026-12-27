@@ -112,7 +112,8 @@ function costOf(id) { return armoryOpen() ? srv.costs[id] : undefined; }
 function upgradeTell(p, name, id) {
   const cost = costOf(id), seat = !!CONFIG.UNLOCKS[id].cls;
   if (cost === undefined && !seat && !armoryOpen()) noArmory(p);
-  else gateTell(p, name + (cost !== undefined ? ": " + cost + " POINTS" : seat ? ": CAPTURE A FLAG" : ": NOT SOLD HERE"));      // (in chat while his HUD is off)
+  // (26 Dec) the seat: first that a flag earns it, then its price
+  else gateTell(p, name + (seat ? ": CAPTURE A FLAG" + (cost !== undefined ? " OR " + cost + " PTS" : "") : cost !== undefined ? ": " + cost + " POINTS" : ": NOT SOLD HERE"));      // (in chat while his HUD is off)
 }
 function noArmory(p) { toast(p, "NO ARMORY HERE", 3); armoryChat(p); }
 // buy (or pick again) an upgrade. atRack: the player stands at a kit station (or is in the briefing room): a primary is issued now.
@@ -123,8 +124,9 @@ function reqBuy(p, id, pawn, atRack, pick) {
   if (U.nade) return nadeBuy(p, id, pawn, atRack);
   const owned = ownsUpgrade(p, id), kit = U.kit ? buyKit(p, U, pick) : "";
   if (owned) return reqIssue(p, id, pawn, atRack, owned, kit);
+  if (game.over) { stats.reqDenied++; toast(p, "ROUND OVER", 2.5); return false; }      // (what he buys now is gone with the next round)
   const cost = costOf(id);
-  if (cost === undefined || p.rq < cost) { stats.reqDenied++; upgradeTell(p, U.label, id); return false; }
+  if (cost === undefined || p.rq < cost) { stats.reqDenied++; upgradeTell(p, gunLabel(U, p.team), id); return false; }
   // (review) those of his side who have as good as got it count too: the plugin is just now selling it to them, or they are waiting to deploy with
   // it (a PILOT has no airframe before that). Two men who took the last one together, or a second apart, both paid for it
   const asked = [...players.values()].filter((q) => {
@@ -132,9 +134,9 @@ function reqBuy(p, id, pawn, atRack, pick) {
     const b = srv.pend.get(q.slot + ":buy"); if (b && b.id === id && (!kit || b.pick === kit)) return true;
     return !q.afk && (kit ? q.kitNext === kit && q.kit !== kit : !!U.cls && q.cls === U.cls && !q.deployed);
   });
-  if (kit && !kitFree(p, kit, asked)) { stats.reqDenied++; toast(p, U.label + ": ALL ISSUED", 2.5); return false; }
+  if (kit && !kitFree(p, kit, asked)) { stats.reqDenied++; toast(p, gunLabel(U, p.team) + ": ALL ISSUED", 2.5); return false; }
   // (S2) the pilot seat: only while his side has a PILOT place free (no paying for a seat he cannot take)
-  if (U.cls && !classFree(p, U.cls, asked)) { stats.reqDenied++; toast(p, U.label + ": SEATS FULL", 2.5); return false; }
+  if (U.cls && !classFree(p, U.cls, asked)) { stats.reqDenied++; toast(p, gunLabel(U, p.team) + ": SEATS FULL", 2.5); return false; }
   // (S5) nor while every airframe of his side is another human PILOT's: he would have no helicopter (stealing is left to an earned seat)
   if (U.cls === "pilot" && !airframeOpen(p, asked)) { stats.reqDenied++; stats.pilotNoAirframe = (stats.pilotNoAirframe || 0) + 1; toast(p, "NO AIRFRAME FREE", 2.5); return false; }
   // (21 Dec) and only where the PILOT class may be taken (dead, or at his own helipad): no paying for a seat he cannot use. After the
@@ -155,18 +157,18 @@ function nadeBuy(p, id, pawn, atRack) {
   const U = CONFIG.UNLOCKS[id], cost = costOf(id);
   const why = cost === undefined ? "" : !aidAlive(pawn) ? "ALIVE ONLY" : !p.deployed || game.phase !== "battle" ? "BATTLE ONLY" : p.heli || p.mount >= 0 || p.board ? "ON FOOT ONLY"
             : p.unlocks.has(id) ? "ONE A LIFE" : "";
-  if (why) { stats.reqDenied++; toast(p, U.label + ": " + why, 2.5); return false; }
-  if (cost === undefined || p.rq < cost) { stats.reqDenied++; upgradeTell(p, U.label, id); return false; }
+  if (why) { stats.reqDenied++; toast(p, gunLabel(U, p.team) + ": " + why, 2.5); return false; }
+  if (cost === undefined || p.rq < cost) { stats.reqDenied++; upgradeTell(p, gunLabel(U, p.team), id); return false; }
   srvBuy(p, id, cost, atRack, "");
   return true;
 }
 function nadeAnswer(p, id, code, cost) {
   const U = CONFIG.UNLOCKS[id], n = nadesBought(p);
-  if (code === 0) { stats.unlocks++; stats.unlockBy[id] = (stats.unlockBy[id] || 0) + 1; toast(p, "+ " + U.label, 2.5); return; }
+  if (code === 0) { stats.unlocks++; stats.unlockBy[id] = (stats.unlockBy[id] || 0) + 1; toast(p, "+ " + gunLabel(U, p.team), 2.5); return; }
   stats.reqDenied++;
   // (8 = not now: alive and on foot he was a moment ago, so with one bought it is the most a life)
-  toast(p, code === 1 ? U.label + ": " + cost + " POINTS" : code === 3 ? U.label + ": " + (p.unlocks.has(id) ? "ONE A LIFE" : "YOU HAVE ONE") : code === 4 ? U.label + ": NOT SOLD HERE"
-           : code === 6 ? "ARMORY BUSY" : code === 7 ? U.label + ": SIDE LIMIT" : code === 8 && n ? n + (n > 1 ? " GRENADES" : " GRENADE") + " A LIFE" : "NOT NOW", 2.5);
+  toast(p, code === 1 ? gunLabel(U, p.team) + ": " + cost + " POINTS" : code === 3 ? gunLabel(U, p.team) + ": " + (p.unlocks.has(id) ? "ONE A LIFE" : "YOU HAVE ONE") : code === 4 ? gunLabel(U, p.team) + ": NOT SOLD HERE"
+           : code === 6 ? "ARMORY BUSY" : code === 7 ? gunLabel(U, p.team) + ": SIDE LIMIT" : code === 8 && n ? n + (n > 1 ? " GRENADES" : " GRENADE") + " A LIFE" : "NOT NOW", 2.5);
 }
 // the plugin said yes (b1 code 0; 3 = he owned it already): the unlock is his, the kit is issued
 function reqBought(p, id, atRack, paid, pick) {
@@ -182,14 +184,14 @@ function reqIssue(p, id, pawn, atRack, owned, kitIn) {
   const onFoot = alive && p.deployed && p.role === "infantry" && !p.heli && p.mount < 0 && !p.board;
   // (S2) the pilot seat: he becomes PILOT (at once at the base or in the briefing room, else at his next deploy: requestRole's rule)
   if (U.cls) {
-    if (p.cls === U.cls && p.clsPick) { toast(p, U.label + " OWNED", 2.5); return true; }
+    if (p.cls === U.cls && p.clsPick) { toast(p, gunLabel(U, p.team) + " OWNED", 2.5); return true; }
     if (!owned) stats.pilotSeats = (stats.pilotSeats || 0) + 1;
     if (U.cls === "pilot") requestRole(p, "air", !owned);         // (a fresh purchase passed reqBuy's pilotGate)
-    else { changeClass(p, U.cls); classCard(p, U.cls, p.deployed ? U.label + ": NEXT DEPLOY" : ""); }
+    else { changeClass(p, U.cls); classCard(p, U.cls, p.deployed ? gunLabel(U, p.team) + ": NEXT DEPLOY" : ""); }
     return true;
   }
   if (U.kit) {
-    const kit = kitIn || U.kit, nm = CONFIG.KITS[kit] ? CONFIG.KITS[kit].name[p.team] || U.label : U.label;
+    const kit = kitIn || U.kit, nm = CONFIG.KITS[kit] ? CONFIG.KITS[kit].name[p.team] || gunLabel(U, p.team) : gunLabel(U, p.team);
     if (p.team === CT && (kit === "ak" || kit === "m4s")) p.rifleAlt = kit === "m4s";
     // (S2) a PILOT keeps his class and his pistol: the upgrade waits for him as infantry (classKit gives it to the class it belongs to)
     if (isPilot(p) && !p.bot) { toast(p, "+ " + nm + ": AS INFANTRY", 2.5); return true; }
@@ -219,7 +221,7 @@ function armoryEntries(p) {
 }
 function entryName(p, e) {
   const U = CONFIG.UNLOCKS[e.id], K = e.kit ? CONFIG.KITS[e.kit] : null;
-  return K ? K.name[p.team] || K.label : (U.name && U.name[p.team]) || U.label;
+  return K ? K.name[p.team] || K.label : (U.name && U.name[p.team]) || gunLabel(U, p.team);
 }
 function entryState(p, e) {
   if (!ownsUpgrade(p, e.id)) return String(costOf(e.id));
@@ -263,11 +265,11 @@ function tickArmory(p, pawn, key) {
   if (buy) { reqBuy(p, e.id, pawn, true, e.kit); drawArmory(p, true); }
   if (ownsUpgrade(p, e.id)) {
     if (e.kit) return p.kit === e.kit ? entryName(p, e) + " IN HAND" : "HOLD E  TAKE " + entryName(p, e);
-    return U.cls && p.cls !== U.cls ? "HOLD E  " + U.label : U.label + " OWNED";
+    return U.cls && p.cls !== U.cls ? "HOLD E  " + gunLabel(U, p.team) : gunLabel(U, p.team) + " OWNED";
   }
   const cost = costOf(e.id);
   return p.rq >= cost ? "HOLD E  BUY " + (U.nade ? entryName(p, e).split(" ").pop() : entryName(p, e))      // (a grenade by its last word: AN-M14 INCENDIARY was wider than the prompt)
-                        : U.label + ": " + cost + " POINTS";
+                        : gunLabel(U, p.team) + ": " + cost + " POINTS";
 }
 function closeArmory(p) { if (!p.armory) return; p.armory = false; p.infoUntil = 0; }
 // overhaul 4 (item 10): when an upgrade first becomes affordable (once per upgrade per round) a toast says so; at a rack the prompt
@@ -306,13 +308,13 @@ function reqNewRound(p) {
 }
 
 // ------------------------------------------------------------------ (mv-2.5) the guns' skins: a look for the listen server
-// console, sv_cheats 1: `mv_skin <0|1|2>` = as issued, camo, gold on the gun the first living human holds (the material groups of our own guns' models, tools/mv_gun_skins.py).
+// console, sv_cheats 1: `mv_skin <0|1|2|3>` = as issued, camo, gold, second camo on the gun the first living human holds (the material groups of our own guns' models, tools/mv_gun_skins.py).
 // A test only: with the server plugin present it does nothing. Who owns and wears a skin is the plugin's business (WarWeapons)
-const SKIN_GUNS = ["m4a1", "m4a1_silencer", "sg556", "m249", "galilar", "negev", "ssg08", "awp", "ump45", "mp5sd", "mp7", "glock"];      // CS2 calls a weapon_mp5sd in the hand "weapon_mp7" (seen 26 Dec); nobody carries a real MP7 here
+const SKIN_GUNS = ["ak47", "m4a1", "m4a1_silencer", "sg556", "m249", "galilar", "negev", "ssg08", "awp", "ump45", "mp5sd", "mp7", "glock", "hkp2000"];      // CS2 calls a weapon_mp5sd in the hand "weapon_mp7" (seen 26 Dec); nobody carries a real MP7 here
 function skinTest(args) {
-  const say1 = (t) => log("mv_skin: " + t), n = /(?:^|[\s"])([012])"?\s*$/.exec(String(args || ""));
+  const say1 = (t) => log("mv_skin: " + t), n = /(?:^|[\s"])([0-3])"?\s*$/.exec(String(args || ""));
   if (srv.on || !CONFIG.OWN_GUNS.ON) { say1(srv.on ? "the server plugin gives the skins here" : "this map load runs with CS2's own guns"); return; }
-  if (!n) { say1("mv_skin 0 = as issued, 1 = camo, 2 = gold"); return; }
+  if (!n) { say1("mv_skin 0 = as issued, 1 = camo, 2 = gold, 3 = second camo"); return; }
   const r = roster.find((q) => !q.bot && q.alive), w = r && r.pawn.GetActiveWeapon(), c = w ? w.GetClassName().replace(/^weapon_/, "") : "";
   if (!SKIN_GUNS.includes(c)) { say1(!r ? "no living human" : (c || "nothing") + " in the hand: only our own guns have skins"); return; }
   w.FireInput({ input: "Skin", value: +n[1] }); say1(c + " skin " + n[1]);

@@ -27,7 +27,7 @@ Which build: this is a **private-server build** (Mi-8s, DShK, vehicles and folia
 Useful: `!pos` in chat prints your position and grid square: quote it for anything about a place. Console filter: every script
 line starts `[mv]`. After copying new files: `disconnect`, then `map mg_monsoon` again.
 
-**mv-2.5 (25 Dec 2026): start with `PLAYTEST_12.md` (test sheet, only on the PC).** The recon run needs three kills as a SNIPER now (point 6 below), and the guns have other names (docs/WEAPONS.md, top).
+**mv-2.8 (26 Dec 2026): start with `PLAYTEST_14.md`, then `PLAYTEST_13.md` and `PLAYTEST_12.md` (test sheets, only on the PC).** The recon run needs three kills as a SNIPER now (point 6 below), and the guns have other names (docs/WEAPONS.md, top).
 
 ## HOLD E, the MEDIC and the recon run (mv-2.0, 24 Dec 2026; simulated, not seen in CS2)
 
@@ -170,7 +170,7 @@ armory need the plugin WarfareMode 1.2 (1.3 for the grenades, the cap of 45 and 
 
 **S3 classes, pilots, crates, stealing** ("make roles clearer", "up to 5 snipers", "support putting down ammo crates", "3 pilots", "steal")
 - [ ] The class menu (briefing room, or `!class`) lists five classes, one line each with the weapon and count / limit:
-      INFANTRY, SNIPER (5 a side), SUPPORT (4, M249, HOLD E: ammo crate), MEDIC (4, MAC-10 / MP5-SD, HOLD E: health box), PILOT (3; `NEEDS A FLAG`, or its price with the plugin). ASSAULT, RTO and ANTI-TANK are gone.
+      INFANTRY, SNIPER (5 a side), SUPPORT (4, M249, HOLD E: ammo crate), MEDIC (4, MAC-10 / MP5-SD, HOLD E: health box), PILOT (3; `CAP A FLAG`, or `18 PTS OR CAP A FLAG` with the plugin). ASSAULT, RTO and ANTI-TANK are gone.
 - [ ] PILOT: earned by a flag capture ("PILOT EARNED  !pilot"): it survives one death and ends with the next, at the round's end and at a side
       change (back to INFANTRY). With the plugin also for 18 points, for one life. Without a seat `!pilot` says "PILOT: CAPTURE A FLAG" (with
       the plugin, at your pad or dead, "PILOT: 18 POINTS").
@@ -617,7 +617,7 @@ Props (findings 16-18, batch P):
 ## Check these first (new since mv-0.1, none of it seen in CS2)
 
 Script (review pass 2 and round 3; only CS2 can settle these):
-- [ ] Console on load: `[mv] mg_monsoon script mv-1.8 (23 Dec 2026: ...) - flags 5`. An older version string means a stale `.vjs_c`: recompile the `.js`.
+- [ ] Console on load: `[mv] mg_monsoon script mv-2.11 (27 Dec 2026: ...) - flags 5`. An older version string means a stale `.vjs_c`: recompile the `.js`.
 - [ ] `[mv] points: ... uniforms cached N`, N above 0 in a private build (0 in a public build): note N. Private build: every class wears the
       uniform of its list (docs/SKINS.md); first-person arms look normal. Report
       two-handed weapons clipping into the chest (the conversions' torsos are bulkier than a CS2 agent's).
@@ -697,8 +697,8 @@ Map (world passes 2 and 3, compiled, never looked at):
 
 ## C. First run, alone (`map mg_monsoon`, with `bot_quota 0`)
 
-- [ ] Console: `[mv] mg_monsoon script mv-1.8 (23 Dec 2026: ...) - flags 5`.
-- [ ] Console: `[mv] points: spawns 16/16, helicopters 1/1, guns 3/2, mounts 10, uniforms cached N` (N is 32 in this private build, 0 in a public one)
+- [ ] Console: `[mv] mg_monsoon script mv-2.11 (27 Dec 2026: ...) - flags 5`.
+- [ ] Console: `[mv] points: spawns 16/16, helicopters 1/1, guns 3/2, mounts 11, uniforms cached N` (N is 42 in this private build, 0 in a public one)
       and `[mv] round 1 start (...)`. Send the line if any number differs.
 - [ ] No `[mv] missing entity <name>` lines. Send every one.
 - [ ] No `[mv] error in ...` lines, ever, in any section. Send every one with what you were doing.
@@ -1138,3 +1138,11 @@ with gen 9 and have their own checks (tools/check_spawn.py). Listen server, `bot
   ring hurt nobody standing in it, a man 300 u outside the ring is hurt as usual. The same with a gunship's
   guns over the ring. Then a bot deploys at its base and shoots you at once: its cover should end with that hit.
 - Switches for A/B: `CONFIG.SPAWNSAFE.ON = false` puts everything back as it was (3 s cover for all); each rule has its own `ON`.
+
+## Playtest 14: helicopter seats, gunner deploy, points, torque (26 Dec 2026; simulated, none of it seen in CS2)
+
+- [ ] **1. Out of the seat.** Mi-8 and AH-64, gunner and rider: E on the pad, at about 5 m, hovering at 10 m (rope) and at 30 m or more, tapped and held. Nobody stays inside the hull. The server log line "out of the hull:" = the safety net had to help.
+- [ ] **2. Bail out.** High up the gunner reads "E  BAIL OUT (PARACHUTE)", then "W A S D  STEER". The pilot who presses E: "LAND FIRST: NO PILOT PARACHUTE". The same out of one that is going down.
+- [ ] **3. Gunner seat.** One flies, the gunner bails, a third man in the briefing room presses R to "GUNNER SEAT" and comes in at the gun; the pilot reads "GUNNER ON BOARD". The next one 20 s later at the earliest.
+- [ ] **4. Points.** TAB: SCORE = the points of the tag. A kill: "+2 KILL". Does CS2 show or announce anything when the score is set, and does its own kill score flash up for a moment?
+- [ ] **5. Torque.** Hover: TQ about 1.15 x COL as before. At 45-55 km/h TQ clearly lower at the same COL. OVERTORQUE still warns at full collective in the hover.

@@ -13,10 +13,11 @@ from mv_gun_skins import groups, is_skin      # the skins (camo, gold) are not f
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ENV = os.environ.get('MV_GUNLAB'); LAB0 = 'C:/Program Files (x86)/Steam/steamapps/common/Counter-Strike Global Offensive/content/csgo_addons/mv_gunlab'
-GUNS = {'type56': 'type56', 'm14': 'm14_auto', 'm16a1': 'm16a1', 'xm177e2': 'xm177e2', 'm60': 'm60', 'tt33': 'tt33', 'rpd': 'rpd', 'mosin_pu': 'mosin_pu', 'm40': 'm40', 'thompson': 'thompson', 'swedish_k': 'swedish_k'}
+GUNS = {'type56': 'type56', 'm14': 'm14_auto', 'm16a1': 'm16a1', 'xm177e2': 'xm177e2', 'm60': 'm60', 'tt33': 'tt33', 'rpd': 'rpd', 'mosin_pu': 'mosin_pu', 'm40': 'm40', 'thompson': 'thompson', 'swedish_k': 'swedish_k',
+        'akm': 'akm', 'm70': 'm70', 'vz54': 'vz54'}      # (playtest 13: D:/work/monsoon_pt13/add_guns.sh brings these three)
 # built beside the scratch addon (25 Dec 2026, a compiler was running): read from there. The scratch addon still holds the OLD first four; gun_build.py has the same table.
 # Textures are copied as they are, nothing is converted here. gun_build.py's metal conversion is for m14 and tt33 only (its DARK_ALREADY: all others arrive dark non-metal)
-BESIDE = {'thompson': 'lab_smg', 'swedish_k': 'lab_smg', 'm16a1': 'lab_polish', 'type56': 'lab_polish', 'xm177e2': 'lab_polish', 'm60': 'lab_polish'}
+BESIDE = {'thompson': 'lab_smg', 'swedish_k': 'lab_smg', 'm16a1': 'lab_polish', 'type56': 'lab_polish', 'xm177e2': 'lab_polish', 'm60': 'lab_polish', 'akm': 'lab_pt13', 'm70': 'lab_pt13', 'vz54': 'lab_pt13'}
 
 
 def main(argv):

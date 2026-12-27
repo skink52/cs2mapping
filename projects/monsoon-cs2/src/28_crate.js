@@ -137,7 +137,7 @@ function refillAmmo(p, pawn) {
   names.push(pistolOf(p, team));
   let short = false; p.refillPrim = 0; p.refillPrimShort = false;
   for (const n of names) {
-    let w; try { w = pawn.FindWeapon(n); } catch (e) {}
+    let w; try { w = findGun(pawn, n); } catch (e) {}
     if (!w) continue;
     try {
       const D = w.GetData(), maxR = D ? D.GetMaxReserveAmmo() : 0;

@@ -207,6 +207,11 @@ def facts():
             if (og.group(3) == 'true' or k not in ('scout', 'awp')) and (og.group(4) == 'true' or k != 'smg'): kits[k] = (n2, n3)
         if og.group(2) == 'true': kits['mg'] = (rpd.group(1), kits['mg'][1])
         pist = (p2.group(1), pist[1])
+        # (mv-2.6) a class whose rifle differs by side: CONFIG.OWN_GUNS.LOOK, once SIDES is on
+        if og.group(3) == 'true' and re.search(r'CONFIG\.OWN_GUNS\.SIDES = true;', s):
+            look = re.search(r'CONFIG\.OWN_GUNS\.LOOK = \{(.*?)\};', s).group(1); by = re.findall(r'(weapon_\w+): \{ ([23]): \["[^"]+", "([^"]+)"\]', look); assert len(by) == 2, 'render_board: OWN_GUNS.LOOK changed shape'
+            for c, side, nm in by:
+                k = {'weapon_ssg08': 'scout', 'weapon_awp': 'awp'}[c]; kits[k] = (nm, kits[k][1]) if side == '2' else (kits[k][0], nm)
     m4s = kits.get('m4s')
     for k in ('rifle', 'ak', 'awp', 'mg', 'scout'): assert k in kits, 'render_board: KITS.%s missing' % k
     F.update(kits=kits, classes=cls, pistol=pist, pilot_pistol=ppist, m4s=m4s)
