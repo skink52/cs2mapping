@@ -1,7 +1,7 @@
-// ttt.js: Trouble in Terrorist Town for any CS2 map, one cs_script. AI-generated (Claude), MIT. github.com/skink52/cs2mapping/tree/main/projects/cs2mapTTT
+// ttt.js: Trouble in Terrorist Town for any CS2 map, one cs_script. AI-generated (Claude), PolyForm Noncommercial 1.0.0, game servers allowed (see LICENSE). github.com/skink52/cs2mapping/tree/main/projects/cs2mapTTT
 import { Instance, Entities, Console, GameRules, CSPlayerPawn, CSPlayerController, CustomHudLayout, PointTemplate, BaseModelEntity, CSGearSlot, CSWeaponType, CSInputs, CSDamageFlags, CSDamageTypes, CSRoundEndReason, CSMoveType } from "cs_script/point_script";
 
-const VERSION = "1.2.3";          // said in the console and in the hello to a server plugin; raise it with every build that is uploaded
+const VERSION = "1.2.4";          // said in the console and in the hello to a server plugin; raise it with every build that is uploaded
 const CONFIG = {
     SERVER_WAIT: 3,               // seconds after the map loads before TTT starts, so a server-side TTT plugin can switch this script off first
                                   // (it sends this point_script RunScriptInput "ttt:server" or "ttt_server"; players can't, ent_fire needs sv_cheats)
@@ -26,7 +26,7 @@ const CONFIG = {
     CHAT_HUD_TIME: 15,            // Ctrl+F: CS2's HUD back for this long, to type in chat
     CHAT_LINES: 5, CHAT_KEEP: 14, // chat shown on the TTT HUD while CS2's is hidden
     GIVE_PRIMARY: "auto",
-    MAP_WEAPONS_ENOUGH: 10,
+    MAP_PRIMARIES_PER_PLAYER: 0.5, // "auto": no free primary when so many rifles, SMGs, shotguns and snipers lie on the map for each player (pistols do not count)
     BUTTON_CONE: 0.92,            // how close to a traitor button you must aim (cos of the angle, ~23°); within BUTTON_NEAR units 0.85 (~32°)
     BUTTON_NEAR: 128,
     PRIMARIES: ["weapon_ak47", "weapon_m4a1", "weapon_famas", "weapon_galilar", "weapon_mp7", "weapon_ump45", "weapon_mac10",
@@ -168,17 +168,22 @@ let killing = false;
 let lastStatus = "";
 let thinkStarted = false;
 let activeCap = 0;
+let hasteEnd = 0;             // the end as it stood when the roles were dealt: what the living innocents see. The real one moves with every hidden death and would tell them
+let dealtTraitors = [];       // their names, for the end of the round: also who has left by then
+let traitorLeft = false;
 let waitAnnounced = "";
 let waitAnnouncedAt = -100;
 const M_WAIT = 0, M_ON = 1, M_OFF = 2;
 let mode = M_WAIT;            // M_OFF: a server plugin runs TTT on this server, and this script does nothing until the map changes
 let startAt = 0;
+let cvarsAt = 0;
 let roundPending = false;     // a round started during SERVER_WAIT: replayed when the script starts
 const live = () => mode === M_ON;
 
 const st = (slot) => { let p = players.get(slot); if (!p) { p = new PState(slot); players.set(slot, p); } return p; };
 const clean = (s, n = 40) => String(s).replace(/[;"\\\n\r]/g, "").slice(0, n);
 const mmss = (s) => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+const haste = () => (hasteEnd > now ? mmss(hasteEnd - now) : "overtime");
 const say = (t) => { if (CONFIG.CHAT_ANNOUNCE) Console.ServerCommand("say " + clean(t, 120)); };
 const log = (t) => Console.Log("[ttt] " + t);
 
@@ -226,9 +231,11 @@ function applyCvars(respawn) {
 // hudpack.js: what a script sends to its custom_hud_layout, counted, so that no layout entity can grow past what CS2 can pack. Neutral cs_script code, joined into a map script before
 // its HUD code (no import of its own). Master: create/hudpack.js; project copies are kept the same by create/libsync.py. Size test: create/test/hudsize.mjs. AI-generated (Claude) for skink52.
 //
-// CS2 packs a custom_hud_layout with everything it holds for every player into about 16 KB; past that the server crashes in PackEntity (worked out from three crashes in Nov 2026, never
-// measured). What fills it: every panel id and class name ever used (once each), every (player, panel, class) that was ever set, also when it is off again or the player has left
-// (read from CS2's files, 26 Dec 2026), and every text with its letters. The bytes an entry takes (ENTRY 5, TEXT 6) are a guess on the safe side.
+// CS2 packs a custom_hud_layout with everything it holds for every player into 98,304 bytes; past that the server crashes in PackEntity. Measured 27 Dec 2026 on a Windows server with a real client (Linux not
+// measured): 94,000 letters or 23,200 (player, panel, class) entries hold, 96,000 or 24,000 do not. What fills it: every panel id and class name ever used (once each), every entry that was EVER set, about 4
+// bytes each, also when it is off again, after ResetForPlayer or when the player has left, and every text with its letters (an emptied one costs next to nothing). ENTRY 5 and TEXT 6 are on the safe side.
+// The limit is one entity's, but all of them go to somebody who joins at once: 480 KB together was fine, at 960 KB his HUD stayed empty, at 1,920 KB he was thrown out. Aim: under 60 KB an entity and
+// 400 KB together after three hours with 64 players (create/test/hud64.mjs). The LIMITs in use (about 12 KB) are far under it: they also keep the network traffic of a join small.
 //   - Send what is the same for everybody once with clsAll / textAll; a player's own value goes before it.
 //   - Do not send "off" for a class he never had (cls() leaves it out), and empty the texts of what is not shown.
 //   - level: how full the layout may be for this write, 1 = LIMIT. Pictures and descriptions get less, so they go first; MUST (2) goes on to HARD, LAST (3) 1,000 bytes further: only for what would
@@ -452,11 +459,11 @@ function hudShare() {
     set("ShopBox#stOpen", false); set("Trap#show", false);
     for (let i = 0; i < SHOP_ROWS; i++) { set("Shop" + i + "#stSel", false); set("Shop" + i + "#stOff", false); }      // (a value for everybody also takes it off the screen of who watched a shopper)
     set(K + "Role.role", phase === P_WAIT ? (GameRules.IsWarmupPeriod() ? "WARMUP" : "WAITING") : phase === P_PREP ? "PREPARING" : "");
-    set(K + "Sub.sub", phase === P_WAIT ? "TTT starts next round" : phase === P_PREP ? "Roles in " + mmss(left) : phase === P_POST ? "Round over" : "Haste " + mmss(left));
+    set(K + "Sub.sub", phase === P_WAIT ? "TTT starts next round" : phase === P_PREP ? "Roles in " + mmss(left) : phase === P_POST ? "Round over" : "Haste " + haste());
     set(K + "Info.info", "");
     set("Sb#stSees", false); for (const k of SB_ME) for (let v = 0; v < 3; v++) set("Sb#" + k + v, false);
     set("MsgA.msga", now < globalMsgUntil ? globalMsg : ""); set("MsgB.msgb", now < dealtUntil ? DEALT_MSG : "");
-    if (CONFIG.COVER_TOPBAR) set("TopT.t", phase === P_WAIT ? "WAITING" : phase === P_PREP ? "PREP " + mmss(left) : phase === P_POST ? "ROUND OVER" : "HASTE " + mmss(left));
+    if (CONFIG.COVER_TOPBAR) set("TopT.t", phase === P_WAIT ? "WAITING" : phase === P_PREP ? "PREP " + mmss(left) : phase === P_POST ? "ROUND OVER" : "HASTE " + haste());
     SHOP[R_TRA].forEach((it, i) => set("ShopL" + i + ".row", it.name + "  [" + it.cost + "]"));      // (the box is open only for who shops)
 }
 function hudShareSend() {
@@ -506,10 +513,10 @@ function drawHud(p, c) {
     else if (phase === P_PREP) { roleCls = "stPrep"; role = "PREPARING"; sub = "Roles in " + mmss(left); }
     else {
         if (alive && p.role) { roleCls = ROLE_CLS[p.role]; role = ROLE_NAME[p.role]; }
-        sub = phase === P_POST ? "Round over" : (p.role === R_TRA || !alive ? "Time " + mmss(left) : "Haste " + mmss(left));
+        sub = phase === P_POST ? "Round over" : (p.role === R_TRA || !alive ? "Time " + mmss(left) : "Haste " + haste());
     }
     if (phase >= P_ACTIVE) {
-        if (alive && p.role === R_TRA) info = "Traitors: " + traitorNames(p.slot, hudPack.room(p.slot, less(0.75)) > 0 ? 150 : hudPack.room(p.slot, 1) > 0 ? 80 : 40) + "\nCredits " + p.credits;
+        if (alive && p.role === R_TRA) info = "Traitors: " + traitorNames(p.slot, hudPack.room(p.slot, less(0.75)) > 0 ? 90 : hudPack.room(p.slot, 1) > 0 ? 80 : 40) + "\nCredits " + p.credits;
         else if (alive && p.role === R_DET) info = "Credits " + p.credits + "   Tap E on a body: inspect / DNA";
         else if (!alive) info = hudPack.room(p.slot, less(0.75)) > 0 ? "Traitors: " + traitorNames(-1, 60) : share.get((CONFIG.HUD_IN_KILLFEED ? "K" : "") + "Info.info");
     }
@@ -530,7 +537,7 @@ function drawHud(p, c) {
     hudVar(p, K + "Track", "track", track);
     hudVar(p, "MsgB", "msgb", now < p.msgUntil ? p.msg : now < dealtUntil ? DEALT_MSG : "", p.msgMust ? HUDPACK_MUST : less(0.8));
     hudCls(p, "Trap", "show", hudVar(p, "Trap", "trap", now < p.trapUntil ? p.trap : "") && now < p.trapUntil);      // (the box only with its text)
-    if (CONFIG.COVER_TOPBAR) hudVar(p, "TopT", "t", phase === P_WAIT ? "WAITING" : phase === P_PREP ? "PREP " + mmss(left) : phase === P_POST ? "ROUND OVER" : (p.role === R_TRA || !alive ? "" : "HASTE ") + mmss(left));
+    if (CONFIG.COVER_TOPBAR) hudVar(p, "TopT", "t", phase === P_WAIT ? "WAITING" : phase === P_PREP ? "PREP " + mmss(left) : phase === P_POST ? "ROUND OVER" : (p.role === R_TRA || !alive ? mmss(left) : "HASTE " + haste()));
     if (CONFIG.SCOREBOARD) drawMates(p, alive);
     if (hudWide()) hudCls(p, "Ttt", "stOn", own, HUDPACK_LAST);                     // (last: he sees his copy once everything of his own is on it)
     const items = SHOP[p.role] || [];
@@ -644,13 +651,13 @@ function drawMates(p, alive) {
     const row = boardSlots.indexOf(p.slot);
     for (let d = 0, n = row; d < 4; d++, n = Math.floor(n / 3)) for (let v = 0; v < 3; v++) hudCls(p, "Sb", SB_ME[d] + v, row >= 0 && n % 3 === v, less(0.9));
 }
-// max: letters at most (the HUD entity has room for few): the rest are counted, the scoreboard shows them in red
-function traitorNames(exceptSlot, max) {
-    const n = [];
-    for (const q of players.values()) if (q.role === R_TRA && q.slot !== exceptSlot) n.push((max ? cutBytes(q.name, 24) : q.name) + (isAlive(q.slot) ? "" : " (dead)"));
-    if (max) for (let len = 0, i = 0; i < n.length; i++) { len += hudBytes(n[i]) + 2; if (len > max && i) { const more = n.length - i; n.length = i; return n.join(", ") + " +" + more; } }
+// names in max letters at most (more has no room in its box): the rest are counted, the scoreboard shows them all
+function someNames(list, max) {
+    const n = list.map((x) => cutBytes(x, 24));
+    for (let len = 0, i = 0; i < n.length; i++) { len += hudBytes(n[i]) + 2; if (len > max && i) { const more = n.length - i; n.length = i; return n.join(", ") + " +" + more; } }
     return n.length ? n.join(", ") : "none";
 }
+const traitorNames = (exceptSlot, max) => someNames([...players.values()].filter((q) => q.role === R_TRA && q.slot !== exceptSlot).map((q) => q.name + (isAlive(q.slot) ? "" : " (dead)")), max);
 function radarText(p, pawn) {
     const me = pawn.GetAbsOrigin(), yaw = pawn.GetEyeAngles().yaw, list = [];
     for (const q of players.values()) {
@@ -727,11 +734,12 @@ function startActive() {
     });
     dealtUntil = now + 8;
     mapFire("start");
-    phase = P_ACTIVE; activeCap = now + CONFIG.ROUND_TIME; phaseEnd = Math.min(activeCap, now + CONFIG.HASTE_START); waitAnnounced = "";
+    phase = P_ACTIVE; activeCap = now + CONFIG.ROUND_TIME; hasteEnd = phaseEnd = Math.min(activeCap, now + CONFIG.HASTE_START); waitAnnounced = "";
     applyCvars(false);
     GameRules.SetRoundRemainingTime(phaseEnd - now + 20);
     const dets = cands.filter(c => st(c.GetPlayerSlot()).role === R_DET).map(c => st(c.GetPlayerSlot()).name);
-    announce("Roles dealt: " + nT + " traitor" + (nT > 1 ? "s" : "") + (dets.length ? ". Detective: " + dets.join(", ") : ""), 7);
+    announce("Roles dealt: " + nT + " traitor" + (nT > 1 ? "s" : "") + (dets.length ? ". Detective" + (dets.length > 1 ? "s: " : ": ") + someNames(dets, 70) : ""), 7);
+    dealtTraitors = cands.map((c) => st(c.GetPlayerSlot())).filter((p) => p.role === R_TRA).map((p) => p.name); traitorLeft = false;
     if (!hasHud && CONFIG.NOHUD_TRAITOR_ITEM) say("No TTT HUD on this map: traitors were given a " + CONFIG.NOHUD_TRAITOR_ITEM.replace("weapon_", ""));
 }
 
@@ -742,7 +750,7 @@ function checkWin() {
         if (!p.role || p.pendingKill || !isAlive(p.slot)) continue;
         if (p.role === R_TRA) tra++; else inn++;
     }
-    if (tra === 0) endRound(R_INN, "All traitors are dead");
+    if (tra === 0) endRound(R_INN, traitorLeft ? "All traitors are dead or gone" : "All traitors are dead");
     else if (inn === 0) endRound(R_TRA, "The traitors killed everyone");
     else if (now >= phaseEnd) endRound(R_INN, "Time ran out");
 }
@@ -756,7 +764,7 @@ function endRound(winner, why) {
         p.scoreDelta = 0;
         if (d) { const c = Instance.GetPlayerController(p.slot); if (c) c.AddScore(d); }
     }
-    announce((winner === R_TRA ? "TRAITORS WIN. " : "INNOCENTS WIN. ") + why + ". Traitors: " + traitorNames(-1), postTime() + 2);
+    announce((winner === R_TRA ? "TRAITORS WIN. " : "INNOCENTS WIN. ") + why + ". Traitors: " + someNames(dealtTraitors, 70), postTime() + 2);
     const reason = winner === R_TRA ? CSRoundEndReason.TERRORISTS_WIN : CSRoundEndReason.CTS_WIN;
     Console.ServerCommand("mp_ignore_round_win_conditions 0;mp_default_team_winner_no_objective " + (winner === R_TRA ? 2 : 3) + ";mp_round_restart_delay " + postTime());
     const imp = Entities.FindByClass("info_map_parameters")[0];
@@ -803,7 +811,7 @@ function give(pawn, cls) {
     pawn.GiveNamedItem(cls, false);
 }
 function giveLoadout(pawn) {
-    if (!CONFIG.GIVE_PRIMARY || (CONFIG.GIVE_PRIMARY === "auto" && mapWeapons >= CONFIG.MAP_WEAPONS_ENOUGH) || !pawn || !pawn.IsValid() || !pawn.IsAlive()) return;
+    if (!CONFIG.GIVE_PRIMARY || (CONFIG.GIVE_PRIMARY === "auto" && gunsEnough) || !pawn || !pawn.IsValid() || !pawn.IsAlive()) return;
     if (pawn.FindWeaponBySlot(CSGearSlot.RIFLE)) return;
     pawn.GiveNamedItem(CONFIG.PRIMARIES[Math.floor(Math.random() * CONFIG.PRIMARIES.length)], false);
 }
@@ -824,10 +832,26 @@ function openShop(p, pawn) {
     if (!hudPack.book(p.slot, need, 1)) { tell(p.slot, NO_SHOP, 3); return; }
     p.shopOpen = true; p.shopReady = false; p.shopSel = 0; p.shopAt = now; p.hudNow = true;      // (drawHud freezes him when the box is there)
 }
+// would the shop take his credits for nothing? (every detective starts with a Zeus)
+function hasAlready(p, pawn, id) {
+    const has = (...w) => w.every((k) => pawn.FindWeapon("weapon_" + k));
+    switch (id) {
+        case "armor": return pawn.GetArmor() >= 100 && pawn.HasHelmet();
+        case "knife": return p.knife;
+        case "m4s": return !!has("m4a1_silencer");
+        case "awp": return !!has("awp");
+        case "radar": return now < p.radarUntil;
+        case "nades": return !!has("hegrenade", "molotov");
+        case "taser": return !!has("taser");
+        case "util": return !!has("smokegrenade", "flashbang");
+    }
+    return false;
+}
 function buy(p, pawn, idx) {
     const it = (SHOP[p.role] || [])[idx];
     if (!it) return;
     if (it.cost > p.credits) { tell(p.slot, "Not enough credits", 3); return; }
+    if (hasAlready(p, pawn, it.id)) { tell(p.slot, "You have that already", 3); return; }
     p.credits -= it.cost;
     switch (it.id) {
         case "armor": pawn.SetArmor(100); pawn.SetHasHelmet(true); break;
@@ -1018,10 +1042,9 @@ function spawnBody(pawn, model) {
 // ------------------------------------------------------------------ map entities (converted ttt_* entities, see tools/ttt_convert.py)
 const MD = MAP_DATA[Instance.GetMapName()] || MAP_DATA[String(Instance.GetMapName()).replace(/^.*[\\/]/, "")] || null;
 const mapState = { btn: new Map(), chk: new Map(), txtOff: new Set(), owner: new Map() };
-let mapWeapons = 0;
-const WEAPON_CLASSES = ["ak47", "m4a1", "m4a1_silencer", "famas", "galilar", "aug", "sg556", "awp", "ssg08", "scar20", "g3sg1", "mp7", "mp9",
-    "mp5sd", "mac10", "ump45", "p90", "bizon", "nova", "xm1014", "mag7", "sawedoff", "m249", "negev", "glock", "hkp2000", "usp_silencer",
-    "p250", "fiveseven", "tec9", "cz75a", "deagle", "revolver", "elite"];
+let gunsEnough = false;
+const PRIMARY_CLASSES = ["ak47", "m4a1", "m4a1_silencer", "famas", "galilar", "aug", "sg556", "awp", "ssg08", "scar20", "g3sg1", "mp7", "mp9",
+    "mp5sd", "mac10", "ump45", "p90", "bizon", "nova", "xm1014", "mag7", "sawedoff", "m249", "negev"];
 // a map's own post-round time (map data "post_time", seconds): ttt_minecraft's diamond win teleports everyone to the End 7 s after the win
 function postTime() { return (MD && MD.post_time) || CONFIG.POST_TIME; }   // only called from endRound, after MD exists
 function mapFire(ev) { if (MD && MD.settings) Entities.FireInput({ name: "ttt_ms__" + ev, input: "Trigger", delay: 0.05 }); }
@@ -1033,8 +1056,10 @@ function mapRoundStart() {
         for (const b of MD.buttons || []) mapState.btn.set(b.id, { used: false, next: 0, off: !!b.off });
         for (const id in MD.checks || {}) mapState.chk.set(id, MD.checks[id].on);
     }
-    mapWeapons = 0;
-    for (const w of WEAPON_CLASSES) for (const e of Entities.FindByClass("weapon_" + w)) { try { if (!e.GetOwner()) mapWeapons++; } catch (x) { } }
+    let guns = 0, people = 0;
+    for (const w of PRIMARY_CLASSES) for (const e of Entities.FindByClass("weapon_" + w)) { try { if (!e.GetOwner()) guns++; } catch (x) { } }
+    for (const c of liveControllers()) if (c.GetTeamNumber() >= 2) people++;
+    gunsEnough = guns > 0 && guns >= people * CONFIG.MAP_PRIMARIES_PER_PLAYER;
     if (MD && MD.settings) Entities.FireInput({ name: "ttt_ms__prep", input: "Trigger", delay: 0.05 });
 }
 function roleOk(slot, want) {
@@ -1209,23 +1234,27 @@ function aimedBody(pawn) {
 function searchBody(p, pawn, covert) {
     const best = aimedBody(pawn);
     if (!best) return false;
+    // one text for all he learns: a second tell() would replace the first
     const what = best.name + " was " + (best.role === R_INN ? "an " : "a ") + ROLE_NAME[best.role] + ".";
-    if (covert && !best.found) tell(p.slot, "Covert search (not announced): " + what, 6);
+    let text = what;
+    if (!best.found && covert) text = "Covert search (not announced): " + what;
     else if (!best.found) {
         best.found = true;
         const bq = players.get(best.slot);
         if (bq && bq.role === best.role) bq.confirmed = true;
         announce(p.name + " found the body of " + best.name + ". They were " + (best.role === R_INN ? "an " : "a ") + ROLE_NAME[best.role] + ".");
+        text = "";
     }
-    if (p.role === R_DET && !best.dnaTaken) {
-        best.dnaTaken = true;
-        const ago = Math.round(now - best.time);
-        let txt = best.name + ": killed by " + best.weapon + " " + ago + "s ago.";
-        if (best.killerSlot >= 0 && best.killerSlot !== best.slot && isAlive(best.killerSlot)) {
-            p.trackSlot = best.killerSlot; p.trackUntil = now + CONFIG.DNA_TIME; txt += " DNA trail on the killer for " + CONFIG.DNA_TIME + "s.";
-        } else txt += " No DNA trail.";
-        tell(p.slot, txt, 8);
+    if (p.role === R_DET) {
+        text = (text || what) + " Killed by " + best.weapon + " " + Math.round(now - best.time) + "s ago.";
+        if (!best.dna.has(p.slot)) {              // (the trail once for each detective)
+            best.dna.add(p.slot);
+            if (best.killerSlot >= 0 && best.killerSlot !== best.slot && isAlive(best.killerSlot)) {
+                p.trackSlot = best.killerSlot; p.trackUntil = now + CONFIG.DNA_TIME; text += " DNA trail on the killer for " + CONFIG.DNA_TIME + "s.";
+            } else text += " No DNA trail.";
+        }
     }
+    if (text) tell(p.slot, text, 8);
     return true;
 }
 
@@ -1255,7 +1284,7 @@ function onDeath(pawn, attacker, weapon) {
     try { pos = pawn.GetAbsOrigin(); } catch (e) { pos = { x: 0, y: 0, z: 0 }; }
     const ent = spawnBody(pawn, p.deathModel);
     p.deathModel = "";
-    bodies.push({ slot: vs, name: p.name || "someone", role: p.role, pos, ent, time: now, killerSlot: ks, weapon: wname || weaponLabel(hit), found: false, dnaTaken: false });
+    bodies.push({ slot: vs, name: p.name || "someone", role: p.role, pos, ent, time: now, killerSlot: ks, weapon: wname || weaponLabel(hit), found: false, dna: new Set() });
     if (phase !== P_ACTIVE) return;
     const k = ks >= 0 && ks !== vs ? players.get(ks) : undefined;
     if (k && k.role) {
@@ -1371,11 +1400,12 @@ function restoreKarma(p) {
 // 27 Dec 2026, 14 bots of 14; for people nobody has looked), and a slot can change hands with no event at all: whoever is new starts fresh, with the karma he left with if he has been here.
 function forget(slot) {
     const q = players.get(slot);
+    if (q && q.role === R_TRA) traitorLeft = true;
     if (q && q.hold) drop(q, null);
     if (q && q.name && q.karma < CONFIG.KARMA_START) savedKarma.set(q.name, q.karma);
     players.delete(slot); hudPack.free(slot); boardAt = 0;
     killQueue = killQueue.filter((s) => s !== slot);
-    for (const b of bodies) if (b.killerSlot === slot) b.killerSlot = -1;
+    for (const b of bodies) { if (b.killerSlot === slot) b.killerSlot = -1; b.dna.delete(slot); }
     for (const [id, s] of mapState.owner) if (s === slot) mapState.owner.delete(id);
     for (const p of players.values()) { if (p.trackSlot === slot) { p.trackSlot = -1; p.trackUntil = 0; } if (p.lastHit && p.lastHit.slot === slot) p.lastHit.slot = -1; }
 }
@@ -1448,6 +1478,7 @@ function think() {
         now = Instance.GetGameTime(); tick++;
         hudBudget = CONFIG.HUD_BUDGET;
         if (GameRules.IsWarmupPeriod() && phase !== P_WAIT) phase = P_WAIT;
+        if (cvarsAt && now >= cvarsAt) { cvarsAt = 0; applyCvars(phase !== P_ACTIVE); }
         runKills();
         if (tick % 8 === 4) {
             ptouchPoll();
@@ -1503,7 +1534,7 @@ function ensureThink() {
 function start() {
     mode = M_ON;
     now = Instance.GetGameTime();
-    applyCvars(true);
+    applyCvars(true); cvarsAt = now + 2;            // (once more: a server's mode cfg may run after the map's start and undo them)
     log("started; HUD " + (findHud() ? "found" : "missing (add custom_hud_layout '" + CONFIG.HUD_NAME + "')"));
     if (roundPending) { roundPending = false; onRoundStart(); }
 }
@@ -1547,5 +1578,6 @@ Instance.OnActivate(() => {
 });
 Instance.OnScriptReload({
     before: () => { for (const p of players.values()) closeShop(p); return null; },
-    after: () => { thinkStarted = false; if (mode !== M_OFF) ensureThink(); },
+    after: () => { thinkStarted = false; roundPending = true;      // (no round start comes by itself: the script holds the round)
+        if (mode !== M_OFF) ensureThink(); },
 });
