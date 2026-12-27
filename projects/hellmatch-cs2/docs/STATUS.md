@@ -2,6 +2,9 @@
 
 > **Committed untested, 14 Dec 2026** (skink52: commit now, test the next time this project is worked on). Check in game before building on it: v0.2.3, 64 players (HUD layout copies fdm_hud..fdm_hud5 via `create/hud_copies.py`, renderer and input savings): a full or bot-filled server, whole HUD on every player, no hitching.
 
+**v0.2.8, 27 Dec 2026 (simulated, not installed, not seen in the game).** With 64 players the 600 HUD changes a tick can run out, and everybody was drawn from the top of the same list: the last ones waited up to a minute for their HUD (in the test 63 s,
+26 players). The next tick begins with the first who was left short now. Test: `node ../../create/test/hudcut.mjs .` In with `python D:/work/hudfix/hm/deploy.py go mg_hellmatch` (the script only). Hellescape 0.2.3-ze has the same.
+
 **v0.2.7, 27 Dec 2026 (skink52: "!watch instead of afk" everywhere): installed; script and pictures compiled.** Who typed `!watch` reads "WATCHING - TYPE !BACK TO PLAY", an idle player still "AFK - ...". Loading screen redrawn
 (`FREEDOOM_DIR=C:/source1/freedoom python tools/loading.py <out> <game out>`; the pictures compile through `freedm.css`), README, TESTING and the Steam text in the addon renewed. Hellescape the same as v0.2.2-ze.
 

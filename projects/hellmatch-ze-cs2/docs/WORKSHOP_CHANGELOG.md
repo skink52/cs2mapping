@@ -2,6 +2,9 @@
 
 Newest first. Each entry is the text pasted into the Workshop item's change notes when that build is uploaded.
 
+## Not uploaded yet (0.2.3-ze)
+- Fixed: on a full server some players waited over a minute for their HUD.
+
 ## 27 Dec 2026 (0.2.2-ze)
 - The HUD works with 64 players: no missing lines, and nothing of another player's HUD stays on your screen.
 - !watch replaces !afk (step out and watch the others). !back brings you back in. Servers often have an !afk of their own.

@@ -637,12 +637,21 @@ function frame(dt, now) {
   if (selfHide && ran) tagViewers();
   for (const v of views.values()) guard("render", () => v.update(alpha));
   // cameras and HUD
-  for (const pe of rm.people.values()) {
+  // the HUD changes of one tick can run out before everybody is drawn (64 players): the next tick begins with the first who was left short. Always from the top, the last in the list had no HUD for up to a minute
+  viewList.length = 0; for (const pe of rm.people.values()) viewList.push(pe);
+  const n = viewList.length, from = viewFrom < n ? viewFrom : 0; let short = -1;
+  for (let i = 0; i < n; i++) {
+    const k = (from + i) % n, pe = viewList[k];
     const pk = parked.get(pe.slot);
     if (!pk) continue;
     try { personView(pe, pk, alpha, ran, now); } catch (err) { guard("view", () => { throw err; }); }
+    if (short < 0 && hudBudget <= 0) short = k;
   }
+  if (ran) viewFrom = short < 0 ? 0 : short;      // (no Doom tic, no HUD drawn: who was left short still waits)
+  viewList.length = 0;
 }
+const viewList = [];
+let viewFrom = 0;       // who is drawn first
 // who looks out of which Doom player's eyes (for the server plugin that hides that marine from them; 20_render.js)
 function tagViewers() {
   viewerTags.clear();

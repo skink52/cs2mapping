@@ -9,6 +9,8 @@
    "limit": 12500,
    "cut": "HUD_BUDGET",
    "cutopts": "seed=7",
+   "cutlate": 4,
+   "cutignore": "^fdm_(face|wpn|wbob)$",
    "refused": "hudCapRefused",
    "cmd": [
     "node",

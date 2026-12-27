@@ -1,5 +1,8 @@
 # Workshop change notes (as posted on Steam)
 
+## Update - NOT POSTED YET (0.2.8)
+- Fixed: on a full server some players waited up to a minute for their HUD.
+
 ## Update - 27 Dec 2026 (0.2.7)
 - The HUD works with 64 players: no missing lines, and nothing of another player's HUD stays on your screen.
 - !watch replaces !afk (step out and watch the others). !back brings you back in. Servers often have an !afk of their own.
