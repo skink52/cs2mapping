@@ -60,6 +60,7 @@ function init() {
   ready = true;
   lastTime = Instance.GetGameTime();
   startAt = lastTime + 1;
+  hatHello();
   log(`v${VERSION} ready: ${rm.zeLevels().length} ZE levels (${LEVELS.length} placements), ${Object.keys(SPRITE_MODELS).length} sprite models, HUD ${hud() ? "on" : "MISSING"}, prop template ${findPropTemplate() ? "on" : "MISSING"}${statsOn ? ", server stats on (mgstat)" : ""}`);
 }
 
@@ -88,6 +89,7 @@ function clientSettings(slot) {
 }
 
 function dropPerson(slot) {
+  hatForget(slot);
   statFlush(slot);   // before a newcomer can take the slot
   rm.removePerson(slot);
   parked.delete(slot);
@@ -115,7 +117,7 @@ function startDoomRound() {
     if (!rm.zeLevels().length) warnOnce("nozelevels", "no ZE levels in the level data (records with a ze sidecar and side t/c)");
     return;
   }
-  phase = "running";
+  phase = "running"; hatHello();
   if (rm.survival) { startSurvivalRound(); return; }
   guard("music", () => musicStart("level", rm.base.id));
   cvars(["mp_ignore_round_win_conditions 1"]);
@@ -185,7 +187,7 @@ function endDoomRound() {
 function cleanupRound(entitiesGone) {
   guard("music", musicStop);
   for (const v of views.values()) {
-    if (entitiesGone) { v.props.clear(); v.movers = []; v.anchors = null; }
+    if (entitiesGone) { v.props.clear(); hatsClear(v, true); v.movers = []; v.anchors = null; }
     else { v.destroy(); if (v.anchors) v.anchors.release(); }
   }
   views.clear(); centerMsgs.clear();
@@ -570,7 +572,8 @@ function infoFor(pe, now) {
   const a = (spectating && rm.arenas[pe.spec.arena]) || pe.arena;
   if (!a) return { line1: "", line2: "", center: "", spec: "", spec2: "" };
   const al = arenaLines(a, now);
-  const line1 = al.line1, center = al.center;
+  const center = al.center;
+  let line1 = al.line1;
   let line2 = al.line2;
   // bottom line (spec) and the line above it (spec2): the stage / boss bar, a zombie's class and ability, spectators
   let spec = "", spec2 = al.bar, msg = "";
@@ -607,6 +610,7 @@ function infoFor(pe, now) {
     msg = me && me.zclass ? "MOUSE1 ATTACK  MOUSE2/R ABILITY  E USE" : "R NEXT  F PREV  E USE  SHIFT WALK";
     spec = "CHAT: !WATCH  !BACK  !HUD";
     line2 = "MUSIC: MAIN MENU MUSIC SLIDER";
+    if (hatServer) line1 = HAT_HELP;
     if (spectating) spec2 = "MOUSE1/2 SWITCH PLAYER" + (rm.arenas.length > 1 ? "  E NEXT ARENA" : "");
   }
   return { line1, line2, center, spec, spec2, msg, sbar: pe.hudPos, text: pe.textSize };
@@ -641,7 +645,7 @@ function lobbyInfo(pe, now) {
     if (pe.afk) info.spec = awayText(pe);
     else if (pe.csTeam !== 2 && pe.csTeam !== 3) info.spec = "JOIN T OR CT TO PLAY";
   }
-  if (pe.helpUntil > now) { info.center = "R NEXT  F PREV  E USE"; info.spec = "SHIFT WALK  !WATCH !BACK !HUD"; info.line2 = "MUSIC: MAIN MENU MUSIC SLIDER"; }
+  if (pe.helpUntil > now) { info.center = "R NEXT  F PREV  E USE"; info.spec = "SHIFT WALK  !WATCH !BACK !HUD"; info.line2 = "MUSIC: MAIN MENU MUSIC SLIDER"; if (hatServer) info.line1 = HAT_HELP; }
   return info;
 }
 
@@ -749,6 +753,7 @@ function frame(dt, now) {
     if (selfHide && ran && t) viewerTags.set(t, (viewerTags.get(t) || "") + "_" + pe.slot);
   }
   for (const v of views.values()) guard("render", () => v.update(alpha));
+  for (const v of views.values()) guard("hats", () => hatsDraw(v, now));
   // cameras and HUD
   // the HUD changes of one tick can run out before everybody is drawn (64 players): the next tick begins with the first who was left short. Always from the top, the last in the list had no HUD for up to a minute
   viewList.length = 0; for (const pe of rm.people.values()) viewList.push(pe);
@@ -802,6 +807,7 @@ function think() {
     if (ready) guard("hudguard", () => hudGuardTick(now));
     if (ready) guard("music", () => musicTick(now));
     if (ready) guard("stats", () => statTick(now));
+    if (ready) guard("hats", () => hatsTick(now));
   } finally { inThink = false; hudValidThink = false; }
   if (clockMs && phase === "running") {
     const d = clockMs() - t0;

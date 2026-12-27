@@ -44,6 +44,8 @@ Controls: Hellmatch's (WASD, mouse, E/Space to use, R / Mouse 2 next weapon, F p
 (claw / bite) and Mouse 2 or R uses the ability (fireball / lunge / dash, with a cooldown shown on the HUD).
 Winning: a team with no humans left loses; a team that escapes goes to the finale arena (above); at the time limit the team
 with more humans alive wins (then the team further along).
+Hats: marines can wear one of 16 voxel hats, demons never. They come from the server's shop: a plugin tells the map who wears which. To look at them on your own PC: `sv_cheats 1`, then `ent_fire fdm_script RunScriptInput hat_test` (again for the next ones, `hat_test_off` to end).
+
 Chat: !help !hud !watch (step out and watch until !back) !back. No !spec: server plugins often own it.
 
 Server owners: on a full server (64 players) change the map within an hour or two. CS2 keeps everything the HUD ever showed until the map changes, and after that players who join may get no HUD.

@@ -120,4 +120,4 @@ const CONFIG = {
 };
 
 const ZSCALE = 1.2;
-const VERSION = "0.2.10";
+const VERSION = "0.2.11";

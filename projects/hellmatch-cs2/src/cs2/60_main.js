@@ -58,6 +58,7 @@ function init() {
   ready = true;
   lastTime = Instance.GetGameTime();
   startAt = lastTime + 1;
+  hatHello();
   log(`v${VERSION} ready: ${LEVELS.length} levels, ${Object.keys(SPRITE_MODELS).length} sprite models, HUD ${hud() ? "on" + (hudCopies.length > 1 ? " (" + hudCopies.length + " copies)" : "") : "MISSING"}, prop template ${findPropTemplate() ? "on" : "MISSING"}${statsOn ? ", server stats on (mgstat)" : ""}`);
 }
 
@@ -86,6 +87,7 @@ function clientSettings(slot) {
 }
 
 function dropPerson(slot) {
+  hatForget(slot);
   statFlush(slot);   // before a newcomer can take the slot
   voteDrop(slot);
   rm.removePerson(slot);
@@ -114,7 +116,7 @@ function forgetKills(slot) {
 function startDoomRound() {
   scanPeople(true);
   if (!rm.startRound(voteTake())) { startAt = Instance.GetGameTime() + 5; return; }
-  phase = "running";
+  phase = "running"; hatHello();
   const respawn = MODES[rm.modeKey].respawn;
   // Boss Battle has its own pool (the boss-level tracks), when the map has them
   const pool = MODES[rm.modeKey].coop && MUSIC_TRACKS.some((t) => t.pool === "boss") ? "boss" : respawn ? "long" : "short";
@@ -213,7 +215,7 @@ function monsterPodium() {
 function cleanupRound(entitiesGone) {
   guard("music", musicStop);
   for (const v of views.values()) {
-    if (entitiesGone) { v.props.clear(); v.movers = []; v.anchors = null; }
+    if (entitiesGone) { v.props.clear(); hatsClear(v, true); v.movers = []; v.anchors = null; }
     else { v.destroy(); if (v.anchors) v.anchors.release(); }
   }
   views.clear(); centerMsgs.clear();
@@ -481,7 +483,8 @@ function infoFor(pe, now) {
   const a = (spectating && rm.arenas[pe.spec.arena]) || pe.arena;
   if (!a) return { line1: "", line2: "", center: "", spec: "", spec2: "" };
   const al = arenaLines(a, now);
-  const line1 = al.line1, center = al.center;
+  const center = al.center;
+  let line1 = al.line1;
   let line2 = al.line2;
   if (a.coop && a.director) {
     const me = pe.player && pe.player.arena === a ? pe.player : null;
@@ -503,6 +506,7 @@ function infoFor(pe, now) {
     msg = "R NEXT  F PREV  E USE  SHIFT WALK";
     spec = "CHAT: !WATCH  !BACK  !HUD";
     line2 = "MUSIC: MAIN MENU MUSIC SLIDER";
+    if (hatServer) line1 = HAT_HELP;
     if (spectating) spec2 = "MOUSE1/2 SWITCH PLAYER" + (rm.arenas.length > 1 ? "  E NEXT ARENA" : "");
   }
   return { line1, line2, center, spec, spec2, msg, sbar: pe.hudPos, text: pe.textSize };
@@ -544,7 +548,7 @@ function lobbyInfo(pe, now) {
     if (pe.afk) info.spec = awayText(pe);
     else if (pe.csTeam !== 2 && pe.csTeam !== 3) info.spec = "JOIN T OR CT TO PLAY";
   }
-  if (pe.helpUntil > now) { info.center = "R NEXT  F PREV  E USE"; info.spec = "SHIFT WALK  !WATCH !BACK !HUD"; info.line2 = "MUSIC: MAIN MENU MUSIC SLIDER"; }
+  if (pe.helpUntil > now) { info.center = "R NEXT  F PREV  E USE"; info.spec = "SHIFT WALK  !WATCH !BACK !HUD"; info.line2 = "MUSIC: MAIN MENU MUSIC SLIDER"; if (hatServer) info.line1 = HAT_HELP; }
   if (vote && phase !== "running") voteLines(pe, now, info);   // the ballot wins over !help while it is up
   return info;
 }
@@ -640,6 +644,7 @@ function frame(dt, now) {
   // world
   if (selfHide && ran) tagViewers();
   for (const v of views.values()) guard("render", () => v.update(alpha));
+  for (const v of views.values()) guard("hats", () => hatsDraw(v, now));
   // cameras and HUD
   // the HUD changes of one tick can run out before everybody is drawn (64 players): the next tick begins with the first who was left short. Always from the top, the last in the list had no HUD for up to a minute
   viewList.length = 0; for (const pe of rm.people.values()) viewList.push(pe);
@@ -707,6 +712,7 @@ function think() {
     if (ready) guard("hudguard", () => hudGuardTick(now));
     if (ready) guard("music", () => musicTick(now));
     if (ready) guard("stats", () => statTick(now));
+    if (ready) guard("hats", () => hatsTick(now));
   } finally { inThink = false; hudValidThink = false; }
   if (clockMs && phase === "running") {
     const d = clockMs() - t0;

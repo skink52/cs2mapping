@@ -24,6 +24,7 @@ A retro 90s-style deathmatch that runs inside one CS2 map. Up to 64 players, spl
 [h2]Controls[/h2]
 W A S D move (always running), Shift walk, mouse aim, Mouse 1 fire, E or Space use (doors, lifts, switches), R or Mouse 2 next weapon, F previous weapon. While watching: Mouse 1 / Mouse 2 change player, E or Space change arena. End-of-round vote: Mouse 1 free for all, Mouse 2 team deathmatch, E team elimination, R last man standing.
 Music too loud or too quiet? It follows the [b]Main Menu Music[/b] slider in the audio settings (snd_menumusic_volume).
+Hats: 16 voxel hats for marines. They come from the server's shop.
 Chat commands: [b]!ffa !tdm !elim !lms[/b] vote for the next mode while the ballot is up, [b]!help[/b] controls, [b]!hud[/b] status bar size, [b]!hud scores[/b] hide the game HUD while the scoreboard is open, [b]!watch[/b] step out and watch the other players and arenas until you type !back, [b]!back[/b] rejoin.
 
 [h2]How it was made[/h2]

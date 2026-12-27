@@ -89,6 +89,9 @@ class ArenaView {
     this.moving = [];           // things (and their props) the last full pass left moving between two Doom positions, in drawing order
     this.movingProps = [];
     this.off = arena.level.off;
+    this.hats = new Map();      // Doom player -> the prop of his hat (21_hats.js)
+    this.fallen = [];           // hats of the dead
+    this.hatStamp = 0;
     this.findMovers();
     this.findAnims();
   }
@@ -237,6 +240,7 @@ class ArenaView {
 
   destroy() {
     for (const p of this.props.values()) releaseProp(p);
+    hatsClear(this, false);
     this.props.clear();
     this.fxCount = 0;
     // put movers back to their map positions

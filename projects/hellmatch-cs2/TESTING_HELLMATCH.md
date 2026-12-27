@@ -74,6 +74,14 @@ Answered items stay here as a reference (the → lines), so a problem that comes
 ## D. Server (CounterStrikeSharp)
 Use `claude/freedm_cs2_server_issues.md` in the project. The biggest risks are AFK managers, no-respawn plugins, spawn protection and teamkill punishment.
 
+## Hats (28 Dec 2026, v0.2.11; Hellescape 0.2.7-ze the same)
+- [ ] `sv_cheats 1`, `ent_fire fdm_script RunScriptInput hat_test`: every marine, bots too, wears a hat; again: other hats. The first time CS2 loads the models (console: `16 hats loaded`).
+- [ ] The hat sits on the helmet while he walks, shoots and is hit; it turns with him and gets darker with him.
+- [ ] Shot dead: it tumbles off and lies beside him for 5 seconds. Blown to pieces: gone. Invisible: no hat.
+- [ ] Your own hat is not in your view when you look ahead, down or up (looking up it is taken off).
+- [ ] Hellescape: a man who has turned has no hat; back as a marine he has it again.
+- [ ] `hat_test_off`: all gone.
+
 ## Known gaps (planned next)
 - Monster kills are not CS2 kills (nothing to kill in CS2): they add Score points in Boss Battle, but the Kills column and rank plugins don't count them without a server plugin (`SERVER_STATS` sends monster kills, boss kills and LMS wins to one as `mgstat` commands); Boss Battle rounds still credit the CS2 round to a side.
 - The Boss Battle difficulty (wave sizes, boss health) is tuned on bots only; expect to adjust `MONSTERS` and the budget in `36_monsters.js` after real games.

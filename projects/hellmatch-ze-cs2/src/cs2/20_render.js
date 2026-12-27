@@ -87,6 +87,9 @@ class ArenaView {
     this.viewers = [];          // map objects of everyone looking at this arena (filled by the main loop each tick)
     this.culled = 0;            // things not drawn this update (far from every viewer)
     this.off = arena.level.off;
+    this.hats = new Map();      // Doom player -> the prop of his hat (21_hats.js)
+    this.fallen = [];           // hats of the dead
+    this.hatStamp = 0;
     this.findMovers();
     this.findAnims();
   }
@@ -222,6 +225,7 @@ class ArenaView {
 
   destroy() {
     for (const p of this.props.values()) releaseProp(p);
+    hatsClear(this, false);
     this.props.clear();
     this.fxCount = 0;
     // put movers back to their map positions

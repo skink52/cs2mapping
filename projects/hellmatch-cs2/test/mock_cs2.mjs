@@ -42,6 +42,7 @@ const th = TRACE ? (str) => { if (traceFile) traceLine(str); for (let i = 0; i <
 const fp = (o) => o ? `${o.x !== undefined ? o.x.toFixed(3) + ',' + o.y.toFixed(3) + ',' + o.z.toFixed(3) : ''}` : '';
 const stats = { teamkills: 0, churn: { join: 0, kick: 0, kickDead: 0, swap: 0, leave: 0 }, moves: 0, teleports: 0, setModel: 0, hudCalls: 0, sounds: 0, skins: 0, spawned: 0, kills: 0, scriptKills: 0, errors: [], msgs: [], cvars: {}, says: [] };
 
+const preOk = new Set();
 const allEntities = [];
 class Entity {
   constructor(name, cls, pos) { allEntities.push(this); this.name = name; this.cls = cls; this.pos = pos || { x: 0, y: 0, z: 0 }; this.ang = { pitch: 0, yaw: 0, roll: 0 }; this.valid = true; }
@@ -53,7 +54,7 @@ class Entity {
   GetClassName() { return this.cls; }
   Teleport(o) { stats.teleports++; TRACE && th('T' + this.name + fp(o.position) + (o.angles ? o.angles.yaw.toFixed(2) : '') + (o.velocity ? fp(o.velocity) : '')); if (o.position) this.pos = { ...o.position }; if (o.angles) this.ang = { ...o.angles }; check(o.position); }
   Move(o) { stats.moves++; TRACE && th('M' + this.name + fp(o.position) + (o.angles ? o.angles.pitch.toFixed(2) + ',' + o.angles.yaw.toFixed(2) : '')); if (o.position) this.pos = { ...o.position }; if (o.angles) this.ang = { ...o.angles }; check(o.position); }
-  SetModel(m) { stats.setModel++; TRACE && th('S' + this.name + m); if (!modelOk.has(m)) { if (!fs.existsSync(path.join(root, 'out/addon', m))) throw new Error('missing model ' + m); modelOk.add(m); } this.model = m; }
+  SetModel(m) { stats.setModel++; TRACE && th('S' + this.name + m); if (/fdm\/hats\//.test(m) && !preOk.has(m)) throw new Error('SetModel before it was loaded: ' + m); if (!modelOk.has(m)) { if (!fs.existsSync(path.join(root, 'out/addon', m))) throw new Error('missing model ' + m); modelOk.add(m); } this.model = m; }
   SetColor(c) { TRACE && th('C' + this.name + JSON.stringify(c)); this.color = c; }
   SetParent(p) { this.parent = p; }
   Kill() { this.valid = false; }
@@ -255,11 +256,13 @@ const Instance = {
   OnPlayerTeamChanged: (f) => { hooks.OnPlayerTeamChanged = f; }, OnPlayerReset: (f) => { hooks.OnPlayerReset = f; }, OnPlayerKill: (f) => { hooks.OnPlayerKill = f; },
   OnModifyPlayerDamage: (f) => { hooks.OnModifyPlayerDamage = f; }, OnPlayerChat: (f) => { hooks.OnPlayerChat = f; },
   OnScriptInput: (n, f) => { hooks['input:' + n] = f; },
+  // the models a script loads by itself (hats): ready a second later; SetModel before that is a fault
+  Precache: ({ resources }) => { for (const r of resources) if (!fs.existsSync(path.join(root, 'out/addon', r))) throw new Error('missing model ' + r); const t = time; return { IsServerLoaded: () => { const ok = time > t + 1; if (ok) for (const r of resources) preOk.add(r); return ok; }, IsServerLoading: () => time <= t + 1, Release() {} }; },
   FindEntityByName: (n) => world.get(n),
   FindEntitiesByName: (n) => (world.get(n) ? [world.get(n)] : []),
   GetAllPlayerControllers: () => players.filter((p) => p.connected),
   GetPlayerController: (s) => players.find((p) => p.slot === s && p.connected),
-  ServerCommand: (c) => { const [k, v] = c.split(' '); if (k === 'say') stats.says.push(c.slice(4)); else if (k === 'mgstat' || (k === 'echo' && v === 'mgstat')) mgstat(c); else stats.cvars[k] = v; },
+  ServerCommand: (c) => { const [k, v] = c.split(' '); if (k === 'say') stats.says.push(c.slice(4)); else if (k === 'echo' && v === 'fdmhat') { (stats.hat = stats.hat || []).push(time.toFixed(2) + ' ' + c.slice(12)); } else if (k === 'mgstat' || (k === 'echo' && v === 'mgstat')) mgstat(c); else stats.cvars[k] = v; },
   ClientCommand: () => {},
   EntFireAtTarget: ({ target, input, value }) => { TRACE && th('E' + target.name + input + (value === undefined ? '' : value));
     if (input === 'Skin') stats.skins++;

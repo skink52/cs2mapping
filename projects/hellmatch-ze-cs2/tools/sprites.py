@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 import assets
 
 OUT = sys.argv[1]
-FRAMES = json.load(open(sys.argv[2]))
+FRAMES = json.load(open(sys.argv[2])) if sys.argv[2:] and sys.argv[2].endswith('.json') else []      # (hats.py imports this file)
 SPR_DIR = os.path.join(assets.FD, 'sprites')
 ZS = 1.2
 FORWARD_LIMIT = 13   # Doom units in front of the thing centre that a carved model may reach
@@ -478,4 +478,4 @@ def main():
     json.dump(models, open(os.path.join(OUT, '_gen/sprite_models.json'), 'w'))
     print('models', len(models), stats)
 
-main()
+if __name__ == '__main__': main()
