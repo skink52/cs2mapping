@@ -88,8 +88,15 @@ An entry (player, panel, class) stays until the map changes, also when it is off
 
 Count **every** sender: `create/hudguard.js` sends entries for people who watch others, 7 KB nobody had counted in one test (give the guard wrapped layouts that count, projects/cs21.6 `guardEnt`).
 Measure with `node create/test/hudsize.mjs` (any mock engine; it counts itself; its head has the options). It gives two counts. "ever" takes every entry that was ever set, because CS2's files say none is freed: a ceiling to
-aim under. "now" takes what is on: it matched the three crashes we know. "ever" can't be the whole truth: Space Racer passes 33 KB of it with 4 people in 10 minutes, and its crashes came with 12 and 14. A HUD whose letters are
-classes (Hellmatch, the racers) can only be held by "now". **Open:** which count is right. Bots and GOTV never overflowed a layout (20,480 entries, Nov 2026), so it takes a real client; the game's own client, on a map it hosts itself, showed no limit either (60,000 letters in one layout, 27 Dec 2026). Next: a dedicated server and a client that joins it, letters as the control (`D:/work/hudflood/server_flood.py`).
+aim under. "now" takes what is on. A HUD whose letters are
+classes (Hellmatch, the racers) can only be held by "now". **Open:** which count is right, and the true limit. What is known (27 Dec 2026):
+
+- **The buffer is 98,304 bytes, not 16 KB**, in today's CS2 for Windows: `CFlattenedSerializer::Encode` in networksystem.dll writes the entity, by our reading all players and tables, into one buffer of 0x18000 bytes at every
+  pack ("Encode overflow failure for entity %d max size is %d bytes"). Read from the file. The 16 KB was our guess from November; whether the buffer was as big then, and on Linux, is not known.
+- 60,000 letters in one layout, in small steps, did not hurt a dedicated server with a real client (measured).
+- The crash logs fit "ever" better than "now": Space Racer crashed with 489 panel ids (14 people) and 203 class names (12 people) in its tables. The same build in the mock has that many after about 5 minutes, with 30,000 to
+  50,000 entries that ever were (98,304 bytes would be 2 to 3 bytes each). By "now" it passes 16 KB two seconds into the first round (with 270 ids), and has 18 to 41 KB at the time of the crash.
+- Until it is measured the limits stay as they are: on the safe side by both counts. `D:/work/hudflood/server_flood.py` measures it: letters and entries in small steps, in one tick, off again, and with somebody joining.
 
 ### 64 players
 
