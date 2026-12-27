@@ -2,13 +2,16 @@
 
 Newest first. Each entry is the text pasted into the Workshop item's change notes when that build is uploaded.
 
-## Not uploaded yet (0.2.5-ze)
+## Not uploaded yet (0.2.6-ze)
 - Fixed: Survival rounds with two or more arenas ended as a draw 2 minutes after the first arena was done. Every arena now has its full 8 minutes, and won arenas count.
 - Survival rounds have room for everybody: up to 64 players.
 - Fixed: leaving and rejoining gave you new lives in a Survival round; changing team ended your round.
 - Fixed: !watch typed between rounds, or being marked idle, left you in the empty lobby.
 - The map's first round is never a Survival round, also when the server started empty.
 - Fixed: on a full server some players waited over a minute for their HUD.
+- Fixed: !watch by the last human of a side froze his picture and HUD. He watches the other side now.
+- !watch lasts until you type !back or choose a side. Moving the mouse no longer ends it.
+- The result of a round is said once in the chat, not once per arena.
 
 ## 27 Dec 2026 (0.2.2-ze)
 - The HUD works with 64 players: no missing lines, and nothing of another player's HUD stays on your screen.

@@ -1,10 +1,12 @@
 # Workshop change notes (as posted on Steam)
 
-## Update - NOT POSTED YET (0.2.9)
+## Update - NOT POSTED YET (0.2.10)
 - Fixed: on a full server some players waited up to a minute for their HUD.
 - Fixed: !watch typed between rounds, or being marked idle, left you in the empty lobby. Now you watch the arenas.
 - Fixed: when time runs out in Last Man Standing or Elimination, the most health (or people alive) wins, never the first in the list.
 - Leaving and rejoining in a one-life round no longer gives you a new life in a bot's place.
+- Fixed: !watch by the last player in an arena froze his picture and HUD.
+- !watch lasts until you type !back or choose a side. Moving the mouse no longer ends it.
 
 ## Update - 27 Dec 2026 (0.2.7)
 - The HUD works with 64 players: no missing lines, and nothing of another player's HUD stays on your screen.

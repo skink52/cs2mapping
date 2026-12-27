@@ -70,11 +70,12 @@ class RoundManager {
     this.checkAllEnds();
   }
 
+  // moving brings an idle player back; who typed !watch stays out until !back or until he chooses a side (27 Dec 2026)
   markActive(slot) {
     const pe = this.people.get(slot);
     if (!pe) return;
     pe.lastActive = this.time;
-    if (pe.afk) { pe.afk = false; this.events.push({ type: 'afkClear', person: pe }); }
+    if (pe.afk && !pe.watching) { pe.afk = false; this.events.push({ type: 'afkClear', person: pe }); }
   }
 
   // ------------------------------------------------------------------ round start
@@ -392,7 +393,8 @@ class RoundManager {
     this.fixSpectate(pe, 0);
   }
 
-  // pick a living player to watch: dir 0 = keep if valid, 1/-1 = cycle, 'arena' = next running arena
+  // pick a living player to watch: dir 0 = keep if valid, 1/-1 = cycle, 'arena' = next running arena. An arena with nobody in it
+  // is passed over (27 Dec 2026: !watch by the last one in his arena left him looking at a still picture of it)
   fixSpectate(pe, dir) {
     if (!pe.spec) pe.spec = { arena: 0, target: null };
     const running = this.arenas.filter((a) => !a.finished);
@@ -401,9 +403,11 @@ class RoundManager {
     let ai = pool.findIndex((a) => a.index === pe.spec.arena);
     if (ai < 0) ai = 0;
     if (dir === 'arena') { ai = (ai + 1) % pool.length; pe.spec.target = null; dir = 0; }
-    const arena = pool[ai];
+    const inside = (a) => Array.from(a.players.values()).filter((p) => !p.spectating && p.mo && !p.mo.removed);
+    let arena = pool[ai], alive = inside(arena);
+    for (let i = 1; !alive.length && i < pool.length; i++) { const l = inside(pool[(ai + i) % pool.length]); if (l.length) { arena = pool[(ai + i) % pool.length]; alive = l; } }
+    if (!alive.length) for (const a of this.arenas) { const l = inside(a); if (l.length) { arena = a; alive = l; break; } }      // (only over ones are left)
     pe.spec.arena = arena.index;
-    const alive = Array.from(arena.players.values()).filter((p) => !p.spectating && p.mo && !p.mo.removed);
     if (!alive.length) { pe.spec.target = null; return; }
     let i = alive.findIndex((p) => p.slot === pe.spec.target);
     if (i < 0) i = 0;

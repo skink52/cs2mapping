@@ -2068,12 +2068,14 @@ class ZeRound extends RoundManager {
     else if (why === 'finale') text = winner ? S[winner] + ' WIN THE FINAL FIGHT' : 'DRAW - NO SURVIVORS';
     else text = winner ? 'TIME UP - ' + S[winner] + ' WIN' : 'TIME UP - DRAW';
     this.zeResult = { winner, why, text };
+    let again = false;      // (one result for all arenas: the chat says it once)
     for (const a of this.arenas) {
       if (a.finished) continue;
       a.finished = true; a.finishedAt = a.time;
       a.result = { text, ze: true, winner, why, timeout: why === 'time' };
       for (const p of a.players.values()) p.frozenEnd = true;
-      this.events.push({ type: 'arenaEnd', arena: a, result: a.result });
+      this.events.push({ type: 'arenaEnd', arena: a, result: a.result, again });
+      again = true;
     }
     // the winning side's live humans (the ze_survivor_wins stat), and every human of it who reached the finale, alive or
     // not, and is still here (ze_finale_wins)

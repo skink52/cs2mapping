@@ -467,7 +467,7 @@ function handleRoundEvents() {
     switch (e.type) {
       case "arenaEnd":
         centerMsgs.set(e.arena, { text: hudResult(e.result), until: Instance.GetGameTime() + 4 });
-        sayAll(`${e.arena.mapTitle}: ${e.result.text}`);
+        if (!e.again) sayAll(`${e.arena.mapTitle}: ${e.result.text}`);
         break;
       case "afkWarn":
         if (e.person.player) { e.person.player.message = "MOVE OR YOU WILL BE MARKED AFK"; e.person.player.messageTime = e.person.arena ? e.person.arena.leveltime : 0; }
@@ -612,7 +612,7 @@ function infoFor(pe, now) {
   return { line1, line2, center, spec, spec2, msg, sbar: pe.hudPos, text: pe.textSize };
 }
 
-// who stepped out by !watch is no idle player: the line says so (skink52, 27 Dec 2026). pe.watching: set by !watch, taken back when the idle check marks him (70_round)
+// who stepped out by !watch is no idle player: the line says so (skink52, 27 Dec 2026). pe.watching: set by !watch, taken back by !back, by choosing a side and when the idle check marks him (70_round)
 function awayText(pe) { return (pe.watching ? "WATCHING" : "AFK") + " - TYPE !BACK TO PLAY"; }
 let lobbyNext = 0, lobbyCycle = 0, lobbyWaiting = 0;   // lobbyCycle: which arena the lobby status shows (changes every 3 s)
 function lobbyInfo(pe, now) {
@@ -765,7 +765,12 @@ function frame(dt, now) {
       } else if (pe.status === "spectating" && pe.spec) {
         const a = rm.arenas[pe.spec.arena];
         const t = a && a.players.get(pe.spec.target);
-        if (!t || !t.mo || t.spectating) { rm.fixSpectate(pe, 0); return; }
+        if (!t || !t.mo || t.spectating) {
+          rm.fixSpectate(pe, 0);
+          // nobody anywhere to look at: the round's clock and his WATCHING line instead of the HUD of whoever he was
+          if (ran && !pe.spec.target && pe.spec.target !== 0) hudLobby(pe.slot, lobbyInfo(pe, now));
+          return;
+        }
         placeCamera(pk, { player: t, self: null, arenaView: views.get(a) }, alpha, true);
         if (ran) hudPlayer(pe.slot, t, a, infoFor(pe, now));
       }
@@ -866,7 +871,7 @@ Instance.OnPlayerTeamChanged(({ player }) => guard("team", () => {
   const onSide = pe.csTeam === 2 || pe.csTeam === 3;
   // ZE: a human or zombie who changes CS2 team leaves (a human counts as lost for the old side) and comes back for the
   // new side by the late-join rules (in practice a zombie hunting the other side's humans)
-  if (onSide) pe.afk = false;                // (he chose a side, e.g. with a server's !join: he wants to play)
+  if (onSide) pe.afk = pe.watching = false;                // (he chose a side, e.g. with a server's !join: he wants to play)
   const wrongSide = !rm.survival && pe.arena && pe.zeSide !== undefined && pe.zeSide !== pe.csTeam;
   if (pe.status !== "none" && (!onSide || wrongSide)) { rm.leaveArena(pe, "team change"); unpark(slot); }
   // watching only because there was no place with the old team: try again with the new one
@@ -925,7 +930,7 @@ Instance.OnPlayerChat(({ player, text }) => guard("chat", () => {
   } else if (t === "!back") {
     // back into a game only when there is a place now; someone knocked out of a one-life round waits for the next
     if (pe) {
-      pe.afk = false; rm.markActive(slot);
+      pe.afk = pe.watching = false; rm.markActive(slot);
       if (pe.status === "spectating" && phase === "running" && rm.canJoin(pe)) {
         pe.status = "none";
         if (rm.lateJoin(pe) && pe.player && pe.player.mo) faceView(slot, pe.player.mo.angle);

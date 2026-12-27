@@ -23,6 +23,8 @@ run latejoin 4 2 25
 run teamchange 4 2 20
 run afk 4 2 45 afk
 run warmup 4 2 20 warmup
+run watch_last 2 0 25 zemap=map01
+run watch_hold 4 0 200
 run class_choice 4 4 40
 run boss_takeover 4 4 52
 run ze_ammo 4 4 30 zemap=map01
