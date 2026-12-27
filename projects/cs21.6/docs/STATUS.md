@@ -5,6 +5,8 @@ AI-generated (Claude) for skink52. Words for how far something was checked follo
 
 ## Resume here
 
+**v0.2.2, 27 Dec 2026 (not installed yet):** a player event without a player is left alone (CS2 sends such an `OnPlayerConnect` for bots; this script does not use that one).
+
 **v0.2.1, 27 Dec 2026: spare ammo (simulated; the script goes in with `python D:/work/cs16_script/deploy.py go`, no map compile).** 0.2.0 was seen in CS2 on dust2 the same morning: version, hello, skins, magazines, menus and HUD are right.
 One fault: CS2 counts spare ammo in **magazines**, the script wrote rounds. The Glock started with 3 magazines instead of 2, and a full gun was sold ammo again and again. Now one place converts (`40_buy.js`: `getSpare`, `setSpare`,
 `maxSpare`): 1.6's rounds up to whole magazines of the gun that is really there, no more than CS2 lets it hold; he pays for what the gun took; full is refused; the shotguns count shells. The 1.6 HUD shows rounds.

@@ -234,6 +234,7 @@ Instance.OnActivate(() => {
   Instance.SetNextThink(Instance.GetGameTime());
 });
 Instance.OnPlayerActivate((ev) => guard('activate', () => {
+  if (!ev.player) return;      // (CS2 leaves the player out of OnPlayerConnect for a bot; never seen here)
   const s = ev.player.GetPlayerSlot();
   const rec = recOf(s);
   hudReset(s);

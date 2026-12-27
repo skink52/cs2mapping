@@ -85,7 +85,7 @@ const CONFIG = {
   DEBUG_DAMAGE: false,         // every hit's CS2 and 1.6 damage in the console
 };
 
-const VERSION = '0.2.1';
+const VERSION = '0.2.2';
 // the 1.6 player models, rebuilt on CS2's player skeleton (tools/models.py)
 const CLASS_MODELS_16 = {
   terror: 'models/player/cs16/terror/terror.vmdl', leet: 'models/player/cs16/leet/leet.vmdl',

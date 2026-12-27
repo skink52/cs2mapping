@@ -1,6 +1,6 @@
 # Space Racer changelog
 
-## Next version (not built, not installed)
+## v0.8.2 (27 Dec 2026; simulated, not installed yet)
 
 - **A bot that is renamed during a race stays in it** (a server plugin may do that). 0.8.1 took him for a new one: car gone, a fresh start. Somebody else in the slot is known by his controller now, for bots as for people.
   Simulated: 20 bots renamed while racing, 20 thrown out before, none now (`node test/mock_cs2.mjs 6 20 200 held,seed=3,renamebots`).
