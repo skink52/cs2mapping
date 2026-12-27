@@ -36,7 +36,7 @@ Chat commands: [b]!help[/b] controls, [b]!hud[/b] status bar size (small, normal
 [*]Nothing to install. The map sets its own round rules (no buying or money, freeze time 0, its own round time; respawns are handled by the script).
 [*]Plugins that get in the way: AFK managers, no-respawn, spawn protection, teamkill punishment, anything blocking scripted damage.
 [*]CS2 bots play (bot_quota fills empty slots); up to 64 players.
-[*]On a full server change the map within an hour or two (mp_timelimit). CS2 keeps everything the HUD ever showed until the map changes, and after that players who join may get no HUD.
+[*]On a full server change the map within an hour or two: later, players who join may get no HUD.
 [*]SERVER_STATS in the script's settings sends stats to a server stats plugin (mgstat commands; off by default).
 [/list]
 
