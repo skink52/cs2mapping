@@ -117,10 +117,10 @@ Simulated with 64 players, names of 31 letters, coming and going (`hudsize.mjs`;
 | CS 1.6 0.2.1 | 32 | 2 | 4,400 | 5 / 7 KB | 130 / 145 KB |
 | TTT 1.2.4 | 16 | 4 | 5,200 | 8 / 9 KB | 122 / 129 KB |
 | Hellmatch 0.2.7 | 8 | 8 | 2,800 | 45 KB / not run | 346 KB / not run |
-| Hellmatch ZE 0.2.2 | 8 | 8 | 3,000 | 57 KB / not run | 444 KB / not run: past the aim, change the map within about an hour and a half on a full server |
+| Hellmatch ZE 0.2.5 | 8 | 8 | 3,000 | 54 KB / not run | 431 KB / not run: past the aim, change the map within about an hour and a half on a full server |
 | Racers 0.8.3 | 12 | 6 | 3,800 | 38 / 39 KB (Neon 35 / 38) | 402 / 424 KB (Neon 376 / 408) |
-| Monsoon mv-2.11 | 32 | 2 | 12,100 | about 12 KB / not run (10.7 KB after 20 min in three alphabets) | about 260 KB / not run |
-| Trench warfare | 32 | 2 | 3,650 | 8.6 KB (one hour, counted at 5 bytes) | not counted |
+| Monsoon mv-2.11 | 32 | 2 | 12,100 | 12 / 13 KB | 272 / 304 KB |
+| Trench warfare | 32 | 2 | 3,650 | 8.6 KB after 1 h (counted at 5 bytes); the Workshop's build with 12 copies 47 KB | not counted; the Workshop's build 448 KB |
 
 Builds with one layout do not hold a full server: the racers up to 0.7.4 pass 98 KB in 5 to 10 minutes (Space Racer with 12 people too), TTT before 1.2 in the first round.
 
