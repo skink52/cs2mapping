@@ -243,8 +243,8 @@ def sound_pools():
 
 
 def uniforms():
-    """the soldiers' models that are staged, no arms and no preview pieces"""
-    return sorted(p for p in own_addon.staged() if re.fullmatch(r'models/player/gmod/(cf_(?:west|east)_\w+)/\1\.vmdl', p))
+    """the soldiers' models that are staged, those of the shop (cfw*, cfe*) included; no arms and no preview pieces"""
+    return sorted(p for p in own_addon.staged() if re.fullmatch(r'models/player/gmod/(cf_(?:west|east)_\w+|cf[we][a-z0-9]+)/\1\.vmdl', p))
 
 
 def own_looks():

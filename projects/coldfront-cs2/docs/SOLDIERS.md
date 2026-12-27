@@ -14,7 +14,7 @@ No item states a licence. Only these four may be downloaded (DECISIONS.md, 6).
 | 1567521068 East / West German Playermodels | 13 men | community mod for Arma II; Simkas (port), J. Jonah Jameson, Michael Conway, Kryptonite (rigging) |
 | 726970352 Gulf War / Cold War American soldiers | `cf_west_gunner` | converted from Simkas' ragdolls |
 | 3315559799 Warsaw Pact Tank Crew | `cf_east_crew`, `cf_east_gunner` | models by Kally (item 206717661) |
-| 3356290110 Cold War / 90s Russian soldiers | nobody yet (two shop extras in the catalog) | original item 258449023 |
+| 3356290110 Cold War / 90s Russian soldiers | the shop's East uniforms | original item 258449023 |
 
 ## The cast
 
@@ -85,6 +85,17 @@ Lab distance between a West and an East man, all pairs. Under 10 is hard to tell
 
 `tools/own_addon.py` collects `soldiers/addon`, `make_addon.py --apply` copies, `compile_addon.py --go --only own` compiles. **One man first**, `clothcheck.py` after; steps in HANDOVER.md.
 The lists in `src/03_cfg_class.js` are filled (loop over `cf_<west|east>_<role>`), the two gunners included. A model is only used when a `cf_cache_<n>` prop holds it.
+
+## The shop's uniforms (27 Dec 2026)
+
+19 more men, sold by the server's shop, not by the map: nine West (`cfw*`), ten East (`cfe*`). Source files, tools, pictures and the full table: `D:/work/warfare3/uniforms/README.md`. **Not compiled, not seen in CS2.**
+West stays green, East yellow (the snow sniper is white on purpose; the tank ace is black with much sand, skink52's choice). Each has one thing you know him by: skull helmet, gas mask, beret, crossed belts, armour, medals. No red cross, no gore, no forbidden signs.
+
+- **Built, then judged by somebody who did not build them**, up to four rounds. What the numbers missed and eyes found: cloth that opens under a raised arm, straps that sink into the jacket only while aiming, a mask that floats off the cheek from the side, holes in the distance models. Bind pose looks right in all of these.
+- **Look-through is measured**, near and far models apart (`kit/seethrough.py`): the triangle reducer opens loose patches. One closed jacket survives it; patches sewn under an arm do not.
+- Same skeleton, hit boxes, first-person hands and three distance models as the class men; no cloth, no jiggle bones. About 114 MB compiled for all (an estimate; the limit is 120).
+- **In the map:** `tools/own_addon.py` takes `uniforms/addon`; `tools/gen/play.py` hangs one `cf_cache_<n>` prop for each staged one. The script has no list of its own: the plugin announces what is on sale (`src/29_skins.js`). Shop lines: `D:/work/warfare3/uniforms/catalog_lines.json`.
+- Sources: the four items above, and three men of the converted library (`marine_aviator`, `kf_survior_gasmask`, `mgs_tps_soviet_soldier`).
 
 ## Still open
 

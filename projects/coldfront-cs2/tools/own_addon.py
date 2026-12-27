@@ -17,6 +17,7 @@ CS2 = os.environ.get('CS2_ROOT', 'C:/Program Files (x86)/Steam/steamapps/common/
 # name: (folder, form[, folder whose builds win: a model that is also there is taken from there]). addon = the folder is an addon; addons = each folder in it is one; gunship = flat folders whose files name themselves models/cf/gunship/<folder>/
 SOURCES = {'houses': (WORK + '/own/houses/out', 'addon'), 'gunships': (WORK + '/own/gunships/src/out', 'gunship'), 'aa': (WORK + '/own/aa/src/out', 'addons', ROOT + '/models/aa/out'), 'tubes': (ROOT + '/models/aa/out', 'addons'),      # tubes and rounds: the build whose picture layout the hand-held launchers use
            'tank_w': (WORK + '/models/tanks/out/cf_tank_w', 'addon'), 'tank_e': (WORK + '/models/tanks/out/cf_tank_e', 'addon'),      # the builds models/tanks/README.md names
+           'uniforms': (WORK + '/uniforms/addon', 'addon'),                                 # the shop's uniforms (docs/SOLDIERS.md): models/player/gmod/cfw* and cfe*
            'soldiers': (WORK + '/soldiers/addon', 'addon'), 'launchers': (WORK + '/models/aa_hand/addon', 'addon'),
            'torch': (WORK + '/repair/addon', 'addon'),                                       # the SUPPORT class's blowtorch: models/torch/build_torch.py writes it
            'guns': (WORK + '/own/guns/out', 'addon'),                                        # our own guns, skins and the last word on weapons.vdata: models/guns/cf_guns.py writes them
