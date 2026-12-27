@@ -12,6 +12,8 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sprites as S
 
+SCALE = .75                                    # the size of all hats (28 Dec 2026, skink52: 25 % smaller than drawn); they are drawn at 1, one cell = one voxel of the marine
+SIZE = dict(pumpkin=.85)                        # other than SCALE: at .75 the visor cuts through the pumpkin's face when he aims
 R, Z0, Z1 = 20, -12, 28
 AX = np.arange(-R, R) + .5; AZ = np.arange(Z0, Z1) + .5
 X, Y, Z = np.meshgrid(AX, AX, AZ, indexing='ij'); RAD = np.hypot(X, Y); ANG = np.arctan2(Y, X)
@@ -121,11 +123,11 @@ def santa():
 
 def slime(k=0):
     """k: 0 at rest, 1 the other half of its wobble: lower and wider, the drops longer"""
-    h = Hat(); r, top = (12 + .8 * k, 12.6 - 1.7 * k)
+    h = Hat(); r, top = (12.9 + .8 * k, 13.4 - 1.7 * k)
     h.add((((X + .4) / r) ** 2 + (Y / (r + .7)) ** 2 + (np.maximum(Z - 1, 0) / (top - 1)) ** 2 <= 1) & (Z > -1 - (np.sin(ANG * 3 + 1.1) > .2)) & (Z < 14), SLIME, 1)
     h.add(ball(3.4, -2, 1.5, top - .8, 1.1), SLIME, 1)
-    for a, low, w in ((48, -7, 2.7), (-72, -9, 3.1), (165, -8, 3.3), (-128, -5, 2.4)):
-        t = math.radians(a); x, y = 10 * math.cos(t), 10.6 * math.sin(t); low = low - 1.5 * k if a != 48 else low + k; c = np.hypot(X - x, Y - y); h.add((c < w) & (Z > low + w) & (Z < 5) | ball(w + .5, x, y, low + w), SLIME, 1)
+    for a, low, w in ((50, -9, 3.2), (-72, -11, 3.6), (165, -10, 3.8), (-128, -6, 2.9)):      # (wide enough that they run down outside the helmet)
+        t = math.radians(a); x, y = 12 * math.cos(t), 12.4 * math.sin(t); low = low - 1.5 * k if a != 48 else low + k; c = np.hypot(X - x, Y - y); h.add((c < w) & (Z > low + w) & (Z < 5) | ball(w + .5, x, y, low + w), SLIME, 1)
     h.paint(Z < -3, SLIME).paint((Z < 1) & (Z > -3), SLIME, 2).paint((Z > top - 3.5) & (RAD < 8), SLIME)
     f = X > 4; ay = np.abs(Y); e = 6 - k
     h.paint(f & (np.abs(ay - 4) < 1.1) & (Z > e - 2) & (Z < e + 1), BLACK, 5).paint(f & (np.abs(ay - 3.5) < .6) & (Z > e) & (Z < e + 1), WHITE)
@@ -136,6 +138,32 @@ def slime(k=0):
 
 
 HATS = dict(tophat=tophat, wizard=wizard, cowboy=cowboy, party=party, crown=crown, viking=viking, propeller=propeller, pumpkin=pumpkin, cone=tcone, halo=halo, horns=horns, chef=chef, pirate=pirate, fez=fez, santa=santa, slime=slime, slime2=lambda: slime(1))
+
+
+
+# how far a hat's edge is raised (Doom units) after it was made smaller about the top of the helmet: a brim or a rim no longer goes round the helmet's widest part,
+# so it lies where the dome is as narrow as the hat ("fit" measures it); the pumpkin goes down over the head instead
+LIFT = dict(tophat=1.5, wizard=1.5, cowboy=1.5, party=1.5, fez=1.5, cone=1.5, horns=1, crown=.5, viking=.5, propeller=.5, chef=.4, pirate=.4, santa=.4, pumpkin=-1.5)
+
+
+def place(name, p):
+    """a point as drawn -> in the model: smaller about the top of the helmet (4 over the edge), then raised"""
+    k = SIZE.get(name, SCALE); return p[0] * k, p[1] * k, 4 + (p[2] - 4) * k + LIFT.get(name, 0)
+
+
+def fit(out):
+    """per hat: how much of the helmet stands out on top of a brim or through a wall (in %) for a raise of 0, .5, 1 ...; all seven frames"""
+    H, pts = heads(out), []
+    for f in 'abcdefg':
+        h = H[f.upper()]; P = np.array([[-float(q[2]) - h[0], float(q[1]) - h[1], float(q[3]) / S.ZS - h[2]] for q in (l.split() for l in open('%s/models/fdm/spr/play_%s.smd' % (out, f))) if len(q) == 9 and q[0] == '0'])
+        pts.append(np.unique(P[(P[:, 2] > -1.5) & (np.hypot(P[:, 0], P[:, 1]) < 10)].round(1), axis=0))
+    P = np.concatenate(pts); P = P[P[:, 2] > .2]
+    for name, f in HATS.items():
+        o = f().c >= 0; above = np.flip(np.cumsum(np.flip(o, 2), 2), 2) > 0; first = np.where(o.any(2), o.argmax(2), 99); row = []
+        for L in np.arange(0, 4.1, .5):
+            q = P / 1.0; i = np.floor(q[:, 0] / SCALE + R).astype(int); j = np.floor(q[:, 1] / SCALE + R).astype(int); k = np.floor((q[:, 2] - L - 4) / SCALE + 4 - Z0 - .3).astype(int); ok = k >= 0; k = np.clip(k, 0, o.shape[2] - 1)
+            row.append('%4.1f' % (100 * (ok & (k > first[i, j]) & ~above[i, j, k]).mean()))
+        print('%-10s' % name, ' '.join(row))
 
 
 def heads(out):
@@ -160,11 +188,12 @@ def heads(out):
 def main():
     out = sys.argv[1]
     if sys.argv[2:] == ['heads']: print(json.dumps(heads(out))); return
+    if sys.argv[2:] == ['fit']: fit(out); return
     d = os.path.join(out, 'models/fdm/hats'); os.makedirs(d, exist_ok=True)
     for name, f in HATS.items():
-        t = S.voxel_tris(f().tris()); open(os.path.join(d, name + '.smd'), 'w', newline='\n').write(S.smd_lines(t))
+        t = [(place(name, a), place(name, b), place(name, c), n, col) for a, b, c, n, col in f().tris()]; low = min(p[2] for x in t for p in x[:3]); t = S.voxel_tris(t); open(os.path.join(d, name + '.smd'), 'w', newline='\n').write(S.smd_lines(t))
         open(os.path.join(d, name + '.vmdl'), 'w', newline='\n').write(S.VMDL_HEAD % (S.group('DefaultMaterialGroup', None, [('fdm_pal.vmat', 'materials/fdm/pal/pal0.vmat')]), name, 'models/fdm/hats/%s.smd' % name))
-        print('%-10s %4d triangles' % (name, len(t)))
+        print('%-10s %4d triangles, lowest point %5.1f' % (name, len(t), low))
 
 
 if __name__ == '__main__': main()

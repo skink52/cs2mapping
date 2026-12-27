@@ -12,7 +12,7 @@ const HAT_WOBBLE = { slime: ["slime", "slime2"] };         // two models in turn
 const hatModel = (id) => "models/fdm/hats/" + id + ".vmdl";
 // the hat's edge in PLAY A..G: forward, left, up in Doom units, measured from the marine's models (python tools/hats.py out/addon heads)
 const HAT_HEAD = [[0, -0.1, 50], [1.9, -0.2, 50], [0.8, 0, 50], [1.8, -0.1, 50], [0.4, 0.3, 50], [0.4, 0.3, 50], [-0.6, 1, 49]];
-const HAT_FOOT = { pumpkin: 11, halo: -7, cowboy: 1, slime: 9 };      // how far a hat reaches under its edge: what it stands on when it lies on the floor
+const HAT_FOOT = { tophat: -2.5, wizard: -2.5, cowboy: -1.8, party: -2.5, crown: -1.5, viking: -1.5, propeller: -1.5, pumpkin: 10.2, cone: -2.5, halo: -6.2, horns: -2, chef: -1.4, pirate: -1.4, fez: -2.5, santa: -1.4, slime: 8 };      // the lowest point of the model, downwards (tools/hats.py prints it): what it stands on when it lies on the floor
 const HAT_HELP = "HATS COME FROM THE SERVER SHOP";      // a line of !help (32 characters at most), with a plugin only
 const HAT_FALL = 0.55, HAT_LIE = 5;                         // seconds it falls, seconds it lies there
 const HAT_JUMP2 = 64 * 64;                                  // further than this in one server tick: a teleporter or a respawn, no movement
