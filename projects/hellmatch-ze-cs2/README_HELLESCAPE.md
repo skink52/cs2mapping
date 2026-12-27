@@ -46,6 +46,8 @@ Winning: a team with no humans left loses; a team that escapes goes to the final
 with more humans alive wins (then the team further along).
 Chat: !help !hud !watch (step out and watch; looking around ends AFK, so you play next round) !back. No !spec: server plugins often own it.
 
+Server owners: on a full server (64 players) change the map within an hour or two. CS2 keeps everything the HUD ever showed until the map changes, and after that players who join may get no HUD.
+
 ## Credits and licences
 
 - Levels, textures, sprites, sounds and music: the Freedoom project, modified BSD licence (`FREEDOOM_LICENSE.txt`,
