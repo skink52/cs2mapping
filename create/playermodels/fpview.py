@@ -254,7 +254,7 @@ class GPU:
         return Image.fromarray(im).resize((W, H), Image.LANCZOS), float((z < 1.0).mean())
 
 
-FRONT = 'cw'                       # the CPU tile's front faces (signed screen area < 0 with y down), checked against it 19 Dec 2026
+FRONT = 'ccw'                      # outer sides, the same ones the CPU tile draws (signed screen area < 0 with y down). It was 'cw' from 19 to 26 Dec 2026: hands inside out
 
 
 def draw(parts, pose):

@@ -81,3 +81,21 @@ terrence_pm
 wesker_k
 zombie_guard
 zombie_scientist
+# 25 Dec 2026, hands rebuild: no usable hand of their own, so the release (own_arms_8) gives them CS2 arms:
+aomrf
+dragon3
+drawkill_freddy_player
+jerry
+kolossos_pm
+lol_xerath
+mimic10_playermodel
+mimic3_playermodel
+mimic4_playermodel
+montyalotjigpm
+montypm
+odah
+piper
+pm_sw_trandoshan_boun_2
+pm_sw_trandoshan_bounty_
+scrake
+witheredchica

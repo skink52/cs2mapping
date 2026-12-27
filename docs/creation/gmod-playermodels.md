@@ -275,6 +275,9 @@ root and look right in renders.
 
 Until a hand passes, keep the stock gloves. For fingers without joints, moving bones is not enough: they need weights of their own.
 
+**First-person rows redrawn** (27 Dec 2026): `fpview.py`'s graphics card path culled the outer faces (`FRONT = 'cw'`) from 19 to 26 Dec, so rows drawn then show hands inside out; it is `'ccw'` now.
+The rebuilt hands' rows and those rows were drawn again with the meshes hung on CS2's own viewmodel bones, as the game does it; `fpview.py` itself still keeps a model's own finger and arm lengths.
+
 **First-person previews** (`fpview.py`, 1 Dec 2026): the cut arms drawn in CS2's own viewmodel idle poses, on each gallery model's pose picture. A `.vnmclip_c`
 is plain KV3: a static track is `m_constantRotation` + `m_translationRange*.m_flRangeStart`, an animated one is uint16s in `m_compressedPoseData`
 (quaternion in 3, 15 bits each), in parent space of `viewmodel.vnmskel` (eye at the origin, +X forward). Drawing the template's own gloves and forearms this way puts them where the
