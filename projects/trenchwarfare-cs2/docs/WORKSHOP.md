@@ -28,7 +28,7 @@ The description file in the content addon is skink52's per-map copy: if they hav
 - **Visibility:** private or friends-only for the first upload, until TESTING.md sections A-T pass on the uploaded item.
 - **Preview image:** 1024 x 1024 under 1 MB, of this addon only and taken after the weapon replacements. Use `python3 ../../create/loading.py workshop <in.png> <out.jpg>`.
   Before in-game captures exist, the loading slides (`panorama/images/map_icons/screenshots/1080p/mg_trenchwarfare*.png`) are the gallery, labelled as renders.
-- **Description:** below, 6,467 of Steam's 8,000 characters. Written anew on 26 Dec 2026 for the build after the mines build of 25 Dec; every number in it was read from `src/modules/00_config.js`. Rules, commands and mines are the same in both builds; new are the server's gun switch and the gun skins, which only a server's own shop hands out (the text says so).
+- **Description:** below, 6,690 of Steam's 8,000 characters. Written anew on 26 Dec 2026 for the build after the mines build of 25 Dec; every number in it was read from `src/modules/00_config.js`. Rules, commands and mines are the same in both builds; new are the server's gun switch and the gun skins, which only a server's own shop hands out (the text says so).
 - **Change notes:** the first upload's notes are the "What's new in the remaster" list. Paste what was posted, exactly, under
   [Change notes as posted](#change-notes-as-posted).
 
@@ -95,7 +95,7 @@ German infantry on one side of a shell-torn valley, British on the other, no man
 [*][b]The trenches[/b] - a fire trench and a support trench on each side, with fire steps, shelters and dressing stations
 [*][b]No man's land[/b] - barbed wire, wrecked tanks, mud and flooded shell holes
 [*][b]The wood[/b] in the north - opens after 15 kills or 2 minutes
-[*][b]The mines[/b] in the south - opens after 20 kills or 2.5 minutes: two ways down on each side, three galleries and a hall under no man's land
+[*][b]The mines[/b] in the south - opens after 20 kills or 2.5 minutes: an old mine from before the war, its rails running from one army to the other until they were blocked under the front, with two ways down on each side, galleries and a hall
 [*][b]The aerodromes[/b] - five SPAD VII for the British, five Fokker Dr.I for the Germans
 [/list]
 Rounds are fought at night, at dawn or at dusk, about half of them with a shower of rain. At night star shells light the field for a few seconds.
@@ -106,7 +106,7 @@ The first side to reach the points limit wins (60 to 300 points, more with more 
 [*][b]Kill an enemy:[/b] 1 point. Shoot down an aircraft: 3
 [*][b]Raid:[/b] get into the enemy's trenches and stay alive there: 1 point every 4 seconds
 [*][b]Sabotage a mortar:[/b] hold E at the enemy's tube for 3 seconds: 5 points, and it is out for 45 seconds
-[*][b]Blow a charge:[/b] hold the room under the enemy's line for 10 seconds with no enemy in it: 5 points, and his mortars are out for a minute
+[*][b]Blow a charge:[/b] hold the room under the enemy's line for 10 seconds with no enemy in it: 5 points, and his mortars are out for a minute. The fuse burns for 10 seconds more, then the room blows up: get out
 [*][b]Barrage:[/b] fall well behind, and your guns shell the enemy's fire trench. When they stop, your raids score double for half a minute
 [/list]
 
@@ -142,7 +142,7 @@ Riflemen and mortar crews can change places at once when they are out of the fig
 [h2]Credits[/h2]
 Map, script and original assets, the six guns among them: skink52. Code written by an AI coding agent (Claude, by Anthropic) under skink52's direction; it also generates the terrain, props, textures and sounds. Source: https://github.com/skink52/cs2mapping (projects/trenchwarfare-cs2)
 
-Soldier models: Battlefield 1, (c) Electronic Arts / DICE. Garry's Mod versions: British by Fordring (Steam Workshop 1966634203); German by Bob, assembled by ComradIvan18 (3716661506). Small parts of those packs may come from other games. Private use, credited, no licence granted: they belong to their owners, and this map claims no rights in them. If you own something used here and want it removed, leave a comment and it will be taken out.
+Soldier models: Battlefield 1, (c) Electronic Arts / DICE. Garry's Mod versions: British by Fordring (Steam Workshop 1966634203); German by Bob, assembled by ComradIvan18 (3716661506), and parts by Scientist Walter, who credits Rokkira (3449723119). Small parts of those packs may come from other games. Private use, credited, no licence granted: they belong to their owners, and this map claims no rights in them. If you own something used here and want it removed, leave a comment and it will be taken out.
 
 Models from Sketchfab, CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/), converted for CS2: "Mortier de 58 mm type 2" by mrpolarbear; "A7V 'Wotan' tank" by IvanKoliada; "Renault FT 1917 game-ready model" by kraytay; "75mm Field Gun" by kisotsu; "Bl 8 Artillery Howitzer MkV" by Zanderart; "Army Stretcher" by 4mecharmi; "British WW1 Military Helmet (Broken and New)" by noodlepirate; "German Stahlhelm m16 (ww1)" by janovich3D; "German Field Telephone" by rayferric; "Burnt Stump" by dunathan; "Vintage petrol can" by jkillgore; "Spad S VII" and "Dr1" by manilov.ap; "France M1897 75mm Cannon(Custom modified)" by DopamineWarlock, reached through soap's Garry's Mod conversion (Steam Workshop 3576805717).
 
@@ -151,7 +151,7 @@ Some sounds layer Counter-Strike: Global Offensive recordings under synthesised 
 Licence: free for non-commercial use, including community servers (donation and VIP servers are fine) as long as the map is not sold or paywalled. Code: PolyForm Noncommercial 1.0.0. Original art, sounds and map: CC BY-NC 4.0, "mg_trenchwarfare by skink52". This does not cover the third-party models named above. Not affiliated with, sponsored by or endorsed by Electronic Arts, DICE, Valve or any author named above.
 
 [h2]Status[/h2]
-[i]Build of 26 December 2026, still being tested: please report faults (type !pos and quote the line).[/i]
+[i]Build of 28 December 2026, still being tested: please report faults (type !pos and quote the line).[/i]
 
 [i]Private server build: shared with friends only, not for public release.[/i]
 ```
@@ -187,6 +187,7 @@ Third-party models (Sketchfab, CC BY 4.0 - https://creativecommons.org/licenses/
 Soldier player models: Battlefield 1, (c) Electronic Arts / DICE, through Garry's Mod Workshop packs, converted for CS2:
 - British by Fordring (Steam Workshop item 1966634203)
 - German by Bob, assembled by ComradIvan18 (Steam Workshop item 3716661506)
+- Two shop uniforms: parts by Scientist Walter, who credits Rokkira (Steam Workshop item 3449723119)
 Small parts of those packs may come from other games. Private use, credited, no licence granted: they belong to their owners, and this
 map claims no rights in them. The licence below does not cover them.
 
@@ -239,3 +240,7 @@ them is still in the addon, its line stays in both.
 Paste each update's notes here exactly as posted, newest first (template: [WORKSHOP_CHANGELOG.md](../../../docs/creation/templates/WORKSHOP_CHANGELOG.md)).
 
 - Nothing posted yet.
+
+## Change note, build of 28 December 2026
+
+> New: one old mine under the front, its rails running from one army to the other, with solid furniture to take cover behind. Hold the enemy's charge room and the charge now really goes off: ten seconds to get out. New hats for the soldiers, aircraft start in first person, shorter messages, spades and rifles lean against the walls. The HUD works with 64 players, and everybody comes back after a death.
