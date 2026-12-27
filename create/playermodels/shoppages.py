@@ -1,4 +1,5 @@
-"""The gallery pages of the server shop's looks: SHOP.md (uniforms, tank paints, car colours) and GUNS.md (every gun with every skin).
+"""The gallery pages of the server shop's looks: SHOP.md (uniforms, tank paints, car colours), GUNS.md (every gun with every skin, side view,
+with skin numbers) and WEAPONS.md (the same guns as tall studio pictures).
 
 usage: python shoppages.py            reads shop_looks.json next to it, pictures in img/shop/
 
@@ -63,7 +64,7 @@ def main():
 
     maps = [m for m in MAPS if of('gun', m[0])]
     out = ['# Gun gallery: the maps\' own guns and their skins', '',
-           'AI-generated (Claude) for skink52. A picture per gun and skin, with the skin number and the shop id. Uniforms, tanks and car colours: [SHOP.md](SHOP.md). Player models: [GALLERY.md](GALLERY.md).', ''] + note
+           'AI-generated (Claude) for skink52. A side view per gun and skin, with the skin number and the shop id. **The same guns as tall studio pictures: [WEAPONS.md](WEAPONS.md).** Uniforms, tanks and car colours: [SHOP.md](SHOP.md). Player models: [GALLERY.md](GALLERY.md).', ''] + note
     out += ['The guns of the three warfare maps were modelled for them; those of the CS 1.6 maps are Counter-Strike 1.6\'s (Valve), converted. The skins are new designs.', '',
             '**On this page:** ' + ' · '.join('[%s](#%s)' % (n, m) for m, n in maps), '']
     for m, n in maps:
@@ -79,6 +80,24 @@ def main():
         if single: out.append('<tr><td colspan="4"><b>Without skins</b></td></tr>')
         out += ['<tr>' + ''.join(single[i:i + 4]) + '</tr>' for i in range(0, len(single), 4)] + ['</table>', '']
     write('GUNS.md', out)
+
+    out = ['# Weapon gallery', '',
+           'AI-generated (Claude) for skink52. A picture of every weapon skin of the shop, transparent, 800 x 1200: click one for the full size. '
+           'Under each: the skin, its shop id and its price as delivered (a server can change it). **Unlock** = the gun itself, as issued, where a player has to buy it in the match (Monsoon\'s armory). '
+           'All guns as issued, with skin numbers: [GUNS.md](GUNS.md). Uniforms, tanks and car colours: [SHOP.md](SHOP.md).', ''] + note
+    shown = [m for m in maps if any('portrait' in r for r in of('gun', m[0]))]
+    out += ['**On this page:** ' + ' · '.join('[%s](#%s)' % (n, m) for m, n in shown), '']
+    for m, n in shown:
+        guns = {}
+        for r in of('gun', m):
+            if 'portrait' in r: guns.setdefault(r['gun'], []).append(r)
+        out += ['<h2 id="%s">%s</h2>' % (m, n), '']
+        for rs in guns.values():
+            both = ' (also on the P2000)' if rs[0]['gun'] == 'cs16_usp' else ''
+            out += ['### %s%s' % (e(rs[0]['gun_name'], quote=False), both), '', '<table><tr>' + ''.join(
+                '<td align="center"><a href="%s"><img src="%s" width="200" alt="%s"></a><br><b>%s</b><br><sub>%s</sub></td>' % (
+                    r['portrait'], r['portrait'], e(r['name']), e(r['skin_name']), '%s · %s' % (sid(r), format(r['price'], ',')) if r['id'] else '<b>unlock</b> (%s)' % e(r['unlock'])) for r in rs) + '</tr></table>', '']
+    write('WEAPONS.md', out)
 
 
 if __name__ == '__main__': main()

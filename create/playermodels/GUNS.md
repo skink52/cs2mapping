@@ -1,6 +1,6 @@
 # Gun gallery: the maps' own guns and their skins
 
-AI-generated (Claude) for skink52. A picture per gun and skin, with the skin number and the shop id. Uniforms, tanks and car colours: [SHOP.md](SHOP.md). Player models: [GALLERY.md](GALLERY.md).
+AI-generated (Claude) for skink52. A side view per gun and skin, with the skin number and the shop id. **The same guns as tall studio pictures: [WEAPONS.md](WEAPONS.md).** Uniforms, tanks and car colours: [SHOP.md](SHOP.md). Player models: [GALLERY.md](GALLERY.md).
 
 The model files are not in this repo. Drawn with our own renderer on the graphics card, not in CS2: light and shine differ in the game.
 

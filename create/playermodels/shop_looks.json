@@ -1768,7 +1768,9 @@
 "skin": 1,
 "group": "camo",
 "picture": "img/shop/gun_type56_1.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/monsoon_type56_1.webp"
 },
 {
 "kind": "gun",
@@ -1787,7 +1789,9 @@
 "skin": 2,
 "group": "gold",
 "picture": "img/shop/gun_type56_2.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 15000,
+"portrait": "img/guns/portrait/monsoon_type56_2.webp"
 },
 {
 "kind": "gun",
@@ -1806,7 +1810,9 @@
 "skin": 3,
 "group": "camo2",
 "picture": "img/shop/gun_type56_3.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/monsoon_type56_3.webp"
 },
 {
 "kind": "gun",
@@ -1844,7 +1850,9 @@
 "skin": 1,
 "group": "camo",
 "picture": "img/shop/gun_m14_1.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/monsoon_m14_1.webp"
 },
 {
 "kind": "gun",
@@ -1863,7 +1871,9 @@
 "skin": 2,
 "group": "gold",
 "picture": "img/shop/gun_m14_2.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 15000,
+"portrait": "img/guns/portrait/monsoon_m14_2.webp"
 },
 {
 "kind": "gun",
@@ -1882,7 +1892,9 @@
 "skin": 3,
 "group": "camo2",
 "picture": "img/shop/gun_m14_3.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/monsoon_m14_3.webp"
 },
 {
 "kind": "gun",
@@ -1901,7 +1913,9 @@
 "skin": 0,
 "group": "default",
 "picture": "img/shop/gun_akm_0.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"unlock": "armory: rifle",
+"portrait": "img/guns/portrait/monsoon_akm_0.webp"
 },
 {
 "kind": "gun",
@@ -1920,7 +1934,9 @@
 "skin": 1,
 "group": "camo",
 "picture": "img/shop/gun_akm_1.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/monsoon_akm_1.webp"
 },
 {
 "kind": "gun",
@@ -1939,7 +1955,9 @@
 "skin": 2,
 "group": "gold",
 "picture": "img/shop/gun_akm_2.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 15000,
+"portrait": "img/guns/portrait/monsoon_akm_2.webp"
 },
 {
 "kind": "gun",
@@ -1958,7 +1976,9 @@
 "skin": 3,
 "group": "camo2",
 "picture": "img/shop/gun_akm_3.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/monsoon_akm_3.webp"
 },
 {
 "kind": "gun",
@@ -1977,7 +1997,9 @@
 "skin": 0,
 "group": "default",
 "picture": "img/shop/gun_m16a1_0.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"unlock": "armory: rifle",
+"portrait": "img/guns/portrait/monsoon_m16a1_0.webp"
 },
 {
 "kind": "gun",
@@ -1996,7 +2018,9 @@
 "skin": 1,
 "group": "camo",
 "picture": "img/shop/gun_m16a1_1.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/monsoon_m16a1_1.webp"
 },
 {
 "kind": "gun",
@@ -2015,7 +2039,9 @@
 "skin": 2,
 "group": "gold",
 "picture": "img/shop/gun_m16a1_2.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 15000,
+"portrait": "img/guns/portrait/monsoon_m16a1_2.webp"
 },
 {
 "kind": "gun",
@@ -2034,7 +2060,9 @@
 "skin": 3,
 "group": "camo2",
 "picture": "img/shop/gun_m16a1_3.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/monsoon_m16a1_3.webp"
 },
 {
 "kind": "gun",
@@ -2053,7 +2081,9 @@
 "skin": 0,
 "group": "default",
 "picture": "img/shop/gun_xm177e2_0.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"unlock": "armory: rifle",
+"portrait": "img/guns/portrait/monsoon_xm177e2_0.webp"
 },
 {
 "kind": "gun",
@@ -2072,7 +2102,9 @@
 "skin": 1,
 "group": "camo",
 "picture": "img/shop/gun_xm177e2_1.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/monsoon_xm177e2_1.webp"
 },
 {
 "kind": "gun",
@@ -2091,7 +2123,9 @@
 "skin": 2,
 "group": "gold",
 "picture": "img/shop/gun_xm177e2_2.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 15000,
+"portrait": "img/guns/portrait/monsoon_xm177e2_2.webp"
 },
 {
 "kind": "gun",
@@ -2110,7 +2144,9 @@
 "skin": 3,
 "group": "camo2",
 "picture": "img/shop/gun_xm177e2_3.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/monsoon_xm177e2_3.webp"
 },
 {
 "kind": "gun",
@@ -2148,7 +2184,9 @@
 "skin": 1,
 "group": "camo",
 "picture": "img/shop/gun_m60_1.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/monsoon_m60_1.webp"
 },
 {
 "kind": "gun",
@@ -2167,7 +2205,9 @@
 "skin": 2,
 "group": "gold",
 "picture": "img/shop/gun_m60_2.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 15000,
+"portrait": "img/guns/portrait/monsoon_m60_2.webp"
 },
 {
 "kind": "gun",
@@ -2186,7 +2226,9 @@
 "skin": 3,
 "group": "camo2",
 "picture": "img/shop/gun_m60_3.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/monsoon_m60_3.webp"
 },
 {
 "kind": "gun",
@@ -2224,7 +2266,9 @@
 "skin": 1,
 "group": "camo",
 "picture": "img/shop/gun_rpd_1.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/monsoon_rpd_1.webp"
 },
 {
 "kind": "gun",
@@ -2243,7 +2287,9 @@
 "skin": 2,
 "group": "gold",
 "picture": "img/shop/gun_rpd_2.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 15000,
+"portrait": "img/guns/portrait/monsoon_rpd_2.webp"
 },
 {
 "kind": "gun",
@@ -2262,7 +2308,9 @@
 "skin": 3,
 "group": "camo2",
 "picture": "img/shop/gun_rpd_3.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/monsoon_rpd_3.webp"
 },
 {
 "kind": "gun",
@@ -2300,7 +2348,9 @@
 "skin": 1,
 "group": "camo",
 "picture": "img/shop/gun_mosin_pu_1.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/monsoon_mosin_pu_1.webp"
 },
 {
 "kind": "gun",
@@ -2319,7 +2369,9 @@
 "skin": 2,
 "group": "gold",
 "picture": "img/shop/gun_mosin_pu_2.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 15000,
+"portrait": "img/guns/portrait/monsoon_mosin_pu_2.webp"
 },
 {
 "kind": "gun",
@@ -2338,7 +2390,9 @@
 "skin": 3,
 "group": "camo2",
 "picture": "img/shop/gun_mosin_pu_3.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/monsoon_mosin_pu_3.webp"
 },
 {
 "kind": "gun",
@@ -2376,7 +2430,9 @@
 "skin": 1,
 "group": "camo",
 "picture": "img/shop/gun_m70_1.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/monsoon_m70_1.webp"
 },
 {
 "kind": "gun",
@@ -2395,7 +2451,9 @@
 "skin": 2,
 "group": "gold",
 "picture": "img/shop/gun_m70_2.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 15000,
+"portrait": "img/guns/portrait/monsoon_m70_2.webp"
 },
 {
 "kind": "gun",
@@ -2414,7 +2472,9 @@
 "skin": 3,
 "group": "camo2",
 "picture": "img/shop/gun_m70_3.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/monsoon_m70_3.webp"
 },
 {
 "kind": "gun",
@@ -2433,7 +2493,9 @@
 "skin": 0,
 "group": "default",
 "picture": "img/shop/gun_m40_0.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"unlock": "armory: awp",
+"portrait": "img/guns/portrait/monsoon_m40_0.webp"
 },
 {
 "kind": "gun",
@@ -2452,7 +2514,9 @@
 "skin": 1,
 "group": "camo",
 "picture": "img/shop/gun_m40_1.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/monsoon_m40_1.webp"
 },
 {
 "kind": "gun",
@@ -2471,7 +2535,9 @@
 "skin": 2,
 "group": "gold",
 "picture": "img/shop/gun_m40_2.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 15000,
+"portrait": "img/guns/portrait/monsoon_m40_2.webp"
 },
 {
 "kind": "gun",
@@ -2490,7 +2556,9 @@
 "skin": 3,
 "group": "camo2",
 "picture": "img/shop/gun_m40_3.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/monsoon_m40_3.webp"
 },
 {
 "kind": "gun",
@@ -2509,7 +2577,9 @@
 "skin": 0,
 "group": "default",
 "picture": "img/shop/gun_vz54_0.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"unlock": "armory: awp",
+"portrait": "img/guns/portrait/monsoon_vz54_0.webp"
 },
 {
 "kind": "gun",
@@ -2528,7 +2598,9 @@
 "skin": 1,
 "group": "camo",
 "picture": "img/shop/gun_vz54_1.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/monsoon_vz54_1.webp"
 },
 {
 "kind": "gun",
@@ -2547,7 +2619,9 @@
 "skin": 2,
 "group": "gold",
 "picture": "img/shop/gun_vz54_2.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 15000,
+"portrait": "img/guns/portrait/monsoon_vz54_2.webp"
 },
 {
 "kind": "gun",
@@ -2566,7 +2640,9 @@
 "skin": 3,
 "group": "camo2",
 "picture": "img/shop/gun_vz54_3.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/monsoon_vz54_3.webp"
 },
 {
 "kind": "gun",
@@ -2604,7 +2680,9 @@
 "skin": 1,
 "group": "camo",
 "picture": "img/shop/gun_thompson_1.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/monsoon_thompson_1.webp"
 },
 {
 "kind": "gun",
@@ -2623,7 +2701,9 @@
 "skin": 2,
 "group": "gold",
 "picture": "img/shop/gun_thompson_2.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 15000,
+"portrait": "img/guns/portrait/monsoon_thompson_2.webp"
 },
 {
 "kind": "gun",
@@ -2642,7 +2722,9 @@
 "skin": 3,
 "group": "camo2",
 "picture": "img/shop/gun_thompson_3.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/monsoon_thompson_3.webp"
 },
 {
 "kind": "gun",
@@ -2680,7 +2762,9 @@
 "skin": 1,
 "group": "camo",
 "picture": "img/shop/gun_swedish_k_1.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/monsoon_swedish_k_1.webp"
 },
 {
 "kind": "gun",
@@ -2699,7 +2783,9 @@
 "skin": 2,
 "group": "gold",
 "picture": "img/shop/gun_swedish_k_2.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 15000,
+"portrait": "img/guns/portrait/monsoon_swedish_k_2.webp"
 },
 {
 "kind": "gun",
@@ -2718,7 +2804,9 @@
 "skin": 3,
 "group": "camo2",
 "picture": "img/shop/gun_swedish_k_3.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/monsoon_swedish_k_3.webp"
 },
 {
 "kind": "gun",
@@ -2756,7 +2844,9 @@
 "skin": 1,
 "group": "camo",
 "picture": "img/shop/gun_type54_1.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/monsoon_type54_1.webp"
 },
 {
 "kind": "gun",
@@ -2775,7 +2865,9 @@
 "skin": 2,
 "group": "gold",
 "picture": "img/shop/gun_type54_2.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 15000,
+"portrait": "img/guns/portrait/monsoon_type54_2.webp"
 },
 {
 "kind": "gun",
@@ -2794,7 +2886,9 @@
 "skin": 3,
 "group": "camo2",
 "picture": "img/shop/gun_type54_3.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/monsoon_type54_3.webp"
 },
 {
 "kind": "gun",
@@ -2832,7 +2926,9 @@
 "skin": 1,
 "group": "camo",
 "picture": "img/shop/gun_m1911a1_mv_1.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/monsoon_m1911a1_mv_1.webp"
 },
 {
 "kind": "gun",
@@ -2851,7 +2947,9 @@
 "skin": 2,
 "group": "gold",
 "picture": "img/shop/gun_m1911a1_mv_2.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 15000,
+"portrait": "img/guns/portrait/monsoon_m1911a1_mv_2.webp"
 },
 {
 "kind": "gun",
@@ -2870,7 +2968,9 @@
 "skin": 3,
 "group": "camo2",
 "picture": "img/shop/gun_m1911a1_mv_3.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/monsoon_m1911a1_mv_3.webp"
 },
 {
 "kind": "gun",
@@ -2908,7 +3008,9 @@
 "skin": 1,
 "group": "camo",
 "picture": "img/shop/gun_gewehr98_1.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/trench_gewehr98_1.webp"
 },
 {
 "kind": "gun",
@@ -2927,7 +3029,9 @@
 "skin": 2,
 "group": "gold",
 "picture": "img/shop/gun_gewehr98_2.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 15000,
+"portrait": "img/guns/portrait/trench_gewehr98_2.webp"
 },
 {
 "kind": "gun",
@@ -2946,7 +3050,9 @@
 "skin": 3,
 "group": "camo2",
 "picture": "img/shop/gun_gewehr98_3.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/trench_gewehr98_3.webp"
 },
 {
 "kind": "gun",
@@ -2984,7 +3090,9 @@
 "skin": 1,
 "group": "camo",
 "picture": "img/shop/gun_lee_enfield_1.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/trench_lee_enfield_1.webp"
 },
 {
 "kind": "gun",
@@ -3003,7 +3111,9 @@
 "skin": 2,
 "group": "gold",
 "picture": "img/shop/gun_lee_enfield_2.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 15000,
+"portrait": "img/guns/portrait/trench_lee_enfield_2.webp"
 },
 {
 "kind": "gun",
@@ -3022,7 +3132,9 @@
 "skin": 3,
 "group": "camo2",
 "picture": "img/shop/gun_lee_enfield_3.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/trench_lee_enfield_3.webp"
 },
 {
 "kind": "gun",
@@ -3060,7 +3172,9 @@
 "skin": 1,
 "group": "camo",
 "picture": "img/shop/gun_luger_p08_1.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/trench_luger_p08_1.webp"
 },
 {
 "kind": "gun",
@@ -3079,7 +3193,9 @@
 "skin": 2,
 "group": "gold",
 "picture": "img/shop/gun_luger_p08_2.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 15000,
+"portrait": "img/guns/portrait/trench_luger_p08_2.webp"
 },
 {
 "kind": "gun",
@@ -3098,7 +3214,9 @@
 "skin": 3,
 "group": "camo2",
 "picture": "img/shop/gun_luger_p08_3.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/trench_luger_p08_3.webp"
 },
 {
 "kind": "gun",
@@ -3136,7 +3254,9 @@
 "skin": 1,
 "group": "camo",
 "picture": "img/shop/gun_colt_m1911_1.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/trench_colt_m1911_1.webp"
 },
 {
 "kind": "gun",
@@ -3155,7 +3275,9 @@
 "skin": 2,
 "group": "gold",
 "picture": "img/shop/gun_colt_m1911_2.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 15000,
+"portrait": "img/guns/portrait/trench_colt_m1911_2.webp"
 },
 {
 "kind": "gun",
@@ -3174,7 +3296,9 @@
 "skin": 3,
 "group": "camo2",
 "picture": "img/shop/gun_colt_m1911_3.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/trench_colt_m1911_3.webp"
 },
 {
 "kind": "gun",
@@ -3212,7 +3336,9 @@
 "skin": 1,
 "group": "camo",
 "picture": "img/shop/gun_mondragon_m1908_1.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/trench_mondragon_m1908_1.webp"
 },
 {
 "kind": "gun",
@@ -3231,7 +3357,9 @@
 "skin": 2,
 "group": "gold",
 "picture": "img/shop/gun_mondragon_m1908_2.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 15000,
+"portrait": "img/guns/portrait/trench_mondragon_m1908_2.webp"
 },
 {
 "kind": "gun",
@@ -3250,7 +3378,9 @@
 "skin": 3,
 "group": "camo2",
 "picture": "img/shop/gun_mondragon_m1908_3.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/trench_mondragon_m1908_3.webp"
 },
 {
 "kind": "gun",
@@ -3288,7 +3418,9 @@
 "skin": 1,
 "group": "camo",
 "picture": "img/shop/gun_winchester_1907_1.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/trench_winchester_1907_1.webp"
 },
 {
 "kind": "gun",
@@ -3307,7 +3439,9 @@
 "skin": 2,
 "group": "gold",
 "picture": "img/shop/gun_winchester_1907_2.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 15000,
+"portrait": "img/guns/portrait/trench_winchester_1907_2.webp"
 },
 {
 "kind": "gun",
@@ -3326,7 +3460,9 @@
 "skin": 3,
 "group": "camo2",
 "picture": "img/shop/gun_winchester_1907_3.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/trench_winchester_1907_3.webp"
 },
 {
 "kind": "gun",
@@ -3364,7 +3500,9 @@
 "skin": 1,
 "group": "camo",
 "picture": "img/shop/gun_mpi_ak74n_1.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/coldfront_mpi_ak74n_1.webp"
 },
 {
 "kind": "gun",
@@ -3383,7 +3521,9 @@
 "skin": 2,
 "group": "gold",
 "picture": "img/shop/gun_mpi_ak74n_2.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 15000,
+"portrait": "img/guns/portrait/coldfront_mpi_ak74n_2.webp"
 },
 {
 "kind": "gun",
@@ -3402,7 +3542,9 @@
 "skin": 3,
 "group": "camo2",
 "picture": "img/shop/gun_mpi_ak74n_3.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/coldfront_mpi_ak74n_3.webp"
 },
 {
 "kind": "gun",
@@ -3440,7 +3582,9 @@
 "skin": 1,
 "group": "camo",
 "picture": "img/shop/gun_g3a3_1.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/coldfront_g3a3_1.webp"
 },
 {
 "kind": "gun",
@@ -3459,7 +3603,9 @@
 "skin": 2,
 "group": "gold",
 "picture": "img/shop/gun_g3a3_2.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 15000,
+"portrait": "img/guns/portrait/coldfront_g3a3_2.webp"
 },
 {
 "kind": "gun",
@@ -3478,7 +3624,9 @@
 "skin": 3,
 "group": "camo2",
 "picture": "img/shop/gun_g3a3_3.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/coldfront_g3a3_3.webp"
 },
 {
 "kind": "gun",
@@ -3516,7 +3664,9 @@
 "skin": 1,
 "group": "camo",
 "picture": "img/shop/gun_mpi_km_1.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/coldfront_mpi_km_1.webp"
 },
 {
 "kind": "gun",
@@ -3535,7 +3685,9 @@
 "skin": 2,
 "group": "gold",
 "picture": "img/shop/gun_mpi_km_2.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 15000,
+"portrait": "img/guns/portrait/coldfront_mpi_km_2.webp"
 },
 {
 "kind": "gun",
@@ -3554,7 +3706,9 @@
 "skin": 3,
 "group": "camo2",
 "picture": "img/shop/gun_mpi_km_3.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/coldfront_mpi_km_3.webp"
 },
 {
 "kind": "gun",
@@ -3592,7 +3746,9 @@
 "skin": 1,
 "group": "camo",
 "picture": "img/shop/gun_g41_1.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/coldfront_g41_1.webp"
 },
 {
 "kind": "gun",
@@ -3611,7 +3767,9 @@
 "skin": 2,
 "group": "gold",
 "picture": "img/shop/gun_g41_2.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 15000,
+"portrait": "img/guns/portrait/coldfront_g41_2.webp"
 },
 {
 "kind": "gun",
@@ -3630,7 +3788,9 @@
 "skin": 3,
 "group": "camo2",
 "picture": "img/shop/gun_g41_3.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/coldfront_g41_3.webp"
 },
 {
 "kind": "gun",
@@ -3668,7 +3828,9 @@
 "skin": 1,
 "group": "camo",
 "picture": "img/shop/gun_mg3_1.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/coldfront_mg3_1.webp"
 },
 {
 "kind": "gun",
@@ -3687,7 +3849,9 @@
 "skin": 2,
 "group": "gold",
 "picture": "img/shop/gun_mg3_2.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 15000,
+"portrait": "img/guns/portrait/coldfront_mg3_2.webp"
 },
 {
 "kind": "gun",
@@ -3706,7 +3870,9 @@
 "skin": 3,
 "group": "camo2",
 "picture": "img/shop/gun_mg3_3.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/coldfront_mg3_3.webp"
 },
 {
 "kind": "gun",
@@ -3744,7 +3910,9 @@
 "skin": 1,
 "group": "camo",
 "picture": "img/shop/gun_rpd_cf_1.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/coldfront_rpd_cf_1.webp"
 },
 {
 "kind": "gun",
@@ -3763,7 +3931,9 @@
 "skin": 2,
 "group": "gold",
 "picture": "img/shop/gun_rpd_cf_2.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 15000,
+"portrait": "img/guns/portrait/coldfront_rpd_cf_2.webp"
 },
 {
 "kind": "gun",
@@ -3782,7 +3952,9 @@
 "skin": 3,
 "group": "camo2",
 "picture": "img/shop/gun_rpd_cf_3.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/coldfront_rpd_cf_3.webp"
 },
 {
 "kind": "gun",
@@ -3820,7 +3992,9 @@
 "skin": 1,
 "group": "camo",
 "picture": "img/shop/gun_ssg69_1.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/coldfront_ssg69_1.webp"
 },
 {
 "kind": "gun",
@@ -3839,7 +4013,9 @@
 "skin": 2,
 "group": "gold",
 "picture": "img/shop/gun_ssg69_2.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 15000,
+"portrait": "img/guns/portrait/coldfront_ssg69_2.webp"
 },
 {
 "kind": "gun",
@@ -3858,7 +4034,9 @@
 "skin": 3,
 "group": "camo2",
 "picture": "img/shop/gun_ssg69_3.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/coldfront_ssg69_3.webp"
 },
 {
 "kind": "gun",
@@ -3896,7 +4074,9 @@
 "skin": 1,
 "group": "camo",
 "picture": "img/shop/gun_mosin_pu_cf_1.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/coldfront_mosin_pu_cf_1.webp"
 },
 {
 "kind": "gun",
@@ -3915,7 +4095,9 @@
 "skin": 2,
 "group": "gold",
 "picture": "img/shop/gun_mosin_pu_cf_2.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 15000,
+"portrait": "img/guns/portrait/coldfront_mosin_pu_cf_2.webp"
 },
 {
 "kind": "gun",
@@ -3934,7 +4116,9 @@
 "skin": 3,
 "group": "camo2",
 "picture": "img/shop/gun_mosin_pu_cf_3.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/coldfront_mosin_pu_cf_3.webp"
 },
 {
 "kind": "gun",
@@ -3972,7 +4156,9 @@
 "skin": 1,
 "group": "camo",
 "picture": "img/shop/gun_l96a1_1.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/coldfront_l96a1_1.webp"
 },
 {
 "kind": "gun",
@@ -3991,7 +4177,9 @@
 "skin": 2,
 "group": "gold",
 "picture": "img/shop/gun_l96a1_2.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 15000,
+"portrait": "img/guns/portrait/coldfront_l96a1_2.webp"
 },
 {
 "kind": "gun",
@@ -4010,7 +4198,9 @@
 "skin": 3,
 "group": "camo2",
 "picture": "img/shop/gun_l96a1_3.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/coldfront_l96a1_3.webp"
 },
 {
 "kind": "gun",
@@ -4048,7 +4238,9 @@
 "skin": 1,
 "group": "camo",
 "picture": "img/shop/gun_ssg82_1.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/coldfront_ssg82_1.webp"
 },
 {
 "kind": "gun",
@@ -4067,7 +4259,9 @@
 "skin": 2,
 "group": "gold",
 "picture": "img/shop/gun_ssg82_2.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 15000,
+"portrait": "img/guns/portrait/coldfront_ssg82_2.webp"
 },
 {
 "kind": "gun",
@@ -4086,7 +4280,9 @@
 "skin": 3,
 "group": "camo2",
 "picture": "img/shop/gun_ssg82_3.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/coldfront_ssg82_3.webp"
 },
 {
 "kind": "gun",
@@ -4124,7 +4320,9 @@
 "skin": 1,
 "group": "camo",
 "picture": "img/shop/gun_p1_1.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/coldfront_p1_1.webp"
 },
 {
 "kind": "gun",
@@ -4143,7 +4341,9 @@
 "skin": 2,
 "group": "gold",
 "picture": "img/shop/gun_p1_2.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 15000,
+"portrait": "img/guns/portrait/coldfront_p1_2.webp"
 },
 {
 "kind": "gun",
@@ -4162,7 +4362,9 @@
 "skin": 3,
 "group": "camo2",
 "picture": "img/shop/gun_p1_3.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/coldfront_p1_3.webp"
 },
 {
 "kind": "gun",
@@ -4200,7 +4402,9 @@
 "skin": 1,
 "group": "camo",
 "picture": "img/shop/gun_makarov_1.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/coldfront_makarov_1.webp"
 },
 {
 "kind": "gun",
@@ -4219,7 +4423,9 @@
 "skin": 2,
 "group": "gold",
 "picture": "img/shop/gun_makarov_2.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 15000,
+"portrait": "img/guns/portrait/coldfront_makarov_2.webp"
 },
 {
 "kind": "gun",
@@ -4238,7 +4444,9 @@
 "skin": 3,
 "group": "camo2",
 "picture": "img/shop/gun_makarov_3.jpg",
-"made_from": "made for these maps"
+"made_from": "made for these maps",
+"price": 3000,
+"portrait": "img/guns/portrait/coldfront_makarov_3.webp"
 },
 {
 "kind": "gun",
@@ -4276,7 +4484,9 @@
 "skin": 1,
 "group": "a",
 "picture": "img/shop/gun_cs16_ak47_1.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_ak47_1.webp"
 },
 {
 "kind": "gun",
@@ -4295,7 +4505,9 @@
 "skin": 2,
 "group": "b",
 "picture": "img/shop/gun_cs16_ak47_2.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_ak47_2.webp"
 },
 {
 "kind": "gun",
@@ -4314,7 +4526,9 @@
 "skin": 3,
 "group": "gold",
 "picture": "img/shop/gun_cs16_ak47_3.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 15000,
+"portrait": "img/guns/portrait/cs16_ak47_3.webp"
 },
 {
 "kind": "gun",
@@ -4352,7 +4566,9 @@
 "skin": 1,
 "group": "a",
 "picture": "img/shop/gun_cs16_m4a1_1.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_m4a1_1.webp"
 },
 {
 "kind": "gun",
@@ -4371,7 +4587,9 @@
 "skin": 2,
 "group": "b",
 "picture": "img/shop/gun_cs16_m4a1_2.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_m4a1_2.webp"
 },
 {
 "kind": "gun",
@@ -4390,7 +4608,9 @@
 "skin": 3,
 "group": "gold",
 "picture": "img/shop/gun_cs16_m4a1_3.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 15000,
+"portrait": "img/guns/portrait/cs16_m4a1_3.webp"
 },
 {
 "kind": "gun",
@@ -4428,7 +4648,9 @@
 "skin": 1,
 "group": "a",
 "picture": "img/shop/gun_cs16_aug_1.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_aug_1.webp"
 },
 {
 "kind": "gun",
@@ -4447,7 +4669,9 @@
 "skin": 2,
 "group": "b",
 "picture": "img/shop/gun_cs16_aug_2.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_aug_2.webp"
 },
 {
 "kind": "gun",
@@ -4466,7 +4690,9 @@
 "skin": 3,
 "group": "gold",
 "picture": "img/shop/gun_cs16_aug_3.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 15000,
+"portrait": "img/guns/portrait/cs16_aug_3.webp"
 },
 {
 "kind": "gun",
@@ -4504,7 +4730,9 @@
 "skin": 1,
 "group": "a",
 "picture": "img/shop/gun_cs16_sg552_1.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_sg552_1.webp"
 },
 {
 "kind": "gun",
@@ -4523,7 +4751,9 @@
 "skin": 2,
 "group": "b",
 "picture": "img/shop/gun_cs16_sg552_2.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_sg552_2.webp"
 },
 {
 "kind": "gun",
@@ -4542,7 +4772,9 @@
 "skin": 3,
 "group": "gold",
 "picture": "img/shop/gun_cs16_sg552_3.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 15000,
+"portrait": "img/guns/portrait/cs16_sg552_3.webp"
 },
 {
 "kind": "gun",
@@ -4580,7 +4812,9 @@
 "skin": 1,
 "group": "a",
 "picture": "img/shop/gun_cs16_famas_1.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_famas_1.webp"
 },
 {
 "kind": "gun",
@@ -4599,7 +4833,9 @@
 "skin": 2,
 "group": "b",
 "picture": "img/shop/gun_cs16_famas_2.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_famas_2.webp"
 },
 {
 "kind": "gun",
@@ -4618,7 +4854,9 @@
 "skin": 3,
 "group": "gold",
 "picture": "img/shop/gun_cs16_famas_3.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 15000,
+"portrait": "img/guns/portrait/cs16_famas_3.webp"
 },
 {
 "kind": "gun",
@@ -4656,7 +4894,9 @@
 "skin": 1,
 "group": "a",
 "picture": "img/shop/gun_cs16_galil_1.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_galil_1.webp"
 },
 {
 "kind": "gun",
@@ -4675,7 +4915,9 @@
 "skin": 2,
 "group": "b",
 "picture": "img/shop/gun_cs16_galil_2.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_galil_2.webp"
 },
 {
 "kind": "gun",
@@ -4694,7 +4936,9 @@
 "skin": 3,
 "group": "gold",
 "picture": "img/shop/gun_cs16_galil_3.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 15000,
+"portrait": "img/guns/portrait/cs16_galil_3.webp"
 },
 {
 "kind": "gun",
@@ -4732,7 +4976,9 @@
 "skin": 1,
 "group": "a",
 "picture": "img/shop/gun_cs16_awp_1.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_awp_1.webp"
 },
 {
 "kind": "gun",
@@ -4751,7 +4997,9 @@
 "skin": 2,
 "group": "b",
 "picture": "img/shop/gun_cs16_awp_2.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_awp_2.webp"
 },
 {
 "kind": "gun",
@@ -4770,7 +5018,9 @@
 "skin": 3,
 "group": "gold",
 "picture": "img/shop/gun_cs16_awp_3.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 15000,
+"portrait": "img/guns/portrait/cs16_awp_3.webp"
 },
 {
 "kind": "gun",
@@ -4808,7 +5058,9 @@
 "skin": 1,
 "group": "a",
 "picture": "img/shop/gun_cs16_scout_1.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_scout_1.webp"
 },
 {
 "kind": "gun",
@@ -4827,7 +5079,9 @@
 "skin": 2,
 "group": "b",
 "picture": "img/shop/gun_cs16_scout_2.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_scout_2.webp"
 },
 {
 "kind": "gun",
@@ -4846,7 +5100,9 @@
 "skin": 3,
 "group": "gold",
 "picture": "img/shop/gun_cs16_scout_3.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 15000,
+"portrait": "img/guns/portrait/cs16_scout_3.webp"
 },
 {
 "kind": "gun",
@@ -4884,7 +5140,9 @@
 "skin": 1,
 "group": "a",
 "picture": "img/shop/gun_cs16_g3sg1_1.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_g3sg1_1.webp"
 },
 {
 "kind": "gun",
@@ -4903,7 +5161,9 @@
 "skin": 2,
 "group": "b",
 "picture": "img/shop/gun_cs16_g3sg1_2.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_g3sg1_2.webp"
 },
 {
 "kind": "gun",
@@ -4922,7 +5182,9 @@
 "skin": 3,
 "group": "gold",
 "picture": "img/shop/gun_cs16_g3sg1_3.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 15000,
+"portrait": "img/guns/portrait/cs16_g3sg1_3.webp"
 },
 {
 "kind": "gun",
@@ -4960,7 +5222,9 @@
 "skin": 1,
 "group": "a",
 "picture": "img/shop/gun_cs16_sg550_1.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_sg550_1.webp"
 },
 {
 "kind": "gun",
@@ -4979,7 +5243,9 @@
 "skin": 2,
 "group": "b",
 "picture": "img/shop/gun_cs16_sg550_2.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_sg550_2.webp"
 },
 {
 "kind": "gun",
@@ -4998,7 +5264,9 @@
 "skin": 3,
 "group": "gold",
 "picture": "img/shop/gun_cs16_sg550_3.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 15000,
+"portrait": "img/guns/portrait/cs16_sg550_3.webp"
 },
 {
 "kind": "gun",
@@ -5036,7 +5304,9 @@
 "skin": 1,
 "group": "a",
 "picture": "img/shop/gun_cs16_m249_1.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_m249_1.webp"
 },
 {
 "kind": "gun",
@@ -5055,7 +5325,9 @@
 "skin": 2,
 "group": "b",
 "picture": "img/shop/gun_cs16_m249_2.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_m249_2.webp"
 },
 {
 "kind": "gun",
@@ -5074,7 +5346,9 @@
 "skin": 3,
 "group": "gold",
 "picture": "img/shop/gun_cs16_m249_3.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 15000,
+"portrait": "img/guns/portrait/cs16_m249_3.webp"
 },
 {
 "kind": "gun",
@@ -5112,7 +5386,9 @@
 "skin": 1,
 "group": "a",
 "picture": "img/shop/gun_cs16_m3_1.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_m3_1.webp"
 },
 {
 "kind": "gun",
@@ -5131,7 +5407,9 @@
 "skin": 2,
 "group": "b",
 "picture": "img/shop/gun_cs16_m3_2.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_m3_2.webp"
 },
 {
 "kind": "gun",
@@ -5150,7 +5428,9 @@
 "skin": 3,
 "group": "gold",
 "picture": "img/shop/gun_cs16_m3_3.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 15000,
+"portrait": "img/guns/portrait/cs16_m3_3.webp"
 },
 {
 "kind": "gun",
@@ -5188,7 +5468,9 @@
 "skin": 1,
 "group": "a",
 "picture": "img/shop/gun_cs16_xm1014_1.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_xm1014_1.webp"
 },
 {
 "kind": "gun",
@@ -5207,7 +5489,9 @@
 "skin": 2,
 "group": "b",
 "picture": "img/shop/gun_cs16_xm1014_2.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_xm1014_2.webp"
 },
 {
 "kind": "gun",
@@ -5226,7 +5510,9 @@
 "skin": 3,
 "group": "gold",
 "picture": "img/shop/gun_cs16_xm1014_3.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 15000,
+"portrait": "img/guns/portrait/cs16_xm1014_3.webp"
 },
 {
 "kind": "gun",
@@ -5264,7 +5550,9 @@
 "skin": 1,
 "group": "a",
 "picture": "img/shop/gun_cs16_mp5_1.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_mp5_1.webp"
 },
 {
 "kind": "gun",
@@ -5283,7 +5571,9 @@
 "skin": 2,
 "group": "b",
 "picture": "img/shop/gun_cs16_mp5_2.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_mp5_2.webp"
 },
 {
 "kind": "gun",
@@ -5302,7 +5592,9 @@
 "skin": 3,
 "group": "gold",
 "picture": "img/shop/gun_cs16_mp5_3.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 15000,
+"portrait": "img/guns/portrait/cs16_mp5_3.webp"
 },
 {
 "kind": "gun",
@@ -5340,7 +5632,9 @@
 "skin": 1,
 "group": "a",
 "picture": "img/shop/gun_cs16_tmp_1.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_tmp_1.webp"
 },
 {
 "kind": "gun",
@@ -5359,7 +5653,9 @@
 "skin": 2,
 "group": "b",
 "picture": "img/shop/gun_cs16_tmp_2.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_tmp_2.webp"
 },
 {
 "kind": "gun",
@@ -5378,7 +5674,9 @@
 "skin": 3,
 "group": "gold",
 "picture": "img/shop/gun_cs16_tmp_3.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 15000,
+"portrait": "img/guns/portrait/cs16_tmp_3.webp"
 },
 {
 "kind": "gun",
@@ -5416,7 +5714,9 @@
 "skin": 1,
 "group": "a",
 "picture": "img/shop/gun_cs16_mac10_1.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_mac10_1.webp"
 },
 {
 "kind": "gun",
@@ -5435,7 +5735,9 @@
 "skin": 2,
 "group": "b",
 "picture": "img/shop/gun_cs16_mac10_2.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_mac10_2.webp"
 },
 {
 "kind": "gun",
@@ -5454,7 +5756,9 @@
 "skin": 3,
 "group": "gold",
 "picture": "img/shop/gun_cs16_mac10_3.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 15000,
+"portrait": "img/guns/portrait/cs16_mac10_3.webp"
 },
 {
 "kind": "gun",
@@ -5492,7 +5796,9 @@
 "skin": 1,
 "group": "a",
 "picture": "img/shop/gun_cs16_ump45_1.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_ump45_1.webp"
 },
 {
 "kind": "gun",
@@ -5511,7 +5817,9 @@
 "skin": 2,
 "group": "b",
 "picture": "img/shop/gun_cs16_ump45_2.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_ump45_2.webp"
 },
 {
 "kind": "gun",
@@ -5530,7 +5838,9 @@
 "skin": 3,
 "group": "gold",
 "picture": "img/shop/gun_cs16_ump45_3.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 15000,
+"portrait": "img/guns/portrait/cs16_ump45_3.webp"
 },
 {
 "kind": "gun",
@@ -5568,7 +5878,9 @@
 "skin": 1,
 "group": "a",
 "picture": "img/shop/gun_cs16_p90_1.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_p90_1.webp"
 },
 {
 "kind": "gun",
@@ -5587,7 +5899,9 @@
 "skin": 2,
 "group": "b",
 "picture": "img/shop/gun_cs16_p90_2.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_p90_2.webp"
 },
 {
 "kind": "gun",
@@ -5606,7 +5920,9 @@
 "skin": 3,
 "group": "gold",
 "picture": "img/shop/gun_cs16_p90_3.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 15000,
+"portrait": "img/guns/portrait/cs16_p90_3.webp"
 },
 {
 "kind": "gun",
@@ -5644,7 +5960,9 @@
 "skin": 1,
 "group": "a",
 "picture": "img/shop/gun_cs16_glock18_1.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_glock18_1.webp"
 },
 {
 "kind": "gun",
@@ -5663,7 +5981,9 @@
 "skin": 2,
 "group": "b",
 "picture": "img/shop/gun_cs16_glock18_2.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_glock18_2.webp"
 },
 {
 "kind": "gun",
@@ -5682,7 +6002,9 @@
 "skin": 3,
 "group": "gold",
 "picture": "img/shop/gun_cs16_glock18_3.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 15000,
+"portrait": "img/guns/portrait/cs16_glock18_3.webp"
 },
 {
 "kind": "gun",
@@ -5720,7 +6042,9 @@
 "skin": 1,
 "group": "a",
 "picture": "img/shop/gun_cs16_usp_1.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_usp_1.webp"
 },
 {
 "kind": "gun",
@@ -5739,7 +6063,9 @@
 "skin": 2,
 "group": "b",
 "picture": "img/shop/gun_cs16_usp_2.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_usp_2.webp"
 },
 {
 "kind": "gun",
@@ -5758,7 +6084,9 @@
 "skin": 3,
 "group": "gold",
 "picture": "img/shop/gun_cs16_usp_3.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 15000,
+"portrait": "img/guns/portrait/cs16_usp_3.webp"
 },
 {
 "kind": "gun",
@@ -5796,7 +6124,8 @@
 "skin": 1,
 "group": "a",
 "picture": "img/shop/gun_cs16_p2000_1.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000
 },
 {
 "kind": "gun",
@@ -5815,7 +6144,8 @@
 "skin": 2,
 "group": "b",
 "picture": "img/shop/gun_cs16_p2000_2.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000
 },
 {
 "kind": "gun",
@@ -5834,7 +6164,8 @@
 "skin": 3,
 "group": "gold",
 "picture": "img/shop/gun_cs16_p2000_3.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 15000
 },
 {
 "kind": "gun",
@@ -5872,7 +6203,9 @@
 "skin": 1,
 "group": "a",
 "picture": "img/shop/gun_cs16_p228_1.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_p228_1.webp"
 },
 {
 "kind": "gun",
@@ -5891,7 +6224,9 @@
 "skin": 2,
 "group": "b",
 "picture": "img/shop/gun_cs16_p228_2.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_p228_2.webp"
 },
 {
 "kind": "gun",
@@ -5910,7 +6245,9 @@
 "skin": 3,
 "group": "gold",
 "picture": "img/shop/gun_cs16_p228_3.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 15000,
+"portrait": "img/guns/portrait/cs16_p228_3.webp"
 },
 {
 "kind": "gun",
@@ -5948,7 +6285,9 @@
 "skin": 1,
 "group": "a",
 "picture": "img/shop/gun_cs16_deagle_1.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_deagle_1.webp"
 },
 {
 "kind": "gun",
@@ -5967,7 +6306,9 @@
 "skin": 2,
 "group": "b",
 "picture": "img/shop/gun_cs16_deagle_2.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_deagle_2.webp"
 },
 {
 "kind": "gun",
@@ -5986,7 +6327,9 @@
 "skin": 3,
 "group": "gold",
 "picture": "img/shop/gun_cs16_deagle_3.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 15000,
+"portrait": "img/guns/portrait/cs16_deagle_3.webp"
 },
 {
 "kind": "gun",
@@ -6024,7 +6367,9 @@
 "skin": 1,
 "group": "a",
 "picture": "img/shop/gun_cs16_fiveseven_1.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_fiveseven_1.webp"
 },
 {
 "kind": "gun",
@@ -6043,7 +6388,9 @@
 "skin": 2,
 "group": "b",
 "picture": "img/shop/gun_cs16_fiveseven_2.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_fiveseven_2.webp"
 },
 {
 "kind": "gun",
@@ -6062,7 +6409,9 @@
 "skin": 3,
 "group": "gold",
 "picture": "img/shop/gun_cs16_fiveseven_3.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 15000,
+"portrait": "img/guns/portrait/cs16_fiveseven_3.webp"
 },
 {
 "kind": "gun",
@@ -6100,7 +6449,9 @@
 "skin": 1,
 "group": "a",
 "picture": "img/shop/gun_cs16_elite_1.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_elite_1.webp"
 },
 {
 "kind": "gun",
@@ -6119,7 +6470,9 @@
 "skin": 2,
 "group": "b",
 "picture": "img/shop/gun_cs16_elite_2.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 3000,
+"portrait": "img/guns/portrait/cs16_elite_2.webp"
 },
 {
 "kind": "gun",
@@ -6138,7 +6491,9 @@
 "skin": 3,
 "group": "gold",
 "picture": "img/shop/gun_cs16_elite_3.jpg",
-"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new"
+"made_from": "Counter-Strike 1.6 (Valve), converted; the skins are new",
+"price": 15000,
+"portrait": "img/guns/portrait/cs16_elite_3.webp"
 },
 {
 "kind": "gun",
