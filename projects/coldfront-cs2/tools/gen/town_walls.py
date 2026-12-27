@@ -182,14 +182,15 @@ def style(C, w):
 
 
 def gate_foot(C, w):
-    """last piece of the town wall: what is left of a gate. A dressed pier with cap and hinge pins at the end away from the houses, torn stones at the other end, notices on the street side"""
+    """last piece of the town wall: what is left of a gate. A dressed pier with cap and hinge pins at the end away from the houses, torn stones at the other end, notices on the street side.
+    Close to a house the pier stays below the upper windows (lo)"""
     import ground_mesh as GM, notices as NO, os
     p, q = [tuple(map(float, c[:2])) for c in (w['line'][0], w['line'][-1])]; h, t = float(w['h']), float(w['t'])
     def room(c): return min(min(_seg(c, b[i - 1], b[i]) for i in range(len(b))) for b in ([tuple(k[:2]) for k in C.core.poly_of(o)] for o in C.d['buildings']))
     if room(q) > room(p): p, q = q, p                                       # p = the street end
-    L = math.dist(p, q); f = Fr(p, math.degrees(math.atan2(q[1] - p[1], q[0] - p[0])), C.surf(*p)); g = Fr(q, f.yaw, C.surf(*q)); K = Kit(C, 'gate/' + w['id'], f.u); r = C.rng('town/gate/' + w['id']); e = t + 9
-    K.add('trim', f.bx(12, 0, -20, 28, e, h + 38, 'ashlar', 'ut'), f.bx(12, 0, -20, 33, e + 5, 34, 'plinth', 'u'), f.bx(12, 0, h - 26, 31, e + 3, 5, 'sill'), f.bx(12, 0, h + 18, 35, e + 7, 6, 'sill', 't'),
-        T.loft([[f.P(12 + a * k, b * k * (e + 7) / 35, h + z) for a, b in ((-17.5, -17.5), (17.5, -17.5), (17.5, 17.5), (-17.5, 17.5))] for z, k in ((24, 1), (33, .3))], ['sill'] * 4, ('sill', 'sill')))
+    L = math.dist(p, q); lo = 24 if room(p) < 60 else 0; f = Fr(p, math.degrees(math.atan2(q[1] - p[1], q[0] - p[0])), C.surf(*p)); g = Fr(q, f.yaw, C.surf(*q)); K = Kit(C, 'gate/' + w['id'], f.u); r = C.rng('town/gate/' + w['id']); e = t + 9
+    K.add('trim', f.bx(12, 0, -20, 28, e, h - lo + 38, 'ashlar', 'ut'), f.bx(12, 0, -20, 33, e + 5, 34, 'plinth', 'u'), f.bx(12, 0, h - lo - 26, 31, e + 3, 5, 'sill'), f.bx(12, 0, h - lo + 18, 35, e + 7, 6, 'sill', 't'),
+        T.loft([[f.P(12 + a * k, b * k * (e + 7) / 35, h - lo + z) for a, b in ((-17.5, -17.5), (17.5, -17.5), (17.5, 17.5), (-17.5, 17.5))] for z, k in ((24, 1), (33, .3))], ['sill'] * 4, ('sill', 'sill')))
     for z in (38, h - 44): K.add('trim', f.bx(-2.4, 0, z - 6, 1.0, 5, 15, 'iron'), f.bx(-5.4, 0, z, 6, 2.6, 2.6, 'iron'), f.can(-8.6, 0, z - 1.2, 2.3, 5, 'iron', n=8), f.can(-8.6, 0, z + 3.8, 1.3, 5.5, 'iron', n=8))       # pins the gate hung on
     s0 = 2.0
     for k in range(3 if L > 60 else 2): l = r.uniform(13, 17); K.add('trim', g.bx(-s0 - l / 2, r.uniform(-1, 1), h + 1, l, t - 1.5 - k, (24, 15, 9)[k] + r.uniform(-1, 2), 'rubble', 'u')); s0 += l

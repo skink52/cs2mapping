@@ -468,7 +468,9 @@ def ground(C):
         if len(done) >= 46: break
         x, y = r.uniform(b_[0], b_[2]), r.uniform(b_[1], b_[3])
         if float(L_.at(L_.puddle, x, y)) < .72 or any(math.dist((x, y), q) < 260 for q in done) or not S.inside(x, y, d['boundary']) or float(L_.at(L_.steep, x, y)) > .06 or float(L_.at(L_.solid, x, y)) < 60 or float(L_.at(L_.track, x, y)) < 100 or float(L_.at(L_.snow.roof, x, y)) > .1 or C.R.water[int((y - C.R.y0) / 8), int((x - C.R.x0) / 8)] > C.surf(x, y) - 6: continue
-        key = L_.snow.under(x, y); ro = r.uniform(17, 38); f = wob(r, 4, 1.6, 6.5); a0 = r.uniform(0, 3.14); n_ = 12; R_ = [ro * (1 + .22 * f(6.283 * i / n_) * (1 - i / n_) + .22 * f(6.283 * (i / n_ - 1)) * (i / n_)) for i in range(n_)]
+        key = L_.snow.under(x, y)
+        if key in WM.WET: continue                                                          # none on paving: on setts a flat patch looks like a sheet of paper
+        ro = r.uniform(17, 38); f = wob(r, 4, 1.6, 6.5); a0 = r.uniform(0, 3.14); n_ = 22; R_ = [ro * (1 + .22 * f(6.283 * i / n_) * (1 - i / n_) + .22 * f(6.283 * (i / n_ - 1)) * (i / n_)) for i in range(n_)]
         at_ = lambda i, k, e: (x + math.cos(a0) * k * R_[i % n_] * math.cos(6.283 * i / n_) - math.sin(a0) * k * .62 * R_[i % n_] * math.sin(6.283 * i / n_), y + math.sin(a0) * k * R_[i % n_] * math.cos(6.283 * i / n_) + math.cos(a0) * k * .62 * R_[i % n_] * math.sin(6.283 * i / n_), e)
         z_ = [C.surf(*at_(i, k, 0)[:2]) for i in range(n_) for k in (.5, 1)]
         if max(z_) - min(z_) > 3.0: continue

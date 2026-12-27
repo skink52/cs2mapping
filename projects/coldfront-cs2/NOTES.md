@@ -2,7 +2,15 @@
 
 AI-generated (Claude) for skink52. Third warfare map: 64 players, five flags, 1-2 tanks a side, a gunship with a gunner that can be shot down.
 
-## Resume here (28 Dec 2026, 08:30)
+## Resume here (28 Dec 2026, 09:20)
+
+**Ready for the full build, waiting for "Coldfront: go"** (about 5 h asked for). Newest trial: `F:/CS2Offload/coldfront_work_20261228/full6`: 28 of 28 ways, 4,125 meshes 0 bad, pink search clean, 2,593 world meshes; red only the four tiny overlaps.
+- Changed after trial 5: no ice patches on paving, the two gate piers close to a house stay below its upper windows. Not seen in CS2.
+- Deep snow costs no frame rate (old and new in turns in one session, third round: 5.12 and 4.95 ms; slowest view 172 and 177 fps; `look2/cut/ab.sh 18`). Look at `other_cpu` in the FPS lines first: over 20 % the run is worthless.
+- The processor viewer paints BACK faces pink: under a snow cap that is no missing picture.
+- Before the build: uniform E5 with more sand and its independent review, W8 greyed or off sale, `ship.py` without `--old`, raise `VERSION`.
+
+## Trial 5 (28 Dec 2026, 08:30)
 
 **State 28 Dec 08:30**: trial `full5` (deep snow in the streets, gate piers, motorbikes): 28 of 28 ways walked, 4,131 meshes 0 bad, static props 2,724, world meshes 2,599, networked entities 858, materials 262. Red: only four tiny
 plane overlaps (<= 158 u2, kerbs and leaves; left in) and `cf.bike_loop`, unknown to the check then (added since; `test_play` 69 of 69).
