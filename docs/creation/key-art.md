@@ -149,3 +149,12 @@ With `--factory-startup` the GPU must be switched on in the script: set `compute
 | Packed textures: the cache did nothing, 8.8 GB | Image files on disk |
 | The render's running-time limit counted the wait for memory | Wait for memory outside the watchdog |
 | A still showed posts that stop short of the ground | Look at finals for map faults too, and list them for the map |
+| One scene made Windows reset the graphics card three times (`DEVICE_LOST`, event 141 in the Application log), even at a quarter of the size. The cause is unknown | Smaller blocks for the card (`CYCLES_CONCURRENT_STATES_FACTOR=0.25`, set before the first render). If a scene still resets it, render that one on the processor at idle priority: 28 minutes for a 1080p final |
+| Cloth, skin, hulls and rifles shone like wax | The map's wetness lowers roughness everywhere. Give the heroes a floor: 0.85 to 0.95 for cloth, dull paint on hulls |
+| A strong fill light bleached a face and a rifle | Fill lights cast no mirror image; tie a lamp to one hero, then check the draft again, because its spill may have been lighting the scene |
+| White sky | Darken the sky for the camera only, so the light on the scene stays |
+| Haze dimmed everything alike | Start it behind the subject and let it rise fast |
+| Things on a table or crate floated | Compute a resting place for each piece, on the boards and not on the battens; measure the gap of anything that leans |
+| A rotor vanished against trees, or stood still | Short shutter: soft tips, readable blades |
+| Simplifying a material per object took 5 GB more | It breaks the sharing of copies. Leave the shared materials alone |
+| Bare, clean crates looked like placeholders | Lettering of our own, scratches, dirt in the joints, wet patches, a few leaves |
