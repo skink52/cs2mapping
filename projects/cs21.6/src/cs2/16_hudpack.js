@@ -1,9 +1,11 @@
 // hudpack.js: what a script sends to its custom_hud_layout, counted, so that no layout entity can grow past what CS2 can pack. Neutral cs_script code, joined into a map script before
 // its HUD code (no import of its own). Master: create/hudpack.js; project copies are kept the same by create/libsync.py. Size test: create/test/hudsize.mjs. AI-generated (Claude) for skink52.
 //
-// CS2 packs a custom_hud_layout with everything it holds for every player into about 16 KB; past that the server crashes in PackEntity (worked out from three crashes in Nov 2026, never
-// measured). What fills it: every panel id and class name ever used (once each), every (player, panel, class) that was ever set, also when it is off again or the player has left
-// (read from CS2's files, 26 Dec 2026), and every text with its letters. The bytes an entry takes (ENTRY 5, TEXT 6) are a guess on the safe side.
+// CS2 packs a custom_hud_layout with everything it holds for every player into 98,304 bytes; past that the server crashes in PackEntity. Measured 27 Dec 2026 on a Windows server with a real client (Linux not
+// measured): 94,000 letters or 23,200 (player, panel, class) entries hold, 96,000 or 24,000 do not. What fills it: every panel id and class name ever used (once each), every entry that was EVER set, about 4
+// bytes each, also when it is off again, after ResetForPlayer or when the player has left, and every text with its letters (an emptied one costs next to nothing). ENTRY 5 and TEXT 6 are on the safe side.
+// The limit is one entity's, but all of them go to somebody who joins at once: 480 KB together was fine, at 960 KB his HUD stayed empty, at 1,920 KB he was thrown out. Aim: under 60 KB an entity and
+// 400 KB together after three hours with 64 players (create/test/hud64.mjs). The LIMITs in use (about 12 KB) are far under it: they also keep the network traffic of a join small.
 //   - Send what is the same for everybody once with clsAll / textAll; a player's own value goes before it.
 //   - Do not send "off" for a class he never had (cls() leaves it out), and empty the texts of what is not shown.
 //   - level: how full the layout may be for this write, 1 = LIMIT. Pictures and descriptions get less, so they go first; MUST (2) goes on to HARD, LAST (3) 1,000 bytes further: only for what would

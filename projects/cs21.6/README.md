@@ -32,7 +32,7 @@ that brings the 1.6 rules, money, buy menu, HUD, radio, gun sounds, player model
 - **Weapon models.** The 23 guns are the 1.6 models; the Elites, HE / flash / smoke grenades and C4 are Counter-Strike: Source's;
   the default CT and T knives are the 1.6 knife. A knife from a player's own inventory keeps its look (the `!knife` swap
   was removed 7 Dec 2026: CS2 took the knife away and gave nothing back). The P2000, which 1.6 doesn't have, is the 1.6 USP without its silencer. The AUG and SG 553
-  zoom as in 1.6 (the view narrows, the gun stays), not with CS2's aim-down-sights.
+  have no scope zoom.
 - **Damage.** 1.6 weapon damage and range falloff, 1.6 hit groups, 1.6 armour, knife (stab 65, x3 from behind),
   HE grenade, C4 blast and fall damage. CS2 still decides what was hit.
 - **HUD.** CS2's own HUD, with the 1.6 buy, class and radio menus and centre messages. CS2's health and ammo boxes can't be
@@ -44,7 +44,7 @@ that brings the 1.6 rules, money, buy menu, HUD, radio, gun sounds, player model
   The bomb carrier wears the 1.6 bomb pack and CTs with a defuse kit wear the kit, as in 1.6.
   CTs get the USP instead of the P2000, everyone spawns with 1.6 spare ammo and no armour. 1.6 movement settings and
   jump height.
-- **Sound.** 1.6 gun, knife, grenade and C4 sounds; 1.6 radio at round start, round end, bomb planted / defused,
+- **Sound.** 1.6 gun, knife, grenade and C4 sounds; 1.6 radio at round start (CS2's announcer says the results and the bomb: `RESULT_RADIO`),
   "Fire in the hole".
 - **Bots.** CS2 bots play and buy 1.6 gear when they spawn.
 
@@ -76,7 +76,7 @@ node test/core_test.cjs && node test/mock_cs2.mjs 64 600
 
 `tools/build_all.sh <Half-Life dir> <CS2 dir>` runs all of it (with map renders for the loading screens).
 `tools/build_all.sh <Half-Life dir> <CS2 dir> <dust2|train|nuke>` builds the arena addon `cs16_<map>` into `out/<map>/addon` and
-`out/<map>/game` instead (the map twice, stacked and side by side; light probes at 24 u). The 1.6 guns are built once beforehand
+`out/<map>/game` instead (light probes at 24 u). The 1.6 guns are built once beforehand
 (`python3 tools/weapons16.py ...`, then `python3 -I tools/weapons16_build.py out/weapons16 <stock weapon decompiles> out/weapons_build`;
 the stock decompiles come from Source 2 Viewer CLI; the Elites, grenades, C4 and knives: `python -I tools/css_extract.py <CS:S>/cstrike/cstrike_pak_dir.vpk <extract>`,
 then `python -I tools/items_build.py <stock decompiles> <extract> out/weapons16 out/weapons_build`) and `build_all.sh` copies them into each addon (`CS16_WEAPONS` picks another folder).

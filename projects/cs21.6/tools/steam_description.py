@@ -22,7 +22,7 @@ MAPS = {
 }
 
 TEXT = """[h1]Counter-Strike 1.6: {name}[/h1]
-{blurb} Rebuilt for CS2 from the 1.6 map, and played by 1.6 rules: 1.6 money, the classic buy menu, 1.6 gun models and sounds, the eight 1.6 player models, 1.6 damage and movement. No plugins: everything is the map's own script.
+{blurb} Rebuilt for CS2 from the 1.6 map, and played by 1.6 rules: 1.6 money, the classic buy menu, 1.6 gun models and sounds, the eight 1.6 player models, 1.6 damage and movement. The rules run without plugins; on a dedicated server the 1.6 gun looks and the skins need one, see Server notes.
 
 To try it: subscribe, then Play > Workshop Maps, and add bots (bot_quota 10).
 
@@ -35,7 +35,7 @@ To try it: subscribe, then Play > Workshop Maps, and add bots (bot_quota 10).
 [*]The 1.6 guns: CS2's weapons wear the 1.6 models and shoot with the 1.6 sounds and damage (CS2's recoil and handling stay). The AUG and SG 553 have no scope zoom. Dual Elites, grenades and C4 use Counter-Strike: Source models; the default knives are the 1.6 knife (a knife from your inventory keeps its own look).
 [*]Gun skins: two paint jobs in the style of 2001 and a gold one for every gun, the same on all cs16 maps. They are in the map; a server plugin hands them out.
 [*]The 1.6 player models (Phoenix, L337 Krew, Arctic Avengers, Guerilla Warfare, SEAL Team 6, GSG-9, SAS, GIGN), picked in the 1.6 class menu. The bomb carrier wears the 1.6 bomb pack.
-[*]1.6 radio at round start and end, "Fire in the hole", bomb planted and defused.
+[*]1.6 radio at round start and "Fire in the hole"; CS2's announcer calls the results and the bomb.
 [*]CS2 bots play and buy 1.6 gear.
 [/list]
 
@@ -49,7 +49,8 @@ To try it: subscribe, then Play > Workshop Maps, and add bots (bot_quota 10).
 [h2]Server notes[/h2]
 [list]
 [*]Map: cs16_{key}. Load it by Workshop ID: host_workshop_map <this item's ID>.
-[*]Nothing to install. The map sets the 1.6 round rules itself (round, freeze and bomb times, money, halftime off, grenade limits, 1.6 movement). Set APPLY_CVARS to false in maps/scripts/cs16.js to keep your own config.
+[*]Nothing to install for the rules. The map sets them itself (round, freeze and bomb times, money, halftime off, grenade limits, 1.6 movement). To keep your own values, set them in a cfg that runs after the map start.
+[*]CS2 keeps a map's settings when the map changes. Reset these for the next map if nothing on your server does: sv_jump_impulse, sv_accelerate, sv_friction, sv_stopspeed, mp_c4timer, ammo_grenade_limit_default, ammo_grenade_limit_flashbang, ammo_grenade_limit_total, mp_display_kill_assists.
 [*]bot_quota fills empty slots (bot_quota_mode fill).
 [*]On a dedicated server CS2 does not use a map's own weapon file, so the 1.6 gun models, shot sounds and magazine sizes need a server plugin there. Money, buying, damage and the rest work without one.
 [*]!shop, !skin, !model and !smoke are left to the server's plugins.

@@ -123,6 +123,7 @@ function think() {
   const t0 = Date.now();
   inThink = true;
   tickTime = Instance.GetGameTime();
+  if (cvarsAt && tickTime >= cvarsAt) { cvarsAt = 0; mapCvars(); }
   tickNo++;
   hudBudget = CONFIG.HUD_BUDGET;
   soundsThisTick = 0;
@@ -152,7 +153,8 @@ const HELP = [
 
 // words that belong to the server (skink52, 27 Dec 2026: the server has its own !shop; its plugin has !skin, !model and !smoke too): the map never answers them, and no help names them.
 // The map's own: !buy or F, !class for the player model, !sgren or !smokegrenade for the grenade (after !buy every name still works: !buy smoke).
-const SERVER_WORDS = new Set(['shop', 'skin', 'skins', 'model', 'models', 'smoke']);
+const SERVER_WORDS = new Set(['shop', 'skin', 'skins', 'model', 'models', 'smoke', 'knife', 'knives']);
+const MAP_WORDS = new Set(['map', 'maps', ...MAPS.map((m) => m.key), ...MAPS.map((m) => 'de_' + m.key)]);      // (nothing to choose with one map: those words are the server's too)
 function onChat(ev) {
   const c = ev.player;
   if (!c) return;
@@ -168,6 +170,7 @@ function runCommand(s, text) {
   const parts = text.slice(1).toLowerCase().split(/\s+/);
   const cmd = parts[0], arg = parts[1] || '';
   dlog(`chat command from slot ${s}: ${text}`);
+  if (MAPS.length === 1 && MAP_WORDS.has(cmd)) return;
   const mapKey = (k) => { k = k.replace(/^de_/, ''); return Object.hasOwn(MAP_BY_KEY, k) ? k : null; };
   switch (cmd) {
     case 'buy': case 'b':
@@ -210,8 +213,10 @@ function runCommand(s, text) {
 // plugin may not listen yet when the script starts; it ignores repeats and answers nothing. Through echo, because a dedicated server drops commands of a Workshop map that are not on Valve's
 // allow list. Without a plugin the line is only printed in the server's console
 function hello() { guard('hello', () => Console.ServerCommand('echo cs16 hello ' + VERSION.split(' ')[0])); }
-Instance.OnActivate(() => {
-  hello();
+// the 1.6 round rules: at the map's start, once more 2 s later, and at a round start when something has undone them (a server's mode cfg, or a server that slept while it was empty: both put kill money back
+// on, so that is the sign). Not blindly at every round: a server owner may have set his own start money since
+let cvarsAt = 0;
+function mapCvars(first) {
   if (CONFIG.APPLY_CVARS) {
     const extra = [
       `mp_roundtime ${(CONFIG.ROUND_TIME / 60).toFixed(2)}`, `mp_roundtime_defuse ${(CONFIG.ROUND_TIME / 60).toFixed(2)}`,
@@ -219,9 +224,13 @@ Instance.OnActivate(() => {
       `mp_maxmoney ${CONFIG.MAX_MONEY}`, `mp_round_restart_delay ${CONFIG.RESTART_DELAY}`,
     ];
     if (CONFIG.JUMP_16) extra.push('sv_jump_impulse 268.33');
-    if (CONFIG.BOT_QUOTA_MODE) extra.push('bot_quota_mode ' + CONFIG.BOT_QUOTA_MODE);
+    if (first && CONFIG.BOT_QUOTA_MODE) extra.push('bot_quota_mode ' + CONFIG.BOT_QUOTA_MODE);
     for (const cv of CONFIG.CVARS.concat(extra)) guard('cvar', () => Console.ServerCommand(cv));
   }
+}
+Instance.OnActivate(() => {
+  hello();
+  mapCvars(true); cvarsAt = Instance.GetGameTime() + 2;
   for (const c of Instance.GetAllPlayerControllers()) {
     if (!c || !c.IsConnected()) continue;
     const rec = recOf(c.GetPlayerSlot());
@@ -236,6 +245,7 @@ Instance.OnActivate(() => {
 Instance.OnPlayerActivate((ev) => guard('activate', () => {
   if (!ev.player) return;      // (CS2 leaves the player out of OnPlayerConnect for a bot; never seen here)
   const s = ev.player.GetPlayerSlot();
+  dropPlayer(s);               // (he has just finished loading: whatever is on this slot was somebody else's)
   const rec = recOf(s);
   hudReset(s);
   // (cursor mode left over from a previous player in this slot)
@@ -248,7 +258,7 @@ Instance.OnPlayerDisconnect((ev) => guard('disconnect', () => dropPlayer(ev.play
 Instance.OnPlayerReset((ev) => guard('reset', () => { hudGuard.soon(Instance.GetGameTime()); onReset(ev.player); }));      // (he may have watched somebody until now)
 Instance.OnPlayerTeamChanged((ev) => guard('team', () => { hudGuard.soon(Instance.GetGameTime()); onTeamChanged(ev.player); }));
 Instance.OnBeginRoundRestart(() => guard('restart', () => { needPlan = true; }));
-Instance.OnRoundStart(() => guard('roundstart', () => { hello(); hudGuard.soon(Instance.GetGameTime()); onRoundStart(); }));
+Instance.OnRoundStart(() => guard('roundstart', () => { hello(); if (guard('cvarcheck', () => Console.GetConvarNumber('mp_playercashawards'))) mapCvars(); hudGuard.soon(Instance.GetGameTime()); onRoundStart(); }));
 Instance.OnRoundEnd((ev) => guard('roundend', () => {
   // the first test should show whether CS2 read our result the way it was meant (see TESTING.md)
   const want = round.endRes;

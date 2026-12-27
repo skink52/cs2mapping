@@ -172,16 +172,19 @@ function fixAmmo(rec, pawn) {
 
 // the previous round's purchases again (1.6 "rebuy")
 function rebuy(rec) {
-  const list = rec.lastBuys.slice();
+  const list = rec.lastBuys.slice(), why = canBuyNow(rec);
+  if (list.length && why !== null) { message(rec, why || 'You are not in a buy zone', 3); return; }
   let any = false;
   for (const it of list) if (buy(rec, it, true)) any = true;
-  if (!any) message(rec, 'Nothing to re-buy', 2);
+  if (any) return;
+  const pawn = pawnOf(rec.slot), inv = pawn && list.length ? inventory(rec, pawn) : null;
+  message(rec, inv && list.some((it) => /insufficient/.test(planPurchase(inv, it, CONFIG.AMMO_FILL).msg || '')) ? 'You have insufficient funds!' : 'Nothing to re-buy', 2);
 }
 
 // "!buy ak47", "!ak47", "!vesthelm": the 1.6 console buy names
 function buyByName(rec, name) {
   const id = Object.hasOwn(BUY_ALIASES, name) ? BUY_ALIASES[name] : Object.hasOwn(WEAPONS, name) ? name : null;
-  if (!id) return false;
+  if (!id || WEAPONS[id]?.slot === 'knife') return false;
   buy(rec, id);
   return true;
 }

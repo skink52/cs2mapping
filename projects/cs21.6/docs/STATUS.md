@@ -5,7 +5,11 @@ AI-generated (Claude) for skink52. Words for how far something was checked follo
 
 ## Resume here
 
-**v0.2.2, 27 Dec 2026 (not installed yet):** a player event without a player is left alone (CS2 sends such an `OnPlayerConnect` for bots; this script does not use that one).
+**v0.2.3, 27 Dec 2026 (final audit; simulated, not installed yet).** (1) The round rules are sent once more 2 s after the start, and at a round start when something undid them (`mp_playercashawards` not 0); a server owner's own start money stays.
+(2) One side empty: a new round 2 s after the first opponent joins, or when nobody is alive (was: up to 3 minutes). (3) The class menu stays open when the match starts. (4) M4A1 headshots do 1.6's damage. (5) A round is never paid twice.
+(6) `!rebuy` says why, and never brings back what was bought in the warmup; `!map`, `!maps`, `!knife` are the server's words. (7) `mp_weapons_glow_on_ground` is gone (a dedicated server refuses it).
+Not mended: more than 32 on one side share spawns (keep `mp_limitteams 1`). Test: `node test/mock_cs2.mjs 24 400 churn,reset`. **Stay on for the next map** (a server resets them in its common.cfg): `sv_jump_impulse`, `sv_accelerate`,
+`sv_friction`, `sv_stopspeed`, `mp_c4timer`, `ammo_grenade_limit_default` / `_flashbang` / `_total`, `mp_display_kill_assists`.
 
 **v0.2.1, 27 Dec 2026: spare ammo (simulated; the script goes in with `python D:/work/cs16_script/deploy.py go`, no map compile).** 0.2.0 was seen in CS2 on dust2 the same morning: version, hello, skins, magazines, menus and HUD are right.
 One fault: CS2 counts spare ammo in **magazines**, the script wrote rounds. The Glock started with 3 magazines instead of 2, and a full gun was sold ammo again and again. Now one place converts (`40_buy.js`: `getSpare`, `setSpare`,

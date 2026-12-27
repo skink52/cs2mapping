@@ -37,6 +37,8 @@ function finish(ev, pawn, dmg16, ratioMul, armored, blast) {
   return { damage: health, damageFlags: ev.damageFlags | CSDamageFlags.IGNORE_ARMOR };
 }
 
+// CS2's own head factor where it is not 4: what is missing would be taken for a wall in the way
+const HEAD_CS2 = { weapon_m4a1_silencer: 3.475 };
 function onModifyDamage(ev) {
   if (ownDamage || !CONFIG.DAMAGE_16) return undefined;
   const pawn = ev.player;
@@ -101,7 +103,8 @@ function onModifyDamage(ev) {
   let pen = 1;
   try {
     const data = w.GetData();
-    const expect = data.GetDamage() * Math.pow(data.GetRangeModifier(), d / 500) * (HIT_MULT[hg] ?? 1);
+    const head = hg === 1 ? HEAD_CS2[data.GetName()] : undefined;
+    const expect = data.GetDamage() * Math.pow(data.GetRangeModifier(), d / 500) * (head ?? HIT_MULT[hg] ?? 1);
     if (expect > 0) pen = clamp(ev.damage / expect, 0, 1);
     if (pen > 0.9) pen = 1;
   } catch (err) { /* ignore */ }

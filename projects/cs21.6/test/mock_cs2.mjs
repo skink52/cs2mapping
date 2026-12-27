@@ -169,12 +169,13 @@ function hit(p, dmg, attacker, weapon) {
 // ---------------------------------------------------------------- the game: warmup, rounds, freeze time, round ends
 let warmup = true, frozen = false, roundTime = 0, roundLive = false, plantedC4s = [];
 let thinkFn = null;
+const cvarNow = new Map();
 const Instance = {
   Msg: (m) => { const s = String(m); stats.msgs.push(s); if (/error in|WARNING/.test(s)) stats.errors.push(s); if (OPTS.includes('v')) console.log(s); },
   GetGameTime: () => time, SetThink: (f) => { thinkFn = f; }, SetNextThink: () => {}, Delay: (s) => new Promise((r) => after(s, r)),
   IsWarmupPeriod: () => { calls++; return warmup; }, IsFreezePeriod: () => { calls++; return frozen; },
   GetRoundRemainingTime: () => { calls++; return roundTime; }, GetRoundsPlayed: () => { calls++; return Math.max(0, stats.rounds); }, SetRoundRemainingTime: (t) => { calls++; roundTime = t; },
-  ServerCommand: (c) => { calls++; stats.cvars.push(c); },
+  ServerCommand: (c) => { calls++; stats.cvars.push(c); for (const x of String(c).split(';')) { const m = /^\s*([a-z_0-9]+)\s+(\S+)\s*$/.exec(x); if (m) cvarNow.set(m[1], m[2]); } },
   FindEntityByName: (n) => { calls++; return world.get(n); },
   GetPlayerController: (s) => { calls++; const c = players[s]; return c && c.connected ? c : undefined; },
   GetAllPlayerControllers: () => players.filter((c) => c.connected),
@@ -184,7 +185,9 @@ const Instance = {
 // the current API (GameRules / Console / Entities, entity.FireInput); the script no longer calls the deprecated Instance.* ones
 const GameRules = { IsWarmupPeriod: Instance.IsWarmupPeriod, IsFreezePeriod: Instance.IsFreezePeriod, GetRoundRemainingTime: Instance.GetRoundRemainingTime,
   GetRoundsPlayed: Instance.GetRoundsPlayed, SetRoundRemainingTime: Instance.SetRoundRemainingTime };
-const Console = { Log: Instance.Msg, ServerCommand: Instance.ServerCommand };
+// option reset: a server's mode cfg undoes the map's settings 1 s after the start and once in the middle of the game
+const Console = { Log: Instance.Msg, ServerCommand: Instance.ServerCommand, GetConvarNumber: (n) => (cvarNow.has(n) ? +cvarNow.get(n) : undefined) };
+const undoCvars = () => { for (const [k, v] of [['mp_playercashawards', 1], ['mp_startmoney', 1000], ['mp_ignore_round_win_conditions', 0], ['mp_freezetime', 5]]) cvarNow.set(k, String(v)); };
 const Entities = { FindByName: (n) => { const e = Instance.FindEntityByName(n); return e ? [e] : []; }, FireInput: (o) => Instance.EntFireAtName(o) };
 Entity.prototype.FireInput = function (o) { Instance.EntFireAtTarget(Object.assign({ target: this }, o)); };
 for (const k of ['OnActivate', 'OnPlayerActivate', 'OnPlayerConnect', 'OnPlayerDisconnect', 'OnPlayerReset', 'OnPlayerTeamChanged', 'OnRoundStart', 'OnRoundEnd',
@@ -250,7 +253,7 @@ function ammoTest(c) {
 // a gun and its ammo in one breath (a bot, !rebuy): the ammo is there and paid once CS2 has handed the gun over, also with option defer and swap
 function ammoWithGun() {
   for (const c of players.slice(0, 16)) {
-    const p = c.pawn, r = globalThis.__cs16.recs.get(c.slot); if (!p || !p.alive || !r || !r.inBuy) continue;
+    const p = c.pawn, r = globalThis.__cs16.recs.get(c.slot); if (!p || !p.alive || !r || !r.inBuy || r.ammoFix.length) continue;      // (a gun still on its way would be paid out of the money set here)
     const id = c.team === 2 ? 'ak47' : 'famas', G = c.team === 2 ? 2500 : 2250; if (p.weapons.some((w) => AS16[w.cls] === id)) continue;
     c.money = 9000; r.money = 9000; hooks.OnPlayerChat({ player: c, text: '!' + id, team: 0 }); hooks.OnPlayerChat({ player: c, text: '!primammo', team: 0 });
     after(0.4, () => {
@@ -357,7 +360,8 @@ let lastPrint = 0;
 while (time < SECONDS) {
   time += TICK;
   for (let i = later.length - 1; i >= 0; i--) if (later[i].at <= time) { const f = later[i].fn; later.splice(i, 1); f(); }
-  if (warmup && time > WARMUP) { warmup = false; startRound(); }
+  if (OPTS.includes('reset') && (Math.abs(time - 1) < TICK / 2 || Math.abs(time - SECONDS / 2) < TICK / 2)) undoCvars();
+  if (warmup && time > WARMUP) { warmup = false; for (const c of players) if (c.pawn) c.pawn.alive = false; startRound(); }      // (a match starts with new pawns: what was bought in the warmup is gone)
   if (roundLive && !frozen) roundTime = Math.max(0, roundTime - TICK);
   for (const pc of plantedC4s) if (pc.valid && time >= pc.explodeAt) {
     pc.valid = false; stats.explodes++;
@@ -415,4 +419,5 @@ console.log('script log (last 12):\n  ' + msgs.slice(-12).join('\n  '));
   if (bare.length) stats.errors.push('humans alive without a model: ' + bare.map((c) => c.slot).join(' ')); }
 if (stats.errors.length) { console.log('ERRORS:\n  ' + [...new Set(stats.errors)].join('\n  ')); process.exit(1); }
 if (stats.rounds < 2) { console.log('ERROR: rounds did not end'); process.exit(1); }
+if (OPTS.includes('reset')) { const now = ['mp_playercashawards', 'mp_startmoney', 'mp_ignore_round_win_conditions'].map((k) => cvarNow.get(k)).join(' '); console.log('settings after a reset: ' + now); if (now.split(' ').slice(0, 2).join(' ') !== '0 800') process.exit(1); }
 console.log('ok');

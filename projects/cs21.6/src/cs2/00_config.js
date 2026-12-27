@@ -65,15 +65,16 @@ const CONFIG = {
     'mp_give_player_c4 0',                  // one bomb per map, given by the script
     'mp_playercashawards 0', 'mp_teamcashawards 0',   // 1.6 money is paid by the script
     'mp_free_armor 0', 'mp_buy_anywhere 0', 'mp_death_drop_gun 1', 'mp_death_drop_defuser 1',
-    'mp_solid_teammates 1', 'mp_display_kill_assists 0', 'mp_weapons_glow_on_ground 0', 'mp_randomspawn 0',
+    'mp_solid_teammates 1', 'mp_display_kill_assists 0', 'mp_randomspawn 0',
     'mp_anyone_can_pickup_c4 0', 'mp_plant_c4_anywhere 0', 'mp_defuser_allocation 0',
     'ammo_grenade_limit_flashbang 2', 'ammo_grenade_limit_default 1', 'ammo_grenade_limit_total 4',
+    'mp_teammates_are_enemies 0', 'mp_respawn_on_death_t 0', 'mp_respawn_on_death_ct 0', 'sv_disable_radar 0', 'sv_disable_teamselect_menu 0',   // what other maps leave on
     'sv_accelerate 5', 'sv_friction 4', 'sv_stopspeed 75', 'sv_airaccelerate 10',
   ],
   // names of the map's entities
   SCRIPT: 'cs16_script',
   HUD: 'cs16_hud',                 // copies of it in the map are cs16_hud2, cs16_hud3 ... (create/hud_copies.py, an entities-only compile)
-  HUD_PACK: { LIMIT: 12500, HARD: 13000, COPIES: 32 },   // bytes one layout may hold, all its players together (16_hudpack.js): CS2 crashes near 16 KB
+  HUD_PACK: { LIMIT: 12500, HARD: 13000, COPIES: 32 },   // bytes one layout may hold, all its players together (16_hudpack.js); CS2 crashes past 98,304
   // nothing of a watched player's HUD stays on a screen (15_hudguard.js; 26 Dec 2026, seen on mg_monsoon with two players: the map's layouts are `observable 1`). ON false: as before.
   // EVERY: s for a round over all layout copies; AGAIN: s after a spawn / join for the second quick round; POLL: s between looks at who watches whom;
   // CALLS: letters, bars and colours of a watched player cleared per tick at most (one player's whole set is never split)
@@ -85,7 +86,7 @@ const CONFIG = {
   DEBUG_DAMAGE: false,         // every hit's CS2 and 1.6 damage in the console
 };
 
-const VERSION = '0.2.2';
+const VERSION = '0.2.3';
 // the 1.6 player models, rebuilt on CS2's player skeleton (tools/models.py)
 const CLASS_MODELS_16 = {
   terror: 'models/player/cs16/terror/terror.vmdl', leet: 'models/player/cs16/leet/leet.vmdl',

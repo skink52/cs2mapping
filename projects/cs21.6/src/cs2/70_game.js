@@ -185,11 +185,11 @@ function onReset(pawn) {
   rec.hpHot = rec.apHot = 0;
   rec.hasC4 = false;
   rec.hasDefuser = guard('defuser', () => team === TEAM_CT && pawn.HasDefuser()) || false;
-  closeMenu(rec);
+  if (!(rec.menu && rec.menu.kind === 'class' && rec.menu.team === team)) closeMenu(rec);      // (the match starts while he still chooses his player: the menu stays)
   applyModel(rec, pawn);
   const m = MAP_BY_KEY[rec.map];
   topLine(rec, m.title.toUpperCase(), 6);
-  if (CONFIG.CLASS_MENU && (!rec.cls || rec.clsTeam !== team) && !(c && c.IsBot())) openMenu(rec, 'class');
+  if (CONFIG.CLASS_MENU && (!rec.cls || rec.clsTeam !== team) && !(c && c.IsBot())) { if (!rec.menu) openMenu(rec, 'class'); }
   else if (c && c.IsBot() && (!rec.cls || rec.clsTeam !== team)) chooseClass(rec, null);
   if (!rec.helpShown && !(c && c.IsBot())) {
     rec.helpShown = true;
@@ -270,7 +270,7 @@ function onRoundStart() {
   if (!warm && guard('rounds', () => GameRules.GetRoundsPlayed()) === 0) {
     pendingPay.clear();
     lossBonus.clear();
-    for (const rec of recs.values()) { rec.survived = false; rec.lastBuys = []; }
+    for (const rec of recs.values()) { rec.survived = false; rec.lastBuys = []; rec.bought = []; }
   }
   if (needPlan && !warm) {
     // planned only now (the resets came first, or during warmup): put everyone on their planned map
@@ -339,7 +339,7 @@ function onRoundEnd() {
 // one map's result: money for its players (paid next round), the 1.6 centre text (and radio line if RESULT_RADIO; CS2's announcer says it)
 function mapDecided(key) {
   const mr = round.maps.get(key);
-  if (!mr || !mr.result) return;
+  if (!mr || !mr.result || !round.live) return;      // (once the round is over nothing is decided, or paid, a second time)
   const res = mr.result;
   const players = [...recs.values()].filter((r) => r.map === key && (r.team === TEAM_T || r.team === TEAM_CT));
   if (CONFIG.ROUND_MONEY) {
@@ -429,10 +429,10 @@ function roundThink(t) {
     if ([...round.maps.values()].every((x) => !x.active || x.result)) endRound(overallResult([...round.maps.values()]));
     return;
   }
-  // nothing to play (only one team has players): end at the clock; restart as soon as both teams have someone
-  let t2 = 0, ct2 = 0;
-  for (const r of recs.values()) if (r.alive) { if (r.team === TEAM_T) t2++; else if (r.team === TEAM_CT) ct2++; }
-  if (t2 && ct2) {
+  // nothing to play (only one team has players): end at the clock; a new round 2 s after both teams have someone (CS2 gives him no body in the middle of a round), or when nobody is alive
+  let t2 = 0, ct2 = 0, up = 0;
+  for (const r of recs.values()) if (r.team === TEAM_T || r.team === TEAM_CT) { if (r.team === TEAM_T) t2++; else ct2++; if (r.alive) up++; }
+  if ((t2 && ct2) || ((t2 || ct2) && !up)) {
     if (round.emptySince === null) round.emptySince = t;
     if (t - round.emptySince > 2) endRound({ winner: 0, reason: 'draw' });
   } else round.emptySince = null;
