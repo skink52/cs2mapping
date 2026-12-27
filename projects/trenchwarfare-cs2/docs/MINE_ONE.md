@@ -1,10 +1,10 @@
 # One mine: the design, and what was built
 
-AI-generated (Claude) for skink52, 26 December 2026; built into the files on 27 December (section 0). **Computed and simulated: nothing is compiled, nothing was seen in CS2.** Drawing: `D:/work/trench_pt26/mine2/plan_top.jpg`; the same changes as data: `design.py` beside it.
+AI-generated (Claude) for skink52, 26 December 2026; built into the files on 27 December (section 0). **Compiled and seen in CS2 on 28 December 2026** (rooms and charge; one player). Drawing: `D:/work/trench_pt26/mine2/plan_top.jpg`; the same changes as data: `design.py` beside it.
 British half (x > 0) and the middle; the German half is the mirror. Units: 1 u = 2.54 cm. Rooms as in `tools/mine_plan.py`.
 
 **skink52's pile stands at the tunnel's north wall; they said yes on 27 December.** It is the wheelbarrow, two barrels and crates from the old landing. The stage of 24 December had carried it to (1200, -1654), which is now the middle of the rails (a rail went through a barrel).
-In the source files it now stands about 100 u further north, at the north wall of the outer haulage way, round (1090, -1570) and mirrored, and a tub of pit props stands on the line as cover. It is only in the files, nothing is deployed.
+In the source files it now stands about 100 u further north, at the north wall of the outer haulage way, round (1090, -1570) and mirrored, and a tub of pit props stands on the line as cover. In the addon since 28 December.
 To undo it: `TW_MINE_PILE=0` (or `PILE_NORTH` in `tools/mine_plan.py`) puts it back on the rails; `check_mine.py` then calls it a fault. Nothing else of yours moves.
 The five pieces stand to each other as you had them. One change: the barrel with the timber top (`barrel_03_a`) and the crate on it are 6.3 lower, they hung over the floor in your map too.
 

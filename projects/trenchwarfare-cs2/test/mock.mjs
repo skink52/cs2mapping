@@ -624,7 +624,8 @@ const Entities = strict('Entities', {
 const Console = strict('Console', {
   Log: (msg) => { const s = String(msg); stats.msgs.push(s); if (stats.msgs.length > 4000) stats.msgs.splice(0, 1000); if (process.env.MOCK_LOG) console.log(time.toFixed(2), s); },
   GetConvarString: (n) => (n === 'bot_quota_mode' ? quotaMode : n === 'bot_quota' ? (quota === undefined ? undefined : String(quota)) : fail('GetConvarString ' + n)),
-  GetConvarNumber: (n) => (n === 'bot_quota' ? quota : n === 'mp_roundtime' ? ROUNDTIME / 60 : n in CV ? CV[n] : fail('GetConvarNumber ' + n)),
+  GetConvarBoolean: (n) => (/^mp_respawn_on_death/.test(n) ? !!CV[n] : fail('GetConvarBoolean ' + n)),
+  GetConvarNumber: (n) => (/^mp_respawn_on_death/.test(n) ? undefined : n === 'bot_quota' ? quota : n === 'mp_roundtime' ? ROUNDTIME / 60 : n in CV ? CV[n] : fail('GetConvarNumber ' + n)),
   ServerCommand: (c) => {
     const w = String(c).split(' ')[0]; stats.cmds[w] = (stats.cmds[w] || 0) + 1;
     if (w === 'echo') { echoLine(String(c)); return; }

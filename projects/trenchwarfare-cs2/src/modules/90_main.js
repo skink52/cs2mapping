@@ -248,7 +248,7 @@ function tickCvars(t) {
   cvarAt = t + R.EVERY;
   for (const k in R.ENFORCE) {
     if (cvarBlind.has(k)) continue;
-    let v; try { v = Console.GetConvarNumber(k); if (v !== undefined) v = Number(v); } catch (e) {}
+    let v; try { v = R.BOOL.includes(k) ? Console.GetConvarBoolean(k) : Console.GetConvarNumber(k); if (v !== undefined) v = Number(v); } catch (e) {}      // a yes/no setting read as a number gives nothing and an error line (CS2, 27 Dec 2026)
     if (v === R.ENFORCE[k]) continue;
     if (v === undefined) cvarBlind.add(k);
     Console.ServerCommand(k + " " + R.ENFORCE[k]); stats.cvarFix++;

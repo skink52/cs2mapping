@@ -43,7 +43,7 @@ const CONFIG = {
   // back every EVERY s for LOAD_FOR s after the map start and ROUND_FOR s after a round start, because CS2's mode config is run after this script
   // The respawn rules as well (audit of 27 Dec 2026: with one of them back at 0 nobody comes back). The rest of CVARS goes out again once AGAIN s after the
   // map start and at every round start, without KEEP: those two belong to a server that set its own
-  ROUNDCFG: { ENFORCE: { mp_team_intro_time: 0, mp_freezetime: 0, mp_respawn_on_death_t: 1, mp_respawn_on_death_ct: 1 }, AGAIN: 2, KEEP: ["mp_timelimit", "mp_roundtime"], EVERY: 2, LOAD_FOR: 45, ROUND_FOR: 6 },
+  ROUNDCFG: { ENFORCE: { mp_team_intro_time: 0, mp_freezetime: 0, mp_respawn_on_death_t: 1, mp_respawn_on_death_ct: 1 }, AGAIN: 2, BOOL: ["mp_respawn_on_death_t", "mp_respawn_on_death_ct"], KEEP: ["mp_timelimit", "mp_roundtime"], EVERY: 2, LOAD_FOR: 45, ROUND_FOR: 6 },
   MORTAR_CHANCE: 0.4,        // chance a new player is put on a mortar crew (if a seat is free)
   ROTATE_CHANCE: 0.12,       // on respawn, chance to be moved to the other ground role ("a taste of everything")
   ROLE_SWAP: { COOLDOWN: 15, COMBAT: 5 },   // rifleman <-> mortar crew in the same life: seconds between swaps, seconds after a fight
@@ -4027,7 +4027,7 @@ function tickCvars(t) {
   cvarAt = t + R.EVERY;
   for (const k in R.ENFORCE) {
     if (cvarBlind.has(k)) continue;
-    let v; try { v = Console.GetConvarNumber(k); if (v !== undefined) v = Number(v); } catch (e) {}
+    let v; try { v = R.BOOL.includes(k) ? Console.GetConvarBoolean(k) : Console.GetConvarNumber(k); if (v !== undefined) v = Number(v); } catch (e) {}      // a yes/no setting read as a number gives nothing and an error line (CS2, 27 Dec 2026)
     if (v === R.ENFORCE[k]) continue;
     if (v === undefined) cvarBlind.add(k);
     Console.ServerCommand(k + " " + R.ENFORCE[k]); stats.cvarFix++;

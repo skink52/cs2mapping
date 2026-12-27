@@ -9,10 +9,20 @@ Read this first when resuming. Newest state at the top.
 > The shop script is staged in `out/ov_warfare/shop/`; `docs/SERVER_SHOP.md` is rewritten there and is committed with it, not before. `!uniform` goes away with it.
 > **Resume here (phase 2, building since 22 Dec):** `out/ov_warfare/RESUME.md` (not in git) says what runs, what comes next and what skink52 approved.
 
-## Resume here: the final build is prepared (27 Dec 2026, evening), not compiled
+## Resume here: the build of 28 December 2026 is in the addon, pruned and seen in CS2
 
-The live addon is still the build of 26 December (next section). skink52 (27 Dec): map compiles run overnight, once, on the final state; after this build the script is frozen but for faults.
-- **New in it** (computed and simulated, nothing seen in CS2): the one old mine with its charge ([MINE_ONE.md](docs/MINE_ONE.md)), solid room furniture, props that lean against the wall and not out of it, closed bag piles, new hats for the class soldiers, 19 shop uniforms (stage `9y_shop`, list `step48`), one HUD copy per slot (32), short messages, first person as the default in flight, sleeves without unit titles. Test sheet: [docs/PLAYTEST_27DEC_NIGHT.md](docs/PLAYTEST_27DEC_NIGHT.md).
+Script version in the hello line: `1 1.2`. Not uploaded yet, nothing pushed until skink52 has seen it and likes it. Sheet for them: [docs/PLAYTEST_27DEC_NIGHT.md](docs/PLAYTEST_27DEC_NIGHT.md). The script is frozen but for faults.
+- **In-game verified** (hidden desktop, one player; the uniforms on a second, driven player on a test server): the mine's rooms on the British half and four on the German; the charge: laid in 10 s, count from 10, blast, the man inside dies and comes back, mortars out, +5, "New charge in"; all 19 shop uniforms standing, front and side, four of them crouched; the hello line; no error of the script in the console, 0.15 to 0.33 ms a tick; no missing file of ours.
+- **Not checked:** sound, many players, frame rate, the real server plugin, the uniforms running and dead.
+- **Fault found and mended in this look:** `mp_respawn_on_death_t/ct` are yes/no settings; `Console.GetConvarNumber` gives nothing for them and prints an error with its stack. The script then could not see that the mode config had put them back to 0. Now `ROUNDCFG.BOOL` reads them with `GetConvarBoolean`; on the test server's console: "mp_respawn_on_death_t was 0: set to 1". Only the script was compiled again (it is a loose file, not in the map's vpk).
+- **Known and small:** the highlander's kilt glares white on the thigh when he stands between the viewer and a low sun; a bright speck at the right armpit of the British jackets when aiming; the fuse shows as a flame a metre high.
+- **Size:** game folder 1,592 MB, 2,035 files. Prune stores `F:/CS2Offload/trench_prune_20261227` (652 files; 0 of them came back) and `trench_prune_20261228` (4 of the tools' own). The compiled addon before this build: `F:/CS2Offload/trench_before_mine_20261227/game`; this map with and without cubemaps: `F:/CS2Offload/trench_build_20261227`.
+- `run8.py from_after` starts at the local step (the deploy is done). Two player rig: `D:/work/two_players/scenarios/g_trench.txt` and `g_trench_all.txt`.
+
+### How it was prepared (27 Dec, evening)
+
+skink52 (27 Dec): map compiles run overnight, once, on the final state; after this build the script is frozen but for faults.
+- **New in it** (seen in CS2 as listed above): the one old mine with its charge ([MINE_ONE.md](docs/MINE_ONE.md)), solid room furniture, props that lean against the wall and not out of it, closed bag piles, new hats for the class soldiers, 19 shop uniforms (stage `9y_shop`, list `step48`), one HUD copy per slot (32), short messages, first person as the default in flight, sleeves without unit titles. Test sheet: [docs/PLAYTEST_27DEC_NIGHT.md](docs/PLAYTEST_27DEC_NIGHT.md).
 - **The one command:** `python run8.py` in `out/ov_warfare/final` (not in git): gate and deploy, the local step after the deploy, forced compile, 3D sky and map with light. Log `go_live8.log`, result `BUILD_RESULT.md`. After it by hand: `buildcubemaps` in CS2, `prune_game.py --move`, a look, `prune_game.py` again.
 - **Respawn rules:** `mp_respawn_on_death_t/ct`, freeze time and team intro are read back and set again (`ROUNDCFG.ENFORCE`); the whole list goes out again 2 s after the map start and at each round start, except time limit and round time. The limit of 24 shop uniforms counts the server's pack only, not the map's own.
 - **After a chain that redraws the radar** (it does on `--resume` too): `render_sight.py` and `render_slides.py out/addon`, then the plain `deploy_tw.py`; the models of a new list must be copied over `out/addon` first, the checks read it.

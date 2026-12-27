@@ -1,6 +1,6 @@
 # Playtest, build of the night of 27 December 2026
 
-AI-generated (Claude) for skink52. **Everything here is computed or simulated until you have seen it in CS2.** The list you wrote on 26 December, and what became of each point: [the sheet of 26 December](PLAYTEST_26DEC_NIGHT.md).
+AI-generated (Claude) for skink52. **Built in the night to 28 December. Seen in CS2 by Claude with one player: the mine, the charge from the count to the blast, all 19 uniforms standing. Not checked: sound, many players, frame rate.** The list you wrote on 26 December, and what became of each point: [the sheet of 26 December](PLAYTEST_26DEC_NIGHT.md).
 
 **Start:** CS2 with the Workshop Tools on `mg_trenchwarfare`, wait a few seconds, then in the console `map mg_trenchwarfare`, `sv_cheats 1`. Bots are off; for targets `bot_add` a few times. The mines open after 20 kills or two and a half minutes.
 

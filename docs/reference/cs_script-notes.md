@@ -173,6 +173,8 @@ anything held across a round restart), and `ConnectOutput` logs `Couldn't find o
 
 ## Rounds, damage, score
 
+- **Read a yes/no convar with `Console.GetConvarBoolean`.** `Console.GetConvarNumber("mp_respawn_on_death_t")` returns undefined and prints "invoked with name of incompatible convar" with a stack.
+  A script that puts such a setting back when a mode config changes it is blind that way (mg_trenchwarfare, seen in CS2 on 27 Dec 2026; after the change the test server printed "was 0: set to 1").
 - `Instance.OnRoundStart`, `OnRoundEnd`, `OnBeginRoundRestart` (reset per-round state). In CS2 map entities respawn each round, as in CS:GO,
   so anything hooked with `ConnectOutput` has to be hooked again in `OnRoundStart` (ba_jail_skylight's keypad, Mario Party's counters).
 - `tscheck.sh` passes a script that declares the same function twice (mg_kohztec_course, 30 Nov 2026); it fails to load. The mock engine catches it, so run
