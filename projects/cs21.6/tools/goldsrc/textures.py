@@ -66,8 +66,8 @@ class TexturePool:
         c = a.mean(0)
         return tuple(int(x) for x in c)
 
-    def write(self, name, out_root):
-        """writes the PNG(s) and the vmat; returns the material path"""
+    def write(self, name, out_root, glow=None):
+        """writes the PNG(s) and the vmat; returns the material path. glow: 1.6 lit the map with this texture, so it shines itself (its strength)"""
         k = name.lower()
         rel = material_path(k)
         img = self.get(k)
@@ -97,7 +97,12 @@ class TexturePool:
         lines += ['\tTextureColor "%s/%s_color.png"' % (MAT_DIR, base),
                   '\tTextureNormal "materials/default/default_normal.tga"',
                   '\tTextureRoughness "materials/default/default_rough.tga"',
-                  '\tTextureMetalness "materials/default/default_metal.tga"', '}', '']
+                  '\tTextureMetalness "materials/default/default_metal.tga"']
+        if glow:
+            Image.fromarray(np.asarray(rgb.convert('L'))).save(os.path.join(d, base + '_illum.png'))
+            lines += ['\tF_SELF_ILLUM 1', '\tTextureSelfIllumMask "%s/%s_illum.png"' % (MAT_DIR, base), '\tg_flSelfIllumScale "1.000"', '\tg_flSelfIllumBrightness "%.3f"' % glow,
+                      '\tg_flSelfIllumAlbedoFactor "1.000"', '\tg_vSelfIllumTint "[1.000000 1.000000 1.000000 0.000000]"']
+        lines += ['}', '']
         open(os.path.join(out_root, rel), 'w', newline='\n').write('\n'.join(lines))
         return rel
 

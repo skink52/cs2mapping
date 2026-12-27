@@ -26,6 +26,7 @@ from bsp import BSP
 import textures as TX
 import vishints as VH
 import probes as PR
+import relight as RL
 import meshlib as ML
 from meshlib import Face, polymesh, mapmesh, entity, box_faces
 
@@ -69,12 +70,13 @@ wads = [os.path.join(CSTRIKE, f) for f in sorted(os.listdir(CSTRIKE)) if f.lower
 wads += [os.path.join(VALVE, f) for f in ('halflife.wad', 'decals.wad', 'liquids.wad', 'xeno.wad')]
 pool = TX.TexturePool(wads)
 written = {}
+glow = set()          # textures that shine (relight.shining), per map before its faces are written
 
 
 def mat_for(name):
     k = name.lower()
     if k in TX.INVISIBLE: return TOOLS['clip']
-    if k not in written: written[k] = pool.write(k, OUT)
+    if k not in written: written[k] = pool.write(k, OUT, RL.GLOW if k in glow else None)
     return written[k]
 
 
@@ -315,6 +317,7 @@ for M in MAPS:
             if max(abs(off[k] + lo[k]), abs(off[k] + hi[k])) > WORLD_EDGE: sys.exit('%s: stacked copy at %s is past the CS2 world edge' % (key, off.tolist()))
         if M['stack'] == 0: print('%s: copies %d apart (sun %.0f deg, %d along it), lower copy z %+d' % (M['map'], step, math.degrees(el), along, -down))
     if not M.get('stack'): pool.add_bsp(b)
+    glow |= RL.shining(b)
     ws = b.worldspawn
     skyname = ws.get('skyname', 'desert')
     if skyname.lower() not in sky_done:
@@ -322,7 +325,7 @@ for M in MAPS:
     sky_vmat, moondome = sky_done[skyname.lower()]
     st = stats.setdefault(key, {})
     # ---- world geometry
-    world_faces, sky_faces, sky_shell, texlights, vis_polys = [], [], [], [], []
+    world_faces, sky_faces, sky_shell, vis_polys = [], [], [], []
     grid = VH.Grid(b)
     drawn = [fi for fi in model_faces(b, 0) if tex_name(b, fi) not in TX.SKIP]
     # sky faces looking into the inside of a sky brush that no open air can see into: drawn by nobody, but most of the sky
@@ -341,8 +344,6 @@ for M in MAPS:
         vis_polys.append(P + n)
         uv, axes = face_uv(b, fi, P0, off)
         world_faces.append(Face([tuple(p) for p in P], mat_for(name), uv, axes))
-        if '~' in name:
-            texlights.append((name, P, b.face_normal(fi)))
     for grp in chunked(world_faces):
         m = mesh_from(grp)
         if m: add(m)
@@ -552,9 +553,9 @@ for M in MAPS:
           'skirt': '0.1', 'bouncelight': '-1', 'bouncescale': '1.0', 'shape': '0', 'size_params': '2.0 24.0 0.15', 'castshadows': '1',
           'shadowpriority': '-1', 'brightnessscale': '1.0', 'fademindist': '-250', 'fademaxdist': '1250', 'renderdiffuse': '1',
           'renderspecular': '1', 'rendertransmissive': '1', 'indirectlight': '1', 'baked_light_indexing': '1'}
-    def light_ent(p, color, intensity, angles=(90, 0, 0), cone=180, inner=180):
+    def light_ent(p, color, intensity, angles=(90, 0, 0), cone=180, inner=180, rng=None):
         lumens = min(20000.0, 34.0 * intensity)
-        rng = float(np.clip(42 * math.sqrt(intensity), 256, 1600))
+        rng = rng or float(np.clip(42 * math.sqrt(intensity), 256, 1600))
         props = dict(LB)
         props.update({'targetname': '', 'color': '%d %d %d 255' % tuple(color), 'brightness_lumens': '%.0f' % lumens,
                       'brightness': '%.4f' % (lumens / 2560), 'brightness_legacy': '%.3f' % (lumens / 1000), 'range': '%.0f' % rng,
@@ -569,20 +570,11 @@ for M in MAPS:
             yaw = float(e.get('angles', '0 0 0').split()[1])
             pitch = -float(e.get('pitch', '-90'))
             add(light_ent(p, col, inten, (pitch, yaw, 0), float(e.get('_cone2', 45)), float(e.get('_cone', 30))))
-    # texture lights (the compiler's lights.rad): one light per cluster of light-texture faces
-    tl = []
-    for name, P, n in texlights:
-        c = P.mean(0) + n * 10
-        area = 0.5 * np.linalg.norm(sum(np.cross(P[i], P[(i + 1) % len(P)]) for i in range(len(P))))
-        for t in tl:
-            if t[0] == name and np.linalg.norm(t[1] / t[2] - c) < 96:
-                t[1] += c * area; t[2] += area; break
-        else:
-            tl.append([name, c * area, area])
-    for name, cs, area in tl:
-        col = np.array(pool.average_color(name), np.float64)
-        col = col / max(1, col.max()) * 255
-        add(light_ent(cs / area, col, min(400.0, 60 + area / 40)))
+    # texture lights: every fixture that glows in 1.6 and has no light entity at it (tools/relight.py; until 27 Dec 2026 only world
+    # faces with a '~' texture, which left nuke's bomb site A and most of train's inside black)
+    tl = RL.lamps(b, [p - off for _, p, _ in lights])
+    for name, p, col, lm, rng in tl:
+        add(light_ent(p + off, col, lm / 34.0, rng=rng))
     st['lights'] = len(lights); st['texture lights'] = len(tl)
     if first_env is None: first_env = env
     # probe volume and vis hints over the map
@@ -639,7 +631,7 @@ v = [float(x) for x in first_env.get('_light', '255 255 128 70').split()]
 pitch = -float(first_env.get('pitch', '-60')); yaw = float(first_env.get('angle', first_env.get('angles', '0 0 0').split()[1]))
 le['angles'] = (pitch, yaw, 0.0)
 le['origin'] = tuple(map(float, np.array(mapdata[0]['bounds'][1]) - (256, 256, 0)))
-setp(le, color='255 240 200', brightness='2.6', skycolor='170 200 240', skyintensity='1.0', castshadows='1', directlight='3')
+setp(le, color='255 240 200', brightness='2.6', skycolor='170 200 240', skyintensity='%.1f' % RL.SKY.get(mapdata[0]['key'].split('_')[0], 1.0), castshadows='1', directlight='3')
 sky = find('env_sky')[0]
 setp(sky, skyname=sky_done[mapdata[0]['sky'].lower()][0], brightnessscale='1.0')
 sky['origin'] = tuple(map(float, np.array(le['origin']) + (0, 0, 32)))

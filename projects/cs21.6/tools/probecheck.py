@@ -8,10 +8,10 @@ Exit 1 when a volume's sun agreement is under 0.9 (WRONG). Run it after every li
 or uploading it (README, "Checks"); tools/build_all.sh runs the vmap side of it (mapsanity --light) before the build.
 Decodes the probe atlases and the entity lump with Source 2 Viewer CLI into a temp folder, then prints per probe volume how often
 its baked sun (dlshd) agrees with a sun ray traced through the 1.6 hull at sampled probes in playable air (good: over 0.9), and the
-up-facing probe light under open sky. That colour mixes sky and ground bounce: a pale sky over bright sand (dust2) reads orange
-(blue/red 0.5) with the sky light there; compare the blue channel between maps rather than the ratio (7 Dec: dust2 0.15, nuke 0.17 in shadow).
+light from above (sky) of probes under open sky.
 Probe k of a volume sits at origin + box_mins + (k + 0.5) * voxel; its atlas cell is light_probe_atlas_x/Y/Z + k (checked 7 Dec).
-The atlas holds 6 directions, slice = direction * depth + z; direction 4 is up (+z).
+The atlas holds 6 directions, slice = direction * depth + z; the order is +x +y +z -x -y -z, so 2 is light
+from above (27 Dec 2026, read under single lamps on nuke; until then this tool read 4, which is -y, and called the result orange).
 """
 import argparse, glob, json, math, os, re, struct, subprocess, sys, tempfile, zlib
 import numpy as np
@@ -108,7 +108,7 @@ def main():
     rgb = []; cache = {}
     for v, k in ups[::max(1, len(ups) // 600)]:
         z = v['at'][2] + k[2]
-        if z not in cache: cache[z] = read_exr(os.path.join(D, 'lightmaps', 'env_light_probe_volume_atlas_z%03d.exr' % (4 * Z + z)))
+        if z not in cache: cache[z] = read_exr(os.path.join(D, 'lightmaps', 'env_light_probe_volume_atlas_z%03d.exr' % (2 * Z + z)))
         e = cache[z]
         rgb.append([e[c][v['at'][1] + k[1], v['at'][0] + k[0]] for c in 'RGB'])
     if rgb:

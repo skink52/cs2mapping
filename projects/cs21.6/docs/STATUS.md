@@ -5,6 +5,17 @@ AI-generated (Claude) for skink52. Words for how far something was checked follo
 
 ## Resume here
 
+**Missing lamps on nuke and train, 27 Dec 2026 (calculated and rendered in CS2 as they were; the build with the new lamps has not run yet).** skink52: dark indoor areas, "it's possible there was never good lighting in those areas to begin with". Right:
+- **Cause.** `convert_map.py` made texture lamps only from world faces with a `~` in the texture's name. 1.6 also lit nuke's skylights (`skkylite`, over bomb site A) and train's 29 emergency lamps (`emerglight`), and 35 of nuke's tubes
+  (`~light3c`), 8 red lamps and 2 fluorescent tubes are `func_wall`. They had no light in CS2. One nuke lamp sat inside a wall. Ruled out in CS2 at eight spots a map: the entities-only build of 27 Dec (all lightmap and probe files are byte
+  for byte those of 7 Dec) and `-noconfig` in the hidden test kit (it makes the picture brighter, not darker).
+- **How to see what glows:** all lit faces of such a texture carry one flat lightmap colour with a channel at full (`relight.glowing()`), and that colour is the lamp's.
+- **Mend:** `tools/relight.py` (also used by `convert_map.py`): nuke 74 -> 140 lamps, train 19 -> 48, in 1.6's colours; train's `skyintensity` 2 (its open ground had half the sky light of nuke, 1.6 lit it more). Floor cells that are nearly black
+  though 1.6 had light: nuke 998 -> 16, train 1,194 -> 1 (calculated from the probes of the old build plus lumens / 4 pi r^2). dust2 has none: no build. The lamp textures shine themselves now (`F_SELF_ILLUM`; one test compile).
+- **Build:** `python D:/work/cs16_light/cs16_light.py check | go | back` (backup, lamps on the .vmap that is there, full build of each map in a folder of its own, checks, then in; nuke took 14 min and train 9 on 7 Dec, nav included). Then
+  `python D:/work/cs16_light/look.py after` for the sheet `before_after.jpg`. To look at in the game: guns and players in the rooms, no over-bright spots under nuke's skylights, train's open yard not too pale.
+- `tools/lightgrid.py` lists 1.6's light against CS2's on every floor cell of a compiled map. The probe atlas order is +x +y **+z** -x -y -z: `probecheck.py` read -y as "up" until today (its sun check was right all along).
+
 **v0.2.3, 27 Dec 2026 (final audit; simulated, not installed yet).** (1) The round rules are sent once more 2 s after the start, and at a round start when something undid them (`mp_playercashawards` not 0); a server owner's own start money stays.
 (2) One side empty: a new round 2 s after the first opponent joins, or when nobody is alive (was: up to 3 minutes). (3) The class menu stays open when the match starts. (4) M4A1 headshots do 1.6's damage. (5) A round is never paid twice.
 (6) `!rebuy` says why, and never brings back what was bought in the warmup; `!map`, `!maps`, `!knife` are the server's words. (7) `mp_weapons_glow_on_ground` is gone (a dedicated server refuses it).

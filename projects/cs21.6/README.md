@@ -107,6 +107,8 @@ disagrees with the 1.6 map. A map edited in Hammer gets the same `mapsanity --li
 | `tools/shots.py` | the loading-screen camera shots of an arena addon (T spawn, CT spawn, bomb site A) |
 | `preview/silhouette.py` | front and side silhouette of a converted player model against the 1.6 original (and a stock agent): the shoulder / neck check |
 | `tools/probes.py` | light probe volumes in tiles of at most 120 voxels an axis (CS2 widens the voxels of a bigger one), each with its origin in air reachable from the spawns (an origin in the void bakes the tile inside out); `convert_map.py` uses it, and `probes.py <in> <out> <bsp> <maps.json>` re-tiles an existing map |
+| `tools/relight.py` | lamps for every fixture that glows in 1.6 (its faces carry one flat full lightmap colour) and has none, brush entities included; `convert_map.py` uses it, and `relight.py <in> <out> <bsp> <maps.json> --vpk <compiled>` adds them to an existing map and lists each floor cell before / after |
+| `tools/lightgrid.py` | 1.6's baked light and CS2's on every cell of the floor players can reach (`--vpk` a compiled map) |
 | `tools/probecheck.py` | checks a compiled map's baked light probes: per volume, baked sun against a sun ray traced through the 1.6 hull, and the up-facing probe light (decodes with Source 2 Viewer CLI); exit 1 when a volume is WRONG |
 | `tools/skyshell.py` | removes the moondome sky meshes from an existing map and copies the toolsskybox shell back from the build where it is missing |
 | `tools/fix_nav_seeds.py` | puts a nav seed over a T and a CT spawn of every sub-map in an existing vmap (dust2 had no nav) |
