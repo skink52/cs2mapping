@@ -283,7 +283,7 @@ const HUDCLASSES = +opt('hudclasses', 0);
 let hudActive = 0, hudActiveMax = 0, hudActiveAt = 0;
 const hudNamesEver = new Set();   // every class name used this run (CCSCustomHudLayout m_vecClassNames)
 // the layout entity's packed size, estimated as the scripts do (4 bytes a switched-on class, strings + 2): tables + classes + texts;
-// the live server crashed past ~16 KB (24 Nov 2026). packbytes=N: a PROBLEM over N
+// CS2 crashes past 98,304 bytes a layout, counted with everything that was ever set (measured 27 Dec 2026; this count is "now", hudsize.mjs has both). packbytes=N: a PROBLEM over N
 const PACKBYTES = +opt('packbytes', 0);
 const HUDCOPIES = +opt('hudcopies', 1);
 let hudPackMax = 0, hudPackAt = 0, hudPackN = 0, hudPackParts = '';
@@ -386,7 +386,7 @@ function byNameMatch(n) {
   if (typeof n !== 'string') throw new Error('entity name must be a string: ' + n);
   if (n.includes('*')) { const re = new RegExp('^' + n.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$'); return world.filter((e) => e._ok && re.test(e._n)); }
   let a = byName.get(n);
-  // hudcopies=N: HUD layout copies <name>2..<name>N exist (a script may look for more: CS2 packs each layout entity into ~16 KB)
+  // hudcopies=N: HUD layout copies <name>2..<name>N exist (a script may look for more: CS2 packs each layout entity into 98,304 bytes)
   if (!a && AUTOENTS && n && /hud\d+$/i.test(n) && +n.match(/(\d+)$/)[1] > HUDCOPIES) return [];
   if (!a && AUTOENTS && n) {   // autoents: any name the script looks up exists, as a permissive prop/template/hud
     const C = /templ|tpl/i.test(n) ? Template : /hud/i.test(n) ? Hud : ModelEnt;
@@ -405,7 +405,7 @@ function addMapEnt(d) {
 }
 for (const d of ENTS) addMapEnt(d);
 if (HUD && !world.some((e) => e instanceof Hud)) addMapEnt({ name: 'hud', cls: 'custom_hud_layout', origin: [0, 0, 0], angles: [0, 0, 0] });
-// hudcopies=N: copies <name>2..<name>N of the map's HUD layout entity (CS2 packs each layout entity into ~16 KB; a script may spread players over copies)
+// hudcopies=N: copies <name>2..<name>N of the map's HUD layout entity (CS2 packs each layout entity into 98,304 bytes; a script may spread players over copies)
 if (HUDCOPIES > 1) for (const h of world.filter((e) => e instanceof Hud && !/\d$/.test(e._n || ''))) for (let k = 2; k <= HUDCOPIES; k++) addMapEnt({ name: h._n + k, cls: 'custom_hud_layout', origin: [0, 0, 0], angles: [0, 0, 0] });
 const SPAWNS = ENTS.filter((e) => e.cls.startsWith('info_player'));
 
@@ -870,7 +870,7 @@ console.log(`HUD classes on at once (all players): peak ${hudActiveMax} at ${hud
 if (hudByEnt.size > 1) { const now = {}; for (const h of world.filter((e) => e instanceof Hud && e._on)) for (const sl of h._on.values()) (now[sl] ||= new Set()).add(h._n); const both = Object.entries(now).filter(([, st]) => st.size > 1); console.log('HUD copies at the end: ' + Object.entries(now).map(([sl, st]) => sl + '->' + [...st].join('+')).join(' ') + (both.length ? '  PROBLEM: slots with classes on two copies: ' + both.map(([sl]) => sl).join(',') : '')); if (both.length) flagIt('HUD: a player has classes on two layout copies'); }
 if (hudByEnt.size) console.log('HUD layout copies used: ' + [...hudByEnt].map(([n, st]) => n + ' (slots ' + [...st].sort((x, y) => x - y).join(',') + ')').join(', '));
 console.log(`HUD packed size (estimate): peak ${hudPackMax} bytes at ${hudPackAt.toFixed(0)} s: ${hudPackParts}`); if (opt("namesby", 0)) { const by = {}; for (const x of hudNamesEver) { const g = x.replace(/d+/g, "#").replace(/^(st[A-Z][a-z]?).*/, "$1*"); by[g] = (by[g] || [0, 0]); by[g][0]++; by[g][1] += x.length + 2; } console.log("HUD class names by group: " + Object.entries(by).sort((a, b) => b[1][1] - a[1][1]).slice(0, 15).map(([g, [n, b]]) => g + " " + n + " (" + b + " B)").join(", ")); }
-if (PACKBYTES && hudPackMax > PACKBYTES) flagIt(`HUD: packed size estimate ${hudPackMax} bytes, over packbytes=${PACKBYTES} (the live server crashed past ~16 KB)`);
+if (PACKBYTES && hudPackMax > PACKBYTES) flagIt(`HUD: packed size estimate ${hudPackMax} bytes, over packbytes=${PACKBYTES} (CS2's limit is 98,304, counted with everything that was ever set)`);
 if (HUDCLASSES && hudActiveMax > HUDCLASSES) flagIt(`HUD: ${hudActiveMax} classes on at once, over hudclasses=${HUDCLASSES} (CS2 overflows CCSCustomHudLayout m_vecClassNames and the server crashes)`);
 if (PANELIDS && hudRef.size > PANELIDS) flagIt(`HUD: ${hudRef.size} distinct panel ids referenced, over panelids=${PANELIDS} (CS2: "The maximum number of panel ids has been reached": later panels never update)`);
 const probs = [...new Set(stats.problems)];

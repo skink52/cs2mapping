@@ -1,4 +1,4 @@
-"""Adds copies of a custom_hud_layout entity (<name>2, <name>3, ...) to a map. CS2 packs each custom_hud_layout into ~16 KB shared by the
+"""Adds copies of a custom_hud_layout entity (<name>2, <name>3, ...) to a map. CS2 packs each custom_hud_layout into 98,304 bytes (measured 27 Dec 2026) shared by the
 players on it, so a script spreads the players over several copies (Hellmatch fdm_hud, IRONFRAME ifr_hud). Nothing else in the map is
 touched and copies that are already there are left alone, so it can be run again after any Hammer save.
 

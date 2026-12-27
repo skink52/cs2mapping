@@ -1,10 +1,10 @@
-// hudsize.mjs: how full does a script make its custom_hud_layout? CS2 packs one layout entity with all its players into about 16 KB, past that the server crashes. AI-generated (Claude) for skink52.
+// hudsize.mjs: how full does a script make its custom_hud_layout? CS2 packs one layout entity with all its players into 98,304 bytes, past that the server crashes. AI-generated (Claude) for skink52.
 //   node create/test/hudsize.mjs <script.js> [option=value ...] -- <mock command, {script} stands for the script to run>
 // It runs any mock engine unchanged (a few lines are put in front of the script, as create/test/hudstuck.mjs does) and counts itself, not with the script's own numbers:
-//   ever   every panel id and class name once (letters + 2), 5 bytes for each (player, panel, class) that was ever set, also off again, and 6 + its letters for each text. Read from CS2's
-//          files on 26 Dec 2026: an entry stays until the map changes. The 5 and the 6 are a guess on the safe side
-//   now    the older count (Nov 2026, it matched one crash): 4 bytes for each class that is on, 2 + its letters for each text
-//   "ever" is a ceiling on the safe side, not the truth: Space Racer reaches 33 KB of it with 4 people in 10 minutes, and its real crashes came with 12 and 14 (27 Dec 2026)
+//   ever   every panel id and class name once (letters + 2), 4.1 bytes for each (player, panel, class) that was ever set, also off again, and 6 + its letters for each text. THIS is what CS2 packs (measured on a
+//          Windows server, 27 Dec 2026: 23,200 entries hold, 24,000 crash, whether they are on or off again: 3.93 to 4.06 bytes each; an emptied text costs next to nothing). create/hudpack.js counts 5, on the safe side
+//   now    what is on: 4 bytes a class, 2 + its letters a text. The budgets of older scripts count so; it does not see the danger
+//   all    "ever" of all layout entities together: 480 KB was fine for somebody who joins, at 960 KB his screen stayed empty, at 1,920 KB he was thrown out
 // options: env=NAME      the environment variable the mock reads the script's path from (otherwise {script} in the command)
 //          humans        nobody is a bot (IsBot is false for all)
 //          names=31      every player's name filled up to so many letters
@@ -16,6 +16,9 @@
 //          replace=A=>B  changes the script's text first (several: join with ;;)
 //          refused=EXPR  a number the script can tell about itself at the end (hudPack.held): what it did not send for want of room; more than 0 is a failure
 //          parts         what the bytes of the fullest layout are, by panel
+//          rows=600      also how it grows: a line every so many seconds of the game
+//          cap=60000     exit 1 when the fullest layout is above this in "ever", whatever count= says
+//          all=400000    exit 1 when all layouts together are above this in "ever"
 //          show          prints the mock's own output too
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawnSync } from 'node:child_process';
 
@@ -25,8 +28,8 @@ function inside(OPT) {
   const bytes = (s) => { let n = 0; for (const ch of String(s)) { const c = ch.codePointAt(0); n += c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4; } return n; };
   const L = (e) => { let l = lay.get(e); if (!l) lay.set(e, l = { name: e.GetEntityName ? e.GetEntityName() : 'layout', ids: new Set(), names: new Set(), cls: new Set(), on: new Set(), txt: new Map(), ever: 0, now: 0 }); return l; };
   const id = (l, p) => { if (!l.ids.has(p)) { l.ids.add(p); l.ever += p.length + 2; l.now += p.length + 2; } };
-  const look = (l) => { const t = tick / 64; if (l.ever > peak.ever) { peak.ever = l.ever; peak.everAt = t; peak.who = l.name; peak.lay = l; } if (l.now > peak.now) { peak.now = l.now; peak.nowAt = t; } };
-  function cls(l, who, p, k, on) { peak.calls++; id(l, p); if (!l.names.has(k)) { l.names.add(k); l.ever += k.length + 2; l.now += k.length + 2; } const q = who + '|' + p + '|' + k; if (!l.cls.has(q)) { l.cls.add(q); l.ever += 5; } if (on && !l.on.has(q)) { l.on.add(q); l.now += 4; } else if (!on && l.on.delete(q)) l.now -= 4; look(l); }
+  const look = (l) => { l.ever = Math.round(l.ever * 10) / 10; const t = tick / 64; if (l.ever > peak.ever) { peak.ever = l.ever; peak.everAt = t; peak.who = l.name; peak.lay = l; } if (l.now > peak.now) { peak.now = l.now; peak.nowAt = t; } };
+  function cls(l, who, p, k, on) { peak.calls++; id(l, p); if (!l.names.has(k)) { l.names.add(k); l.ever += k.length + 2; l.now += k.length + 2; } const q = who + '|' + p + '|' + k; if (!l.cls.has(q)) { l.cls.add(q); l.ever += 4.1; } if (on && !l.on.has(q)) { l.on.add(q); l.now += 4; } else if (!on && l.on.delete(q)) l.now -= 4; look(l); }
   function txt(l, who, p, v, t) { peak.calls++; id(l, p); const q = who + '|' + p + '|' + v, n = bytes(t || ''), had = l.txt.get(q); l.ever += had === undefined ? 6 + n : n - had; l.now += had === undefined ? 2 + n : n - had; l.txt.set(q, n); look(l); }
   function layout(e) {
     const P = Object.getPrototypeOf(e); proto = P; if (done.has(P)) return; done.add(P);
@@ -52,25 +55,28 @@ function inside(OPT) {
       if (OPT.names) { const o = P.GetPlayerName; P.GetPlayerName = function () { const n = String(o.call(this)); return (n + (OPT.letters === 'cyr' ? ' ЖдиМеняПожалуйстаИгрокСервераЖдиМеня' : OPT.letters === 'cjk' ? ' 漢字名前服務器最長的玩家名稱漢字名前服務器最長的玩家名稱漢字名前' : ' the Longest Name on this Server')).slice(0, Math.max(n.length, OPT.names)); }; } }
     if (OPT.press) { const w = c.GetPlayerPawn(), Q = w && Object.getPrototypeOf(w); if (Q && !seen.has(Q)) { seen.add(Q); const o = Q.IsInputPressed; Q.IsInputPressed = function (b) { return !!(b & OPT.press) || o.call(this, b); }; } }
   }
-  const G = Instance.GetAllPlayerControllers; Instance.GetAllPlayerControllers = function () { const r = G.call(this); for (const c of r) if (c) player(c); return r; };
+  // (a mock may lack a name its script does not use, and throw when it is read)
+  const G = 'GetAllPlayerControllers' in Instance ? Instance.GetAllPlayerControllers : () => []; if ('GetAllPlayerControllers' in Instance) Instance.GetAllPlayerControllers = function () { const r = G.call(this); for (const c of r) if (c) player(c); return r; };
   const G1 = Instance.GetPlayerController; Instance.GetPlayerController = function (s) { const c = G1.call(this, s); if (c) player(c); return c; };
-  const st = Instance.SetThink; Instance.SetThink = function (f) { return st.call(this, () => { if (!(tick++ & 31)) for (const c of Instance.GetAllPlayerControllers()) if (c) player(c); return f(); }); };
+  const row = () => { const L = [...lay.values()], sum = (k) => Math.round(L.reduce((a, l) => a + l[k], 0)); return [Math.round(tick / 64), Math.max(0, ...L.map((l) => l.ever)), Math.max(0, ...L.map((l) => l.now)), sum('ever'), sum('now')]; }; peak.rows = [];
+  const st = Instance.SetThink; Instance.SetThink = function (f) { return st.call(this, () => { if (OPT.rows && tick && tick % (OPT.rows * 64) === 0) peak.rows.push(row()); if (!(tick++ & 31)) for (const c of G.call(Instance)) if (c) player(c); return f(); }); };
   const proc = Instance.GetGameTime.constructor('return globalThis.process')();
-  proc.on('exit', () => { const l = peak.lay; if (l) { const by = {}, add = (p, n) => { p = p.replace(/\d+$/, '#'); by[p] = (by[p] || 0) + n; }; for (const q of l.cls) add(q.split('|')[1], 5); for (const [q, n] of l.txt) add(q.split('|')[1], 6 + n); let t = 0; for (const x of [...l.ids, ...l.names]) t += x.length + 2; by['ids and names'] = t; peak.parts = by; }
-    delete peak.lay; proc.stdout.write('\nHUDSIZE ' + JSON.stringify({ ...peak, layouts: lay.size, refused: globalThis.__hudRefused ? globalThis.__hudRefused() : undefined, ticks: tick, end: [...lay.values()].map((x) => x.ever).sort((a, b) => b - a).slice(0, 3) }) + '\n'); });
+  proc.on('exit', () => { const l = peak.lay; if (l) { const by = {}, add = (p, n) => { p = p.replace(/\d+$/, '#'); by[p] = (by[p] || 0) + n; }; for (const q of l.cls) add(q.split('|')[1], 4.1); for (const [q, n] of l.txt) add(q.split('|')[1], 6 + n); let t = 0; for (const x of [...l.ids, ...l.names]) t += x.length + 2; by['ids and names'] = t; peak.parts = by; }
+    peak.all = row()[3]; if (OPT.rows) peak.rows.push(row()); delete peak.lay; proc.stdout.write('\nHUDSIZE ' + JSON.stringify({ ...peak, layouts: lay.size, refused: globalThis.__hudRefused ? globalThis.__hudRefused() : undefined, ticks: tick, end: [...lay.values()].map((x) => x.ever).sort((a, b) => b - a).slice(0, 3) }) + '\n'); });
 }
 
 const A = process.argv.slice(2), cut = A.indexOf('--'); if (cut < 1) { console.log('usage: node hudsize.mjs <script.js> [option=value ...] -- <mock command>'); process.exit(2); }
 const file = path.resolve(A[0]), O = {}, cmd = A.slice(cut + 1); for (const a of A.slice(1, cut)) { const i = a.indexOf('='); if (i < 0) O[a] = '1'; else O[a.slice(0, i)] = a.slice(i + 1); }
 let src = fs.readFileSync(file, 'utf8'); for (const r of (O.replace || '').split(';;').filter(Boolean)) { const [a, b] = r.split('=>'); if (!src.includes(a)) { console.log('FAIL replace: the script has no "' + a + '"'); process.exit(1); } src = src.replace(a, b); }
 const im = /^import [^;]*from "cs_script\/point_script";?[^\n]*\n/m.exec(src); if (!im) { console.log('FAIL no import line of cs_script/point_script in ' + file); process.exit(1); }
-const at = im.index + im[0].length; src = src.slice(0, at) + ';(' + inside.toString() + ')(' + JSON.stringify({ humans: !!O.humans, watch: !!O.watch, names: +(O.names || 0), letters: O.letters || '', press: +(O.press || 0), copies: +(O.copies || 1) }) + ');\n' + src.slice(at);
+const at = im.index + im[0].length; src = src.slice(0, at) + ';(' + inside.toString() + ')(' + JSON.stringify({ humans: !!O.humans, watch: !!O.watch, names: +(O.names || 0), letters: O.letters || '', press: +(O.press || 0), copies: +(O.copies || 1), rows: +(O.rows || 0) }) + ');\n' + src.slice(at);
 if (O.refused) src += '\n;globalThis.__hudRefused = () => (' + O.refused + ');\n';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hudsize')), tmp = path.join(dir, path.basename(file)); fs.writeFileSync(tmp, src);
 const r = spawnSync(cmd[0] === 'node' ? process.execPath : cmd[0], cmd.slice(1).map((a) => a.replace('{script}', tmp)), { encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, ...(O.env ? { [O.env]: tmp } : {}) } });
 fs.rmSync(dir, { recursive: true, force: true }); const out = (r.stdout || '') + (r.stderr || ''); if (O.show) console.log(out);
 const j = /HUDSIZE (\{.*\})/.exec(out); if (!j) { console.log('FAIL the mock gave no result:\n' + out.slice(-1500)); process.exit(1); }
-const n = JSON.parse(j[1]), LIM = +(O.limit || 0), bad = !n.ever || LIM && (O.count === 'now' ? n.now : n.ever) > LIM || O.refused && n.refused !== 0, own = (out.match(/^.*(error in|THROW|TypeError|PROBLEMS|ERRORS).*$/gm) || []).slice(0, 4);
-console.log((bad ? 'FAIL: ' : LIM ? 'pass: ' : '') + 'fullest layout ' + n.ever + ' bytes ever (at ' + n.everAt.toFixed(0) + ' s, ' + n.who + '), ' + n.now + ' now-count; ' + n.layouts + ' layouts; ' + (n.calls / Math.max(1, n.ticks)).toFixed(1) + ' HUD calls a tick' + (O.refused ? '; refused: ' + n.refused : '') + (own.length ? '\n  the mock says: ' + own.join('\n    ') : ''));
-if (O.parts) console.log('  ' + Object.entries(n.parts).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => k + ' ' + v).join(', '));
+const n = JSON.parse(j[1]), LIM = +(O.limit || 0), bad = !n.ever || LIM && (O.count === 'now' ? n.now : n.ever) > LIM || O.refused && n.refused !== 0 || O.all && n.all > +O.all || O.cap && n.ever > +O.cap, own = (out.match(/^.*(error in|THROW|TypeError|PROBLEMS|ERRORS).*$/gm) || []).slice(0, 4);
+console.log((bad ? 'FAIL: ' : LIM ? 'pass: ' : '') + 'fullest layout ' + Math.round(n.ever) + ' bytes ever (at ' + n.everAt.toFixed(0) + ' s, ' + n.who + '), ' + n.now + ' now-count; ' + n.layouts + ' layouts, all together ' + n.all + '; ' + (n.calls / Math.max(1, n.ticks)).toFixed(1) + ' HUD calls a tick' + (O.refused ? '; refused: ' + n.refused : '') + (own.length ? '\n  the mock says: ' + own.join('\n    ') : ''));
+if (O.rows) console.log('  second: fullest ever / now, all ever / now\n' + n.rows.map((x) => '  ' + x[0] + ': ' + Math.round(x[1]) + ' / ' + x[2] + ', ' + Math.round(x[3]) + ' / ' + x[4]).join('\n'));
+if (O.parts) console.log('  ' + Object.entries(n.parts).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => k + ' ' + Math.round(v)).join(', '));
 process.exit(bad ? 1 : 0);

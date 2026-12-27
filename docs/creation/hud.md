@@ -72,11 +72,23 @@ has no value for stays on his screen until he joins again (seen on mg_monsoon wi
 
 Status: simulated against a client written after the files; the cure is not seen in the game yet.
 
-### How much fits: about 16 KB for all players on one layout
+### How much fits: 98,304 bytes for all players on one layout, about 480 KB for all layouts
 
-CS2 packs a `custom_hud_layout` with everything it holds for every player into about 16 KB; past that the server crashes ([gotchas](../reference/cs2-gotchas.md#hud-radar-loading-screens-and-workshop)).
-An entry (player, panel, class) stays until the map changes, also when it is off again. Two maps without a count were far over it in the mock: CS 1.6 15 / 32 / 58 KB and TTT 15 / 86 / 170 KB with
-12 / 32 / 64 players. What brought them down, in this order (27 Dec 2026, simulated):
+CS2 packs a `custom_hud_layout` with everything it holds for every player into one buffer of **98,304 bytes**; past that the server crashes ([gotchas](../reference/cs2-gotchas.md#hud-radar-loading-screens-and-workshop)).
+Measured on 27 Dec 2026 with a dedicated Windows server and a real client (Linux not measured; the kit is described below):
+
+| What | Holds | Breaks |
+|---|---|---|
+| texts in one layout, in small steps, in one tick or while somebody joins | 94,000 letters (90,000 in one tick) | 96,000 |
+| (player, panel, class) entries in one layout, on or **off again** | 23,200 | 24,000: about 4 bytes each |
+| all layouts together, then somebody joins | 480 KB in 8 | at 960 KB in 16 his HUD stayed empty, at 1,920 KB in 32 he was thrown out (`NETWORK_DISCONNECT_DELTAENTMSG_OVERFLOW`); the server lives on |
+
+- **An entry counts for ever.** Switching a class off, `ResetForPlayer`, a round restart, the player's leaving: nothing gives it back before the map changes. A text counts with the letters it has now, an emptied one next to nothing.
+- So count **what ever was**, not what is on. A script that counts what is on sees 8 KB and has 60. **Aim: under 60 KB a layout and 400 KB in all layouts together, after three hours with 64 players who come and go.**
+- The limit is one entity's: more copies of the layout help against the first number, and do nothing for the second.
+- A client shows nothing of a label whose text is long: 160 letters were there, 240 were not (22 px type, one line).
+
+What brings a HUD down, in this order:
 
 1. **What is the same for everybody goes out once** (`SetHasClass`, `SetDialogVariableString`), and only what differs is sent to a player. TTT's scoreboard and the innocents' HUD: 170 KB -> 13 KB on one entity.
    Give the exceptions first, in the same tick, and keep room for them: an exception that is refused leaves the shared text standing, so the shared text must never be a lie that matters (no "You are INNOCENT" for everybody).
@@ -87,28 +99,30 @@ An entry (player, panel, class) stays until the map changes, also when it is off
 4. **Copies of the layout in the map** (`create/hud_copies.py`, an entities-only compile), the players shared out over them; a script cannot make them itself.
 
 Count **every** sender: `create/hudguard.js` sends entries for people who watch others, 7 KB nobody had counted in one test (give the guard wrapped layouts that count, projects/cs21.6 `guardEnt`).
-Measure with `node create/test/hudsize.mjs` (any mock engine; it counts itself; its head has the options). It gives two counts. "ever" takes every entry that was ever set, because CS2's files say none is freed: a ceiling to
-aim under. "now" takes what is on. A HUD whose letters are
-classes (Hellmatch, the racers) can only be held by "now". **Open:** which count is right, and the true limit. What is known (27 Dec 2026):
+Measure with `node create/test/hudsize.mjs` (any mock engine; it counts itself; its head has the options). "ever" is what CS2 packs, "all together" what a joining player
+gets; `rows=600` shows how both grow. "now" is only what is on: the older budgets count it.
 
-- **The buffer is 98,304 bytes, not 16 KB**, in today's CS2 for Windows: `CFlattenedSerializer::Encode` in networksystem.dll writes the entity, by our reading all players and tables, into one buffer of 0x18000 bytes at every
-  pack ("Encode overflow failure for entity %d max size is %d bytes"). Read from the file. The 16 KB was our guess from November; whether the buffer was as big then, and on Linux, is not known.
-- 60,000 letters in one layout, in small steps, did not hurt a dedicated server with a real client (measured).
-- The crash logs fit "ever" better than "now": Space Racer crashed with 489 panel ids (14 people) and 203 class names (12 people) in its tables. The same build in the mock has that many after about 5 minutes, with 30,000 to
-  50,000 entries that ever were (98,304 bytes would be 2 to 3 bytes each). By "now" it passes 16 KB two seconds into the first round (with 270 ids), and has 18 to 41 KB at the time of the crash.
-- Until it is measured the limits stay as they are: on the safe side by both counts. `D:/work/hudflood/server_flood.py` measures it: letters and entries in small steps, in one tick, off again, and with somebody joining.
+- **Letters as classes are the expensive kind**: a cell that has shown 30 different letters holds 30 entries for good. A `Label` with a dialog variable costs its letters once. Where the look needs pictures, make whole lines one picture.
+- The three crashes of November 2026 (12 and 14 people in Space Racer, 5 on IRONFRAME) were this: by "ever" those builds pass 98,304 bytes in minutes; what was on was 18 to 41 KB. The 16 KB written in older notes was a wrong guess.
+- **Measure CS2 itself again** (after an update, or on Linux): `create/test/hudflood/` (its README says how). It floods one layout, or 32, on a server of its own, and says what held.
 
 ### 64 players
 
 Every map with a HUD has to hold 64 connected players with **nothing left out** (skink52, 27 Dec 2026). The limits above are the net under that, not the way to do it.
 
-| Map | Copies | Players on one | Panels a client builds | Fullest copy, 64 players | Simulated for |
+Simulated with 64 players, names of 31 letters, coming and going (`hudsize.mjs`; "ever" at 4.1 bytes an entry, 27 Dec 2026). Limits: 98 KB a layout, about 480 KB for all.
+
+| Map | Copies | Players on one | Panels a client builds | Fullest copy, ever, after 1 h / 3 h | All copies together, 1 h / 3 h |
 |---|---|---|---|---|---|
-| CS 1.6 | 32 | 2 | 4,400 | 7.3 KB ever | 1 h |
-| TTT | 16 | 4 | 5,200 | 9.4 KB ever (Chinese names 9.1 in 10 min) | 1 h |
-| Hellmatch | 8 | 8 | 2,800 | 6.6 KB now | 10 min |
-| Hellmatch ZE | 8 | 8 | 3,000 | 7.5 KB now | 10 min |
-| Racers 0.8.0 | 12 | 6 | 3,800 | 8.5 KB now (Chinese names 9.5) | 1 h |
+| CS 1.6 0.2.1 | 32 | 2 | 4,400 | 5 / 7 KB | 130 / 145 KB |
+| TTT 1.2.4 | 16 | 4 | 5,200 | 8 / 9 KB | 122 / 129 KB |
+| Hellmatch 0.2.7 | 8 | 8 | 2,800 | 45 KB / not run | 346 KB / not run |
+| Hellmatch ZE 0.2.2 | 8 | 8 | 3,000 | 57 KB / not run | 444 KB / not run: past the aim, change the map within about an hour and a half on a full server |
+| Racers 0.8.3 | 12 | 6 | 3,800 | 38 / 39 KB (Neon 35 / 38) | 402 / 424 KB (Neon 376 / 408) |
+| Monsoon mv-2.11 | 32 | 2 | 12,100 | about 12 KB / not run (10.7 KB after 20 min in three alphabets) | about 260 KB / not run |
+| Trench warfare | 32 | 2 | 3,650 | 8.6 KB (one hour, counted at 5 bytes) | not counted |
+
+Builds with one layout do not hold a full server: the racers up to 0.7.4 pass 98 KB in 5 to 10 minutes (Space Racer with 12 people too), TTT before 1.2 in the first round.
 
 - **A slot keeps its copy** (`slot % copies`), also for whoever comes after him: what a slot was sent stays, so a copy never pays for more than its share. "The emptiest copy" fills all of them in an hour of coming and going.
 - **`observable 0`** on every copy (`create/hud_copies.py --observable 0`): with 1 the guard's entries for watchers land on the copies of all they watched, and fill them.
