@@ -58,6 +58,8 @@ skink52's list (screenshot: the top-right lines sat under CS2's player-count bar
   content addon; compiled with `tools/rcompile.py asset` (0 failed). Backup: backups/v024_mg_freedm.20261215_132029. Next: Workshop
   update; in game: HUD positions, flash, `!hud`; on a server with the new SlimeMG (+ `selfhide_on` in its SlimeMG.json): own body
   hidden, camera at the eyes, spectators, `mground` lines in the server log.
+  **Seen on a Windows test server 29 Dec 2026** (Hellmatch 0.2.11 and ZE 0.2.7-ze, one real client): own body and hat not in view looking level, down, up,
+  walking and after a death. With `selfhide_on` but the plugin unloaded, the player looks at the inside of his own body: both or neither.
 
 ## Update 14 Dec 2026 - chat commands are ! only (deployed + compiled, not uploaded, NOT SEEN IN GAME)
 
