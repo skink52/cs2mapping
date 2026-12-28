@@ -1,0 +1,51 @@
+#bot_quota 0
+#mp_warmuptime 9999
+#cl_drawhud 0
+#r_drawviewmodel 0
+#cl_showfps 0
+wait 5
+cam -300 900 140 2 40
+wait 3
+#host_timescale 0.2
+shot e1
+shot e2
+shot e3
+#host_timescale 1
+cam -340 900 140 2 150
+wait 3
+#host_timescale 0.2
+shot w1
+shot w2
+shot w3
+#host_timescale 1
+cam -322 3830 60 2 88
+wait 3
+shot b1
+shot b2
+cam -300 -240 14 2 20
+wait 3
+shot in1
+shot in2
+cam -330 950 146 2 -80
+wait 3
+shot E
+wait 4
+shot E2
+wait 3
+shot E3
+#cl_showfps 2
+cam -330 950 146 2 -80
+wait 3
+#cl_resetfps
+wait 8
+#cl_printfps
+cam -300 -240 14 2 20
+wait 3
+#cl_resetfps
+wait 8
+#cl_printfps
+cam -300 900 140 2 40
+wait 3
+#cl_resetfps
+wait 8
+#cl_printfps

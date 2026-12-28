@@ -38,11 +38,21 @@ Other CS2 ports on the Workshop: `ttt_cs2_terrortrain_v1` ([3363645918](https://
     desktop; typed into a hidden CS2 it worked: `look/c_cubes.txt`). A new build drops the cubemaps.
   - fps, same three cameras, 1000 frames, empty map, before / after: sleeping car corridor 169 / 260, open deck 150 / 179, rear platform 147 / about 171 (last 240 frames 144 / 171). Other jobs ran beside both, so read it only as "not slower".
   - Trap: Real-ESRGAN loses picture tiles (black squares) when CS2 uses the graphics card at the same time and still exits 0; `up.py` compares every picture with its original and repeats the bad ones.
+- 2026-12-28: **the train drives again** (scripts in [look/move/](look/move/); AI-generated). In CS:GO everything outside ran past at 1077 u/s towards +y, the direction and speed of the push (1100); the importer dropped the `TextureScroll`.
+  Seen in CS2 for the movement (17 pictures from the deck, the rear platform, a carriage window and with a man on the railing); the trees' light fix compiled, not seen. Not playtested, not uploaded. Main map, its light and cubemaps not rebuilt.
+  - All of it is in the 3D skybox map, where nobody can stand: 5 scrolling materials (`g_vTexCoordScrollSpeed`, 1079 u/s, one speed for all, pictures blurred along the direction), new rails, a light probe volume.
+  - 126 passing things (telegraph poles with wires, trees, bushes, 2 signals, 3 huts, kilometre stones) on one animated model, one bone each, a 13.6 s loop; a `prop_dynamic` without collision, not animated on the server, as Valve's traffic in
+    de_vertigo's skybox. Each thing jumps back once a loop, wholly under the ground at the far ends (calculated, not watched in CS2). The speed is `T` in `sky.py`.
+  - `python look/move/move_apply.py check | go | build | back` (1.7 min; builds only the skybox map).
+  - Learned: `csgo_complex` does scroll, lit, with `g_vTexCoordScrollSpeed` on skybox world faces (the older note says unlit only). It draws nothing alpha-tested on an animated prop, as on player models: `csgo_character` does. Upright tree cards with
+    normals pointing up came out white, probably by mirroring the sky at a flat angle: give each side its own face with the normals towards the viewer.
+  - fps before / after (1000 frames, one run each, before the last tree fix): open deck along the train 126 / 205, sideways 237 / 309, inside a carriage 263 / 396. PC load differed: read it only as "not slower".
 
 ## Open / to check
 
 - Check the automatic skybox split: 30 nodes moved, box 995 23 -440.5 .. 1362 975 -308.5.
 - 1 texture has no source (WHY MISSING in `maps/ttt_terrortrain_cleanup_report.txt`).
+- Moving outside of 28 Dec: look at the trees' light, watch the loop for 15 seconds from the open deck (does anything jump or flicker), and ask whether the speed makes anybody dizzy.
 - Look pass of 28 Dec: a round with players (does anything new get in the way of a view or a shot, are the clearer windows wanted, does anything flicker), and the decals on the two sliding doors while they move.
 - 7 non-box sky brushes weren't rebuilt as moondomes.
 - Face scales fixed but texture coordinates not rewritten for `nature/water_canals_water2`.
