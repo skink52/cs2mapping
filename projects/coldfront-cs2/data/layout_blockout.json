@@ -12118,7 +12118,7 @@
    ],
    "yaw": 0,
    "h": 110,
-   "kind": "wheel loader, shovel raised"
+   "kind": "eastern wheel loader, shovel low"
   },
   {
    "id": "c77",
@@ -14296,8 +14296,8 @@
   {
    "id": "B_willow2",
    "at": [
-    -2070,
-    1225
+    -2215,
+    1195
    ],
    "r": 150,
    "h": 380

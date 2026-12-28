@@ -2,7 +2,18 @@
 
 AI-generated (Claude) for skink52. Third warfare map: 64 players, five flags, 1-2 tanks a side, a gunship with a gunner that can be shot down.
 
-## Resume here (28 Dec 2026, evening)
+## Resume here (29 Dec 2026, night)
+
+**v21 is generated and checked offline; its full build was started 29 Dec 03:43, result not in yet** (map `F:/CS2Offload/coldfront_work_20261228/full14`, own files staged). v20 stands in the addon until the coordinator's "build: go". Start: `cd D:/work/warfare3 && python -X cfkeep ready/night_v21.py go` (v20 whole to F: first, any failed step puts it back; `check` only looks, `restore` by hand). New in v21, all from skink52's look at v20:
+- **Roads**: `w_ruts`/`w_road` with dark wet wheel lines, slush prints, cobbles through the snow, tar, drains, roadside posts, level crossings; no painted centre line under snow. Eastern loader, snow on crane, loaders and heaps, longer crane arm.
+- **Rail** (`tools/make_rail.py`, `tools/gen/rail_extra.py`): coaches have ends, doors, windows, floor and an inside; wagons have bogies. The two "buildings on girders" are a signal bridge and a salt conveyor on legs with footings.
+- **Walls** (`tools/gen/walls_extra.py`, table `LOOK`): 58 walls without a reason are fences, stacks, sheds, hoardings, ruins, splinter walls; same footprint and height, layout untouched. The mill has its water wheel; the footbridge leads clear of the wheel house. `B_willow2` moved off the way from the bridge.
+- **Plants** (`make_green.py`, `green.py`), **shops** (`make_shops.py`, `shops.py`), **yards** (`make_yard.py`, `yard.py`: playground, bus stops, allotment, signposts), **litter and marks** (`make_litter.py`, `litter.py`). `extras.py` runs them last; `CF_EXTRAS=green,yard` runs only these. Sources `F:/CS2Offload/coldfront_extras_20261229/<part>/addon` (in `own_addon.py`).
+- Brooms, shovels and ladders lean by one function, `tools/gen/leaning.py`, from the measured shapes.
+- Not seen in CS2: snow blend on props, leaf edges, overlay order, collision of shelters and fences, frame rate with 4,150 static props (v20: 2,940).
+- One heavy job at a time: `ctx.one_at_a_time()` waits its turn while `D:/work/warfare3/ONE_AT_A_TIME` exists.
+
+## v20 (28 Dec 2026, evening)
 
 **v20 stands in the addon** (28 Dec 17:13 to 18:58, 105 min, map from `F:/CS2Offload/coldfront_work_20261228/full9`), looked at in CS2, hidden, one player with bots in the other seats. Not uploaded, by order. v19 whole: `F:/CS2Offload/coldfront_v19_whole_20261228`,
 back with `python -X cfkeep D:/work/warfare3/ready/night_v20.py restore`. After every compile: `sh D:/work/warfare3/ready/look_v20.sh` (reflections, pictures, frame rate). New in it after skink52 saw the photos:

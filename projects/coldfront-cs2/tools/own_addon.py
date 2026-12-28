@@ -28,6 +28,11 @@ SOURCES = {'houses': (WORK + '/own/houses/out', 'addon'), 'gunships': (WORK + '/
            'inside': ('F:/CS2Offload/coldfront_partb_20261228/inside/addon', 'addon'),     # furniture: tools/make_props_in.py writes it
            'outside': ('F:/CS2Offload/coldfront_partb_20261228/outside/addon', 'addon'),   # carts, stacks, booths, walls' tops: tools/make_props.py writes them
            'front': ('F:/CS2Offload/coldfront_work_20261228/front/addon', 'addon'),        # what hangs on the house fronts and lies under the outside stairs: tools/gen/town_front.py writes it
+           'green': ('F:/CS2Offload/coldfront_extras_20261229/green/addon', 'addon'),          # hedges, shrubs, reeds, ivy: tools/make_green.py writes them
+           'rail': ('F:/CS2Offload/coldfront_extras_20261229/rail/addon', 'addon'),            # the coach's missing ends, signal bridge, salt conveyor: tools/make_rail.py writes them
+           'shops': ('F:/CS2Offload/coldfront_extras_20261229/shops/addon', 'addon'),          # signs, shop windows, posters: tools/make_shops.py writes them
+           'litter': ('F:/CS2Offload/coldfront_extras_20261229/litter/addon', 'addon'),        # rubbish and marks on the ground and walls: tools/make_litter.py writes them
+           'yard': ('F:/CS2Offload/coldfront_extras_20261229/yard/addon', 'addon'),            # playground, gardens, bus stop: tools/make_yard.py writes them
            'small': ('F:/CS2Offload/coldfront_work_20261228/fix_play/small/addon', 'addon'),  # tracer, tank shell, mine, ammunition crate: models/small/build.py writes them
            'bikes': (WORK + '/models/bikes/out/addon', 'addon'),                           # the two motorbikes: models/bikes/build.py writes them
            'rider': (WORK + '/models/bikes/rider/addon', 'addon'),                         # the riders' invisible carrier and the box that stops bullets: models/bikes/rider/pack.py writes them

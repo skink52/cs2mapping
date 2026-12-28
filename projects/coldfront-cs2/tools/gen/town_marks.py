@@ -223,6 +223,8 @@ def canopies(C):
     for o in C.d['canopies']:
         if o['id'].startswith('gate_room'): continue
         if o['id'] == 'rathaus': town_hall(C, o); continue
+        import rail_extra
+        if rail_extra.canopy(C, o): continue                                         # signal bridge and salt conveyor, models of their own
         p = S.ccw(C.core.poly_of(o)); z = float(o['z']) if 'z' in o else C.ground(*C.core.centroid(C.core.np.array(p))) + o['clear']; t = float(o.get('t', 12))
         K = Kit(C, 'canopy/' + o['id'], Side(p[0], p[1]).u); C.solid(p, z, z + t, o['id'])
         if o['id'].startswith('net_'):
@@ -375,11 +377,14 @@ def crane(K, f, w, h, lo, r, p):
     for i in range(n):
         z, e = 20 + (top - 20) * i / n, 20 + (top - 20) * (i + 1) / n
         for k in range(4): (x, y), (u, v) = C_[k], C_[(k + 1) % 4]; x, y, u, v = (x, y, u, v) if i % 2 else (u, v, x, y); K.add('trim', X_((x * a, y * a, z), (u * a, v * a, e), 1.5), X_((x * a, y * a, e), (u * a, v * a, e), 1.3))
-    b = top + 24; J, B = 330.0, 118.0; G = lambda q0, q1, t, k=m: post(g, q0, q1, t, k); n = 13; hi = h - 6
-    K.add('detail', g.bx(24, -24, top - 6, 30, 22, 34, 'pane'), g.bx(24, -24, top + 27, 33, 25, 4, m), g.bx(-B + 14, 0, b - 26, 30, 34, 44, 'concrete'), g.bx(-B / 2, 0, b, B, 22, 4, 'gutter'), G((0, 0, top + 24), (0, 0, hi), 5))
-    K.add('detail', G((8, -11, b), (J, -9, b + 3), 2.4), G((8, 11, b), (J, 9, b + 3), 2.4), G((8, 0, b + 24), (J, 0, b + 16), 2.6))
-    for i in range(n): s, e = 8 + (J - 12) * i / n, 8 + (J - 12) * (i + 1) / n; y = 11 if i % 2 else -11; K.add('trim', G((s, y * .9, b), ((s + e) / 2, 0, b + 20), 1.2), G(((s + e) / 2, 0, b + 20), (e, -y * .9, b), 1.2), G((s, -10, b), (s, 10, b), 1.1))
-    K.add('trim', G((0, 0, hi), (J * .62, 0, b + 20), 1.2, 'iron'), G((0, 0, hi), (-B + 12, 0, b + 6), 1.2, 'iron'), g.bx(J * .7, 0, b - 6, 18, 16, 6, 'iron'), g.bx(J * .7, 0, b - 190, 1.6, 1.6, 184, 'iron'), g.bx(J * .7, 0, b - 204, 9, 9, 14, m))
+    # everything that turns is only looked at (layer trim, no body): a long arm over the lot must not stop the gunship's or an AA gun's shells
+    b = top + 24; J, B = 600.0, 176.0; G = lambda q0, q1, t, k=m: post(g, q0, q1, t, k); n = 22; hi = h + 14
+    K.add('trim', g.bx(24, -24, top - 6, 30, 22, 34, 'pane'), g.bx(24, -24, top + 27, 33, 25, 4, m), g.bx(-B + 17, 0, b - 34, 34, 38, 52, 'concrete'), g.bx(-B / 2, 0, b, B, 22, 4, 'gutter'), G((0, 0, top + 24), (0, 0, hi), 5))
+    K.add('trim', G((8, -11, b), (J, -9, b + 3), 2.6), G((8, 11, b), (J, 9, b + 3), 2.6), G((8, 0, b + 26), (J, 0, b + 16), 2.8), *[G((s, d * 10.5, b + 4), (s, d * 10.5, b + 16), 1.0, 'iron') for s in (-B + 40, -B + 80, -B + 120) for d in (-1, 1)], *[G((-B + 36, d * 10.5, b + 16), (-10, d * 10.5, b + 16), .8, 'iron') for d in (-1, 1)])
+    for i in range(n): s, e = 8 + (J - 12) * i / n, 8 + (J - 12) * (i + 1) / n; y = 11 if i % 2 else -11; t = b + 26 - 10 * (s + e) / 2 / J; K.add('trim', G((s, y * .9, b), ((s + e) / 2, 0, t), 1.2), G(((s + e) / 2, 0, t), (e, -y * .9, b), 1.2), G((s, -10, b), (s, 10, b), 1.1))
+    K.add('trim', G((0, 0, hi), (J * .36, 0, b + 24), 1.2, 'iron'), G((0, 0, hi), (J * .76, 0, b + 20), 1.2, 'iron'), G((0, 0, hi), (-B + 12, 0, b + 6), 1.2, 'iron'), g.bx(J * .7, 0, b - 6, 18, 16, 6, 'iron'), *[g.bx(J * .7 + d, 0, b - 190, 1.3, 1.3, 184, 'iron') for d in (-4, 4)], g.bx(J * .7, 0, b - 204, 12, 9, 14, m), g.bx(J * .7, 0, b - 212, 3, 3, 8, 'iron'))
+    q = K.C.__dict__.setdefault('snow_bars', []); q += [(g.P(12, d * 11, b + 2.6), g.P(J - 4, d * 9, b + 5.4), 3.0, 2.8) for d in (-1, 1)] + [(g.P(12, 0, b + 28.6), g.P(J - 4, 0, b + 18.7), 3.2, 3.2), (g.P(-B + 36, 0, b + 4), g.P(-20, 0, b + 4), 10.4, 4.6)]          # winter.town lays snow on them: (from, to, half width, thickness)
+    K.C.__dict__.setdefault('snow_pads', []).extend([([g.at(24 + x * 16, -24 + y * 12) for x, y in C_], f.z + top + 31, 5.0), ([g.at(-B + 17 + x * 16.5, y * 18.5) for x, y in C_], f.z + b + 18, 5.5), ([f.at(x * w * .38, y * w * .38) for x, y in C_], f.z + top + 9, 4.0)])
 
 
 def post(f, p, q, t, mat):

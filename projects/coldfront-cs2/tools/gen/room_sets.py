@@ -219,9 +219,15 @@ def haystack(P): [P.prop('haybale', x, d, z, t, True) for x, d, z, t in ((-27, 1
 def tyres(P): [P.prop('tyre', (k % 2) * 1.5, 18, 10.2 * k, 50 * k, True, tilt=(90.0, 0.0), small=False) for k in range(4)]
 def cement(P): P.prop('cement', 0, 28, 0, 0, True); P.prop('cement', 1, 27, 12, 180, True, scale=.9)
 def barrow(P): P.prop('barrow', 0, 16, 0, 0, True)
-def ladder(P): P.prop('ladder', 0, 5, 0)
-def broom(P): P.prop('broom', -12, 4, 0); P.prop('bucket', 6, 10, 0, 25)
-def shovels(P): P.prop('shovel', -14, 3, 0); P.prop('shovel', 0, 3, 0, 170); P.prop('broom', 14, 4, 0)
+def leans(P, name, x, lean=9.0, side=0.0, flip=False):
+    """a tool with its head on the wall and its foot out from it, clear of the rail of the panelling (28 Dec 2026: they stood bolt upright). The pose comes from the real shape of the model: leaning.py"""
+    import leaning; R = P.R; q = leaning.pose(name, lean, side, (2.0, R.rail + 1.4) if R.rail else None, flip); at = P.xy(x, q['out']); tris = facts()[name][2]
+    R.C.prop('models/%s.vmdl' % PROPS[name][0], (at[0], at[1], R.z + q['up']), (P.yaw + q['yaw']) % 360, 1.0, 'room/%s/%s' % (R.key, name), '0', tilt=q['tilt'], disableshadows='0'); R.C._count('room/props'); R.C._count('room/prop triangles', tris); R.have.append(name)
+
+
+def ladder(P): leans(P, 'ladder', 0, 8.0)
+def broom(P): leans(P, 'broom', -12, 9.0, 2.0); P.prop('bucket', 6, 10, 0, 25)
+def shovels(P): leans(P, 'shovel', -14, 8.0, 2.0); leans(P, 'shovel', 0, 9.0, -2.5, True); leans(P, 'broom', 14, 9.0, -1.0)
 def milk(P): [P.prop('milkcrate', 0, 10 + k * .5, 15.2 * k, 4 * k, not k) for k in range(2)]
 def console(P): P.prop('console', 0, 9, 0, 0, True); P.prop('gramophone', -12, 9, 36); P.prop('bookpile', 18, 9, 36, 30)
 
@@ -370,8 +376,8 @@ SETS = {'bed': (80, 94, 46, bed), 'cot': (40, 84, 30, cot), 'bunk': (54, 84, 64,
     'dresser': (66, 32, 74, dresser), 'files': (64, 29, 78, files), 'filecab': (21, 29, 63, filecab), 'archive': (66, 34, 90, archive), 'stores': (67, 31, 90, stores), 'lockers': (49, 19, 71, lockers), 
     'buffet': (50, 25, 100, buffet), 'bookshelf': (53, 15, 87, bookshelf), 'tallclock': (27, 22, 88, tallclock), 'chest': (87, 45, 68, chest), 'boiler': (50, 33, 88, boiler), 'pew': (69, 20, 23, pews), 'chairs3': (70, 22, 37, chairs3),
     'crates': (92, 46, 52, crates), 'crates_s': (46, 25, 56, smallcrates), 'fruit': (68, 24, 34, fruit), 'barrels': (80, 41, 48, barrels), 'keg': (40, 40, 60, keg), 'drums': (68, 36, 47, drums), 'hay': (56, 45, 45, hay, dict(parts=[(-28, 28, 0, 34, 45)])),
-    'haystack': (116, 50, 60, haystack, dict(parts=[(-55, 55, 0, 36, 60)])), 'tyres': (36, 36, 42, tyres), 'cement': (54, 56, 24, cement), 'barrow': (70, 32, 29, barrow), 'ladder': (28, 11, 78, ladder, dict(parts=[])),
-    'broom': (36, 20, 68, broom, dict(parts=[])), 'shovels': (44, 8, 76, shovels, dict(parts=[])), 'milk': (27, 21, 46, milk), 'console': (68, 18, 52, console), 'manger': (82, 22, 40, manger), 'vat': (54, 54, 38, vat), 'vat_mid': (54, 54, 38, vat, dict(mid=1)),
+    'haystack': (116, 50, 60, haystack, dict(parts=[(-55, 55, 0, 36, 60)])), 'tyres': (36, 36, 42, tyres), 'cement': (54, 56, 24, cement), 'barrow': (70, 32, 29, barrow), 'ladder': (28, 20, 78, ladder, dict(parts=[])),
+    'broom': (36, 20, 68, broom, dict(parts=[])), 'shovels': (44, 17, 76, shovels, dict(parts=[])), 'milk': (27, 21, 46, milk), 'console': (68, 18, 52, console), 'manger': (82, 22, 40, manger), 'vat': (54, 54, 38, vat), 'vat_mid': (54, 54, 38, vat, dict(mid=1)),
     'stool': (24, 24, 37, stool), 'lampstand': (34, 34, 60, lampstand), 'onecrate': (27, 26, 34, onecrate), 'sacks': (44, 24, 17, sacks, dict(low=1)), 'trunk': (40, 22, 18, trunk, dict(low=1)), 'bench': (66, 15, 18, bench, dict(low=1)),
     'lowbooks': (62, 15, 35, lowshelf, dict(low=1)), 'lowjars': (62, 15, 35, lambda P: lowshelf(P, 'jars'), dict(low=1)), 'lowtins': (62, 15, 35, lambda P: lowshelf(P, 'tins'), dict(low=1)), 'lowtools': (62, 15, 35, lowbench, dict(low=1)), 'millstones': (44, 44, 20, millstones), 'table_side': (92, 34, 37, table_side), 'table_wall': (74, 34, 37, table_wall), 'table_corner': (50, 34, 40, table_corner),
     'bread_counter_s': (64, 26, 50, lambda P: counter(P, ('loaf', 'roll', 'loaf'), 'white', 'tiles_w', 30)), 'inn_bar_s': (64, 26, 56, lambda P: counter(P, ('mug', 'bottle1', 'bottle2', 'mug'), 'planks_d', 'planks', 30)),

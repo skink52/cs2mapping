@@ -14,7 +14,7 @@ from PIL import Image
 import geo, ground_mats as GM, view
 import shapes as S
 
-OWN = [os.environ.get('COLDFRONT_WORK', 'D:/work/warfare3') + '/own/' + q for q in ('ground/out', 'houses/out', 'aa/src/out', 'tanks/out', 'launchers/out')]
+OWN = [os.environ.get('COLDFRONT_WINTER', 'F:/CS2Offload/coldfront_partb_20261228/winter/addon')] + [os.environ.get('COLDFRONT_WORK', 'D:/work/warfare3') + '/own/' + q for q in ('ground/out', 'houses/out', 'aa/src/out', 'tanks/out', 'launchers/out')]
 BASE = 'D:/work/warfare3/gen/ground'; CACHE = BASE + '/texcache'; VPK = X.CS2 + '/game/csgo'
 VS = '''#version 330
 in vec3 p, n; in vec2 t; in vec4 b, c; uniform mat4 m, sm; out vec3 N, W, Q; out vec2 T; out vec4 B, C;
@@ -39,12 +39,13 @@ def ours(mat, size=1024):
     """a material of our own from its vmat and pictures: ([RGBA], [(u, v scale)], is it an overlay?) or None"""
     root = next((q for q in OWN if os.path.exists(q + '/' + mat)), None)
     if not root: return None
+    at = lambda q: next((r + '/' + q for r in [root] + OWN if os.path.exists(r + '/' + q)), None) if q else None      # a snow material takes its lower layers from the ground's own pictures
     P = dict(re.findall(r'"?(\w+)"?\s+"([^"]*)"', open(root + '/' + mat, encoding='utf8', errors='replace').read())); im, sc = [], []; over = 'TextureTranslucency' in P and 'TextureColor' in P
     for k in ('1', '2', '3', ''):
         q = P.get('TextureColor' + k)
-        if not q or not q.endswith(('.png', '.tga')) or not os.path.exists(root + '/' + q): continue
-        a = np.asarray(Image.open(root + '/' + q).convert('RGB').resize((size, size)), np.uint8); h = P.get('TextureTranslucency') if over else P.get('TextureHeight' + k)
-        h = np.asarray(Image.open(root + '/' + h).convert('L').resize((size, size)), np.uint8) if h and os.path.exists(root + '/' + h) else np.full((size, size), 128, np.uint8)
+        if not q or not q.endswith(('.png', '.tga')) or not at(q): continue
+        a = np.asarray(Image.open(at(q)).convert('RGB').resize((size, size)), np.uint8); h = P.get('TextureTranslucency') if over else P.get('TextureHeight' + k)
+        h = np.asarray(Image.open(at(h)).convert('L').resize((size, size)), np.uint8) if at(h) else np.full((size, size), 128, np.uint8)
         im.append(np.dstack([a, h])); s = re.findall(r'[-\d.]+', P.get('g_vTexCoordScale' + k, '1 1')); sc.append((float(s[0]), float(s[1])))
     return (np.stack(im), np.array(sc), over) if im else None
 
@@ -59,6 +60,12 @@ def cutout(mat, size=512):
         except Exception as e: print('no picture', mat, e); a = Image.new('RGBA', (8, 8), (120, 116, 100, 255))
         a.save(f)
     a = np.asarray(Image.open(f)); return a[None]
+
+
+def stock_overlay(mat):
+    """a stock overlay carries its cut-out in the alpha of its colour picture"""
+    try: return 'overlay' in GM.params(mat)[0]
+    except Exception: return False
 
 
 def layers(mat, size=1024):
@@ -152,13 +159,19 @@ def main():
     ap.add_argument('--out', default=BASE + '/view')
     ap.add_argument('--shot', action='append', default=[]); ap.add_argument('--eye', action='append', default=[]); ap.add_argument('--only', default=''); a = ap.parse_args(); X.polite()
     os.makedirs(a.out, exist_ok=True)
-    G, props = load(a.map); C = X.Ctx(out=BASE + '/tmp', log=lambda s: None); X.polite(); eye, high = shots(C); only = [q for q in a.only.split(',') if q]; q = prop_mesh(props)
+    X.one_at_a_time(); G, props = load(a.map); C = X.Ctx(out=BASE + '/tmp', log=lambda s: None); X.polite(); eye, high = shots(C); only = [q for q in a.only.split(',') if q]; q = prop_mesh(props)
     num = lambda k: [float(v) for v in k.split('=')[1].split(',')]
     v = C.d['vault']; w = math.radians(v['yaw']); high['vault'] = (-150 * math.cos(w), -150 * math.sin(w), v['floor'] + 64, v['yaw'] + 8, -4, 80)
     g = next(p for p in C.d['passages'] if p['id'] == 'drain_w')['line']
     high['drain'] = (*S.at_s([tuple(x) for x in g[1:]], 60), v['floor'] + 64, math.degrees(math.atan2(g[2][1] - g[1][1], g[2][0] - g[1][0])), -6, 80)
     p = C.R.sharp[0]['at']; high['pit'] = (p[0] + 230, p[1] - 330, 190, 126, -26)
+    if a.shot or a.eye: only = []                                                    # views of your own: all of them, and no others
     if a.shot or a.eye: eye, high = {k.split('=')[0]: num(k) for k in a.eye}, {k.split('=')[0]: num(k) for k in a.shot}
+    try: import winter_mats as WM; tab = json.load(open(WM.W_OUT + '/winter.json'))['table']                  # share of snow the game shows for a paint value (winter_mats.py measured it): this shader mixes by share
+    except Exception as e: print('no snow table', e); tab = {}
+    for m, v in G.items():
+        k = 'g_' + os.path.basename(m)[5:-5]
+        if '/cf_w_' in m and k in tab: v[:, 9] = np.interp(v[:, 9], np.linspace(0, 1, 41), tab[k])
     P = np.vstack([v[:, :3] for v in G.values()]); up = np.vstack([v[:, :3] for k, v in G.items() if 'water' not in k])
     def ground(x, y): k = (np.abs(up[:, 0] - x) < 60) & (np.abs(up[:, 1] - y) < 60) & (up[:, 2] < C.ground(x, y) + 70); return float(np.median(up[k][:, 2])) if k.any() else C.ground(x, y)
     all_ = {k: (v[0], v[1], max(C.ground(v[0], v[1]), ground(v[0], v[1])) + 64, *v[2:]) for k, v in eye.items()}; all_.update(high)
@@ -166,6 +179,7 @@ def main():
     c = moderngl.create_standalone_context(require=330); W, H = 1600, 900; pr = c.program(vertex_shader=VS, fragment_shader=FS); names = {}; sp = c.program(vertex_shader=SV); parts = []
     for m, v in sorted(G.items()):
         cut = int(m.startswith('prop:')); mine = None if cut else ours(m); cut = 2 if mine and mine[2] else cut; im, sc = (cutout(m[5:]), np.ones((1, 2))) if cut == 1 else mine[:2] if mine else layers(m)
+        if not cut and not mine and stock_overlay(m): cut, im, sc = 2, cutout(m, 1024), np.ones((1, 2))
         if 'water' in m: im = np.tile(np.array([70, 84, 80, 128], np.uint8), (1, 4, 4, 1)); sc = np.ones((1, 2)); v = v.copy(); v[:, 10] = 1
         t = c.texture_array((im.shape[2], im.shape[1], im.shape[0]), 4, im.tobytes()); t.build_mipmaps(); t.anisotropy = 8; t.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR)
         b = c.buffer(v.tobytes())

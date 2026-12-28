@@ -72,7 +72,7 @@ def crossings(C, e, line):
 
 def deck(C, line, g, key):
     """road surface between and beside the rails of a level crossing: timber between the rails, concrete ramps outside, all level with the rail head"""
-    s0, s1 = g[0] + 2, g[1] - 2; st = S.stations(line, s0, s1, 64); pts = [S.at_s(line, s) for s in st]
+    s0, s1 = g[0] + 2, g[1] - 2; st = S.stations(line, s0, s1, 24); pts = [S.at_s(line, s) for s in st]
     def strip(a, b, za, zb, mat, name):
         """from offset a to b (right to left), tops za and zb over the bed"""
         A = [S.offsets(pts, 1.0)[0][i] for i in range(len(pts))]; n = [(A[i][0] - pts[i][0], A[i][1] - pts[i][1]) for i in range(len(pts))]; v, f = [], []

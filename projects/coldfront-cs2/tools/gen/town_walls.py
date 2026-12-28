@@ -197,6 +197,8 @@ def mesh_fence(K, C, line, a, b, h, key, tag, rails=2):
 
 
 def style(C, w):
+    import walls_extra as WX
+    if w['id'] in WX.LOOK and WX.ready(C): return WX.LOOK[w['id']][0], 'planks'
     n = w.get('note', ''); look, mat = next((a, b) for k, a, b in STYLE if re.search(k, n)); c = S.centre([q[:2] for q in w['line']]); west = c[0] < 0
     if look == 'auto': look, mat = ('panel', 'slabs') if w['h'] > 200 else ('stone', 'ashlar') if w['t'] > 40 else ('brick', None) if west else ('panel', 'slabs')
     if mat is None:
@@ -234,10 +236,13 @@ def _seg(p, a, b):
 
 
 def walls(C):
+    import walls_extra as WX                                                      # the short free ones become a thing somebody put there
     for w in C.d['walls']:
+        if WX.build(C, w): continue
         look, mat = style(C, w); wall_run(C, 'wall/' + w['id'], w['line'], float(w['h']), float(w['t']), look, mat, w.get('gaps', ()), tag=w['id'], wire=w['h'] > 200)
         if 'last piece' in w.get('note', ''): gate_foot(C, w)
     joint_posts(C)
+    WX.after(C)
 
 
 def edge(C):

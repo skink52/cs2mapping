@@ -113,6 +113,21 @@ def sha(*paths):
     return h.hexdigest()[:16]
 
 
+_ONE = []
+
+
+def one_at_a_time():
+    """while the file <COLDFRONT_WORK>/ONE_AT_A_TIME is there, only one generator, picture or check of this project runs on the PC; the others wait here and say so. Windows gives the turn back when the process ends"""
+    f = os.environ.get('COLDFRONT_WORK', 'D:/work/warfare3') + '/ONE_AT_A_TIME'
+    if os.name != 'nt' or _ONE or not os.path.exists(f): return
+    import ctypes, time
+    k = ctypes.WinDLL('kernel32'); k.CreateMutexW.restype = ctypes.c_void_p; h = ctypes.c_void_p(k.CreateMutexW(None, False, 'coldfront_one_at_a_time')); t = time.time(); n = 0
+    while k.WaitForSingleObject(h, 5000) not in (0, 0x80) and os.path.exists(f):
+        n += 1
+        if n % 6 == 1: print('waiting for my turn (ONE_AT_A_TIME), %d s' % (time.time() - t), flush=True)
+    _ONE.append(h)
+
+
 def polite():
     """below normal priority for this process. Undoes what importing layout_core does to it: idle priority, pinned to the last two cores, where three builders would
     crawl on top of each other. The generator is one thread, and OMP_NUM_THREADS=2 holds numpy to two"""
@@ -153,6 +168,7 @@ class Ctx:
     holes (convex polygons cut out of the terrain), solids, floors, keep (kept-clear places), stats, notes (what a module wants to say in the report)"""
 
     def __init__(self, layout=LAYOUT, out=GEN, look='grey', own=False, log=print):
+        one_at_a_time()
         self.t0 = time.time(); self.log = log; self.look = look; self.own = own; self.out = out.replace('\\', '/'); self.S = S; self.G = G; self.P = P; self.name = NAME
         self.group = GROUP
         os.makedirs(self.out, exist_ok=True); self.L, self.R, self.core = load_raster(layout, log); self.d = self.L.d; self.layout_path = layout

@@ -1177,13 +1177,25 @@ HOOD_KIND = {i: k for a, b, ka, kb in HOOD for i, k in ((a, ka), (b, kb)) if i}
 
 
 def tools_(F):
-    """a few stock tools beside doors"""
+    """a few stock tools beside doors, leaning on the wall: foot out, head on the plaster (28 Dec 2026: they stood free and bolt upright, one before the door). poses in leaning.py"""
+    import leaning
     n = {}
     for h in F.H:
-        w = h.main; D = [q for q in w.doors if q[2] < 40]; k = {'inn': 'broom', 'baker': 'shovel', 'home': 'shovel', 'barn': 'shovel', 'office': 'broom', 'customs': 'snow'}.get(h.kind); half = 11.5 if k == 'snow' else 7.0
+        w = h.main; D = [q for q in w.doors if q[2] < 40]; k = {'inn': 'broom', 'baker': 'shovel', 'home': 'shovel', 'barn': 'shovel', 'office': 'broom', 'customs': 'snow'}.get(h.kind); half = 11.5 if k == 'snow' else 9.0
         if not D or not k or n.get((k, h.west), 0) > 1 or F.near(h, 'stock', k): continue
-        q = side_spot(w, D[0], (1, -1), half, w.level + 4, w.level + 54, 8.0, 60.0)
-        if q: p = w.sd.P(q[0], q[1] + (8 if k == 'snow' else 5), 0); F.C.prop(STOCK[k], (p[0], p[1], h.z + w.g(q[0])), math.degrees(math.atan2(w.sd.n[1], w.sd.n[0])) + (90 if k == 'snow' else 0), key='front/%s/%s' % (h.name, k), solid='0'); w.rects.append((q[0] - half - 1, q[0] + half + 1, w.level, w.level + 60, 'stock')); n[k, h.west] = n.get((k, h.west), 0) + 1; F.count['stock'] = F.count.get('stock', 0) + 1; F.where.setdefault('stock', []).append((h.at, h.id, k))
+        r = F.C.rng('front/tools/' + h.name); q = leaning.pose(k, 7.0 if k == 'snow' else r.uniform(8.0, 10.0), r.uniform(-2.5, 2.5)); deep = q['foot'] + (3 if k == 'snow' else 5); v = w.level; spot_ = None
+        for d in D[:1]:
+            for g in (1, -1):
+                for far in range(8, 62, 2):
+                    x = (d[1] if g > 0 else d[0]) + g * (far + half + 5.0)
+                    if spot_ or not (w.free(x - half - 1, x + half + 1, v + 1, v + 24) and w.free(x - 5, x + 5, v + 1, v + 80)): continue
+                    b, low = w.flat(x - 4, x + 4, v + 48, v + 79, .6), w.flat(x - 4, x + 4, v + 3, v + 24, 2.4)
+                    if b is None or low is None or low > b + 4 or w.room(x - half, x + half, v + 2, v + 74, b + deep, start=b + 2.5): continue
+                    spot_ = (x, b)
+        if not spot_: continue
+        x, b = spot_; p = w.sd.P(x, b + q['out'], 0); foot = w.sd.at(x, b + q['foot'])
+        F.C.prop(STOCK[k], (p[0], p[1], F.C.surf(*foot) + q['up']), math.degrees(math.atan2(w.sd.n[1], w.sd.n[0])) + q['yaw'], key='front/%s/%s' % (h.name, k), solid='0', tilt=q['tilt'])
+        w.rects.append((x - half - 1, x + half + 1, w.level, w.level + 78, 'stock')); n[k, h.west] = n.get((k, h.west), 0) + 1; F.count['stock'] = F.count.get('stock', 0) + 1; F.where.setdefault('stock', []).append((h.at, h.id, k))
 
 
 def smd(path, m):

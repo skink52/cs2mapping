@@ -292,6 +292,11 @@ class Cover:
         if self.tree is None: self.keys = [k for k, a, _ in self.seen for _ in range(len(a))]; self.tree = cKDTree(np.array([np.concatenate([a for _, a, _ in self.seen]), np.concatenate([b for _, _, b in self.seen])]).T)
         k = self.keys[self.tree.query((x, y))[1]]; return k if k in WM.GROUND else 'g_dirt'
 
+    def street(self, x, y):
+        """share of snow on something flat that lies in a street (deck of a level crossing): the wheel lines of the road run on over it"""
+        if not hasattr(self, 'mid_'): self.mid_ = self.L.near([[k[:2] for k in q['line']] for q in self.L.C.d['roads']], 260.0)
+        D = np.minimum(self.L.at(self.mid_, x, y), 400.0); return np.clip(.86 - .84 * np.exp(-((D - 74) / 30) ** 2) + .20 * self.L.at(self.k, x, y), 0, 1)
+
     def paint(self, c, x, y, g, tt, hh, w3, wet, tint):
         """-> paint y, wetness, tint of the corners of one class"""
         key = LK.CLS[c][0]; self.seen.append((key, np.array(x, float), np.array(y, float))); self.tree = None
@@ -306,7 +311,7 @@ class Cover:
         elif c == 'ballast': s = .46 + .16 * k; sl = .25
         elif c == 'lane': s = .92 - (.42 + .46 * at(self.turn)) * np.exp(-((tt - 56) / 25) ** 2) - .24 * np.exp(-(tt / 26) ** 2) + .10 * k; sl = .35 * (1 - ss(6, 60, edge)); wt = np.maximum(wt, .45 * np.exp(-((tt - 56) / 24) ** 2))
         else:                                                                          # sett, asphalt, slab: streets. Wheels keep two lines wet and bare, slush lies between and in the gutters
-            wheel = np.exp(-(lane / 27) ** 2); s = np.where(strip, .98 - .92 * wheel + .12 * np.exp(-(tt / 34) ** 2) + .14 * k, .76 + .16 * k + .16 * (1 - ss(10, 60, g['solid']))); sl = np.where(strip, .16 + .44 * wheel, .24); wt = np.maximum(wt * .6, np.where(strip, .06 + .36 * wheel, .10))              # a packed white crown, two dark lines, snow to the kerbs
+            wheel = np.exp(-((lane - 7 * g['wear']) / (31 + 9 * n)) ** 2); s = np.where(strip, .90 - .86 * wheel + .14 * np.exp(-(tt / 34) ** 2) + .20 * k, .76 + .16 * k + .16 * (1 - ss(10, 60, g['solid']))); sl = np.where(strip, .16 + .44 * wheel, .24); wt = np.maximum(wt * .6, np.where(strip, .06 + .36 * wheel, .10))              # a packed white crown, two dark lines, snow to the kerbs
         s = s + .42 * at(self.lee) * (1 - .6 * sl) - (.50 if soft else .16) * at(self.wind)
         if not soft: q = at(self.path); s = s * (1 - .60 * q); sl = np.maximum(sl, .58 * q); wt = np.maximum(wt, .24 * q)
         if soft:
@@ -545,7 +550,7 @@ def town(C):
     """the finished town once more: roof faces, tops of walls and stacks, window panes and eaves get their snow"""
     if not on(C) or not REC: return
     import noise as N, town_own
-    r = C.rng('winter/town'); D = WM.DATA; back = {D_[0]: k for k, D_ in ((k, X.MATS[k]) for k in WM.TOPS if k in X.MATS)}; nodes = {id(e): k.split('/', 1)[1] for k, e in X.vmaplib.keys_used.items()}; n = dict(roof=0, top=0, small=0, pane=0, eave=0, comb=0, sill=0, cap=0); B = Bag(C, 'cap', cell=512); SI = Bag(C, 'sill', of=B); E = Bag(C, 'eave', of=B); chim = {}; global POOL; POOL = {}
+    r = C.rng('winter/town'); D = WM.DATA; back = {D_[0]: k for k, D_ in ((k, X.MATS[k]) for k in [*WM.TOPS, 'heap'] if k in X.MATS)}; nodes = {id(e): k.split('/', 1)[1] for k, e in X.vmaplib.keys_used.items()}; n = dict(roof=0, top=0, small=0, pane=0, eave=0, comb=0, sill=0, cap=0); B = Bag(C, 'cap', cell=512); SI = Bag(C, 'sill', of=B); E = Bag(C, 'eave', of=B); chim = {}; global POOL; POOL = {}
     TT = {k: np.maximum.accumulate(np.array(v)) + np.arange(41) * 1e-6 for k, v in D['table'].items()}; inv = lambda key, s: np.interp(np.clip(s, 0, 1), TT[key], np.linspace(0, 1, 41))
     def nz(P, L=210.0): P = np.asarray(P, float).reshape(-1, 3) / L; return N.fbm(P[:, 0], P[:, 1], P[:, 2] + .4, 3, seed=9)                     # many places at once
     homes = [(b, S.ccw(C.core.poly_of(b))) for b in C.d['buildings']]; lids = [p for b, p in homes if b.get('state') != 'ruin'] + [S.ccw(C.core.poly_of(o)) for o in C.d['canopies']]; tops_ = [float(C.R.bz[i]) + b['h'] for i, (b, p) in enumerate(homes) if b.get('state') != 'ruin'] + [C.ground(*S.centre(S.ccw(C.core.poly_of(o)))) + o['clear'] for o in C.d['canopies']]; seen = {}
@@ -573,9 +578,16 @@ def town(C):
             else:
                 if nn[2] < .35: continue
                 k = back[mats[i]]
+                if '/crossing' in key:                                                       # driven over: painted like the road before and behind it, nothing with thickness
+                    if nn[2] > .8 and 'w_m_' + k in X.MATS: out.add(i); new.setdefault(('w_m_' + k, False), []).append((i, nn, None))
+                    continue
+                if k == 'g_plank': continue                                                  # walkways stay swept
                 if k == 'plinth' and key.startswith('town/') and c[2] < C.surf(c[0], c[1]) + 34: continue                              # the wall stands on it: a cap would stick out at its end
-                if covered(c[0], c[1], c[2]) or c[2] < C.surf(c[0], c[1]) + 12: continue
+                if covered(c[0], c[1], c[2] + (44 if k in ('r_felt', 'roof_flat') and area > 900 and house else 0)) or c[2] < C.surf(c[0], c[1]) + 12: continue
                 if k == 'straw' and nn[2] > .45: straw.append(i); continue
+                if k == 'heap':
+                    if nn[2] > .42 and key.startswith('cover/'): straw.append(i)          # spoil and dung lie under the same snow as all else
+                    continue
                 b = S.bounds(a[:, :2]); L = max(math.dist(a[j][:2], a[j - 1][:2]) for j in range(len(a))); w = area / max(L, 1); roofy = k in ('tile', 'r_red', 'r_brown', 'r_slate', 'r_scale', 'r_eternit', 'r_felt', 'roof_flat', 'r_tin', 'corrugated')
                 if k == 'g_kerb' and len(a) == 4 and nn[2] > .94 and w > 7 and w < 60 and L / w > 1.2 and c[2] - C.surf(c[0], c[1]) < 170 and S.inside(c[0], c[1], C.d['boundary']):               # stones laid one after the other: joined below
                     q = [(a[j] + a[(j + 1) % 4]) / 2 for j in range(4)]; j = 0 if math.dist(q[0], q[2]) > math.dist(q[1], q[3]) else 1; chain.append((q[j], q[j + 2], w)); continue
@@ -614,15 +626,17 @@ def town(C):
             if m == 'pane': mesh(C, V, [faces[i] for i, _, _ in L], [q for _, _, (q, u) in L], [u for _, _, (q, u) in L], 'winter/pane/' + key.split('town/')[-1], layer); n['pane'] += len(L); continue
             idx = [i for i, _, _ in L]; path, units = X.MATS[m][0], X.MATS[m][1]; vs = [tuple(map(float, q)) for q in V]; fs = [list(faces[i]) for i in idx]; el2 = vmesh.polymesh_open(vs, fs, [mats[i] for i in idx], **part(kw, idx)); uv = texcoords(el2, len(fs)); vv, ff, uu, mm = town_own.split(vs, fs, uv, [m] * len(fs), 128.0) if big else (vs, fs, uv, [m] * len(fs))
             used = np.unique([j for f in ff for j in f]); to = {int(j): k for k, j in enumerate(used)}; vv = [vv[j] for j in used]; ff = [[to[j] for j in f] for f in ff]; pt = np.zeros((len(vv), 4)); q = means(vv, ff)
-            s = (.50 + .34 * q[:, 2] + .20 * q[:, 0]) * np.clip((q[:, 2] - .28) / .4, 0, 1) + .42 * nz(vv); pt[:, 0] = inv('top_' + m[4:], s * (.3 if m == 'w_m_debris' else 1))
+            s = C.gl.snow.street(np.array(vv)[:, 0], np.array(vv)[:, 1]) if '/crossing' in key else (.50 + .34 * q[:, 2] + .20 * q[:, 0]) * np.clip((q[:, 2] - .28) / .4, 0, 1) + .42 * nz(vv); pt[:, 0] = inv('top_' + m[4:], s * (.3 if m == 'w_m_debris' else 1))
             mesh(C, vv, ff, [path] * len(ff), uu, 'winter/top/%s/%s' % (key, m[4:]), layer if big else 'deco' if layer == 'deco' else 'detail', paint=pt, smooth=None if kw.get('smooth') is None else 60.0); n['top' if big else 'small'] += len(ff)
         rest = [i for i in range(len(faces)) if i not in out]
         if rest: e.attr('meshData')[2] = vmesh.polymesh_open(v, [faces[i] for i in rest], [mats[i] for i in rest], **part(kw, rest))
         else: X.vmaplib.new_children.remove(e); X.vmaplib.keys_used.pop('%s/%s' % (X.GROUP, key), None)
-    from scipy.spatial import cKDTree
+    for a, b, w, h in getattr(C, 'snow_bars', ()): cap(B, a, b, w, h, r, over=.5, step=96); n['bars'] = n.get('bars', 0) + 1          # arm of the crane
+    for p, z, h in getattr(C, 'snow_pads', ()): pillow(B, p, z, h, r, 1.0)
+    import walls_extra; from scipy.spatial import cKDTree
     turf = [np.asarray(q[1], float)[sorted({j for f_, m in zip(q[2], q[3]) if m == X.MATS['meadow'][0] for j in f_})] for q in REC.values() if X.MATS['meadow'][0] in q[3]]; turf = np.vstack(turf) if turf else np.zeros((1, 3)); near = cKDTree(turf[:, :2]); n['bank'] = 0; G_ = Bag(C, 'bank', of=B)
     for w in C.d['walls']:
-        if w['t'] < 40 or 'bank' not in w.get('note', ''): continue
+        if w['t'] < 40 or 'bank' not in w.get('note', '') or w['id'] in walls_extra.LOOK: continue                 # those became stacks of wood or straw with their own snow
         ln = [tuple(map(float, q[:2])) for q in w['line']]; run = []
         for q in [S.at_s(ln, s_) for s_ in S.stations(ln, 4, S.cum(ln)[-1] - 4, 44.0)] + [None]:                    # only where the turf really lies: walls have gaps
             i = near.query_ball_point(q, w['t'] * .62) if q is not None else []

@@ -24,7 +24,7 @@ def mid(a, b): return (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
 class Marks:
     """pieces of the ground's own faces under a quad, a little higher, with texture places of their own"""
     def __init__(self, C):
-        self.C = C; T = C.sheet; self.B = M.Bins(); self.out = {}; self.n = {}; self.tr = []
+        self.C = C; T = C.sheet; self.B = M.Bins(); self.out = {}; self.n = {}; self.tr = []; self.later = []
         for q, k in T.kept: v = [(T.V[i][0], T.V[i][1], T.Z[i] - T.deep.get(i, 0.0)) for i in k]; self.B.put(S.bounds([c[:2] for c in v]), (v, q.z))
 
     def quad(self, kind, p, uv, skip=()):
@@ -70,8 +70,35 @@ class Marks:
     def patch(self, kind, at, size, yaw, skip=()):
         p = S.rect(at, (size, size), yaw); self.quad(kind, p, [(0, 1), (1, 1), (1, 0), (0, 0)], skip); self.n[kind] = self.n.get(kind, 0) + 1
 
+    def cell(self, name, at, yaw, k=1.0):
+        """a piece of the road picture (winter_mats.ROAD), laid when it is known where snow with thickness lies"""
+        self.later.append((name, tuple(at), yaw, k))
+
+    def lay(self, off):
+        import winter_mats as WM
+        for name, at, yaw, k in self.later:
+            x0, y0, w, h, uw, uh = WM.ROAD[name]
+            if off and off(list(at)): continue
+            u0, u1, v0, v1 = (x0 + 1) / 2048, (x0 + w - 1) / 2048, (y0 + 1) / 2048, (y0 + h - 1) / 2048; self.quad('w_road', S.rect(at, (uw * k, uh * k), yaw), [(u0, v1), (u1, v1), (u1, v0), (u0, v0)]); self.n[name] = self.n.get(name, 0) + 1
+        self.later = []
+
+    def ruts(self, line, half, skip, keep, step=64.0):
+        """tyre prints in slush along a wheel line; the first and the last 128 u of each stretch fade out (lower half of the picture)"""
+        ln = [tuple(map(float, q[:2])) for q in line]; st = S.stations(ln, 0, S.cum(ln)[-1], step); pts = [S.at_s(ln, s) for s in st]
+        if len(pts) < 5: return
+        A, B = S.offsets(pts, half); ok = [bool(keep(*mid(pts[i], pts[i + 1]))) for i in range(len(pts) - 1)] + [False]; a = None
+        for i, g in enumerate(ok):
+            if g and a is None: a = i
+            if g or a is None: continue
+            if i - a >= 5:
+                for j in range(a, i):
+                    u0, u1, v0, v1 = st[j] / 512, st[j + 1] / 512, 0.0, .5; e = [j - a, i - 1 - j]
+                    if min(e) < 2: v0, v1 = .5, 1.0; u0, u1 = (.25 - .125 * e[0], .125 - .125 * e[0]) if e[0] < 2 else (.125 - .125 * e[1], .25 - .125 * e[1])
+                    self.quad('w_ruts', [B[j], B[j + 1], A[j + 1], A[j]], [(u0, v0 + .002), (u1, v0 + .002), (u1, v1 - .002), (u0, v1 - .002)], skip); self.n['w_ruts'] = self.n.get('w_ruts', 0) + 1
+            a = None
+
     def write(self, off=None):
-        f = 0; self.fade(off)
+        f = 0; self.fade(off); self.lay(off)
         for (kind, i, j), (v, q, uv) in sorted(self.out.items()):
             if q: M.write(self.C, v, q, [kind] * len(q), uv, None, 'mark/%s_%d,%d' % (kind, i, j), layer='deco'); f += sum(len(k) - 2 for k in q)
         self.C.note('ground marks: ' + ', '.join('%s %d' % k for k in sorted(self.n.items())) + '; %d meshes, %d triangles' % (len(self.out), f))
@@ -83,12 +110,13 @@ def marks(C):
     for t in d['tank_routes']:                                                                # two treads 112 u apart over open ground; on stone only what they carry along
         ln = [q[:2] for q in t['line']]
         for e in (-56, 56): K.strip('w_tracks' if snow else 'd_tracks', S.offsets(ln, e)[0], 21 if snow else 26, 256 if snow else 128, (.336, .664) if snow else (.29, .71), hard, keep=free)
-    roads = {q['id']: q for q in d['roads']}
-    for q in d['roads']:                                                                      # tyres carry earth onto the hard roads near every lane and yard
+    soft_ = [o for o in d['roads'] if o['surface'] in ('dirt', 'gravel')]; near_ = lambda x, y: any(S.arc([k[:2] for k in o['line']], (x, y))[1] < 620 for o in soft_) or any(math.dist((x, y), b['at']) < 1500 for b in d['bases'].values())
+    for q in d['roads'] if not (snow and 'w_ruts' in X.MATS) else ():                          # tyres carry earth onto the hard roads near every lane and yard
         if q['surface'] not in ('asphalt', 'slab', 'cobble'): continue
         ln = [k[:2] for k in q['line']]; soft = [o for o in d['roads'] if o['surface'] in ('dirt', 'gravel')]
         def near(x, y): return free(x, y) and any(S.arc([k[:2] for k in o['line']], (x, y))[1] < 620 for o in soft) or any(math.dist((x, y), b['at']) < 1500 for b in d['bases'].values())
         for e in (-78, 78): K.strip('w_tyres' if snow else 'd_tyres', S.offsets(ln, e)[0], 48, 512 if snow else 128, (.0, 1.0), ('field', 'dirt', 'mud', 'lane', 'ditch', 'plough', 'stubble', 'crop'), step=64, keep=near)
+    if snow and 'w_ruts' in X.MATS: roadwork(C, K, r, free, near_)
     for q in d['tank_parks'] + d['repair']:
         for _ in range(3): K.patch('d_oil', (q['at'][0] + r.uniform(-90, 90), q['at'][1] + r.uniform(-60, 60)), r.uniform(44, 96), r.uniform(0, 360))
     if 'd_edge' in X.MATS:                                                                    # where a yard, a street or a road ends, earth lies over the line
@@ -117,6 +145,52 @@ def marks(C):
             if T_ > 160 and r.random() < .16: x, y = S.at_s(ln, T_ * r.uniform(.2, .8)); K.patch('w_leaves', (x, y), 120, r.uniform(0, 360), ('ballast',))
     if snow: L.snow.marks = K                                                                 # winter.ground() writes them when the drifts lie
     else: K.write()
+
+
+def roadwork(C, K, r, free, near):
+    """a street from close by: tyre prints in the slush of both wheel lines, manholes that thaw the snow round them, gullies at the kerb, tar patches, a mended trench, sealed cracks"""
+    import ground_rail as RL
+    L = C.gl; d = C.d; at = lambda A, x, y: float(L.at(A, x, y)); rail = L.near(list(RL.rails(C).values()), 300.0); soft = ('field', 'dirt', 'mud', 'lane', 'ditch', 'plough', 'stubble', 'crop', 'yard', 'salt', 'ballast'); hard = [q for q in d['roads'] if q['surface'] in ('asphalt', 'slab', 'cobble')]; done = []
+    clear = lambda x, y: free(x, y) and S.inside(x, y, d['boundary']) and at(rail, x, y) > 124; lines = {q['id']: [tuple(k[:2]) for k in q['line']] for q in d['roads']}; other = lambda q, x, y, e=0.0: any(o['id'] != q['id'] and S.arc(lines[o['id']], (x, y))[1] < o['w'] / 2 + e for o in d['roads'])
+    for q in hard:
+        for e in (-74, 74): K.ruts(S.offsets(lines[q['id']], e)[0], 32, soft, lambda x, y: clear(x, y) and at(L.snow.roof, x, y) < .5)
+    def put(name, q, s, t, turn=0.0, k=1.0, gap=90.0):
+        ln = lines[q['id']]; (x, y), (x2, y2) = S.at_s(ln, s), S.at_s(ln, s + 6); a = math.atan2(y2 - y, x2 - x); p = (x - math.sin(a) * t, y + math.cos(a) * t)
+        if not clear(*p) or other(q, *p, 10) or any(math.dist(p, o) < gap for o in done) or (name != 'gully' and at(L.solid, *p) < 40): return
+        done.append(p); K.cell(name, p, math.degrees(a) + turn, k)
+    for q in hard:
+        T = S.cum(lines[q['id']])[-1]; town = lambda s: math.hypot(*S.at_s(lines[q['id']], s)) < 1750; stone = q['surface'] == 'cobble'; s = r.uniform(120, 260)
+        while s < T - 80:
+            if town(s) and q['surface'] != 'slab':
+                put('cover', q, s, r.choice((-1, 1)) * r.uniform(4, 26), r.uniform(0, 360))
+                if r.random() < .55: put('valve', q, s + r.uniform(50, 90), r.choice((-1, 1)) * r.uniform(60, 92), r.uniform(-20, 20))
+                for e in (-1, 1): put('gully', q, s + r.uniform(120, 190), e * (q['w'] / 2 - 15))
+            s += r.uniform(420, 600)
+        if q['surface'] == 'slab': continue
+        s = r.uniform(60, 200)
+        while s < T - 100:
+            u = r.random(); t = r.choice((-1, 1)) * r.uniform(66, 84)
+            if stone: put('tar_b' if u < .5 else 'tar_a', q, s, t, r.choice((0, 180)) + r.uniform(-3, 3), 1.0, 130) if u < .7 else None
+            else: put('seal' if u < .36 else 'tar_a' if u < .58 else 'tar_b' if u < .78 else 'trench', q, s, t, r.choice((0, 180)) + r.uniform(-2, 2), 1.0, 120)
+            s += r.uniform(300, 620) if stone else r.uniform(170, 340)
+
+
+def markers(C):
+    """white posts with a black band beside the country roads, one every 300 u on both sides, as they stood on both sides of the border. Too thin to hide or to stop anyone: not solid"""
+    import props_out as PO
+    if not PO.ready(C) or 'marker' not in PO._J: return
+    L = C.gl; d = C.d; r = C.rng('markers'); at = lambda A, x, y: float(L.at(A, x, y)); n = 0; flags = [(f['at'], f['r']) for f in d['flags']]; bases = [b['poly'] for b in d['bases'].values()]; inn = [S.ccw(C.core.poly_of(b)) for b in d['buildings']]
+    for q in d['roads']:
+        if q['surface'] not in ('asphalt', 'slab'): continue
+        ln = [tuple(k[:2]) for k in q['line']]; T = S.cum(ln)[-1]; s = 90.0
+        while s < T - 20:
+            (x, y), (x2, y2) = S.at_s(ln, s), S.at_s(ln, min(T, s + 8)); a = math.atan2(y2 - y, x2 - x); s += 300
+            for e in (-1, 1):
+                p = (x - math.sin(a) * e * (q['w'] / 2 + 20), y + math.cos(a) * e * (q['w'] / 2 + 20))
+                if math.hypot(*p) < 1350 or not S.inside(*p, d['boundary']) or at(L.road, *p) < 12 or at(L.foot, *p) < 44 or at(L.track, *p) < 100 or at(L.solid, *p) < 12 or at(L.steep, *p) > .5 or any(math.dist(p, o) < f * .8 for o, f in flags) or any(S.inside(*p, o) for o in bases + inn): continue
+                if C.R.water[int((p[1] - C.R.y0) / 8), int((p[0] - C.R.x0) / 8)] > C.surf(*p) - 3 or C.may_dress(S.rect(p, (12, 12)), 24): continue
+                C.prop(PO.ext('marker')[0], (*p, C.surf(*p) - .5), (math.degrees(a) + r.uniform(-7, 7)) % 360, 1.0, 'marker/%d' % n, '0', tilt=(r.uniform(-3.5, 3.5), r.uniform(-3.5, 3.5)), rendercolor='224 222 214'); n += 1
+    C.note('road posts: %d' % n)
 
 
 def plants(C):
@@ -169,4 +243,4 @@ def build(C):
     if C.look != 'full' or not hasattr(C.sheet, 'kept'): return
     if 'd_tracks' in X.MATS: marks(C)
     else: C.note('ground marks: none without ground_own.py')
-    plants(C)
+    markers(C); plants(C)

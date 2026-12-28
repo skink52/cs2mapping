@@ -9,6 +9,7 @@ import shapes as S
 import town_parts as T
 import town_yard as Y
 import props_out as P_OUT
+import ground_look as LK
 from town_parts import Side, Kit, Roof
 
 VEH, TRN, HATCH = 'models/vehicles/', 'models/props/de_train/', 'models/props/de_dust/hr_dust/dust_vehicles/dust_hatchback_'
@@ -17,6 +18,7 @@ CIVIL, ARMY, BURNT = ('214 200 160', '108 128 150', '184 144 80', '88 108 88'), 
 # vehicle: [(stock model, place in the vehicle's own axes, yaw)], yaw that lays it along the slot, its own middle, height of the origin over the ground. The body, the glass and the
 # flat bed share one origin; axles read off the wheel arches of the decoded meshes (side views), so wheels are placed by measurement, not by any Valve prefab
 def _axles(path, xs, y, z, turn, along_y): return [(path, (q * y, x, z) if along_y else (x, q * y, z), (180 if q > 0 else 0) + turn) for x in xs for q in (-1, 1)]
+RC, FRT, BOGIE = TRN + 'hr_train_s2/train_railcars/train_railcar_', TRN + 'hr_t/train_car_', TRN + 'hr_train_s2/train_railcars/train_railcar_wheelset_01.vmdl'      # wagons stand on the rail heads, 8 over the ballast
 MODEL = {
     'bus': ([(VEH + 'bus_01/bus_01_exterior.vmdl', (0, 0, 0), 0), (VEH + 'bus_01/bus_01_glass_opaque.vmdl', (0, 0, 0), 0)] + _axles(VEH + 'bus_01/bus_01_tire_01_lp.vmdl',
         (-70, 106), 42, 21, 0, True), 90, (0, 0), 0),
@@ -27,10 +29,11 @@ MODEL = {
     # small cars of the early eighties, wheels in the model or in one part of their own; the second one is 182 u long and the layout's slot 168
     'car1': ([('models/props_vehicles/cara_82hatchback.vmdl', (0, 0, 0), 0), ('models/props_vehicles/cara_82hatchback_glass.vmdl', (0, 0, 0), 0)], 0, (1, 0), 0),
     'car2': ([(HATCH + q + '.vmdl', (0, 0, 0), 0) for q in ('body', 'glass', 'interior', 'wheels')], 0, (5, 0), 0, .93),
-    'coach': ([(TRN + 'hr_train_s2/train_railcars/train_railcar_passenger_wagon_01_color_01.vmdl', (0, 0, 0), 0)], 0, (0, 0),
-        0), 'hopper': ([(TRN + 'hr_train_s2/train_railcars/train_railcar_hopper_car_01.vmdl', (0, 0, 0), 0)], 0, (0, 0), 0),
-    'freight_a': ([(TRN + 'hr_t/train_car_a/train_car_a.vmdl', (0, 0, 0), 0)], 90, (0, 0),
-        12), 'freight_b': ([(TRN + 'hr_t/train_car_d/train_car_d.vmdl', (0, 0, 0), 0)], 90, (0, 0), 12),
+    # the coach's body is an open shell: its doors and bogies are stock parts, ends, floor, glass and the lit inside come from rail_extra.py
+    'coach': ([(RC + 'passenger_wagon_01_color_01.vmdl', (0, 0, 0), 0)] + [(RC + 'door_01_a.vmdl', (x, 65.5 * q, 43), 90 + 90 * q) for x in (-290.5, 290.5) for q in (-1, 1)] + [(BOGIE, (x, 0, 0), 0) for x in (-256, 256)], 0, (0, 0), 8),
+    'hopper': ([(RC + 'hopper_car_01.vmdl', (0, 0, 0), 0)] + [(BOGIE, (x, 0, 0), 0) for x in (-149, 149)], 0, (0, 0), 8),
+    'freight_a': ([(FRT + 'a/train_car_a%s.vmdl' % q, (0, 0, 0), 0) for q in ('', '_details', '_details_b')] + [(BOGIE, (0, y, -12), 90) for y in (-215, 215)], 90, (0, 0), 20),
+    'freight_b': ([(FRT + 'd/train_car_d%s.vmdl' % q, (0, 0, 0), 0) for q in ('', '_details')] + [(BOGIE, (0, y, -12), 90) for y in (-215, 215)], 90, (0, 0), 20),
 }
 
 
@@ -473,6 +476,8 @@ def vehicle(C, key, which, at, yaw, z, k=1.0, tint=None):
         if tint and (burnt or i == 0 or 'trailer' in path): col = dict(rendercolor=mix(1.0 if burnt or i == 0 else .55))          # the wooden bed keeps more of its own colour
         C.prop(path, (at[0] + c * x - s * y, at[1] + s * x + c * y, z + up + h), (yaw + turn + t) % 360, k, key='%s/prop%d' % (key, i),
             solid='6' if i == 0 or 'trailer' in path else '0', **col)
+    w = {'bus': 'bus', 'van': 'van', 'lorry': 'lorry', 'car1': 'car1', 'coach': 'coach', 'freight_a': 'frta', 'freight_b': 'frtb'}.get(which)          # snow on roof and bonnet, found on the model's own surface (make_props.snowof)
+    if w and not burnt and LK.SNOW and P_OUT.ready(C) and 'snow_' + w in P_OUT._J: C.prop(P_OUT.ext('snow_' + w)[0], (at[0] - c * mid[0] + s * mid[1], at[1] - s * mid[0] - c * mid[1], z + up), (yaw + turn) % 360, k, key=key + '/snow', solid='0')
 
 
 def cover(C):
@@ -528,8 +533,8 @@ def railcars(C):
         if 'coach' in note: vehicle(C, key, 'coach', at, o['yaw'], z)
         elif 'hopper' in note: vehicle(C, key, 'hopper', at, o['yaw'], z)
         elif 'freight' in note: vehicle(C, key, r.choice(('freight_a', 'freight_b')), at, o['yaw'], z)
-        elif 'locomotive' in note: P_OUT.engine(C, f, L, W, h, key) or engine(K, f, L, W, h, r)
-        elif not P_OUT.tubs(C, f, L, W, h, key): n = 3 if 'three' in note else 1; [tub(K, Fr(f.at((k - (n - 1) / 2) * L / n, 0), o['yaw'], z), L / n, W, h, r) for k in range(n)]
+        elif 'locomotive' in note: P_OUT.engine(C, Fr(at, o['yaw'], z + 7), L, W, h, key) or engine(K, f, L, W, h, r)
+        elif not P_OUT.tubs(C, Fr(at, o['yaw'], z + 8), L, W, h, key): n = 3 if 'three' in note else 1; [tub(K, Fr(f.at((k - (n - 1) / 2) * L / n, 0), o['yaw'], z), L / n, W, h, r) for k in range(n)]
         K.write(); C.mesh(S.prism(p, lo - 8, z + h, 'clip'), 'clip', key + '/0'); C.solid(p, lo - 8, z + h, o['id'], 'world' if o.get('world') else 'detail')
 
 

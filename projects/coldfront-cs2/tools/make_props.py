@@ -756,6 +756,91 @@ def tractor(M):
     M.hull([(x, y, z) for x, z in ((-60, 10), (-60, 42), (-44, 54), (-20, 54), (-5, 38), (-5, 10)) for y in (-29.5, 29.5)]); M.hbox(-10, 57, -12, 12, 8, 57); M.hbox(29, 59, -24, 24, 0, 29); M.hbox(-45, -24, -9, 9, 44, 62)
 
 
+def loader_e(M):
+    """small wheel loader of the eastern sort: square bonnet, cab of flat sheets and panes, straight arms, shovel carried low; 218 x 88, roof 109; +x = front. The paint takes the colour"""
+    P_ = 'paint'
+    for x in (-62, 42): [M.wheel((x, s * 34.5, 21.6), 23.4, 17, .50) for s in (-1, 1)]; M.tube((x, -27, 21.6), (x, 27, 21.6), 6.4, n=10, side='rust', cap='rust', rep=0)
+    M.box((-58, 0, 31), (92, 34, 15), 'rust', 'rust'); M.box((36, 0, 31), (74, 30, 15), 'rust', 'rust'); M.box((-9, 0, 29), (14, 13, 20), 'black', 'black')
+    for x in (-62, 42) if M.q < 2 else ():                                    # the tyre's inner wall down to the rim: without it one looks through the wheel
+        for s in (-1, 1): t = np.linspace(0, 2 * math.pi, 15); G = np.stack([np.stack([x + 11.75 * np.cos(t), np.full(15, s * (34.5 + e)), 21.6 + 11.75 * np.sin(t)], -1) for e in (8.5, 6.2)]); M.quads(G, np.stack(np.broadcast_arrays(np.linspace(0, 1, 15)[None], np.array((.1, .3))[:, None]), -1), 'black', 80, flip=s < 0)          # two frames and the joint between them
+    M.box((-99, 0, 33), (15, 80, 24), P_, P_, None, 1.4); M.box((-107.2, 0, 27), (2.6, 14, 6), 'rust', 'rust', None)          # counterweight, towing jaw
+    M.box((-64, 0, 55), (62, 50, 33), P_, P_, None, 1.6); M.box((-96.2, 0, 57), (3.2, 42, 24), 'grille', 'grille', None); M.box((-64, 0, 72.4), (56, 30, 2.2), P_, P_, None, .5) if M.q < 2 else None          # bonnet with a raised lid
+    for s in (-1, 1):
+        [M.box((x, s * 25.4, 57), (22, 1.2, 19), 'louvre', 'louvre', None, 0, 'y' if s > 0 else 'Y') for x in (-80, -54)] if M.q < 2 else None; M.box((-62, s * 35, 47.2), (58, 19, 1.8), P_, P_); M.box((-90.4, s * 35, 39.6), (1.8, 19, 16), P_, P_) if M.q < 2 else None; M.box((42, s * 34, 47.0), (46, 18, 1.8), P_, P_, None); M.box((18.6, s * 34, 40), (1.8, 18, 15), P_, P_) if M.q < 2 else None          # guards of flat sheet
+        M.box((-106.8, s * 32, 37), (1.4, 8, 5), 'lamp1', 'lamp1') if M.q < 2 else None
+    # cab
+    x0, x1, w, z0, z1 = -33.0, 13.0, 27.0, 36.0, 105.0; c = (x0 + x1) / 2; l = x1 - x0; M.box((c, 0, 47), (l, 2 * w, 23), P_, P_, None, 1.0); M.box((c, 0, 80), (l - 5, 2 * w - 5, 44), 'black', 'black')
+    for sx in (x0 + 2, x1 - 2, c + 3)[:2 if M.q == 2 else 3]: [M.box((sx, s * (w - 1.6), 81), (48, 3.6, 3.6), P_, P_, rot(0, 90)) for s in (-1, 1)]
+    for s in (-1, 1): M.box((c, s * (w - 1.2), 60), (l, 2.8, 4), P_, P_) if M.q < 2 else None; M.box((c, s * (w - 1.2), 103), (l, 2.8, 4), P_, P_) if M.q < 2 else None; [M.box((a, s * (w - 2.0), 81.4), (b, .4, 39), 'glass', 'glass', None, 0, 'xXzZ' + ('y' if s > 0 else 'Y')) for a, b in ((-19.6, 18.6), (2.2, 15.4))]
+    for sx, e in ((x0 + 1.6, -1), (x1 - 1.6, 1)): M.box((sx, 0, 60), (2.8, 2 * w - 6, 4), P_, P_) if M.q < 2 else None; M.box((sx, 0, 103), (2.8, 2 * w - 6, 4), P_, P_) if M.q < 2 else None; M.box((sx, 0, 81.4), (.4, 2 * w - 8, 39), 'glass', 'glass', None, 0, 'yYzZ' + ('x' if e > 0 else 'X')); M.box((sx, 0, 81.4), (2.2, 1.8, 40), P_, P_, None) if e < 0 else None
+    M.box((c + 1, 0, 107.4), (l + 9, 2 * w + 6, 3.4), P_, P_, None, 1.0); M.snow((c + 1, 0, 108.9), l + 4, 2 * w + 1, 3.0, n=(6, 6)); M.snow((-65, 0, 73.3), 57, 44, 3.0, n=(7, 5), hf=lambda x, y: -1.4 * (np.abs(y) > 15.5)); M.snow((-99.4, 0, 44.8), 12, 74, 2.4, n=(3, 7), over=0) if M.q < 2 else None
+    for s in (-1, 1) if M.q < 2 else (): M.snow((-61, s * 35, 48.0), 52, 15, 2.2, n=(6, 3), over=0); M.snow((42, s * 34, 47.8), 40, 14, 2.2, n=(5, 3), over=0)
+    if M.q < 2:
+        for s in (-1, 1):
+            M.lathe([(4.2, 0), (4.4, 2), (3.0, 4.6), (0, 5.6)], 12, P_, (12.6, s * 21, 99), rot(0, -90)); M.disc((13.0, s * 21, 99), 4.1, np.stack([(0, 1.0, 0), (0, 0, 1.0), (1.0, 0, 0)], -1), 'lamp0', 14)
+            [M.box((c + 4, s * (w + 3.4), z), (14, 7, 1.4), 'rust', 'rust', None) for z in (20, 31)]; [M.box((c + 4 + e * 6.4, s * (w + 1.2), 29), (24, 1.8, 1.4), 'rust', 'rust', rot(0, 90)) for e in (-1, 1)]; M.tube((c + 17, s * (w + 1.2), 64), (c + 17, s * (w + 1.2), 96), .7, n=6, side='zinc', cap='zinc', rep=0)          # steps, hand rail
+            M.tube((x1 - 2, s * w, 96), (x1 + 4, s * (w + 8), 96), .6, n=5, side='black', cap='black', rep=0); M.box((x1 + 4, s * (w + 8.5), 91), (1.2, 6, 11), 'black', 'black', None)
+        M.tube((-52, 17, 72), (-52, 17, 98), 2.2, n=10, side='rust', cap='black', rep=0); M.lathe([(3.0, 0), (3.9, 1.6), (3.9, 13), (2.4, 15)], 10, 'rust', (-52, 17, 76)); M.lathe([(4.4, 0), (4.4, 6), (5.0, 6.4), (0, 9)], 10, 'black', (-76, -14, 73))
+    # tower, arms, rams, shovel
+    for s in (-1, 1):
+        M.box((26, s * 13.5, 53), (13, 5, 32), P_, P_, None, .6); a, b, e = np.array((25.0, s * 19.0, 66)), np.array((60.0, s * 19.0, 58)), np.array((84.0, s * 19.0, 21)); d = b - a; M.box((a + b) / 2, (np.linalg.norm(d) + 8, 4.6, 10), P_, P_, rot(0, math.degrees(math.atan2(d[2], d[0])))); d = e - b; M.box((b + e) / 2, (np.linalg.norm(d) + 7, 4.6, 9), P_, P_, rot(0, math.degrees(math.atan2(d[2], d[0]))))
+        if M.q == 2: continue
+        M.tube((25, s * 19, 66), (25, s * 11, 66), 3.2, n=8, side='rust', cap='rust', rep=0); M.tube((24, s * 19, 42), (46, s * 19, 53), 2.9, n=9, side='rust', cap='rust', rep=0); M.tube((44, s * 19, 52), (57, s * 19, 57.6), 1.6, n=8, side='zinc', cap='zinc', rep=0)
+    if M.q < 2: M.box((58, 0, 57), (6, 40, 6), P_, P_, None); M.tube((27, 0, 68), (52, 0, 62), 3.0, n=9, side='rust', cap='rust', rep=0); M.tube((50, 0, 62.4), (72, 0, 50), 1.7, n=8, side='zinc', cap='zinc', rep=0); M.box((79, 0, 41), (4.6, 5, 24), P_, P_, None)
+    q = np.array([(109, 6.0), (92, 4.0), (84, 7.5), (80, 15), (80.5, 30), (86, 42)], float); inn = np.array([(88, 40), (83.4, 29), (83.2, 16.5), (87, 10.4), (93, 7.2), (107, 7.6)], float); W = 44.0          # outer skin from the edge round the back to the upper lip, then the inside
+    for z, sg in ((q, 1), (inn, 1)):
+        l_ = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(z, axis=0), axis=1))]) / 60; G = np.stack([np.stack([z[:, 0], np.full(len(z), y), z[:, 1]], -1) for y in (-W, W)]); U = np.stack(np.broadcast_arrays(np.array((.03, .95))[:, None], (.04 + .5 * l_)[None]), -1); M.quads(G, U, 'rust', 40, flip=True)
+    for s in (-1, 1):                                                          # cheeks
+        f = np.concatenate([q, [(104, 30)]]); cc = f.mean(0); n = len(f)
+        for y, d in ((s * W, s), (s * (W - 1.6), -s)):
+            T = np.array([[(cc[0], y, cc[1]), (f[i][0], y, f[i][1]), (f[(i + 1) % n][0], y, f[(i + 1) % n][1])] for i in range(n)]); T = T if np.cross(T[0, 1] - T[0, 0], T[0, 2] - T[0, 0])[1] * d > 0 else T[:, ::-1]; M.add(T, M.uv('rust', (T[..., 0] - 78) / 70 + .2, .9 - T[..., 2] / 60), 'hard')
+    M.box((87.0, 0, 41.4), (3.4, 2 * W, 2.6), 'rust', 'rust', None); M.box((106, 0, 6.8), (8, 2 * W, 1.8), 'zinc', 'zinc', None); [M.box((110, y, 6.4), (8, 4.4, 2.2), 'zinc', 'zinc', None) for y in np.linspace(-38, 38, 7)] if M.q < 2 else None
+    M.snow((95, 0, 9.5), 20, 82, 7.0, n=(4, 7), over=0, hf=lambda x, y: -.12 * x)
+    M.hbox(-107, -33, -40, 40, 8, 73); M.hbox(-35, 16, -28, 28, 8, 109); M.hbox(16, 66, -42, 42, 0, 48); M.hbox(16, 64, -22, 22, 44, 71); M.hull([(x, y, z) for x, z in ((64, 48), (80, 42), (88, 42), (112, 6), (84, 5), (66, 20)) for y in (-44, 44)])
+
+
+STOCKMESH = os.environ.get('COLDFRONT_STOCKMESH', 'D:/work/warfare3/gen/town/tex/cache/meshes.json')          # stock models decoded by test/gen/view_town.py; stays on the PC
+
+
+def loadsnow(M): snowof(M, ['models/props/dust_massive/front_loader/front_loader_%s.vmdl' % n for n in ('back', 'front')], (3.4, 5.2, 9.0))
+
+
+# parked vehicles and rail cars of the game's own: model name -> (bodies whose tops carry the snow, sizes of the net for near, middle and far, least height of a top)
+SNOWED = {'snow_bus': (['vehicles/bus_01/bus_01_exterior'], (4.6, 7.4, 12.5), 60), 'snow_van': (['props_vehicles/van'], (4.0, 6.4, 10.5), 30), 'snow_lorry': (['vehicles/truck_large_01/truck_large_01', 'vehicles/truck_large_01/truck_large_trailer_01'], (4.6, 7.4, 12.5), 34),
+    'snow_car1': (['props_vehicles/cara_82hatchback', 'props_vehicles/cara_82hatchback_glass'], (3.6, 5.8, 9.5), 24),
+    'snow_loco': (['props/de_train/hr_train_s2/train_railcars/train_locomotive_shunter_01'], (5.6, 9.0, 15.5), 60), 'snow_coach': (['props/de_train/hr_train_s2/train_railcars/train_railcar_passenger_wagon_01_color_01'], (6.6, 10.5, 18.0), 100), 'snow_frta': (['props/de_train/hr_t/train_car_a/train_car_a'], (6.6, 10.5, 18.0), 60), 'snow_frtb': (['props/de_train/hr_t/train_car_d/train_car_d'], (6.6, 10.5, 18.0), 60)}
+def _snowed(k): return lambda M: snowof(M, ['models/%s.vmdl' % q for q in SNOWED[k][0]], SNOWED[k][1], SNOWED[k][2])
+globals().update({k: _snowed(k) for k in SNOWED})
+
+
+def snowof(M, names, cells, least=30.0):
+    """only snow: what lies on the flat tops of stock models that share one origin, found on their own surface from above"""
+    g = cells[M.q]; J = json.load(open(STOCKMESH)); T = []
+    for n in names:
+        for m in J[n]['meshes']: T.append(np.array(m['P'], float).reshape(-1, 3)[np.array(m['I'], int).reshape(-1, 3)])
+    T = np.concatenate(T); lo = T.min((0, 1)) - 2 * g; nx, ny = (np.ptp(T[..., :2], (0, 1)) / g + 5).astype(int); Z = np.full((nx, ny), -1e9); F = np.zeros((nx, ny)); nn = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); nn = nn[:, 2] / np.maximum(np.linalg.norm(nn, axis=1), 1e-9)
+    for t, up in zip(T, np.abs(nn)):
+        a, b = np.floor((t[:, :2].min(0) - lo[:2]) / g - .5).astype(int), np.ceil((t[:, :2].max(0) - lo[:2]) / g + .5).astype(int); i, j = np.meshgrid(np.arange(a[0], b[0] + 1), np.arange(a[1], b[1] + 1), indexing='ij'); x, y = lo[0] + (i + .5) * g, lo[1] + (j + .5) * g
+        d = (t[1, 1] - t[2, 1]) * (t[0, 0] - t[2, 0]) + (t[2, 0] - t[1, 0]) * (t[0, 1] - t[2, 1])
+        if abs(d) < 1e-6: continue
+        u = ((t[1, 1] - t[2, 1]) * (x - t[2, 0]) + (t[2, 0] - t[1, 0]) * (y - t[2, 1])) / d; v = ((t[2, 1] - t[0, 1]) * (x - t[2, 0]) + (t[0, 0] - t[2, 0]) * (y - t[2, 1])) / d; ok = (u >= -.01) & (v >= -.01) & (u + v <= 1.01); z = u * t[0, 2] + v * t[1, 2] + (1 - u - v) * t[2, 2]; i, j, z = i[ok], j[ok], z[ok]; w = z > Z[i, j]; Z[i[w], j[w]] = z[w]; F[i[w], j[w]] = up
+    ok = (Z > least) & (F > .80); step_ = np.maximum(nd.maximum_filter(np.where(ok, Z, -1e9), 3) - Z, 0) < 2.4 * g; ok = nd.binary_opening(ok & step_, np.ones((2, 2))); lab, k = nd.label(ok); size = nd.sum(ok, lab, np.arange(k + 1)) * g * g; ok = size[lab] > 170; ok &= lab > 0
+    dist = nd.distance_transform_edt(np.pad(ok, 1))[1:-1, 1:-1]; C = np.zeros((nx + 1, ny + 1)); n = np.zeros_like(C); full = np.zeros_like(C); D = np.zeros_like(C)
+    for a in (0, 1):
+        for b in (0, 1): s = np.s_[a:nx + a, b:ny + b]; C[s] += np.where(ok, Z, 0); n[s] += ok; D[s] = np.maximum(D[s], dist * ok)
+    C = C / np.maximum(n, 1); rim = n < 4; X, Y = np.meshgrid(lo[0] + np.arange(nx + 1) * g, lo[1] + np.arange(ny + 1) * g, indexing='ij'); lump = 1 + .22 * np.sin(X / 7.3 + 1) * np.sin(Y / 9.1 + 2) + .10 * np.sin(X / 3.1) * np.sin(Y / 3.7); H = np.where(rim, -.5, (2.4 + 2.2 * (1 - np.exp(-np.maximum(0, D - 1) * g / 6.0))) * lump); V = np.stack([X, Y, C + H], -1)
+    i, j = np.nonzero(ok); c = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]; Q = np.stack([V[a, b] for a, b in c], 1); P = np.concatenate([Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]])
+    gx, gy = np.gradient(np.where(n > 0, V[..., 2], np.nan), g); N_ = unit(np.stack([-np.nan_to_num(gx), -np.nan_to_num(gy), np.ones_like(gx)], -1)); q = np.stack([N_[a, b] for a, b in c], 1); NN = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]); M.add(P, P[..., :2] / 256, 'snow', NN); M.hbox(-1, 1, -31, -29, 60, 62)
+
+
+def marker(M):
+    """roadside post of 1987: white, a black band aslant with a reflector, 40 high, snow on its head"""
+    b = (.5, 0, 0)[M.q]; M.box((0, 0, 12), (4.6, 3.4, 36), 'paint', 'paint', None, b); M.box((0, 0, 33.4), (4.5, 3.3, 6.8), 'black', 'black', None, 0); M.box((0, 0, 38.6), (4.6, 3.4, 3.6), 'paint', 'paint', None, b)
+    if M.q < 2: [M.box((s * 2.3, 0, 33.4), (.4, 1.7, 4.6), 'salt', 'salt', None, 0) for s in (-1, 1)]
+    if M.q < 2: M.snow((0, 0, 40.2), 5.0, 3.8, 2.0, 0, (4, 3) if M.q == 0 else (2, 2), over=0)
+    M.hbox(-2, 2, -1.5, 1.5, 0, 40)
+
+
 def trailer(M):
     """farm trailer on rubber tyres, 160 x 62, bed at 34, sides to 52"""
     r = M.r; z = 34.0
@@ -1090,8 +1175,8 @@ MODELS = {k: (globals()[k], s, t) for k, s, t in (('logs', 'wood', None), ('fire
     ('saltsacks', 'sand', '112 124 96'), ('tarpload', 'wood', '104 112 82'), ('hedgehog', 'metal', None), ('booth', 'metal', '128 142 140'), ('phone', 'metal', WEST), ('tractor', 'metal', '152 60 44'), ('trailer', 'wood', '92 112 84'), ('haywagon', 'dirt', None), ('panels', 'concrete', None),
     ('splinter', 'wood', None), ('pipes', 'concrete', None), ('trunk', 'wood', None), ('rock', 'rock', None), ('graves', 'rock', None), ('cross', 'rock', None), ('churns', 'metal', None), ('tub', 'metal', '120 104 92'),
     ('hallrod', 'metal', None), ('colguard', 'metal', None), ('basehub', 'wood', None), ('basemill', 'rock', None), ('baserail', 'concrete', None), ('basecross', 'metal', '116 124 126'), ('drum', 'metal', None), ('rebar', 'metal', None), ('rebar_w', 'metal', None), ('rebar_e', 'metal', None),
-    ('crane', 'metal', '74 84 78'), ('pump', 'wood', None), ('post', 'concrete', None))}
-SECOND = ('hallrod', 'colguard', 'basehub', 'basemill', 'baserail', 'basecross', 'drum', 'rebar', 'rebar_w', 'rebar_e', 'crane', 'pump', 'post')          # small things at flags, gates and yards
+    ('crane', 'metal', '74 84 78'), ('pump', 'wood', None), ('post', 'concrete', None), ('loader_e', 'metal', '158 104 58'), ('loadsnow', 'snow', None), ('marker', 'plastic', '224 222 214'), *((k, 'snow', None) for k in SNOWED))}
+SECOND = ('hallrod', 'colguard', 'basehub', 'basemill', 'baserail', 'basecross', 'drum', 'rebar', 'rebar_w', 'rebar_e', 'crane', 'pump', 'post', 'loader_e', 'loadsnow', 'marker', *SNOWED)          # small things at flags, gates and yards
 
 
 # ================================================================ drawing on the processor: the sheets with their normals, sun with shadow, sky, snow on what looks up
@@ -1220,9 +1305,9 @@ def models(names=()):
         tri, ms, used, hs = [], [], set(), []
         for q in (0, 1, 2):
             M = mesh(m, q); P, NN, U, S = M.done(); a = np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]), axis=1); ok = a > 2e-3; P, NN, U, S = P[ok], NN[ok], U[ok], S[ok]; assert np.isfinite(P).all() and np.isfinite(NN).all() and np.isfinite(U).all(), m; tri.append(len(P)); used |= set(S); n = 'cf_out_%s_lod%d' % (m, q); ms.append(n); smd('%s/%s.smd' % (d, n), P, NN, U, S)
-            if not q: H = [thin(h) for h in M.hulls]; X = P[(S != 'snow') & (S != 'straw')].reshape(-1, 3); hi, lo = X.max(0), X.min(0); hz = P[S != 'straw'].reshape(-1, 3)[:, 2].max()
+            if not q: H = [thin(h) for h in M.hulls]; X = P[(S != 'snow') & (S != 'straw')].reshape(-1, 3); X = X if len(X) else P.reshape(-1, 3); hi, lo = X.max(0), X.min(0); hz = P[S != 'straw'].reshape(-1, 3)[:, 2].max()
         for k, h in enumerate(H): n = 'cf_out_%s_hull%d' % (m, k); modelio.write_hull_smd('%s/%s.smd' % (d, n), [h]); hs.append(n)
-        t = (0, 18, 48) if m in SECOND else (0, 32, 85) if m in SMALL else (0, 50, 115); open('%s/cf_out_%s.vmdl' % (d, m), 'w', newline='\n').write(modelio.vmdl_text('cf_out_' + m, REL, ms, [('cf_out_%s.vmat' % s, FOREIGN.get(s) or '%s/cf_out_%s.vmat' % (REL, s)) for s in ('wood', 'soft', 'hard', 'snow', 'ember', 'hay', 'straw') if s in used], hs, surface=MODELS[m][1], lod_thresholds=[v / modelio.LOD_SCALE for v in t]))
+        t = (0, 50, 115) if m in ('loader_e', 'loadsnow', *SNOWED) else (0, 18, 48) if m in SECOND else (0, 32, 85) if m in SMALL else (0, 50, 115); open('%s/cf_out_%s.vmdl' % (d, m), 'w', newline='\n').write(modelio.vmdl_text('cf_out_' + m, REL, ms, [('cf_out_%s.vmat' % s, FOREIGN.get(s) or '%s/cf_out_%s.vmat' % (REL, s)) for s in ('wood', 'soft', 'hard', 'snow', 'ember', 'hay', 'straw') if s in used], hs, surface=MODELS[m][1], lod_thresholds=[v / modelio.LOD_SCALE for v in t]))
         A = np.concatenate(H); J[m] = dict(tris=tri, min=lo.round(1).tolist(), max=hi.round(1).tolist(), top=round(float(hz), 1), solid=[A.min(0).round(1).tolist(), A.max(0).round(1).tolist()], hulls=len(H), slots=sorted(used)); print('%-10s %5d %5d %4d  %4d..%4d %4d..%4d top %4d  %d hulls' % (m, *tri, lo[0], hi[0], lo[1], hi[1], hz, len(H)), flush=True)
     json.dump(J, open(j, 'w'), indent=1)
 

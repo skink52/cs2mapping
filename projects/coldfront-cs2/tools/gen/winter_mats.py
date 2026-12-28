@@ -1,6 +1,6 @@
 """winter_mats.py: the snow, slush, ice and frost materials of mg_coldfront, painted by code, and the falling snow.
 
-  python tools/gen/winter_mats.py [--only ground|roofs|tops|panes|marks|ice|far|fx]     writes W_OUT (addon form: vmat + png + vpcf) and winter.json, which use() reads
+  python tools/gen/winter_mats.py [--only ground|roofs|tops|panes|marks|road|ice|far|fx]     writes W_OUT (addon form: vmat + png + vpcf) and winter.json, which use() reads
   use(C)      with ground_look.SNOW = 1 and --own: swaps the ground's materials for the ones with a snow layer, adds the rest to ctx.MATS
   weight3(...)    how much snow csgo_environment_blend shows for a paint value (F_USE_NEW_BLENDING 1), read from the shader of the install; paint_for(key, share) turns it round
 Today's materials (ground_own.py) stay as they are: with SNOW = 0 nothing of this file is used. Numbers of the snow layer: Valve's rocky_mossy_ground_1a_snow_blend_1 and
@@ -20,7 +20,7 @@ SOFT, SCALE3, ZERO3, INFL = .12, 1.0, .5, 2.0
 KIND = {'snow': ('salt', SNOW, 256), 'trod': ('crust', 'C6C6D1', 200)}
 GROUND = ('g_field', 'g_dirt', 'g_mud', 'g_yard', 'g_fan', 'g_sett', 'g_asph', 'g_slab', 'g_base', 'g_ballast', 'g_plough'); WET = ('g_fan', 'g_sett', 'g_asph', 'g_slab', 'g_base'); TROD = WET + ('g_yard', 'g_mud')
 # surfaces whose upper side gets snow by paint (roofs, wall tops, boxes): names of ground_own.PLAIN
-TOPS = 'tile r_red r_brown r_slate r_scale r_eternit r_felt roof_flat r_tin corrugated planks boards cover concrete stone ashlar rubble plinth g_kerb g_mason sack sack2 canvas iron timber brick debris log sill slab slabs straw'.split()
+TOPS = 'tile r_red r_brown r_slate r_scale r_eternit r_felt roof_flat r_tin corrugated planks boards cover concrete stone ashlar rubble plinth g_kerb g_mason sack sack2 canvas iron timber brick debris log sill slab slabs straw g_plank'.split()
 FAR = {'field': .55, 'meadow': .55, 'far': .55, 'stubble': .60, 'furrow': .55, 'spruce': .38, 'hedge': .30, 'crown': .10}      # share of snow worked into the pictures of what is only seen from afar
 GLINT = {'g_flSnowGlintIntensity': '0.5', 'g_flSnowGlintSparkle': '1.0', 'g_flSnowGlintTwinkleAmount': '0.02', 'g_flSnowGlintTwinkleSpeed': '5.0'}
 HOUSE = {'tile': (0, 1024, 8, 6.0), 'slate': (1024, 400, 8, 7.0)}            # strip in the kit's roof picture: top row, rows, border, pixels a unit
@@ -192,6 +192,53 @@ def marks(own):
     own['m']['w_leaves'] = [write('leaves', GO.overlay('w_leaves').replace(GO.REL, REL).replace('ground_own', 'winter_mats')), 256, m]
 
 
+def road(own):
+    """what a winter road shows from close by. w_ruts: tyre prints in slush, 512 u along, 64 across; the lower half is the same print fading out over 128 u. w_road: iron covers with a ring of thawed
+    stone, gully grates, tar patches, a mended trench, tar on cracks, all on one picture (ROAD says where). Colour, mask, normal and roughness; shader csgo_static_overlay lit"""
+    from scipy import ndimage as ndi
+    W_, H_ = 4096, 512; px = 8.0; x, y = np.meshgrid((np.arange(W_) + .5) / px, (np.arange(H_) + .5) / px); wn = noise(H_, W_, 9, 21); wb = noise(H_, W_, 70, 22); wf = noise(H_, W_, 1.4, 23); r = np.random.default_rng(24); core = np.zeros((H_, W_)); lug = np.zeros((H_, W_)); berm = np.zeros((H_, W_)); T = 2 * np.pi / 512
+    for i, (c, w, p) in enumerate(((21, 9.5, 5.12), (30, 10.5, 6.4), (39, 9.5, 4.0), (46, 8.5, 5.12))):                       # four passes that wander a little; block tread, a rib in the middle
+        o = c + 3.6 * np.sin(T * x * r.integers(1, 3) + r.uniform(0, 6.28)) + 1.7 * np.sin(T * x * r.integers(3, 6) + r.uniform(0, 6.28)) + .35 * wn; d = y - o; q = np.clip((w / 2 - np.abs(d) + .25 * wf) / .9, 0, 1) * np.clip(.86 + .5 * np.roll(wb, 700 * i, 1), .15, 1)
+        t = np.clip(.5 + 1.7 * np.cos(2 * np.pi * (x + np.abs(d) * .55) / p), 0, 1) * (np.abs(np.abs(d) - w * .27) > .5) * (np.abs(d) > .55); lug = np.where(q > core, t, lug); core = np.maximum(core, q); berm = np.maximum(berm, np.exp(-((np.abs(d) - w / 2 - 1.1) / 1.1) ** 2) * np.clip(.5 + .8 * np.roll(wb, 300 * i, 1) + .4 * wn, 0, 1))
+    berm = berm * (1 - core); side = np.clip((y - 5) / 7, 0, 1) * np.clip((59 - y) / 7, 0, 1); wet = GO.hexlin('2C2D2F')[None, None]; slush = GO.hexlin('8F9299')[None, None]; ridge_ = GO.hexlin('A9ADB6')[None, None]; a = (core * (1 - .55 * lug))[..., None]; b = berm[..., None]
+    col = (slush * (1 - a) + wet * a) * (1 - b) + ridge_ * b; col = col * np.exp(.06 * wn + .07 * wf)[..., None]; m = np.clip(core * (.50 + .28 * (1 - lug)) + .72 * berm, 0, 1) * side * np.clip(.86 + .25 * wn, .3, 1); fade_ = np.clip((128 - x) / 128 + .16 * wn - .05, 0, 1) * (x < 128)
+    GO.save(np.clip(np.concatenate([col, col]), .002, .8), D + '/cf_w_ruts_color.png'); img(255 * np.concatenate([m, m * fade_]), 'cf_w_ruts_mask'); h = 1.0 * berm - .7 * core * (1 - lug); h = np.concatenate([h, h]); gy, gx = np.gradient(ndi.gaussian_filter(h, 1.0, mode='wrap')); v = np.stack([-gx * px, gy * px, np.full_like(gx, 1.5)], -1); v /= np.linalg.norm(v, axis=-1, keepdims=True); img(v * 127.5 + 127.5, 'cf_w_ruts_normal')
+    q = np.clip(.62 - .36 * core * (1 - lug) + .06 * wf, .16, .9); img(255 * np.concatenate([q, q]), 'cf_w_ruts_rough')
+    N = 2048; C_, M_, R_, Z_ = np.zeros((N, N, 3)) + GO.hexlin('3A3A39'), np.zeros((N, N)), np.full((N, N), .7), np.zeros((N, N)); hx = lambda s: GO.hexlin(s)[None, None]
+    def cell(k):
+        x0, y0, w, h, uw, uh = ROAD[k]; X_, Y = np.meshgrid((np.arange(w) + .5) / w * uw - uw / 2, (np.arange(h) + .5) / h * uh - uh / 2); n = [noise(h, w, s, 30 + x0 // 64 + y0 // 32 + j) for j, s in enumerate((3, 14, 48, 1.1))]; return np.s_[y0:y0 + h, x0:x0 + w], X_, Y, n
+    def put(k, c, m, ro, z): s = np.s_[ROAD[k][1]:ROAD[k][1] + ROAD[k][3], ROAD[k][0]:ROAD[k][0] + ROAD[k][2]]; C_[s], M_[s], R_[s], Z_[s] = np.clip(c, .002, .8), np.clip(m, 0, 1), np.clip(ro, .12, .95), z
+    def rim(k, X_, Y, n, e=.09): x0, y0, w, h, uw, uh = ROAD[k]; return np.clip((1 - np.maximum(np.abs(X_) / (uw / 2), np.abs(Y) / (uh / 2))) / e, 0, 1)                    # nothing reaches the border of its cell
+    s, X_, Y, n = cell('cover'); d = np.hypot(X_, Y); halo = np.clip((19.6 + 2.2 * n[2] + .8 * n[1] - d) / 5.5, 0, 1); ring = (d < 15.0); lid = d < 12.6; gap = np.exp(-((d - 12.6) / .32) ** 2); rad = np.clip(.5 + 3 * np.cos(np.arctan2(Y, X_) * 24), 0, 1) * (d > 9.6) * (d < 11.8); gx_, gy_ = np.abs((X_ + 1.3) % 2.6 - 1.3), np.abs((Y + 1.3) % 2.6 - 1.3); stud = np.clip((.95 - np.maximum(gx_, gy_)) / .18, 0, 1) * (d < 9.0)
+    hole = np.minimum.reduce([np.hypot(X_ - 5.2 * np.cos(t), Y - 5.2 * np.sin(t)) for t in np.arange(6) * np.pi / 3]) < .75; up = np.clip(rad + stud, 0, 1); iron = hx('45403B') * (1 - .35 * (1 - up))[..., None] * np.exp(.10 * n[0] + .10 * n[1])[..., None]; rust = np.clip(.4 * n[1] + .25 * n[2], 0, .6)[..., None]; iron = iron * (1 - rust) + hx('5A3A26') * rust; fill = hx('6B6862') * np.exp(.07 * n[0] + .06 * n[3])[..., None]; stone = hx('2B2A29') * np.exp(.12 * n[1])[..., None]
+    c = np.where(lid[..., None], iron, np.where(ring[..., None], fill, stone)) * (1 - .8 * gap[..., None]); c = np.where(hole[..., None], .006, c); put('cover', c, np.where(ring, .98, halo * .74), np.where(lid, .42 + .2 * (1 - up), np.where(ring, .6, .24)), np.where(lid, .5 * up, .5) - .9 * gap - 1.2 * hole)
+    s, X_, Y, n = cell('gully'); w_ = np.maximum(np.abs(X_), np.abs(Y)); halo = np.clip((13.2 + 1.2 * n[2] - w_) / 3.0, 0, 1); fr = w_ < 10.0; inn = w_ < 8.6; bar_ = np.clip((.55 - np.abs((X_ + 1.1) % 2.2 - 1.1)) / .12, 0, 1); bar_ = np.maximum(bar_, np.abs(Y) < .8); iron = hx('403A35') * np.exp(.10 * n[0] + .12 * n[1])[..., None]
+    c = np.where(inn[..., None], iron * bar_[..., None] + .004, np.where(fr[..., None], iron, hx('302F2D') * np.exp(.12 * n[1])[..., None])); put('gully', c, np.where(fr, .98, halo * .8), np.where(fr, .45, .24), np.where(inn, 1.6 * bar_ - 1.1, .5 * fr))
+    s, X_, Y, n = cell('valve'); d = np.hypot(X_ / 1.35, Y); halo = np.clip((7.6 + .8 * n[2] - d) / 2.4, 0, 1); lid = d < 4.6; gap = np.exp(-((d - 4.6) / .28) ** 2); iron = hx('3E3A38') * np.exp(.12 * n[0] + .10 * n[1])[..., None]; put('valve', np.where(lid[..., None], iron, hx('55524D') * np.exp(.08 * n[0])[..., None]) * (1 - .8 * gap[..., None]), np.where(d < 5.8, .97, halo * .75), np.where(lid, .42, .3), .4 * lid - .8 * gap)
+    for k in ('tar_a', 'tar_b', 'trench'):                                                          # newer asphalt let into the street, its joint sealed with bitumen
+        s, X_, Y, n = cell(k); uw, uh = ROAD[k][4:]; e = np.minimum(uw / 2 - 3.2 - np.abs(X_ + (.5 if k == 'trench' else 1.2) * n[2]), uh / 2 - 3.0 - np.abs(Y + (.45 if k == 'trench' else 1.0) * n[2])); inside = np.clip(e / .5, 0, 1); seam_ = np.exp(-(e / .75) ** 2); worn = np.clip(.88 + .22 * n[1] + .14 * n[2], .25, 1)
+        c = hx({'tar_a': '363637', 'tar_b': '2F2F31', 'trench': '3B3A39'}[k]) * np.exp(.13 * n[3] + .10 * n[1])[..., None]; c = c * (1 - .72 * seam_[..., None]); put(k, c, np.maximum(inside * worn * .93, seam_ * .95), .62 - .34 * seam_ - .12 * (n[2] > .4), .35 * inside + .25 * seam_ + .07 * n[3])
+    s, X_, Y, n = cell('seal'); p = Image_lines(ROAD['seal'][2], ROAD['seal'][3], 41); p = ndi.gaussian_filter(p, 1.1) * rim('seal', X_, Y, n, .10); put('seal', hx('191A1C') * np.exp(.08 * n[0])[..., None], np.clip(p * 1.35, 0, .94), np.full_like(p, .26), .5 * p)
+    GO.save(C_, D + '/cf_w_road_color.png'); img(255 * M_, 'cf_w_road_mask'); img(255 * R_, 'cf_w_road_rough'); gy, gx = np.gradient(ndi.gaussian_filter(Z_, .9)); v = np.stack([-gx * 9, gy * 9, np.full_like(gx, 1.6)], -1); v /= np.linalg.norm(v, axis=-1, keepdims=True); img(v * 127.5 + 127.5, 'cf_w_road_normal')
+    for k, u, q in (('ruts', 512, W_), ('road', 256, N)):
+        t = GO.overlay('w_' + k).replace('TextureNormal "materials/default/default_normal.tga"', 'TextureNormal "%s/cf_w_%s_normal.png"' % (GO.REL, k)).replace('TextureRoughness "materials/default/default_rough.tga"', 'TextureRoughness "%s/cf_w_%s_rough.png"' % (GO.REL, k)); own['m']['w_' + k] = [write(k, t.replace(GO.REL, REL).replace('ground_own', 'winter_mats')), u, q]
+
+
+# cell of the road picture: x, y, width, height in pixels, width and height in units
+ROAD = {'cover': (0, 0, 704, 704, 44, 44), 'gully': (704, 0, 512, 512, 30, 30), 'valve': (1216, 0, 320, 256, 21, 17), 'tar_a': (0, 704, 1280, 512, 112, 45), 'tar_b': (0, 1216, 1024, 448, 88, 38), 'trench': (0, 1664, 2048, 384, 176, 33), 'seal': (1024, 1216, 1024, 448, 120, 52)}
+
+
+def Image_lines(w, h, seed):
+    """bitumen poured on a net of cracks: one long wandering line with branches"""
+    from PIL import Image, ImageDraw
+    r = np.random.default_rng(seed); im = Image.new('L', (w, h)); g = ImageDraw.Draw(im)
+    def run(p, a, n, w_, dep):
+        for _ in range(n):
+            a += r.normal(0, .21); q = (p[0] + 26 * np.cos(a), p[1] + 26 * np.sin(a)); g.line([tuple(p), q], 255, max(4, int(w_ + r.normal(0, 1.6)))); g.ellipse([q[0] - w_ / 2, q[1] - w_ / 2, q[0] + w_ / 2, q[1] + w_ / 2], 255); p = q; a *= .93 if dep == 0 else 1
+            if dep < 2 and r.random() < .20: run(p, a + r.choice((-1, 1)) * r.uniform(.7, 1.4), r.integers(4, 11), w_ * .8, dep + 1)
+    run((30, h * .45), 0.0, 38, 13, 0); return np.asarray(im, float) / 255
+
+
 def far(own):
     """what is only seen from afar: the snow is in the picture (one layer)"""
     s = GO.lin(np.asarray(get(D + '/cf_w_snow_color.png').resize((1024, 1024)), np.float32) / 255)
@@ -291,7 +338,7 @@ def main(argv):
     os.makedirs(D, exist_ok=True); j = W_OUT + '/winter.json'; only = argv[argv.index('--only') + 1] if '--only' in argv else None; own = json.load(open(j)) if os.path.exists(j) else {}
     for k in ('g', 'roof', 'top', 'm'): own.setdefault(k, {})
     if not only or not os.path.exists(D + '/cf_w_snow_color.png'): snow()
-    for k, q in (('ground', ground), ('roofs', roofs), ('tops', tops), ('marks', marks), ('ice', ice), ('far', far), ('panes', panes)):
+    for k, q in (('ground', ground), ('roofs', roofs), ('tops', tops), ('marks', marks), ('road', road), ('ice', ice), ('far', far), ('panes', panes)):
         if only in (None, k): q(own); print(k, flush=True)
     if only in (None, 'fx'): fx()
     with open(j, 'w') as f: json.dump(own, f, indent=1)

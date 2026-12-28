@@ -15,7 +15,7 @@ import props_out as PO
 GROUNDS = {'farm_yard': 'yard', 'mill_quay': 'sett', 'market': 'market', 'alleys': 'sett', 'rail_yard': 'ballast', 'crossing': 'slab', 'gate_street_w': 'sett', 'gate_street_e': 'sett',
     'base_w': 'base', 'base_e': 'slab'}
 SURFACES = {'asphalt': 'asphalt', 'cobble': 'sett', 'slab': 'slab', 'dirt': 'lane', 'path': 'lane', 'gravel': 'lane'}
-CUTS = {'asphalt': (.79, .44), 'sett': (.86, .44), 'slab': (.80,), 'lane': (.76, .44, .20)}                             # strip lines as parts of half the width: gutter, wheel tracks, ridge
+CUTS = {'asphalt': (.79, .60, .44, .28), 'sett': (.86, .60, .44, .28), 'slab': (.80, .60, .44, .28), 'lane': (.76, .44, .20)}                             # strip lines as parts of half the width: gutter, wheel tracks, ridge
 KERB_W, KERB_H, DASH = 11.0, 6.0, 4.5
 
 
@@ -54,7 +54,7 @@ def terrain(C, roads, height):
         else: sh.road(ln, strips(150.0, 'slab'), 'slab', step=128, tag='main')
     for r in roads:
         if r['kind'] == 'ballast': sh.road(r['line'], RL.COLS, 'ballast', step=96, tag=r['id']); continue
-        def cls(s, t, k=r['kind'], main=r.get('main'), ln=r['line']): return 'line' if main and abs(t) < DASH and s % 384 < 128 and not BK.bad(C, *S.at_s(ln, s), 40, 200) else k
+        def cls(s, t, k=r['kind'], main=r.get('main'), ln=r['line']): return 'line' if main and not LK.SNOW and abs(t) < DASH and s % 384 < 128 and not BK.bad(C, *S.at_s(ln, s), 40, 200) else k
         sh.road(r['line'], strips(r['half'], r['kind'], r.get('main')), cls, step=64 if r.get('main') else 84, bars=bars, tag=r['id'], closed=r.get('loop', False))
     BK.patches(C, roads); n = sh.build(L); C.note('terrain: %(faces)d faces, %(triangles)d triangles in %(tiles)d tiles, %(corners)d corners, %(mended)d joints mended, %(dropped)d slivers left out' % n)
     if n['overlaps']: C.note('RED terrain: %d pieces left out because they lie over another, first at %s' % (n['overlaps'],

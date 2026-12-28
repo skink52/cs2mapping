@@ -129,8 +129,10 @@ def put(C, note, f, L, W, h, key):
     elif has('cart'): o.fit('cart', 0, 0, 0, L, W, h, flip)
     elif has('tractor and trailer'): e = 1 if v % 2 else -1; t = 1.24; a = 122 * t; o.fit('tractor', e * (L - a) / 2, 0, 0, a, 60 * t, 76 * t, 0 if e > 0 else 180, rendercolor=('152 60 44', '74 96 128')[v % 2]); o.fit('tarpload', -e * (a + 3) / 2, 0, 0, L - a - 3, W * .84, h, 0, rendercolor=tarp)
     elif has('tractor'): o.fit('tractor', 0, 0, 0, L, W, h * 1.32, flip, rendercolor='74 96 128')
+    elif has('eastern wheel loader') and 'loader_e' in _J: o.fit('loader_e', 0, 0, 0, L, W, ext('loader_e')[2][2] * L / 222, flip, rendercolor='158 104 58')          # East's yard: not the American machine
     elif has('combine', 'excavator', 'loader'):
-        k = min(L / 336.1, W / 123.4, h / 171.1 * 1.05); t = 90 + flip; e = 1 if t == 90 else -1; [o.raw(q, e * 17.5 * k, 0, 0, k, t, solid='6' if q != 'loader_g' else '0') for q in ('loader_b', 'loader_f', 'loader_g')]
+        k = min(L / 336.1, W / 123.4, h / 171.1 * 1.05); t = 270 - flip; e = 1 if t == 90 else -1; [o.raw(q, e * 17.5 * k, 0, 0, k, t, solid='6' if q != 'loader_g' else '0', **({} if q == 'loader_g' else dict(rendercolor='172 166 162'))) for q in ('loader_b', 'loader_f', 'loader_g')]
+        if 'loadsnow' in _J: o.raw('loadsnow', e * 17.5 * k, 0, 0, k, t, solid='0')          # dull, a few winters old, and snowed in like all round it
     # ---- drums, churns, reels
     elif has('churn'): o.fit('churns', 0, 0, 0, L, W, h, flip)
     elif has('milk ramp') and L > 100: o.fit('churns', -17, 0, 0, L - 34, W * .86, h, flip); o.fit('crate_f', L / 2 - 16.5, 0, 0, 32, W * .86, h * .62, 0)
@@ -184,7 +186,7 @@ def panels(C, K, key, line, a, b, h, t, slalom=False):
     import shapes as S
     cuts = [a] + [s for s in S.cum(line) if a + 8 < s < b - 8] + [b]                      # a panel never crosses a corner of the wall
     for u, v in zip(cuts, cuts[1:]): F += frames(C, line, u, v, 160.0 if slalom else 128.0 if h < 200 else 200.0)
-    for i, (f, l, up, d) in enumerate(F): o = Slot(C, f, '%s/panel%d_%d' % (key, int(a), i)); n = 'slalom' if slalom else 'fence64' if l < 90 else 'fence128' if l < 180 else 'fence256'; o.fit(n, 0, 0, -6, l, t, h + up + 6, 180 * (i % 2 if slalom else 0)); drop = max(drop, d)
+    for i, (f, l, up, d) in enumerate(F): o = Slot(C, f, '%s/panel%d_%d' % (key, int(a), i)); n = 'slalom' if slalom else 'fence64' if l < 90 else 'fence128' if l < 180 else 'fence256'; o.fit(n, 0, 0, -6, l, t, h + up + 6, 180 * (i % 2 if slalom else 0), **(dict(rendercolor='190 185 174') if slalom else {})); drop = max(drop, d)
     return drop + 9.0
 
 
@@ -217,7 +219,7 @@ def tubs(C, f, L, W, h, key):
 
 def engine(C, f, L, W, h, key):
     if not ready(C): return False
-    o = Slot(C, f, key); k = min(L / 401.8, W / 136.8, h / 182.0 * 1.02); o.raw('loco', -3.4 * k, 0, .4 * k, k, 0); return True
+    o = Slot(C, f, key); k = min(L / 401.8, W / 136.8, h / 182.0 * 1.02); o.raw('loco', -3.4 * k, 0, .4 * k, k, 0); 'snow_loco' in _J and o.raw('snow_loco', -3.4 * k, 0, .4 * k, k, 0, solid='0'); return True
 
 
 def booth(C, f, L, W, h, key):
@@ -253,7 +255,9 @@ def details(C):
     # what travellers left at the pass office
     o = at('customs', 2270, 1467, 0.0); o.fit('crate_l', 0, 0, 0, 72, 24, 34, 90); o.raw('case', -14, 2, 34, 1.0, 6, solid='0'); o.raw('case', 54, 1, 0, 1.0, 3, solid='0'); shut('customs', o, 138, 24, 70)
     # tools of the pointsman and the stokers on the signal box, a pail at the washing stair
-    o = at('points', 1711, -1300, 90.0); o.raw('broom', -10, 0, 0, 1.0, 90, tilt=(0, 0), solid='0'); o.raw('shovel', 10, 0, 0, 1.0, 90, solid='0')
+    import leaning                                                                   # 29 Dec 2026: they lean on the plain wall (x 1715) right of the door of the box; the bank falls there, so each foot asks for its own ground
+    for n, y, a, b in (('broom', -1364, 9.0, 2.0), ('shovel', -1375, 8.0, -2.0)):
+        q = leaning.pose(n, a, b); o = at('points_' + n, 1715 - q['out'], y, 90.0); o.raw(n, 0, 0, q['up'], 1.0, 90 + q['yaw'], tilt=q['tilt'], solid='0')
     o = at('washing', -925, 1287, 128.9); o.raw('pail', 0, 0, 4, 1.0, 20, tilt=(9, 0), solid='0')
 
 
