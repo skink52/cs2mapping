@@ -16,7 +16,7 @@ const CONFIG = /** @type {any} */ ({
   PERF: { LINE: 60, SHED_UP: 5, SHED_DOWN: 4, WINDOW: 32, MODULES: true },
   // traces a tick; a kind waits for the next tick once this many are used (plan section 14: cover waits first). proj and gun never wait
   TRACES: { LIMIT: 40, WAIT: { cover: 24, exit: 30, guard: 34, ai: 36, use: 40 } },
-  TRACER_SPEED: 9000,
+  TRACER_SPEED: 9000, TRACER_FAR: 5, TRACER_AA: 2.5,      // u/s; size of the gunship's and the AA gun's, a man's gun has 1
   PARK_XY: { x: 0, y: 0 },
   CHAT: { SAY_GAP: 0.8, SAY_MAX: 6 },
   ADMINS: [],                   // player names that may type !bench; empty = the first human on a listen server only

@@ -205,6 +205,8 @@ vehKind({
     v.ent.body = need(gsName(team, "body"));
     // the eye and the muzzles are on the inner side of the turn, the eye clear of the hull
     v.data = { eye: [e[0], D * Math.max(C.SIDE, Math.abs(e[1])), e[2]], guns: [0, 1, 2].map((k) => { const g = M.guns && M.guns[k] || [80 - 85 * k, 60, -8]; return [g[0], D * Math.abs(g[1]), g[2]]; }) };
+    // with a gunner aboard flash, streak and shell come out of the guns he sees beside him (the ones outside hang 170 u further ahead: his rounds came from nowhere, seen in CS2 28 Dec)
+    if (C.STATION && M.station && M.near) { const y = v.data.eye; v.data.near = M.near.map((q) => [y[0] + q[0], y[1] + D * Math.abs(q[1]), y[2] + q[2]]); }
     return v;
   },
   canEnter: (v, seat, p) => (GS && GS.v === v && !GS.crash && !p.bot ? "" : "NO"),
@@ -260,8 +262,8 @@ function gsAllowed(S, E, yaw, pitch) {
 }
 function gsShoot(S, k, o, dir, by) {
   const G = CONFIG.GUNSHIP.GUNS, g = GS_GUNS[k], K = G[g], pj = pjFire({ kind: g, pos: o, dir, to: vadd(o, dir, Math.min(G.RANGE, (o.z - DATUM + 400) / -dir.z)), at: TNOW + K.FLIGHT, by, team: S.team }); if (!pj) return false;
-  const m = local(S.v.pose.pos, S.v.pose.B, S.v.data.guns[k]), d = vsub(pj.to, m), n = vlen(d) || 1, a = angOf(vscale(d, 1 / n)); S.shots++; pj.from = m; bump("gs_" + g);
-  if (k === 0) { if (S.g25.shots & 1) tracer(m, vscale(d, 1 / n), n); if (S.g25.shots % 4 !== 1) return true; }
+  const m = local(S.v.pose.pos, S.v.pose.B, (by !== undefined && by >= 0 && S.v.data.near || S.v.data.guns)[k]), d = vsub(pj.to, m), n = vlen(d) || 1, a = angOf(vscale(d, 1 / n)); S.shots++; pj.from = m; bump("gs_" + g);
+  if (k === 0) { tracer(m, vscale(d, 1 / n), n, CONFIG.TRACER_FAR); if (S.g25.shots % 4 !== 1) return true; }
   else if (pj.ent) { try { pj.ent.Teleport({ position: m, angles: a }); } catch (e) {} }
   fxMuzzle(m, a); sndAt(g, m); if (k === 2) gsWarn(S, pj, K);
   return true;

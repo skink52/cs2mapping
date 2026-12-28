@@ -110,7 +110,7 @@ function beginBattle() {
 }
 const P_ANN = () => CONFIG.PHASE.ANNOUNCE;
 function teamScore(t) { let n; try { n = GameRules.GetTeamScore(t); } catch (e) {} return Number.isFinite(n) ? n : game.score[t]; }
-const scoreLine = () => TEAM_NAME[T] + " " + teamScore(T) + " : " + teamScore(CT) + " " + TEAM_NAME[CT];
+const scoreLine = () => TEAM_NAME[CT] + " " + teamScore(CT) + " : " + teamScore(T) + " " + TEAM_NAME[T];
 function announceTeam(team, title, sub, kind, secs, rank) { for (const q of players.values()) if (!q.bot && q.team === team) announce(q, title, sub, kind, secs, rank); }
 
 // ------------------------------------------------------------------ waves: the dead of a side go together

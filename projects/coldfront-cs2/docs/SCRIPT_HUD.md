@@ -1,7 +1,7 @@
 # mg_coldfront HUD
 
 Files: `src/08_cfg_hud.js`, `src/70_hudq.js` (queue, the only file that calls the layout), `src/71_hud.js` (panels), `src/72_sight.js` (sights, lock ring, threat arcs),
-`tools/cf_hud.py` (layout, css, pictures, this table), `test/test_hud.mjs`. Everything here is simulated; the new look (28 Dec evening) has not been seen in CS2 yet.
+`tools/cf_hud.py` (layout, css, pictures, this table), `test/test_hud.mjs`. Everything here is simulated; the new look of 28 Dec was seen in CS2 the same evening.
 
 ```
 python tools/cf_hud.py [<addon content out>] [--slides N]     layout + css + pictures + this table + out/hud.json, then create/hud_check.py, then previews in out/hud/

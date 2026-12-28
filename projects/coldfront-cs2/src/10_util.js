@@ -261,19 +261,25 @@ function fxPoint(pool, count, pos, ang) {
 }
 function fxBoom(pos) { fxPoint("boom", CONFIG.POOL.BOOM, pos); }
 function fxMuzzle(pos, ang) { if (SHED < 4 || (TICK & 1)) fxPoint("muzzle", CONFIG.POOL.MUZZLE, pos, ang); }
-const tracers = [];
-function tracer(start, dir, len) {
+const tracers = [], tracerSize = [];
+// size: how thick and long it grows on its way; at 1 it is under a pixel wide past 2,000 u (seen in CS2, 28 Dec: the gunner saw none of his own rounds)
+function tracer(start, dir, len, size) {
   if (SHED >= 4 && (TICK & 1)) return;
   const i = (fxAt.tracer++ % CONFIG.POOL.TRACER) + 1, e = need("cf_fx_tracer_" + i); if (!e) return;
   for (let k = tracers.length - 1; k >= 0; k--) if (tracers[k].ent === e) tracers.splice(k, 1);
-  tracers.push({ ent: e, i, pos: start, dir, left: len, ang: angOf(dir), first: true });
+  const r = { ent: e, i, pos: vadd(start, dir, Math.min(45, len / 2)), dir, left: len - Math.min(45, len / 2), ang: angOf(dir), first: true, gone: 0, size: size || 1 };      // its tail starts at the muzzle
+  tracerGrow(r); tracers.push(r);
+}
+function tracerGrow(r) {      // whole steps: a call only when it changes
+  const k = Math.max(1, Math.min(r.size, Math.round(r.gone / 250 * 2) / 2)); if (tracerSize[r.i] === k) return;
+  tracerSize[r.i] = k; try { r.ent.SetModelScale(k); } catch (err) {}
 }
 function tickTracers(dt) {
   for (let i = tracers.length - 1; i >= 0; i--) {
     const r = tracers[i], step = Math.min(r.left, CONFIG.TRACER_SPEED * dt);
-    r.pos = vadd(r.pos, r.dir, step); r.left -= step;
+    r.pos = vadd(r.pos, r.dir, step); r.left -= step; r.gone += step;
     if (r.left <= 0) { parkEnt(r.ent, r.i); tracers.splice(i, 1); continue; }
-    try { if (r.first) { r.first = false; r.ent.Teleport({ position: r.pos, angles: r.ang }); } else r.ent.Move({ position: r.pos }); } catch (e) { tracers.splice(i, 1); }
+    try { if (r.first) { r.first = false; r.ent.Teleport({ position: r.pos, angles: r.ang }); } else { r.ent.Move({ position: r.pos }); if (r.size > 1) tracerGrow(r); } } catch (e) { tracers.splice(i, 1); }
   }
 }
 // round stings: a point_soundevent cf_snd_<event>; a missing one is skipped

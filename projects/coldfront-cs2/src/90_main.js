@@ -47,7 +47,7 @@ function resetRound(soft) {
   }
   runHook("reset", soft);
   for (const r of tracers) if (soft) parkEnt(r.ent, r.i);
-  tracers.length = 0;
+  tracers.length = tracerSize.length = 0;
   if (!soft) { entCache.clear(); missing.clear(); }
   loadWorld(); startGame(); srvRound();
   for (const p of players.values()) { if (!p.bot) { hClass(p, "cf_end", "show", false); hqReset(p); } if (onSide(p)) lobbyIn(p, false); }

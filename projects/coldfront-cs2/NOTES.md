@@ -2,13 +2,15 @@
 
 AI-generated (Claude) for skink52. Third warfare map: 64 players, five flags, 1-2 tanks a side, a gunship with a gunner that can be shot down.
 
-## Resume here (28 Dec 2026, 17:15)
+## Resume here (28 Dec 2026, evening)
 
-**Next build v20, map from `full9`** (`F:/CS2Offload/coldfront_work_20261228/full9`): `python -X cfkeep D:/work/warfare3/ready/night_v20.py go`. New in it after skink52 saw the photos:
+**v20 stands in the addon** (28 Dec 17:13 to 18:58, 105 min, map from `F:/CS2Offload/coldfront_work_20261228/full9`), looked at in CS2, hidden, one player with bots in the other seats. Not uploaded, by order. v19 whole: `F:/CS2Offload/coldfront_v19_whole_20261228`,
+back with `python -X cfkeep D:/work/warfare3/ready/night_v20.py restore`. After every compile: `sh D:/work/warfare3/ready/look_v20.sh` (reflections, pictures, frame rate). New in it after skink52 saw the photos:
 - **MEDIC** (class 4, limit 4 a side): infantry rifle, F = health box (`src/28_crate.js`, `CONFIG.HEALTHBOX`, model `cf_medbox` from `models/small/build.py`). To the server he is a `support`: hooks and shop words stay frozen.
 - **Class card**: four tiles with a portrait of the side's own soldier. `tools/class_portraits.py` cuts them out of CS2 pictures (`cfp pose`, steps `D:/work/warfare3/look/steps_pose.txt`); private, in `F:/CS2Offload/coldfront_work_20261228/portraits` (`COLDFRONT_PORTRAITS`). Without them the HUD builds with map symbols.
-- **HUD restyled** (skink52, 28 Dec: solid, at the top over CS2's clock, one classy theme): "Look" in `docs/SCRIPT_HUD.md`. Drawn preview only until the build.
+- **HUD restyled** (skink52, 28 Dec: solid, at the top over CS2's clock, one classy theme): "Look" in `docs/SCRIPT_HUD.md`. Seen in CS2: the strip covers CS2's clock, score and portraits. Announcements are as wide as their words.
 - **Gunship**: each gun stands on a platform bolted to the deck (`models/gunships/station.py`); before, half of the base hung over the sill.
+- **Tracers** (script only, after the build): the gunner saw none of his own (under a pixel wide past 2,000 u) and they began at the guns outside, 170 u from the ones he sees. Now they leave the muzzle beside him (`near` in the layout) and grow on their way (`TRACER_FAR`, `TRACER_AA`).
 - Own small models: tracer, shell, mine, crate. Two-player fixes from the list below.
 
 ## Before that (28 Dec 2026, 16:00)

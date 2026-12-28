@@ -81,7 +81,8 @@ def models(own=(), root=own_addon.OUT):
         t, g, a = T['cf_tank_' + s], G['cf_gunship_' + s], A['cf_aa_' + s]; q = t['points']; p = g['parts']; e = g['points']; f = a['points']
         M['tank_' + s] = dict(seats=dict(mg=r1(q['mg_seat'])), mg=r1(q['mg']), muzzle=r1(q['muzzle']), exits=len(q['exits']), exhaust=r1(q['exhaust'][0]), **(dict(skins=t['parts']['hull']['skins'], paints=[{k: p_[k] for k in ('id', 'skins', 'tracks')} for p_ in t.get('paints', [])]) if 'tanks' in own else {}))
         gun = [[u + v for u, v in zip(p[k]['pivot'], rot(p[k]['rest_angles'], p[k]['muzzle']))] for k in ('gun_25', 'gun_40', 'gun_105')]
-        M['gunship_' + s] = dict(eye=r1(e['gunner_eye']), guns=[r1(v) for v in gun], fire=r1(e['engine_fire']), fire2=r1(e['engine_fire_2']), smoke=r1(e['smoke']), flares=[r1(v) for v in e['flares']],
+        near = p['gunner_station']['muzzles_from_eye']; near = [r1(near[k]) for k in ('g25', 'g40', 'g105')]      # where the gunner sees his muzzles; guns = where the ground sees them
+        M['gunship_' + s] = dict(eye=r1(e['gunner_eye']), guns=[r1(v) for v in gun], near=near, fire=r1(e['engine_fire']), fire2=r1(e['engine_fire_2']), smoke=r1(e['smoke']), flares=[r1(v) for v in e['flares']],
                                  **(dict(hit=box[s]) if box else {}), **(dict(skins=len(p['body']['skins']), wing='wing_l', prop='state', station=True) if 'gunships' in own else {}))
         M['aa_' + s] = dict(trunnion=r1(f['trunnion']), muzzle=[f['muzzle'][0]], muzzles=[r1(v) for v in f['muzzles']], seat=r1(f['seat']), sight=r1(f['sight_eye']))
     try: B = own_addon.parts('bikes')                                 # the motorbikes, once models/bikes/parts.json is there; the script has its own numbers for what is missing

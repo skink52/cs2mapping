@@ -77,7 +77,7 @@ function mountFire(m, p, pawn) {
   }
   if (enemy && !m.blocked) pjFire({ kind: "aa", pos, dir, by: p.slot, team: p.team });
   // the round itself flies from between the two barrels, flash and tracer come out of one and the other in turn
-  if (m.st.shots % 2 === 0) { const a = { pitch: m.pitch, yaw: m.yaw, roll: 0 }, at = vadd(pos, angleBasis(a).l, m.twin[(m.st.shots >> 1) % m.twin.length]); fxMuzzle(at, a); tracer(at, dir, len); }
+  if (m.st.shots % 2 === 0) { const a = { pitch: m.pitch, yaw: m.yaw, roll: 0 }, at = vadd(pos, angleBasis(a).l, m.twin[(m.st.shots >> 1) % m.twin.length]); fxMuzzle(at, a); tracer(at, dir, len, CONFIG.TRACER_AA); }
   if (m.st.shots % 3 === 1) sndAt("aafire", pos);
 }
 function mountAim(m, yaw, pitch, dt) {

@@ -674,7 +674,7 @@ def states():
     gun = {'cf_gun': on('show', 'g0', 'f2'), 'cf_gun_left': tx('0:43'), 'cf_gun_hp': on('w15'), 'cf_gun_b0': on('w14'), 'cf_gun_b1': on('w20'), 'cf_gun_b2': on('w8')}
     return {
         'briefing': st({'cf_clock': tx('0:12'), 'cf_brief': on('show', 'k0', 'at_b', 'cw'), 'cf_brief_class': tx('INFANTRY'), 'cf_brief_gun': tx('G3A3'), 'cf_brief_count': tx('12'), 'cf_brief_n1': tx(''), 'cf_brief_n2': tx('5/5', 'full'), 'cf_brief_n4': tx('0/4'), 'cf_brief_n3': tx('2/4'),
-                        'cf_sp_a': on('open'), 'cf_sp_b': on('open'), 'cf_ann': on('show', 'k_round', 'n0'), 'cf_ann_title': tx('ROUND 1'), 'cf_ann_sub': tx('EAST 0 : 0 WEST'), 'cf_toast': on('show', 'n0'), 'cf_toast_text': tx('SNIPER FULL')},
+                        'cf_sp_a': on('open'), 'cf_sp_b': on('open'), 'cf_ann': on('show', 'k_round', 'n0'), 'cf_ann_title': tx('ROUND 1'), 'cf_ann_sub': tx('WEST 0 : 0 EAST'), 'cf_toast': on('show', 'n0'), 'cf_toast_text': tx('SNIPER FULL')},
                        **pair(('cf_ann', 'cf_brief'), ('cf_brief', 'cf_toast'), ('cf_ann', 'cf_obj'))),
         'briefing_support': st({'cf_obj': on('show', 'me_e'), 'cf_brief': on('show', 'k2', 'at_base', 'ce'), 'cf_brief_class': tx('SUPPORT'), 'cf_brief_gun': tx('PK'), 'cf_brief_count': tx('3'), 'cf_brief_n2': tx('1/5'), 'cf_brief_n3': tx('3/4'), 'cf_brief_n4': tx('1/4'), 'cf_brief_does': tx('F  AMMO CRATE'), 'cf_sp_d': on('open')}),
         'infantry': st(dict(feed, **foot, **{'cf_flag_c': on('own_n', 'c6', 'by_w', 'here'), 'cf_cap': on('show', 'lc', 'own_n', 'by_w'), 'cf_cap_bar': on('w12'), 'cf_prompt': on('show'), 'cf_prompt_key': tx('E'), 'cf_prompt_text': tx('(HOLD)  SABOTAGE'),
