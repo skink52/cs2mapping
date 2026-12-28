@@ -444,7 +444,7 @@ prFind(p, pawn, now) -> Pt | null             // best point in the 3 x 3 cells: 
 
 - A lookup runs every 8th tick by slot and at once on USE. The found point is kept until the next lookup or until the man is 40 u out of reach. No trace: a wall test (one line) runs only when `use` is about to fire.
 - `can` returns the 1-3 words shown, `""` for "not for him, show nothing". No prompt explains a rule.
-- Priorities: exit or swap (seated: not a point) 100, dropped launcher 90, tank seat 80, repair 75, AA gun 70, rack 60, crate 40, aid 30, flag pole 10.
+- Priorities: exit or swap (seated: not a point) 100, tank seat 80, repair 75, AA gun 70, dropped launcher 65 (a tube on the ground hid the gun and the tank), rack 60, crate 40, aid 30, flag pole 10.
 
 | Point | Text |
 |---|---|

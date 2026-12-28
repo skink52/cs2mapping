@@ -40,7 +40,7 @@ The class decides the speed, not what they hold, so nothing a server does to the
 - They may take their gun while they work, and the work goes on. For 1.5 s after each shot from it (`TORCH.SHOT`) it stops: no health, no sparks, no flame, `HOLD FIRE`.
 - A stopped tank does not crawl away from the torch: it stands for the 2 s, also when its driver holds W.
 - SABOTAGE needs the hull in sight. A trace from the eyes is made at the start and every half second; a wall between ends it with `BLOCKED`.
-- One man counts at a tank. A torch takes over from a hand, never the other way; a second torch adds nothing. The tank must stand (under 30 u/s).
+- One man of each side counts at a tank. A torch takes over from a hand, never the other way; a second torch adds nothing. The tank must stand (under 30 u/s).
 - Nobody else keeps one: a Zeus that came from anywhere is taken from other classes within a second. One that a server gave a SUPPORT player is used and stays theirs until a seat, a mounted gun or a new life. Dropped with G it is removed from the world.
 - It hurts nobody: `OnModifyPlayerDamage` stops all damage of `weapon_taser` on this map and all damage of the type SHOCK, should CS2 not name the weapon. After a real shot it is put away and not loaded again; it is back 1.5 s later if there is work.
 - Flame in the hands: one round in the clip = out, none = lit (`TORCH.OUT`, `LIT`). It burns only in the hands, never on the belt. `ROUNDCFG` holds `mp_taser_recharge_time`, `mp_death_drop_taser 0`, `mp_weapons_allow_zeus -1` (no limit; a number would be one a round). If none arrives, the repair goes on without it and the log says so once.

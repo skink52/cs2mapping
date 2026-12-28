@@ -101,6 +101,7 @@ function pjTick(dt) {
 mod({
   name: "proj", order: 10,
   load() { PJ.list.length = 0; pjSpent.length = 0; pjDark.clear(); for (const k of Object.keys(pjEnts)) delete pjEnts[k]; },
+  save() { for (const q of PJ.list) pjFree(q, true); for (const s of pjSpent) pjPark(s); pjSpent.length = 0; PJ.list.length = 0; return 0; },      // a script reload: what flies is put away, or its trail runs on
   reset() { for (const q of PJ.list) pjFree(q, true); for (const s of pjSpent) pjPark(s); pjSpent.length = 0; PJ.list.length = 0; },
   leave(p, pawn, why) { if (why === "disconnect" || why === "team") for (const q of PJ.list) if (q.by === p.slot) q.by = -1; },      // a stranger in his slot gets no credit
   counts() { return { proj: PJ.list.length }; },

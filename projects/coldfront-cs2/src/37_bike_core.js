@@ -11,7 +11,7 @@ const BC = (() => {
   function put(S, at) { S.x = S.ox = at.x; S.og = at.z; S.y = S.oy = at.y; S.z = S.oz = at.z; S.yaw = S.dir = wrap(at.yaw || 0); S.pitch = S.lean = S.steer = S.v = S.w = S.vz = S.up = S.hit = S.land = 0; S.air = S.wet = false; S.stop = ""; S.moved = true; return S; }
   // pushes a disc out of walls and boxes: { x, y, nx, ny, what } or null when it is free
   function out(C, x, y, z, env) {
-    const r = C.BODY.R + C.SKIN, c = env.clear(x, y); let px = 0, py = 0, d = 0, what = "";
+    const r = C.BODY.R + C.SKIN, c = env.clear(x, y); let px = 0, py = 0, d = 0, what = "", vx = 0, vy = 0;
     if (c < r) { const e = 12; let gx = env.clear(x + e, y) - env.clear(x - e, y), gy = env.clear(x, y + e) - env.clear(x, y - e); const l = Math.hypot(gx, gy); if (l > 0.5) { px = gx / l; py = gy / l; } d = r - c; what = "wall"; }
     for (const b of env.boxes) {
       let nx, ny, g; const dx = x - b.x, dy = y - b.y;
@@ -21,9 +21,9 @@ const BC = (() => {
         if (ax > 0 && ay > 0) { const l = Math.hypot(ax, ay); g = r - l; lu = Math.sign(u) * ax / l; lw = Math.sign(w) * ay / l; } else if (ax > ay) { g = r - ax; lu = Math.sign(u) || 1; lw = 0; } else { g = r - ay; lu = 0; lw = Math.sign(w) || 1; }
         nx = lu * b.c - lw * b.s; ny = lu * b.s + lw * b.c;
       }
-      if (g > d) { d = g; px = nx; py = ny; what = b.id || "box"; }
+      if (g > d) { d = g; px = nx; py = ny; what = b.id || "box"; vx = b.vx || 0; vy = b.vy || 0; }
     }
-    return d > 0 ? { nx: px, ny: py, d, what } : null;
+    return d > 0 ? { nx: px, ny: py, d, what, away: Math.min(0, vx * px + vy * py) } : null;      // away: how fast it runs from the bike, <= 0
   }
   function room(S, x, y, z, yaw, env) { const C = S.C, c = Math.cos(yaw * R) * C.BODY.L, s = Math.sin(yaw * R) * C.BODY.L; return !out(C, x + c, y + s, z, env) && !out(C, x - c, y - s, z, env); }
   // i = { fwd -1..1, turn -1..1 (+ = left), slow }; alone = nobody drives
@@ -56,7 +56,7 @@ const BC = (() => {
     for (let n = 0; n < 3; n++) {
       bad = false; for (const e of [1, -1]) {
         const o = out(C, x + X * C.BODY.L * e, y + Y * C.BODY.L * e, S.z, env); if (!o) continue; bad = true; x += o.nx * o.d; y += o.ny * o.d; S.stop = o.what;
-        const into = -(o.nx * c + o.ny * s) * Math.sign(S.v || 1); if (into > 0 && S.v) { S.hit = Math.max(S.hit, Math.abs(S.v) * into); S.v *= into > 0.8 ? 0 : 1 - into * 0.6; const t = o.nx * -s + o.ny * c; if (into <= 0.8) S.yaw = wrap(S.yaw + Math.sign(t || 1) * Math.sign(S.v || 1) * Math.min(1.5, into * 3)); c = Math.cos(S.dir * R); s = Math.sin(S.dir * R); }
+        const into = -(o.nx * c + o.ny * s) * Math.sign(S.v || 1); if (into > 0 && S.v) { S.hit = Math.max(S.hit, Math.abs(S.v) * into + o.away); S.v *= into > 0.8 ? 0 : 1 - into * 0.6; const t = o.nx * -s + o.ny * c; if (into <= 0.8) S.yaw = wrap(S.yaw + Math.sign(t || 1) * Math.sign(S.v || 1) * Math.min(1.5, into * 3)); c = Math.cos(S.dir * R); s = Math.sin(S.dir * R); }
       }
       if (!bad) break;
     }

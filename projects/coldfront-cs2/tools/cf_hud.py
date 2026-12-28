@@ -43,7 +43,7 @@ BR_W, BR_H, BR_Y = 640, 200, 396
 WARN_W, WARN_H, WARN_Y = 300, 48, 396
 LOW_W = 288
 VEH_H, VEH_Y, GUN_H, GUN_Y = 112, 872, 122, 864
-END_W, END_H, END_Y = 640, 384, 216
+END_W, END_H, END_Y = 640, 278, 322                         # under CS2's own ROUND WON (y 190 to 316, seen 28 Dec), over the chat
 SB, RING, RET, ARC = 96, 240, 520, 680; FINE = SIGHT['STEP'] // SIGHT['FINE']; RED = (255, 52, 40)
 FLAGS = 'abcde'
 CLS = [('INFANTRY', 'inf'), ('SNIPER', 'snp'), ('SUPPORT', 'sup')]
@@ -65,7 +65,7 @@ PANELS = [
     ('cf_cap', 'panel', ['show', 'contest'], [['l' + f for f in FL], ['own_e', 'own_w', 'own_n', 'locked'], ['by_e', 'by_w']], None, 'the flag he stands at'),
     ('cf_cap_bar', 'panel', [], [W20], None, 'capture'),
     ('cf_tag', 'text', [], [], 'INFANTRY', 'his class'), ('cf_streak', 'text', ['on'], [], '12', 'kills since his last death'),
-    ('cf_prompt', 'panel', ['show'], [], None, 'use point'), ('cf_prompt_key', 'text', [], [], 'E', ''), ('cf_prompt_text', 'text', [], [], '(HOLD)  REPAIR', ''),
+    ('cf_prompt', 'panel', ['show'], [], None, 'use point'), ('cf_prompt_key', 'text', [], [], 'E', ''), ('cf_prompt_text', 'text', [], [], '(HOLD)  SABOTAGE', ''),
     ('cf_hold', 'panel', ['show'], [], None, 'key held'), ('cf_hold_text', 'text', [], [], 'ROOF GUN', ''), ('cf_hold_bar', 'panel', [], [W20], None, ''),
     ('cf_toast', 'panel', ['show'], [], None, 'short message'), ('cf_toast_text', 'text', [], [], 'F  GALIL SNIPER RIFLE', ''),
     ('cf_ann', 'panel', ['show'], [['k_round', 'k_good', 'k_bad', 'k_warn']], None, 'announcement'),
@@ -76,7 +76,7 @@ PANELS = [
     ('cf_brief_class', 'text', [], [], 'INFANTRY', ''), ('cf_brief_gun', 'text', [], [], 'GALIL AR', ''), ('cf_brief_count', 'text', [], [], '28', 'seconds to deploy'),
     ('cf_brief_n1', 'text', ['full'], [], '32/32', 'men of the class / limit'), ('cf_brief_n2', 'text', ['full'], [], '5/5', ''), ('cf_brief_n3', 'text', ['full'], [], '4/4', ''),
     ('cf_sp_*', 'panel', ['open'], [], None, 'flags a to e as deploy places'),
-    ('cf_veh', 'panel', ['show', 'limp', 'low', 'ready'], [], None, 'tank'), ('cf_veh_hp', 'panel', [], [W20], None, 'hull'), ('cf_veh_reload', 'panel', [], [W20], None, 'gun, or heat of the roof gun'),
+    ('cf_veh', 'panel', ['show', 'limp', 'low', 'ready', 'bike', 'gun'], [], None, 'tank; bike = a motorbike, gun = he sits behind and shoots'), ('cf_veh_hp', 'panel', [], [W20], None, 'hull'), ('cf_veh_reload', 'panel', [], [W20], None, 'gun, or heat of the roof gun'),
     ('cf_veh_turret', 'panel', [], [seq('r', TUR_N)], None, 'r%d = straight ahead, %g degrees a step clockwise' % (TUR_N // 2, TURRET_STEP)),
     ('cf_veh_seats', 'panel', [], [['s0e', 's0f', 's1e', 's1f']], None, 'my seat (0 driver, 1 roof gun), the other one empty / full'),
     ('cf_veh_ammo', 'text', [], [], '200', ''), ('cf_veh_mate', 'text', [], [], 'Wolfgang1987', 'who sits in the other seat'),
@@ -285,6 +285,16 @@ def art_tank(D):
     b.poly([(122, 26), (122, 18), (127, 13), (132, 18), (132, 26)], fill=BONE + (255,)); b.rect(122, 27.5, 132, 30, fill=BONE + (255,))          # shell
     b.poly([(118, 48), (118, 42), (123, 38), (136, 38), (138, 42), (138, 48), (134, 51), (121, 51)], fill=BONE + (255,))                        # hull
     b.save(D, 'pl_veh')
+    for nm in ('pl_bike', 'pl_bikeg'):                                             # the motorbike from its side, nose to the right; g: with the row of the passenger's gun
+        b = plate(LOW_W, VEH_H, 190); b.rect(0, 0, 112, VEH_H, 2, fill=(0, 0, 0, 70)); c = BONE + (255,)
+        for x in (26, 86): b.circ(x, 68, 17, outline=c, width=4); b.circ(x, 68, 3, fill=c)
+        b.line([(26, 68), (46, 50), (72, 50), (60, 70), (44, 70), (26, 68)], c, 3.4); b.line([(86, 68), (74, 38)], c, 3.6); b.line([(74, 38), (66, 35)], c, 3.4)
+        b.poly([(50, 50), (52, 42), (70, 41), (74, 49)], fill=c); b.poly([(20, 44), (24, 40), (49, 43), (49, 49), (30, 49)], fill=c); b.rect(46, 56, 62, 72, 2, fill=c); b.line([(48, 74), (18, 76)], c, 3); b.circ(79, 43, 4, fill=c)
+        b.rect(146, 41, 278, 49, fill=(0, 0, 0, 190)); b.poly([(118, 48), (118, 42), (123, 38), (136, 38), (138, 42), (138, 48), (134, 51), (121, 51)], fill=c)
+        if nm == 'pl_bikeg':
+            b.rect(146, 15, 278, 27, fill=(0, 0, 0, 190))
+            for x in (120, 126, 132): b.poly([(x, 28), (x, 18), (x + 2, 14), (x + 4, 18), (x + 4, 28)], fill=c)
+        b.save(D, nm)
     b = Art(112, VEH_H)
     for q in (-1, 1): x = 56 + q * 15.7; b.rect(x - 4.4, 19, x + 4.4, 93, 2, fill=WARN + (255,))
     b.save(D, 'veh_limp')
@@ -378,12 +388,12 @@ def art_sight(D):
 def art_end(D):
     b = Art(END_W, END_H); b.rect(0, 0, END_W, END_H, 2, fill=PLATE + (226,))
     for i in range(5):
-        if i % 2 == 0: b.rect(16, 138 + i * 36, END_W - 16, 172 + i * 36, fill=(0, 0, 0, 70))
-    c = GREY + (255,); b.circ(476, 121, 7, outline=c, width=2)
-    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)): b.line([(476 + 4 * dx, 121 + 4 * dy), (476 + 11 * dx, 121 + 11 * dy)], c, 2)
-    b.line([(567, 110), (567, 132)], c, 2); b.poly([(568, 110), (583, 114.5), (568, 120)], fill=c); b.save(D, 'pl_end')
+        if i % 2 == 0: b.rect(16, 98 + i * 29, END_W - 16, 127 + i * 29, fill=(0, 0, 0, 70))
+    c = GREY + (255,); b.circ(476, 85, 6, outline=c, width=2)
+    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)): b.line([(476 + 4 * dx, 85 + 4 * dy), (476 + 10 * dx, 85 + 10 * dy)], c, 2)
+    b.line([(567, 75), (567, 95)], c, 2); b.poly([(568, 75), (583, 79.5), (568, 85)], fill=c); b.save(D, 'pl_end')
     for nm, col in (('e', EAST), ('w', WEST), ('n', BONE)):
-        b = Art(END_W, 100); b.rect(0, 0, END_W, 100, 2, fill=col + (255,)); b.rect(5, 5, END_W - 5, 95, 1, outline=INK + (110,), width=2); b.save(D, 'end_' + nm)
+        b = Art(END_W, 72); b.rect(0, 0, END_W, 72, 2, fill=col + (255,)); b.rect(4, 4, END_W - 4, 68, 1, outline=INK + (110,), width=2); b.save(D, 'end_' + nm)
 
 
 # ================================================================ layout + css
@@ -507,7 +517,7 @@ def build(out, do_art=True, slides=0):
                                                                                     lab('cf_ann_sub', 40, 56, 560, 28, 21, BONE, 'center', letter_spacing='1px')]))
     body.append(P('cf_toast', 'Box ' + pin(None, TOAST_Y, 560, 42, center=True), [img('pl_toast', 0, 0, 560, 42), lab('cf_toast_text', 20, 5, 520, 32, 24, BONE, 'center', letter_spacing='1px')]))
     body.append(P('cf_prompt', 'Box ' + pin(None, 612, LOW_W, 44, center=True), [img('pl_prompt', 0, 0, LOW_W, 44), lab('cf_prompt_key', 62, 7, 34, 28, 22, INK, 'center', text_shadow='0px 0px 0px 0.0 #00000000'),
-                                                                               lab('cf_prompt_text', 106, 7, 182, 30, 22, BONE, 'left', letter_spacing='1px')]))
+                                                                               lab('cf_prompt_text', 106, 9, 182, 30, 18, BONE, 'left')]))
     body.append(P('cf_hold', 'Box ' + pin(None, 562, LOW_W, 42, center=True), [img('pl_hold', 0, 0, LOW_W, 42), lab('cf_hold_text', 24, 3, 240, 26, 19, BONE, 'center', letter_spacing='2px'), bar('cf_hold_bar', 240, 24, 30, 6, AMBER)]))
     for t in 'ewn': R('.Feed.t_' + t, background_image=url('feed_' + t))
     R('.Feed', background_size='100% 100%', padding='1px 16px 0px 0px')
@@ -533,12 +543,14 @@ def build(out, do_art=True, slides=0):
     body.append(P('cf_brief', 'Box Br ' + pin(None, BR_Y, BR_W, BR_H, center=True), kids))
 
     # ---------------------------------------------------------------- tank
+    for q in ('VhB', 'VhG', 'Vh.bike .VhT', 'Vh.bike.gun .VhB'): R('.' + q, opacity='0')
+    R('.Vh.bike .VhB', opacity='1'); R('.Vh.bike.gun .VhG', opacity='1'); R('.Vh.bike.gun .VhB', opacity='0')
     R('.VhL', opacity='0'); R('.Vh.limp .VhL', opacity='1', animation_duration='0.7s', **BLINK); R('.Vh.low .VhHp', background_color=HEXC(WARN)); R('.Vh.ready .VhRe', background_color=HEXC(BONE))
     for n in range(TUR_N): R('.Tur.r%d' % n, transform='rotateZ(%gdeg)' % ((n - TUR_N // 2) * TURRET_STEP))
     R('.Tur', transition_property='transform', transition_duration='0.12s', transition_timing_function='linear')
     for s, drv, mg in (('s0e', 'm', 'e'), ('s0f', 'm', 'f'), ('s1e', 'e', 'm'), ('s1f', 'f', 'm')): R('.%s .StD' % s, background_image=url('seat_drv_' + drv)); R('.%s .StM' % s, background_image=url('seat_mg_' + mg))
     body.append(P('cf_veh', 'Box Vh ' + pin(None, VEH_Y, LOW_W, VEH_H, center=True), [
-        img('pl_veh', 0, 0, LOW_W, VEH_H), img('veh_limp', 0, 0, 112, VEH_H, 'VhL'), P('cf_veh_turret', 'Pic Tur ' + pic('veh_turret') + ' ' + pin(0, 0, 112, 112)),
+        img('pl_veh', 0, 0, LOW_W, VEH_H, 'VhT'), img('pl_bike', 0, 0, LOW_W, VEH_H, 'VhB'), img('pl_bikeg', 0, 0, LOW_W, VEH_H, 'VhG'), img('veh_limp', 0, 0, 112, VEH_H, 'VhL'), P('cf_veh_turret', 'Pic Tur VhT ' + pic('veh_turret') + ' ' + pin(0, 0, 112, 112)),
         bar('cf_veh_reload', 132, 146, 15, 12, AMBER, 'VhRe'), bar('cf_veh_hp', 132, 146, 41, 8, BONE, 'VhHp'),
         P('cf_veh_seats', pin(120, 58, 66, 26), [img('', 0, 0, 30, 26, 'StD'), img('', 34, 0, 30, 26, 'StM')]), lab('cf_veh_ammo', 196, 56, 82, 32, 25, BONE, 'right'), lab('cf_veh_mate', 120, 87, 158, 22, 16, GREY, 'left')]))
 
@@ -546,9 +558,9 @@ def build(out, do_art=True, slides=0):
     R('.EndH', background_image=url('end_n'))
     for s in 'ew': R('.End.win_%s .EndH' % s, background_image=url('end_' + s)); R('.EndN.t_' + s, color=HEXC(SIDE[s]))
     flat = dict(text_shadow='0px 0px 0px 0.0 #00000000')
-    kids = [img('pl_end', 0, 0, END_W, END_H), img('', 0, 0, END_W, 100, 'EndH'), lab('cf_end_title', 20, 6, END_W - 40, 60, 50, INK, 'center', letter_spacing='6px', **flat), lab('cf_end_sub', 20, 62, END_W - 40, 30, 22, INK, 'center', letter_spacing='1px', **flat)]
-    for i in range(1, 6): y = 141 + (i - 1) * 36; kids += [lab('cf_end_%d' % i, 30, y, 390, 28, 21, BONE, 'left', 'EndN'), lab('cf_end_k%d' % i, 436, y, 80, 28, 21, BONE, 'center'), lab('cf_end_f%d' % i, 532, y, 80, 28, 21, BONE, 'center')]
-    kids.append(lab('cf_end_me', 20, 330, END_W - 40, 32, 22, BONE, 'center', letter_spacing='1px'))
+    kids = [img('pl_end', 0, 0, END_W, END_H), img('', 0, 0, END_W, 72, 'EndH'), lab('cf_end_title', 20, 3, END_W - 40, 44, 36, INK, 'center', letter_spacing='6px', **flat), lab('cf_end_sub', 20, 44, END_W - 40, 24, 18, INK, 'center', letter_spacing='1px', **flat)]
+    for i in range(1, 6): y = 99 + (i - 1) * 29; kids += [lab('cf_end_%d' % i, 30, y, 390, 28, 21, BONE, 'left', 'EndN'), lab('cf_end_k%d' % i, 436, y, 80, 28, 21, BONE, 'center'), lab('cf_end_f%d' % i, 532, y, 80, 28, 21, BONE, 'center')]
+    kids.append(lab('cf_end_me', 20, 246, END_W - 40, 28, 20, BONE, 'center', letter_spacing='1px'))
     body.append(P('cf_end', 'Box End ' + pin(None, END_Y, END_W, END_H, center=True), kids))
     if slides: body.append(h.preload(NAME, slides=slides, radar=False, icon=True, prefix='CfPre'))
     # CS2's scoreboard and team menu are drawn UNDER a custom HUD: ours goes while they are up
@@ -620,13 +632,15 @@ def states():
                         'cf_sp_a': on('open'), 'cf_sp_b': on('open'), 'cf_ann': on('show', 'k_round'), 'cf_ann_title': tx('ROUND 1'), 'cf_ann_sub': tx('EAST 0 : 0 WEST'), 'cf_toast': on('show'), 'cf_toast_text': tx('SNIPER FULL')},
                        **pair(('cf_ann', 'cf_brief'), ('cf_brief', 'cf_toast'), ('cf_ann', 'cf_obj'))),
         'briefing_support': st({'cf_obj': on('show', 'me_e'), 'cf_brief': on('show', 'k2', 'at_base'), 'cf_brief_class': tx('SUPPORT'), 'cf_brief_gun': tx('PK'), 'cf_brief_count': tx('3'), 'cf_brief_n2': tx('1/5'), 'cf_brief_n3': tx('3/4'), 'cf_sp_d': on('open')}),
-        'infantry': st(dict(feed, **foot, **{'cf_flag_c': on('own_n', 'c6', 'by_w', 'here'), 'cf_cap': on('show', 'lc', 'own_n', 'by_w'), 'cf_cap_bar': on('w12'), 'cf_prompt': on('show'), 'cf_prompt_key': tx('E'), 'cf_prompt_text': tx('(HOLD)  REPAIR'),
+        'infantry': st(dict(feed, **foot, **{'cf_flag_c': on('own_n', 'c6', 'by_w', 'here'), 'cf_cap': on('show', 'lc', 'own_n', 'by_w'), 'cf_cap_bar': on('w12'), 'cf_prompt': on('show'), 'cf_prompt_key': tx('E'), 'cf_prompt_text': tx('(HOLD)  SABOTAGE'),
                                              'cf_toast': on('show'), 'cf_toast_text': tx('F  GRENADES')}), **pair(('cf_cap', 'cf_obj'), ('cf_prompt', 'cf_toast'), ('cf_tag', 'cf_streak'))),
         'contested': st(dict(foot, **{'cf_flag_c': on('own_e', 'c3', 'by_w', 'here', 'contest'), 'cf_cap': on('show', 'lc', 'own_e', 'by_w', 'contest'), 'cf_cap_bar': on('w6'), 'cf_ann': on('show', 'k_warn'), 'cf_ann_title': tx('LOSING TICKETS'), 'cf_ann_sub': tx(''),
                                       'cf_tk_w': tx('412', 'bleed'), 'cf_hold': on('show'), 'cf_hold_text': tx('REPAIR'), 'cf_hold_bar': on('w13'), 'cf_air': on('air_e', 'call'), 'cf_arc_1': on('show', 'a_shell', 'a8')}), **pair(('cf_ann', 'cf_cap'), ('cf_hold', 'cf_ann'))),
         'small_battle': st(dict(foot, **{'cf_flag_a': on('locked'), 'cf_flag_e': on('locked'), 'cf_ann': on('show', 'k_good'), 'cf_ann_title': tx('C TAKEN'), 'cf_flag_c': on('own_w', 'c0', 'here')})),
         'tank_driver': st(dict(tank, **gm(94, 22), **{'cf_arc_1': on('show', 'a_tank', 'a16')}), **pair(('cf_veh', 'cf_toast'),)),
         'tank_on_aim': st(dict(tank, **gm(2, 0))),
+        'bike_driver': st(dict(tank, **{'cf_veh': on('show', 'bike'), 'cf_veh_reload': on('w0'), 'cf_veh_mate': tx('Wolfgang1987')})),
+        'bike_passenger': st(dict(tank, **{'cf_veh': on('show', 'bike', 'gun'), 'cf_veh_reload': on('w9'), 'cf_veh_seats': on('s1f'), 'cf_veh_ammo': tx('25')})),
         'tank_loads': st(dict(tank, **gm(38, -10, 'load'), **{'cf_veh': on('show'), 'cf_veh_reload': on('w7')})),
         'tank_plain': st(dict(tank, **gm(62, 8), **{'cf_xh': on('show', 'x_plain')})),
         'tank_key': st(dict(tank, **gm(2, 2), **{'cf_hold': on('show'), 'cf_hold_text': tx('ROOF GUN'), 'cf_hold_bar': on('w13')}), **pair(('cf_hold', 'cf_veh'),)),

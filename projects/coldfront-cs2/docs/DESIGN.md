@@ -136,7 +136,7 @@ West (-4430, -3380), east (4430, 3380). 32 spawns, 82 u apart, each with its own
 - Yard with barracks, motor pool, store, field lorries. The two bases use different buildings: the west is an estate yard taken over by the army, the east a guard company's block with an L-shaped barracks.
 - **Exit**: a wide gate for tanks and men, plus two gaps for men; the ways out spread over 115 degrees.
 - **Two tank pads**: (∓3650, ∓2720) and (∓3660, ∓3080). A painted box, a number, a floodlight. Repair pad inside the gate at (∓3800, ∓2560), bay radius 200 u.
-- **Kill zone** (`bases.*.kill_zone`): the base polygon with both pads and the repair pad in it, plus a disc of 230 to 330 u outside each gap. An enemy in it is warned at once and dead after 6 s. Outside it, **no place on the map sees a spawn**
+- **Kill zone** (`bases.*.kill_zone`): the base polygon with both pads and the repair pad in it, plus a disc of 230 to 330 u outside each gap. An enemy in it is warned at once and dead after 6 s, crews of tanks and bikes too (28 Dec). Outside it, **no place on the map sees a spawn**
   (about 1,660 places a side checked; the first version had 102 such places).
 - **A fresh tank on its pad cannot be hurt** until it has moved 300 u or 10 s have passed after somebody took the seat. Reason: enemy tank ground sees the pads over 2,900 to 5,250 u and no screen closes that without closing the gate too.
 - 8 s of spawn protection, over at the first shot; rifle fire out of the own base weakens from 1,800 u on and is down to a quarter at 3,000 u.

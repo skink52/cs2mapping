@@ -43,7 +43,7 @@ function prFind(p, pawn, at) {
   p.pt = best; p.ptText = text;
   return best;
 }
-function holdStop(p) { if (p.hold.kind) { p.hold.kind = ""; p.hold.t = 0; p.hold.pt = null; drawHold(p, "", 0); } }
+function holdStop(p) { if (p.hold.kind || p.stk.fAt) { p.stk.fAt = 0; p.hold.kind = ""; p.hold.t = 0; p.hold.pt = null; drawHold(p, "", 0); } }
 const holdDraw = (p, pt) => { const H = p.hold, w = pt.hold.show ? pt.hold.show(p) : null; drawHold(p, w ? w[0] : pt.hold.text, w ? w[1] : H.need > 0 ? H.t / H.need : H.t > 0 ? 1 : 0); };
 // step 9 for one man on foot, every tick only as far as his keys need it
 function prFoot(p, pawn, r, dt) {

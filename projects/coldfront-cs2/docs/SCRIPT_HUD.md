@@ -58,7 +58,7 @@ The HUD hides under the scoreboard, the team menu and CS2's end screen.
 ## Panels
 
 <!-- HUD-CONTRACT-BEGIN -->
-Written by `tools/cf_hud.py`: 88 panels with an id, 403 class names.
+Written by `tools/cf_hud.py`: 88 panels with an id, 405 class names.
 
 | Id | Kind | Classes | One of | Longest text | What |
 |---|---|---|---|---|---|
@@ -77,7 +77,7 @@ Written by `tools/cf_hud.py`: 88 panels with an id, 403 class names.
 | `cf_streak` | text | `on` |  | 12 | kills since his last death |
 | `cf_prompt` | panel | `show` |  |  | use point |
 | `cf_prompt_key` | text |  |  | E |  |
-| `cf_prompt_text` | text |  |  | (HOLD)  REPAIR |  |
+| `cf_prompt_text` | text |  |  | (HOLD)  SABOTAGE |  |
 | `cf_hold` | panel | `show` |  |  | key held |
 | `cf_hold_text` | text |  |  | ROOF GUN |  |
 | `cf_hold_bar` | panel |  | `w0`-`w20` |  |  |
@@ -97,7 +97,7 @@ Written by `tools/cf_hud.py`: 88 panels with an id, 403 class names.
 | `cf_brief_n2` | text | `full` |  | 5/5 |  |
 | `cf_brief_n3` | text | `full` |  | 4/4 |  |
 | `cf_sp_a` `cf_sp_b` `cf_sp_c` `cf_sp_d` `cf_sp_e` | panel | `open` |  |  | flags a to e as deploy places |
-| `cf_veh` | panel | `show` `limp` `low` `ready` |  |  | tank |
+| `cf_veh` | panel | `show` `limp` `low` `ready` `bike` `gun` |  |  | tank; bike = a motorbike, gun = he sits behind and shoots |
 | `cf_veh_hp` | panel |  | `w0`-`w20` |  | hull |
 | `cf_veh_reload` | panel |  | `w0`-`w20` |  | gun, or heat of the roof gun |
 | `cf_veh_turret` | panel |  | `r0`-`r47` |  | r24 = straight ahead, 7.5 degrees a step clockwise |

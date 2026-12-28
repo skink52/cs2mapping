@@ -19,7 +19,7 @@ vehKind({
     const C = CONFIG.BIKE, id = sideOf(team) + n, old = bkAll.findIndex((q) => q.id === "b" + id); if (old >= 0) bkAll.splice(old, 1);
     if (!C.ON) return null; const park = (LAYOUT.bikes || []).find((b) => b.id === id); if (!park || !grOk) { logOnce("bikes", "no parking places for motorbikes in the layout: none come"); return null; }
     const M = Object.assign({}, C.MODEL, (LAYOUT.models || {})["bike_" + sideOf(team)]), tag = "cf_bike_" + sideOf(team) + "_" + n;
-    const v = vehNew("bike", "b" + id, team, C.HP, [["driver", C.CAM.D], ["pillion", C.CAM.P]].map(([key, c]) => ({ key, exposed: false, cam: { mode: "chase", pivot: v3(0, 0, c[0]), back: c[1], lift: c[2], ret: C.CAM.RET }, body: (q) => ({ pos: q.pose.pos, ang: { pitch: 0, yaw: q.data.S.yaw, roll: 0 } }) })));
+    const v = vehNew("bike", "b" + id, team, C.HP, [["driver", C.CAM.D], ["pillion", C.CAM.P]].map(([key, c]) => ({ key, exposed: false, cam: { mode: "chase", ent: tag + "_hit", pivot: v3(0, 0, c[0]), back: c[1], lift: c[2], ret: C.CAM.RET }, body: (q) => ({ pos: q.pose.pos, ang: { pitch: 0, yaw: q.data.S.yaw, roll: 0 } }) })));
     for (const k of BK_PARTS) { const e = ent(tag + "_" + k); if (e) v.ent[k] = e; }
     for (const k of BK_MUST) if (!v.ent[k]) { logOnce("bikes", "no " + tag + "_" + k + " on this map: a motorbike that is not whole stays away"); return null; }
     v.ent.hull = v.ent.body; hitIgnore.push({ ent: v.ent.body, v }); if (v.ent.hit) hitIgnore.push({ ent: v.ent.hit, v });
@@ -151,7 +151,7 @@ function bkBlast(v, o, hits) {
   if (v.team === o.team) return; const K = CONFIG.BIKE.BLAST, r0 = o.r0 || 0, r1 = Math.max(r0 + 1, (o.r1 || 0) * K.R); if (dist3(v.pose.pos, o.pos) > r1 + 60) return; let d = 1e9; for (const b of vehBoxes(v)) d = Math.min(d, boxDist(b, o.pos)); if (d >= r1 || safeFrom(v.pose.pos, o.src, o.team)) return;
   const from = vadd(o.pos, o.normal || v3(0, 0, 1), CONFIG.BLAST.LIFT), to = vadd(v.pose.pos, v3(0, 0, 1), 34), tr = d > 24 ? glTrace("cover", { start: from, end: to, ignoreEntity: ignoreFor(from, to, v.ent.body), ignorePlayers: true }) : null;
   let dmg = d <= r0 ? o.dmg : o.dmg + ((o.edge || 0) - o.dmg) * (d - r0) / (r1 - r0); if (tr && tr.didHit && tr.fraction < 0.9) dmg *= CONFIG.BLAST.COVER; if (dmg < 1) return;
-  hits.push({ v, done: vehDamage(v, dmg * K.BIKE, o.by, o.src, o.pos) }); for (let i = 0; i < 2 && vehAlive(v); i++) bkHurtMan(v, i, dmg * K.MAN, o.by, o.src, undefined, CSDamageTypes.BLAST);
+  for (let i = 0; i < 2; i++) bkHurtMan(v, i, dmg * K.MAN, o.by, o.src, undefined, CSDamageTypes.BLAST); hits.push({ v, done: vehDamage(v, dmg * K.BIKE, o.by, o.src, o.pos) });      // the men first: a bike that is destroyed throws them off
 }
 // CS2's own grenades: seen when thrown, followed; where one is gone it has exploded
 function bkFragTick() {
@@ -165,7 +165,8 @@ if (CONFIG.BIKE.ON && typeof Instance.OnGrenadeThrow === "function") Instance.On
 });
 
 // ------------------------------------------------------------------ the passenger's gun: his own main weapon as it was put away (p.stowed), its rounds, rate and bite; the script fires it like the tank's roof gun
-function bkGunOf(p) { const k = (p.stowed || []).find((q) => q.clip !== undefined); if (!k) return null; const G = CONFIG.BIKE.GUNS[k.c] || CONFIG.BIKE.GUNS.OTHER; return { k, dmg: G[0], rps: G[1], mag: Math.max(G[2], k.clip), load: G[3], next: 0, till: 0 }; }
+// the main weapon; an empty one leaves him his pistol
+function bkGunOf(p) { const L = (p.stowed || []).filter((q) => q.clip !== undefined), k = L.find((q) => q.clip + q.res > 0) || L[0]; if (!k) return null; const G = CONFIG.BIKE.GUNS[k.c] || CONFIG.BIKE.GUNS.OTHER; return { k, dmg: G[0], rps: G[1], mag: Math.max(G[2], k.clip), load: G[3], next: 0, till: 0 }; }
 function bkLoaded(g) { const n = clampN(g.mag - g.k.clip, 0, g.k.res); g.k.clip += n; g.k.res -= n; g.till = 0; }
 function bkFire(v) {
   const D = v.data, S = D.S, g = D.gun, C = CONFIG.BIKE, p = bkMan(v, 1), r = p ? rosterAt[p.slot] : undefined; if (!p || p.bot || !r || !r.alive || !r.pawn) return; const e = eyeOf(r.pawn); afkLook(p, e);
@@ -173,9 +174,9 @@ function bkFire(v) {
   if (g.till) { if (TNOW < g.till) return; bkLoaded(g); } if ((g.k.clip <= 0 || (inPressed(p, IN.RELOAD) && g.k.clip < g.mag)) && g.k.res > 0) { g.till = TNOW + g.load; return; }
   if (!(g.k.clip > 0) || TNOW < g.next || !inHeld(p, IN.ATTACK) || !bkBusy()) return; g.next = Math.max(TNOW - 0.02, g.next) + 1 / g.rps; g.k.clip--; p.safe.until = -1; p.fightAt = TNOW; bump("bikeRounds");
   // at what lies under the crosshair of his camera, from his shoulder. The camera hangs BACK behind him: what is behind him does not count
-  const c = v.seats[1].cam, B = angleBasis({ pitch: e.pitch, yaw: e.yaw, roll: 0 }), s = D.M.seat_passenger, eye = vadd(v3(S.x, S.y, S.z + c.pivot.z), B.u, c.lift), end = vadd(eye, B.f, C.RANGE), tr = glTrace("gun", { start: eye, end, ignoreEntity: ignoreFor(eye, end, r.pawn) }), h = vehHit(eye, end, { team: 0, skip: v, r: 0 });
+  const c = v.seats[1].cam, B = angleBasis({ pitch: e.pitch, yaw: e.yaw, roll: 0 }), s = D.M.seat_passenger, eye = vadd(v3(S.x, S.y, S.z + c.pivot.z), B.u, c.lift), end = vadd(eye, B.f, C.RANGE), tr = glTrace("gun", { start: eye, end, ignoreEntity: ignoreFor(eye, end, v.ent.hit || r.pawn) }), h = vehHit(eye, end, { team: 0, skip: v, r: 0 });
   const aim = vadd(eye, B.f, Math.max(60, C.RANGE * Math.min(tr && tr.didHit ? tr.fraction : 1, h ? h.t : 1))), from = local(v.pose.pos, v.pose.B, [s[0], 0, s[2] + 26]), dir = spreadDir(vnorm(vsub(aim, from)), C.CONE[0] + C.CONE[1] * clampN(bkSpeed(v) / C.TOP.ROAD, 0, 1));
-  const far = hitscan({ pos: from, dir, range: C.RANGE, by: p.slot, team: p.team, dmg: Math.min(C.MAX_ONE, g.dmg), src: "gun", ignore: r.pawn, veh: 0, air: 0, skip: v }), m = vadd(from, dir, 24); fxMuzzle(m, angOf(dir)); if ((g.k.clip & 1) || g.rps < 6) tracer(m, dir, Math.max(1, far - 24)); sndAt("mgfire", m);
+  const far = hitscan({ pos: from, dir, range: C.RANGE, by: p.slot, team: p.team, dmg: Math.min(C.MAX_ONE, g.dmg), src: "gun", ignore: v.ent.hit || r.pawn, veh: 0, air: 0, skip: v }), m = vadd(from, dir, 24); fxMuzzle(m, angOf(dir)); if ((g.k.clip & 1) || g.rps < 6) tracer(m, dir, Math.max(1, far - 24)); sndAt("mgfire", m);
 }
 
 // ------------------------------------------------------------------ one tick
@@ -184,8 +185,8 @@ function bkEnv(v) {
   const D = v.data, E = D.env, S = D.S; E.boxes.length = 0;
   for (const q of vehs) {
     if (q === v || q.state === "none" || q.kind === "gunship") continue; const c = q.pose.pos; if (Math.abs(c.x - S.x) > 260 || Math.abs(c.y - S.y) > 260 || Math.abs(c.z - S.z) > 110) continue;
-    if (q.kind === "bike") { if (dist2(c, S) < 90) E.boxes.push({ id: "bike", x: c.x, y: c.y, r: q.state === "wreck" ? 16 : 20 }); }
-    else if (q.box0) E.boxes.push({ ...q.box0, id: "wreck" }); else if (vehAlive(q)) { const y = q.pose.ang.yaw * D2R; E.boxes.push({ id: "tank", x: c.x, y: c.y, c: Math.cos(y), s: Math.sin(y), hl: tkSpec.HL, hw: tkSpec.HW }); }
+    if (q.kind === "bike") { if (dist2(c, S) < 90) E.boxes.push({ id: "bike", x: c.x, y: c.y, r: q.state === "wreck" ? 16 : 20, vx: q.vel.x, vy: q.vel.y }); }
+    else if (q.box0) E.boxes.push({ ...q.box0, id: "wreck" }); else if (vehAlive(q)) { const y = q.pose.ang.yaw * D2R; E.boxes.push({ id: "tank", x: c.x, y: c.y, c: Math.cos(y), s: Math.sin(y), hl: tkSpec.HL, hw: tkSpec.HW, vx: q.vel.x, vy: q.vel.y }); }
   }
   return E;
 }
@@ -244,7 +245,7 @@ function bkApply() {
 }
 mod({
   name: "bike", order: 7, drive: bkDrive, apply: bkApply, shoot() { for (const v of bkAll) if (v.seats[1].slot >= 0 && vehAlive(v)) bkFire(v); }, onBulletImpact: bkBullet,
-  hud(p) { const s = p.seat, v = s && s.v; if (!v || v.kind !== "bike") return; const mate = bkMan(v, 1 - s.i), g = s.i ? v.data.gun : null; drawVehicle(p, { hp: v.hp / v.hpMax, reload: g && g.till ? clampN(1 - (g.till - TNOW) / g.load, 0, 1) : undefined, limp: false, turret: 0, ammo: g ? String(g.k.clip) : "", seats: [s.i, mate ? mate.name || 1 : 0] }); },
+  hud(p) { const s = p.seat, v = s && s.v; if (!v || v.kind !== "bike") return; const mate = bkMan(v, 1 - s.i), g = s.i ? v.data.gun : null; drawVehicle(p, { bike: true, hp: v.hp / v.hpMax, reload: !s.i ? 0 : g && g.till ? clampN(1 - (g.till - TNOW) / g.load, 0, 1) : undefined, limp: false, turret: 0, ammo: g ? String(g.k.clip) : "", seats: [s.i, mate ? mate.name || 1 : 0] }); },
   reset() { for (const v of bkAll) { prDrop(v.id); bkHum(v, false); bkSmoke(v, false); bkPark(v); v.state = "none"; } bkAll.length = 0; bkFrags.length = 0; bkRan.length = bkShotAt.length = bkImpactAt.length = 0; },
   leave(p) { bkRan[p.slot] = -99; },
   save() { return bkAll.map((v) => ({ id: v.id, st: v.state, x: v.data.S.x, y: v.data.S.y, yaw: v.data.S.yaw, hp: v.hp, wait: Math.max(0, v.timers.spawnAt - TNOW) })); },

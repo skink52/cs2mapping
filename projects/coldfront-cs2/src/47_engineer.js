@@ -156,7 +156,7 @@ const repTrack = (p, v) => toHas(p) && CONFIG.TORCH.TRACK > 0 && CONFIG.TORCH.TR
 const repWait = (v) => v.hitAt + CONFIG.REPAIR.PAUSE - TNOW;
 function repText(p, v) {
   const R = CONFIG.REPAIR; if (!vehAlive(v) || p.held || vlen(v.vel) > R.MOVE) return "";
-  const t = toHas(p), sab = repSab(p, v), q = v.rep; if (!sab && (v.team !== p.team || (v.hp >= v.hpMax * R.FULL && !repTrack(p, v)))) return "";
+  const t = toHas(p), sab = repSab(p, v), q = sab ? v.sab : v.rep; if (!sab && (v.team !== p.team || (v.hp >= v.hpMax * R.FULL && !repTrack(p, v)))) return "";
   if (q && q.slot !== p.slot && TNOW - q.at < 0.3 && (q.torch || !t)) return "";      // one man counts; a torch takes over from a hand, never the other way
   return sab ? "(HOLD)  SABOTAGE" : "(HOLD)  REPAIR";
 }
@@ -167,9 +167,9 @@ function repShow(p, v) {
   return [repWait(v) > 0 ? "UNDER FIRE" : "REPAIR", f];
 }
 function repTick(p, pawn, v, dt) {
-  const R = CONFIG.REPAIR, K = CONFIG.TORCH, q = v.rep || (v.rep = { slot: -1, at: -9, torch: false, sum: 0, track: 0, burn: 0, seen: false, said: -99, told: -99, done: 0, by: new Map() });
+  const R = CONFIG.REPAIR, K = CONFIG.TORCH, foe = repSab(p, v), k = foe ? "sab" : "rep", q = v[k] || (v[k] = { slot: -1, at: -9, torch: false, sum: 0, track: 0, burn: 0, seen: false, said: -99, told: -99, done: 0, by: new Map() });
   if (!repText(p, v)) { holdStop(p); return; }
-  const t = toHas(p), foe = repSab(p, v), track = !foe && repTrack(p, v), wait = !foe && repWait(v) > 0, beat = ((TICK + p.slot) % R.EVERY) === 0;
+  const t = toHas(p), track = !foe && repTrack(p, v), wait = !foe && repWait(v) > 0, beat = ((TICK + p.slot) % R.EVERY) === 0;
   if (q.slot !== p.slot || TNOW - q.at > 0.3) { q.track = q.burn = q.sum = 0; q.seen = false; }
   if (foe && (!q.seen || ((TICK + p.slot) & 31) === 0)) {      // not from behind a wall: the prompt itself only looks at walls far from the hull
     const see = toSees(p, pawn, v); if (see === false) { holdStop(p); toast(p, "BLOCKED", 1.5); bump("sabotageWalls"); return; } if (see) q.seen = true; else if (!q.seen) return;
@@ -202,7 +202,7 @@ const enCrates = new Map();                      // crate id -> point id
 function enLoad() {
   enCrates.clear(); toFires.clear();
   for (const v of vehs) if (v.kind === "tank") {
-    v.rep = null; const k = toNo(v.id); toFires.set(v.id, { on: false, at: -9, from: -9, off: -9, weld: 0, pos: null });
+    v.rep = v.sab = null; const k = toNo(v.id); toFires.set(v.id, { on: false, at: -9, from: -9, off: -9, weld: 0, pos: null });
     fire("cf_fx_torch_" + k, "Stop"); fire("cf_torch_" + k + "_snd", "StopSound");      // one that burned over a script reload
     prAdd({ id: "rep" + v.id, kind: "repair", pos: enRepairPoint(v), r: CONFIG.REPAIR.R, prio: 85, z: 110, solid: 200, can: (p) => repText(p, v), use() {},
       hold: { secs: 0, text: "REPAIR", done() {}, tap: (p, pawn) => { const i = tkSeatFor(v, p, false); if (i !== "") vehEnter(p, pawn, v, +i); }, tick: (p, pawn, dt) => repTick(p, pawn, v, dt), show: (p) => repShow(p, v) } });

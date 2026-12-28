@@ -90,7 +90,7 @@ function onFootNear(pos, r, team) {
 // ------------------------------------------------------------------ classes and kits
 const classOf = (c) => CONFIG.CLASSES[c] || CONFIG.CLASSES.rifleman;
 function classLimit(team, c) { return classOf(c).max || 99; }
-function classFree(p, c) { return sideCount(p.team, (q) => q !== p && (q.clsNext || q.cls) === c) < classLimit(p.team, c); }
+function classFree(p, c) { return sideCount(p.team, (q) => q !== p && (q.cls === c || q.clsNext === c)) < classLimit(p.team, c); }
 // what his class carries now: its better weapon once he has earned and taken it
 const classKit = (p) => (stkGun(p) ? classOf(p.cls).up : classOf(p.cls).kit);
 // deployed: from the next deploy on. In the briefing room: at once

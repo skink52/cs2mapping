@@ -108,7 +108,7 @@ function laPut(p, h, up) {
   const a = Math.random() * 360, pos = v3(r.pos.x, r.pos.y, groundZ(r.pos.x, r.pos.y, r.pos.z)), k = { n, id: "tube" + n, pos, kind: h.kind, cls: h.cls, make: h.make, rounds: h.rounds, until: TNOW + C.PICKUP.LIFE };
   const K = laLook(h.kind, h.make), e = setLook("cf_pickup_" + n, K && K.ground); if (e) { try { e.Teleport({ position: v3(pos.x, pos.y, pos.z + (K ? 4 : 2)), angles: { pitch: 0, yaw: a, roll: K ? 90 : 0 } }); } catch (err) {} }      // ours lies on its side
   laPicks.push(k); bump("tubesDropped");
-  prAdd({ id: k.id, kind: "tube", pos, r: C.PICKUP.R, prio: 90, eyeZ: 20, can: (q) => (q.held || q.bot ? "" : k.kind === "at" ? "ROCKET" : "MISSILE"),
+  prAdd({ id: k.id, kind: "tube", pos, r: C.PICKUP.R, prio: 65, eyeZ: 20, can: (q) => (q.held || q.bot ? "" : k.kind === "at" ? "ROCKET" : "MISSILE"),
     use: (q, pawn) => { if (laPicks.includes(k) && laGive(q, pawn, k.kind, k.cls, k.rounds, k.make)) laPickEnd(k); } });
 }
 function laPickEnd(k) { const i = laPicks.indexOf(k); if (i < 0) return; laPicks.splice(i, 1); prDrop(k.id); parkEnt(ent("cf_pickup_" + k.n), 80 + k.n); }
@@ -303,6 +303,7 @@ Instance.OnWeaponDrop(({ weapon, dropper }) => {
   try {
     TNOW = now(); const c = classNameOf(weapon), pawn = live(dropper), p = pawn ? players.get(slotOfPawn(pawn)) : undefined;
     if (laClass[c]) { try { weapon.Remove(); } catch (e) {} if (p && p.held && p.held.weapon === c) laDrop(p, pawn, "key"); return; }
+    if (c === CONFIG.GUNSHIP.SEAT.WEAPON && p && p.seat && p.seat.v && p.seat.v.kind === "gunship") { try { weapon.Remove(); } catch (e) {} return; }      // the gunner's hidden scope; gsZoom gives a new one
     if (toDropped(p, weapon, c)) return;              // SUPPORT's torch
     if (p && tkOwnGunDrop(p, weapon, c)) return;      // the driver's pistol for show
     if (p && laDue.some((d) => d.p === p && d.given && d.gun.c === c)) laDueOf(p);

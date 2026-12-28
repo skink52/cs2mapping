@@ -2,7 +2,18 @@
 
 AI-generated (Claude) for skink52. Third warfare map: 64 players, five flags, 1-2 tanks a side, a gunship with a gunner that can be shot down.
 
-## Resume here (28 Dec 2026, 09:20)
+## Resume here (28 Dec 2026, 16:00)
+
+**v19 is built** (28 Dec 14:53, 109 min, reflections 15:00) and seen in CS2, hidden, one player with bots in the other seats (`ready/pair_live.sh`, test words `lab/debug/95_pair.js`). Not uploaded, by order. Maps kept: `F:/CS2Offload/coldfront_v19_20261228`.
+- Works in CS2: tank duel (front 340, side 500, rear 1000 of 1000), repair, wreck, two men on a bike in the right uniforms, gunship seat with three guns and flares, capture, class card, launchers, result table.
+- **36 faults found** by two to 64 simulated players and in CS2; the list skink52 has: `F:/CS2Offload/coldfront_review_1700/ISSUES.md`, proofs and fixes `D:/work/warfare3/hunt_fixes.txt`. All fixes go into the next build (tonight). New rule, tell skink52: tank and bike crews now also get LEAVE and die after 6 s in the enemy's gate zone.
+- Left as decided: a kill that lands after his own death counts for the next life; two men alone on one side do not win faster.
+- The bike's camera must follow the box `_hit`: following `_cam` or `_body` with `clipCameraOffset` it sits in the bike (CS2, shots q30 to q30e).
+- `GameRules.SetRoundRemainingTime` sets CS2's own clock; ours is hidden while the battle runs.
+- For the next build: old map = v19 (its hashes in go/night script and `--vmap-base`), new generation, new number, v19 backed up first.
+- After it: delete mg_cfcut17, mg_cfcut18, mg_cfsnow, mg_cflab; frame rate with a quiet PC; zips of tanks and uniforms.
+
+## Before the v19 build (28 Dec 2026, 09:20)
 
 **Ready for the full build, waiting for "Coldfront: go"** (about 5 h asked for). Newest trial: `F:/CS2Offload/coldfront_work_20261228/full6`: 28 of 28 ways, 4,125 meshes 0 bad, pink search clean, 2,593 world meshes; red only the four tiny overlaps.
 - Changed after trial 5: no ice patches on paving, the two gate piers close to a house stay below its upper windows. Not seen in CS2.

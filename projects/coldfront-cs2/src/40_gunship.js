@@ -231,16 +231,17 @@ function gsStation(team, on) { if (gsModel(team).station && CONFIG.GUNSHIP.SEAT.
 // nobody has the seat: whoever holds a token may take it; until then the crew shoots by itself, worse than a man
 function gsVacant(S) {
   S.want = -1; S.vac = TNOW; if (!gsSeatFree(S)) return;
-  for (const q of players.values()) if (!q.bot && q.team === S.team && hasToken(q)) { q.stk.sayAt = TNOW; toast(q, "F (HOLD)  GUNSHIP", 4); }
+  for (const q of players.values()) if (!q.bot && q.team === S.team && hasToken(q)) { if (!q.seat) q.stk.sayAt = TNOW; toast(q, q.seat ? "GET OUT: GUNSHIP" : "F (HOLD)  GUNSHIP", 4); }
 }
 // out of the seat and into the briefing room, no death counted; he deploys again from there. The flight ends his streak
 function gsPutOut(p, pawn) { vehLeave(p, pawn, "deploy"); stkEnd(p); if (!isAlive(pawn)) return; toLobby(p, pawn); lobbyIn(p, false); bump("gsHome"); }
 // where he may step aboard: the briefing room, his own base, an own flag. Nobody is taken out of a fight, or out of a place he reached
-function gsDoor(p, r) { if (!p.deployed) return true; if (!r || !r.alive) return false; const f = p.here ? flagById(p.here) : null; return inBase(p, r.pos) || (!!f && f.owner === p.team); }
+function gsDoor(p, r) { if (!p.deployed) return true; if (!r || !r.alive) return false; return inBase(p, r.pos) || flags.some((f) => f.active && f.owner === p.team && inFlag(f, r.pos)); }
 // takes the caller aboard. A dead man, or one too far out, is waited for a little; then the seat is offered on
 function gsBoard(S) {
   const R = CONFIG.GUNSHIP.RULES, p = players.get(S.want), r = rosterAt[S.want], t = S.t0 - CONFIG.GUNSHIP.TIME.BOARD, late = TNOW > S.t0 + R.BOARD_LATE && TNOW - S.vac > R.BOARD_LATE;
   if (!p || p.team !== S.team || p.afk) { gsVacant(S); return; }
+  if (TNOW > S.t1 - 3) { gsCancel(p); toast(p, "TOO LATE", 2); return; }      // hardly any station left: he keeps his seat for the next one
   const door = gsDoor(p, r); if (TNOW >= t - R.SOON && TNOW >= S.sayAt && p.deployed) { S.sayAt = TNOW + 1; if (!door) toast(p, "GO TO A FLAG", 1.2); else if (TNOW < t) toast(p, "ABOARD IN " + Math.ceil(t - TNOW), 1.2); }
   if (TNOW < t) return;
   if (!r || !r.alive || !r.pawn || !door || TNOW - p.spawnAt < 0.3) { if (late) gsVacant(S); return; }
@@ -381,7 +382,7 @@ function gsFall(v) {
   gsLook(S); gsParts(S.team, (i) => i > 2, false);      // the left wing goes, the two left engines (prop 1 and 2) stand still
   S.crash = { at: TNOW, secs, p0: P.pos, v0: P.vel, p1: to, v1: v3((to.x - P.pos.x) * k, (to.y - P.pos.y) * k, (to.z - P.pos.z) * 1.6 / secs), wreck: !!site, site, done: false }; S.st = "crash"; S.want = -1; gsNow = null;
   announceTeam(S.team, "GUNSHIP LOST", "", "bad", 4, 3); announceTeam(foe, "GUNSHIP DOWN", "", "good", 4, 3);
-  const q = players.get(v.last.slot); if (q) feed(String(q.name).slice(0, 24) + ": GUNSHIP DOWN", sideOf(foe));
+  const q = players.get(v.last.slot); if (q) feed(String(q.name).slice(0, 16) + ": GUNSHIP DOWN", sideOf(foe));
   sndWarn("gsdown", { pos: P.pos, id: "gs" }); gsLamps(""); gsReport(S, "shot down by " + v.last.src);
 }
 function gsImpact(S) {

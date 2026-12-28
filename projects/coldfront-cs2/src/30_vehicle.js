@@ -156,7 +156,7 @@ function exitStep(x) {
     if (!vehHit(v3(q.x, q.y, q.z + 8), v3(q.x, q.y, q.z + 64), { team: 0, r: 17 })) {
       const a = trace("exit", { start: at, player: x.pawn }, "player"); if (!a) return;      // the traces are used up: on the next tick
       if (!a.startedInSolid) {
-        const to = v3(q.x, q.y, q.z + 40), b = trace("exit", { start: top, end: to, ignoreEntity: ignoreFor(top, to, x.v.ent.hull), ignorePlayers: true });
+        const to = v3(q.x, q.y, q.z + 40), b = trace("exit", { start: top, end: to, ignoreEntity: ignoreFor(top, to, x.v.ent.hit || x.v.ent.hull), ignorePlayers: true });
         if (!b) return;
         if (!b.didHit) { const p = x.p, pawn = x.pawn; drop(); seatClear(p, pawn, x.why); vehPut(p, pawn, at, x.v); return; }
       }
@@ -215,7 +215,7 @@ function vehKill(v, by, src) {
   const K = vehDef(v), a = by >= 0 ? players.get(by) : undefined, crewed = vehCrew(v) > 0 || TNOW - v.crewedAt < 20;
   v.hp = 0; v.state = "wreck"; v.timers.wreckAt = TNOW; bump(v.kind + "Kills");
   if (K.pay && crewed) {
-    if (a && a.team && a.team !== v.team) { stkAdd(a, STK.VEHICLE); srvEvent(a, K.pay.event); }
+    if (a && a.team && a.team !== v.team) { if (!GS_GUNS.includes(as || src)) stkAdd(a, STK.VEHICLE); srvEvent(a, K.pay.event); }
     for (const [s, d] of v.dmgBy) { const q = players.get(s); if (q && q !== a && q.team !== v.team && d >= v.hpMax * 0.2) srvEvent(q, K.pay.assist); }
   }
   if (K.eject) K.eject(v, by, src);              // a motorbike throws its riders off: nobody is left aboard

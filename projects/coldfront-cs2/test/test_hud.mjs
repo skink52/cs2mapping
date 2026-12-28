@@ -78,7 +78,7 @@ const screen = (s, slot, id, re) => { for (const [k, v] of s.hud.get(slot) || []
   // counted: who stood in the field when it was given and still does. A man who died or deployed in these ticks has no arc, and needs none
   const inField = () => [...D.players.values()].filter((p) => p.hudp.up && p.deployed && s.ctls[p.slot].pawn.hp > 0), had = new Map(inField().map((p) => [p, s.ctls[p.slot].pawn.pos])); for (const p of D.players.values()) H.edgeArc(p, 30, "missile", 2);
   s.run(4 / 64); const late = inField().filter((p) => had.has(p) && Math.hypot(had.get(p).x - s.ctls[p.slot].pawn.pos.x, had.get(p).y - s.ctls[p.slot].pawn.pos.y) < 100 && [1, 2, 3].every((i) => !screen(s, p.slot, "cf_arc_" + i, /^show$/))); ok(!late.length && had.size > 30, "a warning to 64 people at once is out within 4 ticks", [late.length, had.size]);
-  s.hud.set(5, new Map()); D.hqStat.tick = 0; H.hqReset(D.P(5)); s.run(1.5); ok(s.shows(5, "cf_root", "on") && s.text(5, "cf_clock"), "a screen that is started afresh is whole again");
+  s.hud.set(5, new Map()); D.hqStat.tick = 0; H.hqReset(D.P(5)); s.run(1.5); ok(s.shows(5, "cf_root", "on") && s.text(5, "cf_tk_e"), "a screen that is started afresh is whole again");
   s.run(2); let diff = 0; for (const p of D.players.values()) if (p.hudp.up) for (const m of [p.hudp.txt, p.hudp.cls, p.hudp.swp]) for (const r of m.values()) if (!r.q && r.want !== undefined && r.want !== r.sent) diff++; ok(!diff, "every screen shows what is wanted", diff);
   const f = s.done(); ok(!f.length, "no engine failures", f.slice(0, 5));
 }

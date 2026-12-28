@@ -12,7 +12,11 @@ function stkName(p, id) { return id === "gunship" ? "GUNSHIP" : id === "rockets"
 // the reward F gives now: grenades and the gun first, the gunship only while one would come
 const STK_ORDER = ["grenades", "gun", "rockets", "gunship"];
 function stkPick(p) { const D = p.stk.due; for (const id of STK_ORDER) if (D.includes(id) && (id !== "gunship" || !gsWhy(p))) return id; return ""; }
-function stkSay(p) { const id = stkPick(p); p.stk.sayAt = TNOW; if (id) toast(p, (id === "gunship" ? "F (HOLD)  " : "F  ") + stkName(p, id), 4); }
+// in a seat F does nothing: only the gunship is said there, because its time runs; the rest is said when he is out
+function stkSay(p) {
+  if (p.seat) { if (p.stk.token && !gsWhy(p)) toast(p, "GET OUT: GUNSHIP", 4); return; }
+  const id = stkPick(p); p.stk.sayAt = TNOW; if (id) toast(p, (id === "gunship" ? "F (HOLD)  " : "F  ") + stkName(p, id), 4);
+}
 function stkDrop(p, id) { p.stk.due = p.stk.due.filter((x) => x !== id); if (id === "gunship") { p.stk.token = false; p.stk.seatT = 0; } }
 // may this man get the seat: one a side at a time, and only while a gunship can still come. false = refused, he may earn it again
 function stkSeat(p) {
@@ -30,7 +34,7 @@ function stkGrant(p, id) {
 function stkSeatTick(p) {
   const K = p.stk, dt = Math.min(1, TNOW - K.seatAt); K.seatAt = TNOW;
   if (gsNever(p.team)) { stkDrop(p, "gunship"); return; }
-  if (gsWhy(p)) return; const first = K.seatT <= 0; K.seatT += dt; if (first && !p.bot && stkPick(p) === "gunship") stkSay(p);
+  if (gsWhy(p)) return; const first = K.seatT <= 0; K.seatT += dt; if (first && !p.bot && (p.seat || stkPick(p) === "gunship")) stkSay(p);
   if (K.seatT > STK.SEAT) { stkDrop(p, "gunship"); bump("seatsLapsed"); }
 }
 // n = what the deed counts
@@ -83,11 +87,12 @@ function stkKill(vp, a, counts, src, weapon, inflictor) {
 }
 mod({
   name: "streak", order: 12,
+  tick() { for (const r of roster) if (r.p.stk.token && r.alive && r.p.deployed && ((TICK + r.slot) & 15) === 0) stkSeatTick(r.p); },      // seated men too: one seat a side
   foot(p, pawn) {
-    const K = p.stk; if (K.token && ((TICK + p.slot) & 15) === 0) stkSeatTick(p);
+    const K = p.stk;
     if (p.bot) { if (K.due.length && TNOW >= K.tryAt) stkBot(p); return; }
     const press = inPressed(p, IN.LOOK_AT_WEAPON);
-    if (press && gsCancel(p)) { inEat(p); return; }                    // called already: a second F gives the seat back
+    if (press && !stkPick(p) && gsCancel(p)) { inEat(p); return; }                    // called already: a second F gives the seat back
     if (!K.due.length) { if (K.fAt) { K.fAt = 0; drawHold(p, "", 0); } return; }
     if (K.fAt) {                                                       // the gunship takes him off the field, so it needs more than a touch
       const t = TNOW - K.fAt; if (inHeld(p, IN.LOOK_AT_WEAPON) && t < STK.HOLD) { if ((TICK & 3) === 0) drawHold(p, "GUNSHIP", t / STK.HOLD); return; }

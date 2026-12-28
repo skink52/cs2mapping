@@ -63,7 +63,7 @@ function drawVehicle(p, d) {
   hClass(p, "cf_veh", "show", !!d); if (!d) { p.hudp.vehAt = -99; return; }
   p.hudp.vehAt = TNOW;
   const mine = d.seats ? d.seats[0] | 0 : 0, mate = d.seats ? d.seats[1] : 0, N = Math.round(360 / CONFIG.HUD.TURRET), half = N / 2;
-  hSwap(p, "cf_veh_hp", "w", barW(d.hp)); hClass(p, "cf_veh", "low", d.hp <= 0.35); hClass(p, "cf_veh", "limp", d.limp);
+  hClass(p, "cf_veh", "bike", !!d.bike); hClass(p, "cf_veh", "gun", !!d.bike && !!mine); hSwap(p, "cf_veh_hp", "w", barW(d.hp)); hClass(p, "cf_veh", "low", d.hp <= 0.35); hClass(p, "cf_veh", "limp", d.limp);
   const r = d.heat === undefined ? (d.reload === undefined ? 1 : d.reload) : d.heat; hSwap(p, "cf_veh_reload", "w", barW(r));
   hClass(p, "cf_veh", "ready", d.heat === undefined && r >= 0.995);
   hSwap(p, "cf_veh_turret", "r", "r" + (((half - Math.round((d.turret || 0) / CONFIG.HUD.TURRET)) % N) + N) % N);
@@ -108,7 +108,7 @@ function drawObjective(p) {
     const g = gsPhase(), up = g.state !== "none" && !!g.team; hSwap(p, "cf_air", "air", up ? (g.team === T ? "air_e" : "air_w") : ""); hClass(p, "cf_air", "call", up && g.state === "called");
   }
   const left = Math.max(0, Math.ceil(game.phase === "battle" ? CONFIG.PHASE.ROUND - (TNOW - game.start) : (game.phaseEnd || TNOW) - TNOW));
-  if (left !== hp.objSec) { hp.objSec = left; hText(p, "cf_clock", mmss(left)); }
+  if (left !== hp.objSec) { hp.objSec = left; hText(p, "cf_clock", game.clock && game.phase === "battle" ? "" : mmss(left)); }      // one clock: CS2's own shows the battle's time
   hText(p, "cf_tag", p.deployed && !p.seat ? classOf(p.cls).label : "", 3); const k = p.deployed && !p.seat && p.streak > 0; hText(p, "cf_streak", k ? p.streak : "", 3); hClass(p, "cf_streak", "on", k, 3);
 }
 // the flag he stands at, while something happens to it
@@ -131,7 +131,7 @@ function drawBrief(p) {
   const L = CONFIG.CLASS_ORDER; hSwap(p, "cf_brief", "pick", "k" + Math.max(0, L.indexOf(p.cls)));
   hText(p, "cf_brief_class", classOf(p.cls).label); hText(p, "cf_brief_gun", CONFIG.KITS[classKit(p)].name[p.team]);
   for (let i = 0; i < 3; i++) {
-    const C = CONFIG.CLASSES[L[i]]; let n = 0; if (C && C.max) for (const r of roster) if (r.team === p.team && (r.p.clsNext || r.p.cls) === L[i]) n++;
+    const C = CONFIG.CLASSES[L[i]]; let n = 0; if (C && C.max) for (const r of roster) if (r.team === p.team && (r.p.cls === L[i] || r.p.clsNext === L[i])) n++;
     hText(p, "cf_brief_n" + (i + 1), C && C.max ? n + "/" + classLimit(p.team, L[i]) : "", 3); hClass(p, "cf_brief_n" + (i + 1), "full", !!C && !!C.max && n >= classLimit(p.team, L[i]) && p.cls !== L[i]);
   }
   const s = flagById(p.spawnSel), at = s && flagOpen(s, p.team) ? s.id : "base";
@@ -159,11 +159,11 @@ function tickHud() {
       if (TNOW >= hp.toastUntil && hqShown(p, "cf_toast")) hClass(p, "cf_toast", "show", false);
       if (TNOW >= hp.annUntil && hqShown(p, "cf_ann")) annStep(p);
       if (hp.sightOn || hp.arcs) sightTick(p, r);
-      runHook("hud", p, r.pawn);
+      if (!game.over) runHook("hud", p, r.pawn);
     }
     if (hqPhase(p, H.OBJ_HZ)) {
       if (!game.over) { drawObjective(p); drawCap(p); } else { hClass(p, "cf_obj", "show", false); hClass(p, "cf_cap", "show", false); drawEnd(p); }
-      if (SHED < 1 || (TICK & 63) === 0) drawFeed(p);
+      if (SHED < 1 || ((TICK + p.slot * 5) & 63) === 0) drawFeed(p);
     }
     if (hqPhase(p, H.BRIEF_HZ)) drawBrief(p);
     if (hqPhase(p, 1 / H.GUARD)) { hqGuard(p); if (!game.over) drawEnd(p); }

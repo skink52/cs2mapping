@@ -210,7 +210,7 @@ const S = {
   },
   async hud() {
     const s = await stand(16, { config: (C) => { C.PHASE.ROUND = 9999; } }), D = s.D, g = D.game; s.run(4);
-    ok(s.shows(0, "cf_root", "on") && s.shows(0, "cf_obj"), "the strip is up"); ok(s.text(0, "cf_tk_e") === String(g.tickets[T]), "tickets", s.text(0, "cf_tk_e")); ok(/^\d+:\d\d$/.test(s.text(0, "cf_clock")), "clock", s.text(0, "cf_clock"));
+    ok(s.shows(0, "cf_root", "on") && s.shows(0, "cf_obj"), "the strip is up"); ok(s.text(0, "cf_tk_e") === String(g.tickets[T]), "tickets", s.text(0, "cf_tk_e")); ok(s.text(0, "cf_clock") === "", "one clock: CS2's own", s.text(0, "cf_clock"));
     flag(s, "b").owner = T; s.run(0.5); ok(s.shows(3, "cf_flag_b", "own_e") && !s.shows(3, "cf_flag_b", "own_n"), "one owner class at a time"); ok(!s.shows(3, "cf_brief") && !s.shows(3, "cf_end"), "no briefing panel in the field");
     // what is on screen equals what the script wants, for everybody
     let bad = ""; for (const p of D.players.values()) { const m = s.hud.get(p.slot); for (const r of p.hudp.txt.values()) if (r.want !== undefined && !r.q && (m.get(r.id + "$") || "") !== r.want) bad = p.slot + " " + r.id; for (const r of p.hudp.cls.values()) if (!r.q && !!m.get(r.id + "#" + r.a) !== !!r.want) bad = p.slot + " " + r.id + "." + r.a; for (const r of p.hudp.swp.values()) if (!r.q && r.want && !m.get(r.id + "#" + r.want)) bad = p.slot + " " + r.id + "/" + r.want; } ok(!bad, "screens match the wanted state", bad);
@@ -379,7 +379,7 @@ async function match(sw, secs) {
   const cr = makeCrews();
   const s = await makeSim({ seed: 7, echo, ...(opt("map") ? mapOf(path.resolve(opt("map"))) : {}), slowclient: sw.includes("slowclient"), nohud: sw.includes("nohud"), nogrid: sw.includes("nogrid"), plugin: sw.includes("noplugin") ? null : {}, onTick: cr.tick, config: (C) => { C.TANK.AI.ON = true; C.PHASE.PREP_FIRST = 5; C.PHASE.PREP = 5; C.TICKETS.PER = 1; C.TICKETS.BASE = 8; } });
   cr.bind(s); s.start(); s.fill(64, 48); s.run(secs || 170); const D = s.D, L = ledger(s); ok(D.stats.rounds >= 2, "rounds follow each other", D.stats.rounds); ok(D.stats.captures > 5 && D.stats.deaths > 60, "a battle", [D.stats.captures, D.stats.deaths]); ok(L.hudMax <= 64 && L.tracesMax <= 40, "HUD and trace limits", [L.hudMax, L.tracesMax]);
-  if (sw.includes("slowclient")) ok(s.text(0, "cf_clock") !== "", "a client that loads for 6 s has its screen"); if (sw.includes("nohud")) { const f = s.done().filter((x) => !/no HUD here/.test(x)); ok(!f.length, "no engine failures", f.slice(0, 5)); ok(D.hqStat.fails > 0 && L.hud < 1, "a missing HUD is asked rarely", L.hud); } else end(s);
+  if (sw.includes("slowclient")) ok(s.text(0, "cf_tk_e") !== "", "a client that loads for 6 s has its screen"); if (sw.includes("nohud")) { const f = s.done().filter((x) => !/no HUD here/.test(x)); ok(!f.length, "no engine failures", f.slice(0, 5)); ok(D.hqStat.fails > 0 && L.hud < 1, "a missing HUD is asked rarely", L.hud); } else end(s);
   return L;
 }
 // a whole round with everything in it, then the next one. Bots fill up to 64 in full32

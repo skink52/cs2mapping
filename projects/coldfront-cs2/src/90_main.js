@@ -21,7 +21,7 @@ function teamChange(p, pawn, team) {
 }
 // into the briefing room: first = no wave to wait for
 function lobbyIn(p, dead) {
-  classDue(p); p.deployed = false; p.lobbyAt = TNOW; p.readyAt = TNOW + (dead ? CONFIG.WAVE.RESPAWN : CONFIG.WAVE.FIRST);
+  classDue(p); p.deployed = false; p.lobbyAt = TNOW; p.readyAt = TNOW + (dead ? CONFIG.WAVE.RESPAWN : !p.bot && p.deployedAt < 0 && game.phase === "battle" ? CONFIG.WAVE.NEW : CONFIG.WAVE.FIRST);
   p.deployAt = dead ? waveDeploy(p.team, p.readyAt) : game.phase === "prep" ? Math.max(p.readyAt, game.phaseEnd) : p.readyAt;
   burst(p.slot, () => { if (p.deployed) return; const w = pawnOf(p.slot); if (!w || !isAlive(w) || !points) return; toLobby(p, w); try { w.DestroyWeapons(); } catch (e) {} });
 }
@@ -42,7 +42,7 @@ function resetRound(soft) {
   botCtl.clear(); botTaken.clear(); bursts.length = 0;
   for (const p of players.values()) {
     const at = rosterAt[p.slot], w = at ? live(at.pawn) : undefined; dropAll(p, w, "round");      // the body he had: no 64 look-ups in the busiest tick
-    Object.assign(p, { deployed: false, rk: 0, caps: 0, defs: 0, rdeaths: 0, here: "", goal: "", afk: false, afkAt: TNOW, aidAt: -99, clsNext: "", diedAt: 0, deployDue: false, hereT: 0, tkBar: 0, tkLost: 0 }); p.safe.until = -1; p.safe.enemyT = 0; p.safe.said = 0;
+    Object.assign(p, { deployed: false, rk: 0, caps: 0, defs: 0, rdeaths: 0, here: "", goal: "", afk: false, afkAt: TNOW, aidAt: -99, diedAt: 0, deployDue: false, hereT: 0, tkBar: 0, tkLost: 0 }); p.safe.until = -1; p.safe.enemyT = 0; p.safe.said = 0;
     p.dmgBy.clear(); p.rsPaid = 0; p.rsSeen.clear(); p.crateNext = -99; p.kit = classKit(p);
   }
   runHook("reset", soft);
@@ -50,7 +50,7 @@ function resetRound(soft) {
   tracers.length = 0;
   if (!soft) { entCache.clear(); missing.clear(); }
   loadWorld(); startGame(); srvRound();
-  for (const p of players.values()) { if (!p.bot) hqReset(p); if (onSide(p)) lobbyIn(p, false); }
+  for (const p of players.values()) { if (!p.bot) { hClass(p, "cf_end", "show", false); hqReset(p); } if (onSide(p)) lobbyIn(p, false); }
 }
 // A start is spread over ticks: the flags and the deploy points at once, because the phases need them, then one part of the map a tick. Until the last one is in,
 // a tick is the roster, the briefing room and the HUD and nothing else (think); everybody is in the briefing room then
@@ -243,7 +243,7 @@ on("OnPlayerKill", ({ player, attacker, inflictor, weapon }) => {
     const k = src || (foe ? (isMg(classNameOf(weapon)) ? "mg" : "rifle") : "other"); stats.kills[k] = (stats.kills[k] || 0) + 1;
     const pays = !foe || killPays(foe, vpos); if (!pays) bump("noPay");
     stkKill(vp, foe, pays, src, weapon, inflictor);
-    if (foe) { foe.rk++; if (pays) { const ar = rosterAt[as]; flagDefence(foe, ar && ar.pos, vpos); } }
+    if (foe) { foe.rk++; if (pays) { const ar = rosterAt[as]; flagDefence(foe, ar && ar.pos, vpos, GS_GUNS.includes(src)); } }
   } else vp.dmgBy.clear();
   runHook("onKill", { victim: vp, attacker: foe, src: src || "gun", weapon, pos: vpos });
 });

@@ -29,7 +29,7 @@ CONFIG.PHASE = {
   STINGS: true, ANNOUNCE: 4,
 };
 // the dead of a side go together: period = BASE + PER x living men, at most CAP; HOLD_BONUS less with HOLD_FLAGS flags (0: the leader gets no help)
-CONFIG.WAVE = { ON: true, BASE: 6, PER: 0.2, CAP: 10, HOLD_FLAGS: 3, HOLD_BONUS: 0, MIN: 4, RESPAWN: 5, FIRST: 3 };
+CONFIG.WAVE = { ON: true, BASE: 6, PER: 0.2, CAP: 10, HOLD_FLAGS: 3, HOLD_BONUS: 0, MIN: 4, RESPAWN: 5, FIRST: 3, NEW: 10 };
 CONFIG.SAFE = {
   BASE_COVER: 8, FLAG_COVER: 3, // s nobody can hurt a man who has just deployed; over at his first shot
   INTRUDER: 6, DRAIN: 0.5,      // s an enemy may stand in a base, counted down on his screen; outside the count runs back at DRAIN of the speed

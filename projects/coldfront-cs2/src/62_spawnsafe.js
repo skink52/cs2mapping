@@ -34,7 +34,7 @@ mod({
     for (const r of roster) {
       if (((TICK + r.slot) % S.EVERY) !== 0 || !r.alive || !r.p.deployed || r.team < T) continue;
       const p = r.p; p.safe.inside = inSafe(p.team, r.pos);
-      const q = p.safe, dt = S.EVERY / 64; if (game.phase !== "battle" || p.seat) { q.enemyT = 0; continue; }
+      const q = p.safe, dt = S.EVERY / 64; if (game.phase !== "battle" || (p.seat && (!p.seat.v || p.seat.v.kind === "gunship"))) { q.enemyT = 0; continue; }
       if (!inZone(otherTeam(p.team), r.pos)) { if (q.enemyT > 0) { q.enemyT = Math.max(0, q.enemyT - dt * S.DRAIN); q.said = 0; } continue; }      // a step outside does not start the count anew
       if (q.enemyT <= 0) bump("intruders"); q.enemyT += dt;
       if (q.enemyT >= S.INTRUDER) { q.enemyT = 0; q.said = 0; bump("intruderKills"); scriptKill(r.pawn, undefined, "base"); continue; }

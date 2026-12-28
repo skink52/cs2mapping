@@ -238,6 +238,8 @@ function spreadDir(dir, s) { return s > 0 ? vnorm(v3(dir.x + gauss() * s, dir.y 
 function hitscan(o) {
   const end = vadd(o.pos, o.dir, o.range), tr = glTrace("gun", { start: o.pos, end, ignoreEntity: ignoreFor(o.pos, end, o.ignore), traceHitboxes: true }, true);
   let d = tr && tr.didHit ? tr.fraction * o.range : o.range;
+  if (d < o.range && tr.hitEntity) try { if (tr.hitEntity.GetEntityName().startsWith("cf_bike_")) d += 14; } catch (e) {}      // the bike's solid box lies round the men's boxes: on into it, as bkBullet does
+ 
   const vh = vehHit(o.pos, vadd(o.pos, o.dir, d), { team: 0, skip: o.skip, r: 0 });
   if (vh) { d *= vh.t; const K = vehDef(vh.v); if (K.shot) { K.shot(vh, o); return d; } if (o.veh > 0 && vehFoe(vh.v, o.team)) vehDamage(vh.v, o.veh, o.by, o.src, vh.point); return d; }
   const gh = gsHit(o.pos, vadd(o.pos, o.dir, d), TNOW, TNOW);

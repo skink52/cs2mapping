@@ -40,7 +40,7 @@ Figures are named in the map directly; the lab used copies from a `point_templat
 
 ## How the passenger shoots
 
-The script fires for him, as at the tank's roof gun (that way is proven in CS2). It is his own main weapon as it was put away when he sat down: its rounds, rate, damage and reload time from `CONFIG.BIKE.GUNS`, and what he fired is gone from it when he gets off.
+The script fires for him, as at the tank's roof gun (that way is proven in CS2). It is his own main weapon (his pistol when that one is empty) as it was put away when he sat down: its rounds, rate, damage and reload time from `CONFIG.BIKE.GUNS`, and what he fired is gone from it when he gets off.
 Not his real gun: his body is hidden, 40 u under the ground, so his own bullets would start there; and CS2 has no way to hold a gun in the hands of a body that sits. The aim is the crosshair of his camera, the round leaves from his shoulder.
 The cone is 0.012 standing and up to 0.042 at full speed. No round takes more than 95 health.
 

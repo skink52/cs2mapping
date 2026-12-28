@@ -4,7 +4,7 @@
 const flags = [];
 /** @type {any} */
 const game = { phase: "none", phaseEnd: 0, start: 0, round: 0, rounds: 0, tickets: { 2: 0, 3: 0 }, full: 1, players: 0, bleed: { 2: 0, 3: 0 }, bleeding: { 2: false, 3: false }, held: { 2: 0, 3: 0 },
-  over: false, overAt: 0, winner: 0, why: "", reason: 0, fallback: 0, low: { 2: 0, 3: 0 }, small: false, warned: { final: false, 2: false, 3: false }, wave: { 2: 0, 3: 0 }, score: { 2: 0, 3: 0 }, flagAt: 0, tickAt: 0, growAt: 0, end: null };
+  over: false, overAt: 0, clock: false, empty: false, winner: 0, why: "", reason: 0, fallback: 0, low: { 2: 0, 3: 0 }, small: false, warned: { final: false, 2: false, 3: false }, wave: { 2: 0, 3: 0 }, score: { 2: 0, 3: 0 }, flagAt: 0, tickAt: 0, growAt: 0, end: null };
 
 function loadFlags() {
   const was = new Map(flags.map((f) => [f.id, f])); flags.length = 0;
@@ -94,14 +94,17 @@ const bleedFrom = () => (game.small ? CONFIG.SMALL.BLEED_FROM : CONFIG.TICKETS.B
 // people are still loading when the first battle starts: who joins while it is young, or when the outer flags open, adds his share to both sides. Never less
 function growBattle() {
   if (!game.bots) lookForBots(); game.players = Math.max(game.players, onSides()); const more = fullTickets(game.players) - game.full; if (!(more > 0)) return;
-  game.full += more; for (const t of TEAMS) game.tickets[t] += more; bump("grown", more);
+  game.full += more; for (const t of TEAMS) { game.tickets[t] += more; lowFrom(t); } bump("grown", more);
 }
 // bots are the server's business (bot_add, bot_quota): the script never adds or kicks one. It looks once a round whether there are any; their roles (85_ai.js) run in that round or not
 function lookForBots() { game.bots = [...players.values()].some((p) => p.bot && onSide(p)); }
+// the warnings a side with this many tickets is already past: they are not said
+function lowFrom(t) { game.low[t] = CONFIG.TICKETS.LOW.filter((m) => m >= game.tickets[t]).length; }
 function beginBattle() {
   game.phase = "battle"; game.phaseEnd = 0; game.start = TNOW; game.players = onSides(); lookForBots();
   setActive(game.players >= CONFIG.FLAGS.SMALL); game.full = fullTickets(game.players);
-  for (const t of TEAMS) { game.tickets[t] = game.full; game.wave[t] = TNOW + CONFIG.WAVE.FIRST + wavePeriod(t); }
+  for (const t of TEAMS) { game.tickets[t] = game.full; lowFrom(t); game.wave[t] = TNOW + CONFIG.WAVE.FIRST + wavePeriod(t); }
+  try { GameRules.SetRoundRemainingTime(CONFIG.PHASE.ROUND + 1); game.clock = true; } catch (e) { game.clock = false; }
   announce(null, CONFIG.TITLE, "", "round", P_ANN()); sting("go");
   log("round " + game.round + ": battle, " + game.players + " players, " + game.full + " tickets, flags " + flags.filter((f) => f.active).map((f) => f.id).join(""));
 }
@@ -132,6 +135,8 @@ function tickFlags(dt) {
   for (const f of flags) { f.n[T] = 0; f.n[CT] = 0; }
   for (const r of roster) {
     const was = r.p.here; r.p.here = "";
+    if (r.p.seat && !r.p.bot && r.alive && r.p.deployed && !r.p.hudp.hints.has("capfoot") && flags.some((f) => f.active && f.owner !== r.team && inFlag(f, r.pos))) hintOnce(r.p, "capfoot", "GET OFF TO TAKE IT");
+   
     if (!r.alive || r.p.seat || !r.p.deployed || r.p.afk || r.team < T) continue;
     for (const f of flags) if (f.active && inFlag(f, r.pos)) { f.n[r.team]++; r.p.here = f.id; r.p.hereT = was === f.id ? r.p.hereT + dt : 0; break; }
   }
@@ -168,9 +173,9 @@ function captureFlag(f, team) {
   runHook("onFlag", f, team, takers);
 }
 // a kill beside an own flag, either man near it, is a defence
-function flagDefence(a, apos, vpos) {
+function flagDefence(a, apos, vpos, air) {
   const R = CONFIG.FLAGS.DEFEND_R;
-  for (const f of flags) if (f.active && f.owner === a.team && ((apos && dist2(apos, f.pos) < R) || (vpos && dist2(vpos, f.pos) < R))) { a.defs++; stkAdd(a, STK.DEFEND); srvEvent(a, "defend"); bump("defends"); return true; }
+  for (const f of flags) if (f.active && f.owner === a.team && ((apos && dist2(apos, f.pos) < R) || (vpos && dist2(vpos, f.pos) < R))) { a.defs++; if (!air) stkAdd(a, STK.DEFEND); srvEvent(a, "defend"); bump("defends"); return true; }
   return false;
 }
 
@@ -191,7 +196,10 @@ function tickTickets(dt) {
   if (game.phase !== "battle") return;
   tickWaves();
   const K = CONFIG.TICKETS, F = CONFIG.FLAGS;
-  if (TNOW - game.start < K.YOUNG) growBattle();
+  // the server stood empty: the first man there starts an old battle anew
+  if (![...players.values()].some(onSide)) game.empty = true;
+  else if (game.empty) { game.empty = false; if (TNOW - game.start >= K.YOUNG) { log("people again after an empty server: a new round"); resetRound(true); return; } }
+  if (TNOW - game.start < K.YOUNG || onSides() >= 2 * game.players) growBattle();      // later on only when twice as many are there
   if (flags.some((f) => !f.active)) {            // more men came: the outer flags open, and stay open for this round
     if (onSides() < F.SMALL) game.growAt = 0;
     else if (!game.growAt) game.growAt = TNOW;
