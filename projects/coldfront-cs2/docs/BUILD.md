@@ -34,6 +34,7 @@ A="C:/source1/links/content_addons/mg_coldfront"
 
 7. **Copy**: step 5 with `--apply --vmap-base f71ec578 --vmap-base 604701bf`. Those are the CRC32 of the two maps in the addon now (our v7, put there from another folder). Without them the copy stops with exit 5, on purpose: before, it kept the OLD maps without a word and the compile would have built them. If the addon's maps have changed since, exit 5 comes back: find out who edited them (Hammer?) before giving a new number. After this deploy the numbers are no longer needed.
    Held while CS2's tools or a compile has the addon. `--debug` puts the test script in; put the normal one in before anybody plays.
+   Before a map build: `python ../../create/refcheck.py $G/mg_coldfront.vmap $G/mg_coldfront_3dskybox.vmap --addon <game addon folder>` (wanted: 0 broken): are the textures of every stock model still in CS2?
 8. **Compile**: `python tools/compile_addon.py` shows the steps, `--go` does them: `own` (our content in lots of 60, only what changed), `parts` (script, HUD, sounds, sky picture), `sky`, `map`. One alone: `--only own`.
    - **First time: one file of each kind by hand** before the whole list, because the compiler has never seen these forms: `python $R/tools/rcompile.py asset "$A/materials/<...>/cf_house_glass.vmat" --force`, then one ground blend, one overlay, one house, a gunship body (body groups, skins), an AA base, a soldier.
    - `--preset nav`: no baked light, 446 s measured. `--preset full`: baked light, about 57 min measured on 23 Dec; the houses and materials of ours were not in it.

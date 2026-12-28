@@ -33,6 +33,7 @@ SOURCES = {'houses': (WORK + '/own/houses/out', 'addon'), 'gunships': (WORK + '/
            'shops': ('F:/CS2Offload/coldfront_extras_20261229/shops/addon', 'addon'),          # signs, shop windows, posters: tools/make_shops.py writes them
            'litter': ('F:/CS2Offload/coldfront_extras_20261229/litter/addon', 'addon'),        # rubbish and marks on the ground and walls: tools/make_litter.py writes them
            'yard': ('F:/CS2Offload/coldfront_extras_20261229/yard/addon', 'addon'),            # playground, gardens, bus stop: tools/make_yard.py writes them
+           'wheel': ('F:/CS2Offload/coldfront_extras_20261229/wheel/addon', 'addon'),          # the mill wheel's two materials at Valve's paths: tools/make_wheel.py writes them
            'small': ('F:/CS2Offload/coldfront_work_20261228/fix_play/small/addon', 'addon'),  # tracer, tank shell, mine, ammunition crate: models/small/build.py writes them
            'bikes': (WORK + '/models/bikes/out/addon', 'addon'),                           # the two motorbikes: models/bikes/build.py writes them
            'rider': (WORK + '/models/bikes/rider/addon', 'addon'),                         # the riders' invisible carrier and the box that stops bullets: models/bikes/rider/pack.py writes them
