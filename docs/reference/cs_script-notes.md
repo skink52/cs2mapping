@@ -229,6 +229,7 @@ They apply just as well to port scripts. Methods are from Valve's `point_script.
   (Ctrl+F) show CS2's HUD for a few seconds to type.
   Workaround (cs2mapTTT): switch weapons from script on a key the script can read: tap F (`LOOK_AT_WEAPON`) → `pawn.SwitchToWeapon(next)` over
   `FindWeaponBySlot(RIFLE/PISTOL/KNIFE)` + `FindWeapon(<grenade/taser/healthshot>)`.
+- **Move a `prop_ragdoll` with `Move({velocity})`, never `Teleport({velocity})`** (measured in CS2, 28 Dec 2026): the second one shoots it out of the map; see the gotchas, "carries a `prop_ragdoll`".
 - **Don't `SetModel` a spawned `prop_ragdoll`, and don't `Teleport` it** (cs2mapTTT, server crash 29 Oct 2026, read from the minidump): the crash was a
   null read inside the ragdoll's Teleport (server.dll, a loop over its bone list), called from the script's `Teleport` right after `SetModel`.
   Spawn ragdolls with the right model in the template and leave them to physics.

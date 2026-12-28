@@ -1,7 +1,7 @@
 // ttt.js: Trouble in Terrorist Town for any CS2 map, one cs_script. AI-generated (Claude), PolyForm Noncommercial 1.0.0, game servers allowed (see LICENSE). github.com/skink52/cs2mapping/tree/main/projects/cs2mapTTT
 import { Instance, Entities, Console, GameRules, CSPlayerPawn, CSPlayerController, CustomHudLayout, PointTemplate, BaseModelEntity, CSGearSlot, CSWeaponType, CSInputs, CSDamageFlags, CSDamageTypes, CSRoundEndReason, CSMoveType } from "cs_script/point_script";
 
-const VERSION = "1.2.5";          // said in the console and in the hello to a server plugin; raise it with every build that is uploaded
+const VERSION = "1.2.6";          // said in the console and in the hello to a server plugin; raise it with every build that is uploaded
 const CONFIG = {
     SERVER_WAIT: 3,               // seconds after the map loads before TTT starts, so a server-side TTT plugin can switch this script off first
                                   // (it sends this point_script RunScriptInput "ttt:server" or "ttt_server"; players can't, ent_fire needs sv_cheats)
@@ -808,6 +808,12 @@ function setAlpha(pawn, a) {
     try { pawn.SetColor({ r: base.r, g: base.g, b: base.b, a }); } catch (e) { }
     try { const w = pawn.GetActiveWeapon(); if (w) w.SetColor({ r: 255, g: 255, b: 255, a }); } catch (e) { }
 }
+// CS2's own ragdoll of a dead player (our body lies in its place): tiny and see-through. Tiny alone was still seen as a small skeleton now and then (skink52, 28 Dec 2026).
+// Before the kill where we make the kill ourselves; his next life gets size and colour back (OnPlayerReset)
+function hideDead(p, pawn) {
+    try { pawn.SetModelScale(0.02); p.scaled = true; } catch (e) { }
+    try { pawn.SetColor({ r: 255, g: 255, b: 255, a: 0 }); } catch (e) { }
+}
 function give(pawn, cls) {
     if (!pawn || !pawn.IsValid() || !pawn.IsAlive()) return;
     if (cls !== "weapon_healthshot" && pawn.FindWeapon(cls)) return;
@@ -952,6 +958,8 @@ function tryGrab(p, pawn) {
     let e = tr.didHit ? tr.hitEntity : undefined;
     const reach = tr.didHit ? Math.min(r, tr.fraction * r + 8) : r;
     if (!e || e instanceof CSPlayerPawn || e.IsWorld() || !carryable(e)) e = nearestCarryable(eye, f, reach);
+    // a trace goes through a body and its origin is at the hips: whichever body the search would take (its hint is on the screen) can be picked up too
+    if (!e && CONFIG.CARRY_BODIES) { const b = aimedBody(pawn); if (b && b.ent && b.ent.IsValid()) e = b.ent; }
     if (!e) return;
     if (heldBy.has(e) || pawn.GetGroundEntity() === e) return;
     p.hold = e; p.holdStall = 0; heldBy.set(e, p.slot);
@@ -994,8 +1002,13 @@ function drop(p, throwerPawn) {
     if (!throwerPawn) return;
     try {
         const f = forward(throwerPawn.GetEyeAngles()), v = throwerPawn.GetAbsVelocity(), t = CONFIG.CARRY_THROW;
-        e.Teleport({ velocity: { x: v.x + f.x * t, y: v.y + f.y * t, z: v.z + f.z * t + 80 } });
+        push(e, { x: v.x + f.x * t, y: v.y + f.y * t, z: v.z + f.z * t + 80 }, false);
     } catch (err) { }
+}
+// a body is pushed with Move: a Teleport with a velocity every tick shoots a prop_ragdoll away against the push, about 900 u/s (measured in CS2, 28 Dec 2026; props are fine)
+function push(e, velocity, still) {
+    if (e.GetClassName() === "prop_ragdoll") e.Move({ velocity });
+    else e.Teleport(still ? { velocity, angularVelocity: { x: 0, y: 0, z: 0 } } : { velocity });
 }
 function carry(p, pawn) {
     const e = p.hold;
@@ -1011,7 +1024,7 @@ function carry(p, pawn) {
         // motion disabled (DisableMotion, frozen by the map): it doesn't move however we push it, so let go
         const v = e.GetAbsVelocity();
         if (dist > 24 && v.x * v.x + v.y * v.y + v.z * v.z < 4) { if (++p.holdStall > 16) { drop(p, null); return; } } else p.holdStall = 0;
-        e.Teleport({ velocity: { x: dx * k, y: dy * k, z: dz * k }, angularVelocity: { x: 0, y: 0, z: 0 } });
+        push(e, { x: dx * k, y: dy * k, z: dz * k }, true);
     } catch (err) { drop(p, null); }
 }
 function bodyPos(b) {
@@ -1287,7 +1300,7 @@ function onDeath(pawn, attacker, weapon) {
     try { pos = pawn.GetAbsOrigin(); } catch (e) { pos = { x: 0, y: 0, z: 0 }; }
     const ent = spawnBody(pawn, p.deathModel);
     // CS2's own ragdoll beside our body: runKills hides it for a death that came as damage. "kill" in the console, a plugin's suicide, a team change or a death after the round come here only
-    if (ent && !p.scaled && CONFIG.HIDE_CLIENT_RAGDOLL) { try { pawn.SetModelScale(0.02); p.scaled = true; } catch (e) { } }
+    if (ent && !p.scaled && CONFIG.HIDE_CLIENT_RAGDOLL) hideDead(p, pawn);
     p.deathModel = "";
     bodies.push({ slot: vs, name: p.name || "someone", role: p.role, pos, ent, time: now, killerSlot: ks, weapon: wname || weaponLabel(hit), found: false, dna: new Set() });
     if (phase !== P_ACTIVE) return;
@@ -1366,7 +1379,7 @@ function runKills() {
         const vs = killQueue.shift(), p = st(vs), pawn = pawnOf(vs);
         if (!pawn || !pawn.IsAlive()) { p.pendingKill = false; continue; }
         try { p.deathModel = pawn.GetModelName(); } catch (e) { p.deathModel = ""; }
-        if (CONFIG.HIDE_CLIENT_RAGDOLL && bodyTemplate()) { try { pawn.SetModelScale(0.02); p.scaled = true; } catch (e) { } }
+        if (CONFIG.HIDE_CLIENT_RAGDOLL && bodyTemplate()) hideDead(p, pawn);
         let attacker = p.pendingAttacker;
         try { if (attacker && !attacker.IsValid()) attacker = undefined; } catch (e) { attacker = undefined; }
         p.pendingAttacker = undefined;
@@ -1374,7 +1387,7 @@ function runKills() {
         try { pawn.TakeDamage({ damage: 1000, attacker, inflictor: attacker, damageTypes: attacker ? CSDamageTypes.BULLET : CSDamageTypes.GENERIC, damageFlags: CSDamageFlags.FORCE_DEATH | CSDamageFlags.IGNORE_ARMOR }); }
         catch (e) { log("kill failed " + e); }
         finally { killing = false; }
-        if (pawn.IsValid() && pawn.IsAlive()) { log("hidden kill blocked; check plugins/damage settings"); p.pendingKill = false; }
+        if (pawn.IsValid() && pawn.IsAlive()) { log("hidden kill blocked; check plugins/damage settings"); p.pendingKill = false; if (p.scaled) { p.scaled = false; try { pawn.SetModelScale(1); } catch (e) { } tint(pawn, p.role === R_DET && phase === P_ACTIVE); } }
     }
 }
 
