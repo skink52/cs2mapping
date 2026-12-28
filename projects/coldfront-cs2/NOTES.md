@@ -13,6 +13,10 @@ back with `python -X cfkeep D:/work/warfare3/ready/night_v20.py restore`. After 
 - **Tracers** (script only, after the build): the gunner saw none of his own (under a pixel wide past 2,000 u) and they began at the guns outside, 170 u from the ones he sees. Now they leave the muzzle beside him (`near` in the layout) and grow on their way (`TRACER_FAR`, `TRACER_AA`).
 - Own small models: tracer, shell, mine, crate. Two-player fixes from the list below.
 
+- Frame rate without bots, hidden CS2, DX11, 1280x720, 118 views (`last60` counts; `last240` spans the pause between two views): median 207 (v19 151 on a busier PC), slowest 90 from above, 123 on foot.
+- Done after it: the four test addons deleted, `tanks_coldfront.zip` (with gold) and `uniforms_coldfront.zip` (19) by `D:/work/warfare3/ready/pack_zips.py` in `F:/CS2Offload/coldfront_v20_20261229/zips`; maps of v20 beside them.
+- For the next map build: the white line on the floor of West's waiting room is out of the generator (it read as a loose strip); v20 still has it.
+
 ## Before that (28 Dec 2026, 16:00)
 
 **v19 is built** (28 Dec 14:53, 109 min, reflections 15:00) and seen in CS2, hidden, one player with bots in the other seats (`ready/pair_live.sh`, test words `lab/debug/95_pair.js`). Not uploaded, by order. Maps kept: `F:/CS2Offload/coldfront_v19_20261228`.

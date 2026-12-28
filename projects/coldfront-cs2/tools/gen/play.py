@@ -201,7 +201,6 @@ def briefing(C, s, box):
         S_.bench(on('e', 109)); bags(on('e', 109), -18, 2, 18); pin('mill', 'e', 109, 96, 1.6); locker_row((254, 303, 352), 'e'); bags(on('e', 303), -30, 1, 71, 2)
         rack(on('e', 497), (('overall', -20, '92 98 64'), ('sweater', 2, '100 104 74'), ('overall', 22, '98 104 70'))); pin('evacuate', 'e', 632, 92, 1.3); pin('border', 'e', 670, 94, 1.2)
         P = on('e', 744); I.own(P, 'shelf'); [I.own(P, 'files', x, 2, z, solid=False) for x, z in ((-15, 21), (14, 21), (-14, 50.4), (15, 35.8))]; on('e', 688).prop('footlocker', 0, 14)
-        K.add('trim', S.prism(S.rect(R.at(296, 342), (470, 3)), R.z - .3, R.z + .25, 'white'))                    # where they line up
         steel_door(R, 's', 296, 'e_grey'); on('s', 340).prop('extinguisher', 0, 5, 30); [S_.bench(on('s', x)) for x in (180, 440)]; pin('smoking', 's', 180, 96); pin('customs', 's', 440, 96); on('s', 296).prop('fusebox', 70, 5, 60)
         for x, q in ((9, 5.0), (19, 3.2)): tube(O, (*R.at(x, 0), R.z + 172), (*R.at(x, R.d), R.z + 172), q, 'white' if q > 4 else 'red')
     else:
