@@ -188,6 +188,7 @@ SIDE_FILES = {   # what each patch tool writes into an earlier step's folder bes
     '9w_mine': [],                                                                       # 24 Dec 2026
     '9x_lean': [],                                                                       # 27 Dec 2026
     '9y_shop': [],                                                                       # 27 Dec 2026
+    '9z_mend': [],                                                                       # 28 Dec 2026
 }
 SOUNDS_TOOL = os.path.join(HERE, 'patch_sounds.py')
 # step 8's radar is drawn from the map: re-made from the final chained map (its outputs are step 8's staging: out/addon, out/game)
@@ -429,6 +430,9 @@ def chain(a):
     if os.path.isdir(os.path.join(OUT, 'step48', 'addon', 'models', 'player', 'tw')):         # 27 Dec 2026: the 19 shop uniforms, once their models are staged (list 48)
         stages.append(('9y_shop', [PY, '-u', 'tools/patch_uniforms.py', '--shop', '--stage', os.path.join(OUT, 'step48', 'addon'), '--targets', os.path.join(CHAIN, '9y_shop.targets.json'),
                                    '--report', os.path.join(CHAIN, '9y_shop.report.json')], '9y_shop.targets.json'))
+    # 28 Dec 2026: the two bag rows that hung over the mine's second entrance
+    stages.append(('9z_mend', [PY, '-u', 'tools/patch_mend.py', '--targets', os.path.join(CHAIN, '9z_mend.targets.json'),
+                               '--report', os.path.join(CHAIN, '9z_mend.report.json')], '9z_mend.targets.json'))
     prev = dict(path=src, **h0)
     for name, cmd, tfile in stages:
         if getattr(a, 'to', None) and rec['stages'] and rec['stages'][-1]['stage'] == a.to: return stop('--to %s' % a.to)

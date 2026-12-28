@@ -8,6 +8,7 @@ its render mesh (first LOD): the underside is sampled in 5-u columns (the lowest
 thing that can carry it: ground, sheets, world meshes, or the hull of another prop. gap = underside - support.
   floating   the prop's LEAST gap is over --eps, or more than 60 % of its contact columns (those within 4 u of its lowest point) hang
              by more than --eps + 1.5
+  over a hole   (sandbag rows, 28 Dec 2026) 56 u or more of its length have nothing under them over the whole width
   buried     more than 75 % of the mesh's height is below the visible ground (median over its columns): nothing of it reads
 Exit 1 when anything generated (vis groups tw_gen, tw_screens) is floating or buried (the user's own objects, vis group tw_user /
 none, are listed only). tools/patch_float.py (chain stage 8p_float) uses load / candidates / measure to seat the generated ones. Level: simulated.
@@ -25,6 +26,7 @@ SKIP = ('/fx/', '/players/', 'plane_', '/ladder/', 'tl_lantern', 'tl_gong', 'sig
         '_dyn', 'tl_periscope', 'stretcher', 'tree_shattered', 'stump', 'wreck_', 'tank_', 'ammo_niche',
         '/bare/')       # living trees and bushes (tools/bare_trees.py): the 90 samples fall on the crown, not the trunk, and a bush overhangs the slope it grows on; the stock ones they replace, at the same places, were never sampled either
 COL = 5.0
+HOLE = 56                # sandbag rows only (over_hole): the two over the mine's second entrance had 80 and 88, the next of 437 has 40
 GENERATED = ('tw_gen', 'tw_screens', 'tw_life')     # vis groups of what our tools place (tools/patch_float.py seats these; the rest is skink52's)
 
 
@@ -133,6 +135,24 @@ def measure(ctx, pi, p, o, eps=2.0):
                 hang=round(hang, 2), buried=round(bur, 2), height=float(zmax - zmin))
 
 
+def over_hole(ctx, pi, p):
+    """28 Dec 2026: how long the stretch (u, in 8-u steps along the prop's long side) is under which nothing carries it over its whole width. A row of bags may stick out over the trench edge all
+    along; over an opening it has nothing under either edge. The plank blockers of the mine mouths do not count as support: they go when the mine opens"""
+    T, S, lo, hi = ctx['T'], ctx['S'], ctx['lo'], ctx['hi']
+    if 'gone' not in ctx: ctx['gone'] = np.array([i for i, q in enumerate(ctx['sc']['props']) if 'mine_blocker' in q['model'] or 'revet_planks_broken_dyn' in q['model']] or [-10 ** 8])
+    V = verts_of(p['model']); W = (V * np.array(p['s'])) @ CP.rot_matrix(p['a']).T + np.array(p['o']); ax = int(np.ptp(V[:, 1]) > np.ptp(V[:, 0])); u = V[:, ax] * p['s'][ax]; low = {}
+    for q in range(len(W)):
+        c = (int(W[q, 0] // COL), int(W[q, 1] // COL))
+        if c not in low or W[q, 2] < W[low[c], 2]: low[c] = q
+    zmin = W[:, 2].min(); ids = np.where((S != pi) & ~np.isin(S, ctx['gone']) & (lo[:, 0] <= W[:, 0].max()) & (hi[:, 0] >= W[:, 0].min()) & (lo[:, 1] <= W[:, 1].max()) & (hi[:, 1] >= W[:, 1].min()))[0]; best = {}
+    for q in low.values():
+        x, y, z = W[q]
+        if z > zmin + 6: continue
+        zs = tops(T[ids], x, y); ok = np.isfinite(zs); s_ = zs[ok & (zs <= z + 7)]; g_ = zs[ok & (S[ids] < 0)]
+        k = int((u[q] - u.min()) // 8); best[k] = min(best.get(k, 999), 0 if len(g_) and g_.max() > z + 7 else z - s_.max() if len(s_) else 99)
+    return 8 * sum(g > 6 for g in best.values())
+
+
 def user_added():
     """15 Dec 2026: (model path, position) of every object skink52 added in Hammer (user_edits.json 'add'); they count as the user's
     own whatever vis group they carry (a copy of a generated prop keeps tw_gen)"""
@@ -162,6 +182,7 @@ def main(argv=None):
         n += 1
         r = measure(ctx, pi, p, p['o'], a.eps)
         if r is None: continue
+        if not r['state'] and 'sandbag' in p['model'] and p['o'][2] > -40 and r['hang'] > 0.25 and over_hole(ctx, pi, p) >= HOLE: r['state'] = 'over a hole'
         if r['state'] or a.all:
             o = p['o']
             rows.append(dict(state=r['state'], model=p['model'].rsplit('/', 1)[-1][:-5], at=[round(v, 1) for v in o], vg=p.get('vg') or '', least=r['least'],
@@ -172,7 +193,7 @@ def main(argv=None):
     gen = [r for r in rows if r['state'] and r['vg'] in GENERATED]
     from collections import Counter
     c = Counter((r['where'], r['state'], r['model']) for r in gen)
-    for k, v in sorted(c.items()): print('  %-7s %-9s %-26s %d' % (k + (v,)))
+    for k, v in sorted(c.items()): print('  %-7s %-11s %-26s %d' % (k + (v,)))
     us = [r for r in rows if r['state'] and r['vg'] not in GENERATED]
     if us: print("  the user's own (listed only): %s" % ', '.join('%s %s %s' % (r['state'], r['model'], r['at']) for r in us))
     os.makedirs(os.path.dirname(a.json), exist_ok=True)
