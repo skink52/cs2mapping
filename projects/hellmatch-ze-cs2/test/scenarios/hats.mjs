@@ -2,7 +2,7 @@
 // an invisible man or whoever takes over the slot. Also for Hellmatch: FDM_SCRIPT=<hellmatch-cs2>/out/addon/maps/scripts/freedm.js, option novote.
 // Run: 48 humans, 16 bots, 75 s.
 import { rm, pe, timeline, checker } from './_lib.mjs';
-const { probs, want } = checker(), SH = 0x40000, IDS = 'tophat wizard cowboy party crown viking propeller pumpkin cone halo horns chef pirate fez santa slime'.split(' ');
+const { probs, want } = checker(), SH = 0x40000, IDS = 'tophat wizard cowboy party crown viking propeller pumpkin cone halo horns chef pirate fez santa slime demon'.split(' ');
 const inp = (api, n, slot) => api.hooks['input:' + n](slot === undefined ? {} : { activator: api.ctrl(slot).pawn });
 const lines = (api, re) => (api.stats.hat || []).filter((l) => re.test(l)).length;
 const each = (api, f) => { for (const v of api.dbg().views.values()) for (const [pl, h] of v.hats) f(pl, h, v); };
@@ -17,7 +17,7 @@ const steps = timeline([
   [12, (api) => { let same = 0; each(api, (p, h) => { if (first[p.slot] === h.id) same++; }); want(!same, same + ' kept the hat of the first test'); inp(api, 'hat_test_off'); test = 0; }],
   [12.5, (api) => { want(!count(api), 'hat_test_off leaves ' + count(api)); want(!lines(api, /want/), 'asked without a plugin'); inp(api, 'hat_on'); }],
   [13.4, (api) => { const n = api.players.filter((c) => c.connected && !c.bot).length; want(lines(api, /want/) === n, `asked for ${lines(api, /want/)} of ${n}`); want(!count(api), 'hats before the answer'); inp(api, 'hat_test');
-    for (let s = 0; s < 40; s++) wear(api, s, s === 5 ? null : IDS[s % 16]); }],
+    for (let s = 0; s < 40; s++) wear(api, s, s === 5 ? null : IDS[s % 17]); }],
   [14, (api) => { want(count(api) > 15, count(api) + ' hats'); each(api, (p, h) => want(said.get(p.slot) === h.id, `slot ${p.slot} wears ${h.id}, said was ${said.get(p.slot)}`)); wear(api, 5, 'santa'); wear(api, 6, 'fez'); wear(api, 7, null); }],
   [18.6, (api) => { want(lines(api, / 45 want$/) === 2, 'the second question after 5 s: ' + lines(api, / 45 want$/)); want(lines(api, / 3 want$/) === 1, 'asked again after the answer'); for (let s = 40; s < 48; s++) wear(api, s, 'crown'); }],
   [19, (api) => { let n = 0; each(api, (p) => { if (p.slot === shadow) n++; }); const L = []; each(api, (p) => { if (p.slot < 48 && !pe(api, p.slot).bot) L.push(p.slot); }); [shadow, dead, gib] = L; want(gib !== undefined, 'three to work with'); }],

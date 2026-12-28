@@ -3,7 +3,7 @@
 Newest first. Each entry is the text pasted into the Workshop item's change notes when that build is uploaded.
 
 ## Not uploaded yet (0.2.7-ze)
-- New: 16 voxel hats for the marines (not for demons), for a server's shop.
+- New: 17 voxel hats for the marines (not for demons), for a server's shop.
 - Fixed: Survival rounds with two or more arenas ended as a draw 2 minutes after the first arena was done. Every arena now has its full 8 minutes, and won arenas count.
 - Survival rounds have room for everybody: up to 64 players.
 - Fixed: leaving and rejoining gave you new lives in a Survival round; changing team ended your round.

@@ -79,7 +79,7 @@ Everything else is plain props:
 
 During the end-of-round vote: Mouse 1 / Mouse 2 / E / R vote for free for all / team deathmatch / team elimination / last man standing.
 
-Hats: 16 voxel hats for the marines (top hat, wizard, cowboy, party, crown, viking, propeller, pumpkin, traffic cone, halo, horns, chef, pirate, fez, santa, a green slime). They come from the server's shop: a plugin tells the map who wears which (the lines are at the top of `21_hats.js` in the script). To look at them on your own PC: `sv_cheats 1`, then `ent_fire fdm_script RunScriptInput hat_test` (again for the next ones, `hat_test_off` to end).
+Hats: 17 voxel hats for the marines (top hat, wizard, cowboy, party, crown, viking, propeller, pumpkin, traffic cone, halo, horns, chef, pirate, fez, santa, a green slime, a demon's head). They come from the server's shop: a plugin tells the map who wears which (the lines are at the top of `21_hats.js` in the script). To look at them on your own PC: `sv_cheats 1`, then `ent_fire fdm_script RunScriptInput hat_test` (again for the next ones, `hat_test_off` to end).
 
 Chat: `!ffa` `!tdm` `!elim` `!lms` (vote for the next mode while the ballot is up), `!help` (controls, shown on your own screen; `!controls` and `!hm` work too), `!watch` (step out and watch the other players and arenas until you type `!back` or choose a side), `!back` (rejoin; there is no `!spec`: server plugins often own it), `!hud` (status bar size: small (default), normal, classic), `!text` (size of the red Doom-font text lines: normal, large, huge, small, tiny; `!text large` etc picks one), `!hud scores` (hide the game HUD while the scoreboard is open; off by default).
 

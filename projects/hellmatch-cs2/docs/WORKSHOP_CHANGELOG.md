@@ -1,7 +1,7 @@
 # Workshop change notes (as posted on Steam)
 
 ## Update - NOT POSTED YET (0.2.11)
-- New: 16 voxel hats for the marines, for a server's shop.
+- New: 17 voxel hats for the marines, for a server's shop.
 - Fixed: on a full server some players waited up to a minute for their HUD.
 - Fixed: !watch typed between rounds, or being marked idle, left you in the empty lobby. Now you watch the arenas.
 - Fixed: when time runs out in Last Man Standing or Elimination, the most health (or people alive) wins, never the first in the list.

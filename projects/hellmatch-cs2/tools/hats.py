@@ -1,4 +1,4 @@
-"""Sixteen voxel hats for the marines (28 Dec 2026; a server's shop says who wears which, src/cs2/21_hats.js draws them).
+"""Seventeen voxel hats for the marines (28 Dec 2026; a server's shop says who wears which, src/cs2/21_hats.js draws them).
 
   python tools/hats.py <addon_out>
 
@@ -136,14 +136,31 @@ def slime(k=0):
         t = math.radians(a); da = np.abs((ANG - t + math.pi) % (2 * math.pi) - math.pi) * np.maximum(RAD, 1); h.paint((da < w) & (np.abs(Z - z + k) < .9) & (RAD > 5), WHITE)
     return h
 
+def demon():
+    """a hunter's trophy: the head of Freedoom's imp (brown, red crest, yellow eyes) with the upper jaw over his forehead; he looks out under the teeth. Drawn after the sprite TROO"""
+    h = Hat().add(((X + 1) / 13) ** 2 + (Y / 12) ** 2 + ((Z - 4) / 9.5) ** 2 <= 1, BROWN, 2).add(((X + 11) / 10) ** 2 + (Y / 8.5) ** 2 + ((Z - 7) / 6.5) ** 2 <= 1, BROWN, 3)
+    h.add((((X - 5) / 11) ** 2 + (Y / 9.6) ** 2 <= 1) & between(0, 6), BROWN, 1).cut((Z < 0) | ((Z < 1) & (oval(10, 9))))
+    h.paint((X < -2) & (np.floor(X / 2) % 2 == 0) & (Z > 3), BROWN, 1)                                   # (the rings of its neck)
+    for s in (-1, 1):
+        for i in range(40):                                                                              # the crest: from between the eyes over the brows, up and back
+            t = i / 39; h.add(ball(2.5 - 1.5 * t ** 2, 13 - 24 * t ** 1.3, s * (1.5 + 13 * math.sin(t * 1.5)), 9 + 3.5 * math.sin(t * 3) + 9 * t ** 2, 1.1), RED, 0 if t < .8 else 1)
+    f = X > 5; ay = np.abs(Y)
+    h.paint(f & (ay > 1.6) & (ay < 9) & (Z > 4) & (Z < 9) & (h.c // 10 == RAMPS.index(BROWN)), BLACK, 5)
+    h.paint(f & (ay > 2.4) & (ay < 7.4) & (Z > 4.2 + (ay - 2.4) * .4) & (Z < 6.6 + (ay - 2.4) * .4) & (h.c // 10 == RAMPS.index(BLACK)), YELLOW)
+    h.paint((X > 3) & between(0, 1), DKRED, 1).paint(f & (np.abs(ay - 1.5) < .8) & between(2, 3), BLACK, 5)      # gums, nostrils
+    for a, n, w in ((14, 3, .8), (42, 7, 1.5), (74, 4, 1)):                              # the teeth of the upper jaw
+        for s in (-1, 1):
+            t = math.radians(a) * s; c = np.hypot(X - 5 - 10 * math.cos(t), Y - 8.8 * math.sin(t)); h.add((c < w * np.clip((Z + n) / n, .35, 1) + .2) & (Z > -n) & (Z < 0), WHITE, 1)
+    return h
 
-HATS = dict(tophat=tophat, wizard=wizard, cowboy=cowboy, party=party, crown=crown, viking=viking, propeller=propeller, pumpkin=pumpkin, cone=tcone, halo=halo, horns=horns, chef=chef, pirate=pirate, fez=fez, santa=santa, slime=slime, slime2=lambda: slime(1))
+
+HATS = dict(tophat=tophat, wizard=wizard, cowboy=cowboy, party=party, crown=crown, viking=viking, propeller=propeller, pumpkin=pumpkin, cone=tcone, halo=halo, horns=horns, chef=chef, pirate=pirate, fez=fez, santa=santa, slime=slime, slime2=lambda: slime(1), demon=demon)
 
 
 
 # how far a hat's edge is raised (Doom units) after it was made smaller about the top of the helmet: a brim or a rim no longer goes round the helmet's widest part,
 # so it lies where the dome is as narrow as the hat ("fit" measures it); the pumpkin goes down over the head instead
-LIFT = dict(tophat=1.5, wizard=1.5, cowboy=1.5, party=1.5, fez=1.5, cone=1.5, horns=1, crown=.5, viking=.5, propeller=.5, chef=.4, pirate=.4, santa=.4, pumpkin=-1.5)
+LIFT = dict(tophat=1.5, wizard=1.5, cowboy=1.5, party=1.5, fez=1.5, cone=1.5, horns=1, crown=.5, viking=.5, propeller=.5, chef=.4, pirate=.4, santa=.4, demon=.4, pumpkin=-1.5)
 
 
 def place(name, p):
