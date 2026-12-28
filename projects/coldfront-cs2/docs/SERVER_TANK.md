@@ -26,17 +26,18 @@ The id on the wire is `cf` + side (`w` West/ct, `e` East/t) + the paint's id, be
 
 | Item id | Side | Shown |
 |---|---|---|
-| `cfwplain`, `cfwcity` | `ct` | one colour; city |
-| `cfeplain`, `cfeparade` | `t` | one colour; parade, with belts of its own |
+| `cfwwinter`, `cfwplain`, `cfwcity`, `cfwgold` | `ct` | lime wash; one colour; city; gold |
+| `cfewinter`, `cfeplain`, `cfeparade`, `cfegold` | `t` | lime wash; one colour; parade; gold |
 | `cfwcamo`, `cfecamo` | | the standard paint: not listed, but taken when sent |
-| `cfwwinter`, `cfewinter` | | in the models, kept back (`PAINT.NOT`) for a winter map: refused with 1 |
+
+An id in `PAINT.NOT` is kept back: not listed, refused with 1. The list is empty now. Winter, parade and gold bring wheels of their own (belts from `tracks.base`).
 
 ```
-map -> plugin   -1 items vehicle cfeplain-cfeparade-cfwplain-cfwcity     after an `on` that names `shop`
+map -> plugin   -1 items vehicle <the eight ids, joined by ->             after an `on` that names `shop`
 map -> plugin   7 wear ct                                                as for skins; one question for all kinds
 plugin -> map   w1.7.ct.vehicle.tank-cfwcity                             his paint for that side
 plugin -> map   w1.7.ct.vehicle.0                                        none: the standard paint
-map -> plugin   7 refused vehicle tank cfwgold 1                         once for each id
+map -> plugin   7 refused vehicle tank cfwneon 1                         once for each id
 ```
 
 Rules on the map:
@@ -157,5 +158,5 @@ Effects without a limit do nothing. `UP.ON: false` switches it off on the map wh
 
 - **Smoke launcher**: needs new entities for each tank in the map (a pool of smoke effects), a key, and a rule for what bots see through it.
 - **Optics** (zoom at the sight): needs a camera change that has to be tried in the game first.
-- **Winter**: a winter map sets `PAINT.STD: "winter"`; `NOT` does not hold back the standard paint. `camo` is then listed for sale as `cfwcamo`, `cfecamo`, or goes into `NOT`.
+- **Another standard paint**: `PAINT.STD` names it; `NOT` does not hold it back. `camo` is then listed for sale as `cfwcamo`, `cfecamo`, or goes into `NOT`.
 - **Paint on the wreck**: the wreck has one look.

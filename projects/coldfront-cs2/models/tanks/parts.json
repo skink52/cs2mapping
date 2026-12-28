@@ -9,8 +9,8 @@
   "elevation": [-8, 18],
   "tris_total": [33505, 11498, 4753, 1273],
   "texels_per_unit": {
-   "a": 4.39,
-   "b": 5.17,
+   "a": 4.2,
+   "b": 5.07,
    "w": 3.51
   },
   "belt": {
@@ -172,6 +172,18 @@
      "base": 0,
      "blur": 8
     }
+   },
+   {
+    "id": "gold",
+    "name": "Gold",
+    "skins": {
+     "clean": 8,
+     "dmg": 9
+    },
+    "tracks": {
+     "base": 18,
+     "blur": 26
+    }
    }
   ],
   "parts": {
@@ -196,7 +208,9 @@
      "plain",
      "plain_dmg",
      "city",
-     "city_dmg"
+     "city_dmg",
+     "gold",
+     "gold_dmg"
     ],
     "hulls": [
      [
@@ -250,7 +264,9 @@
      "plain",
      "plain_dmg",
      "city",
-     "city_dmg"
+     "city_dmg",
+     "gold",
+     "gold_dmg"
     ],
     "hulls": [
      [
@@ -348,7 +364,9 @@
      "plain",
      "plain_dmg",
      "city",
-     "city_dmg"
+     "city_dmg",
+     "gold",
+     "gold_dmg"
     ],
     "hulls": [
      [
@@ -398,7 +416,9 @@
      "plain",
      "plain_dmg",
      "city",
-     "city_dmg"
+     "city_dmg",
+     "gold",
+     "gold_dmg"
     ],
     "hulls": [
      [
@@ -445,7 +465,16 @@
      "phase5_w",
      "phase6_w",
      "phase7_w",
-     "blur_w"
+     "blur_w",
+     "phase0_gold",
+     "phase1_gold",
+     "phase2_gold",
+     "phase3_gold",
+     "phase4_gold",
+     "phase5_gold",
+     "phase6_gold",
+     "phase7_gold",
+     "blur_gold"
     ],
     "hulls": [
      [
@@ -492,7 +521,16 @@
      "phase5_w",
      "phase6_w",
      "phase7_w",
-     "blur_w"
+     "blur_w",
+     "phase0_gold",
+     "phase1_gold",
+     "phase2_gold",
+     "phase3_gold",
+     "phase4_gold",
+     "phase5_gold",
+     "phase6_gold",
+     "phase7_gold",
+     "blur_gold"
     ],
     "hulls": [
      [
@@ -743,8 +781,8 @@
   "elevation": [-8, 18],
   "tris_total": [33969, 11719, 4175, 1466],
   "texels_per_unit": {
-   "a": 4.76,
-   "b": 6.24,
+   "a": 4.67,
+   "b": 6.15,
    "w": 4.3
   },
   "belt": {
@@ -876,6 +914,18 @@
      "base": 18,
      "blur": 26
     }
+   },
+   {
+    "id": "gold",
+    "name": "Gold",
+    "skins": {
+     "clean": 8,
+     "dmg": 9
+    },
+    "tracks": {
+     "base": 27,
+     "blur": 35
+    }
    }
   ],
   "parts": {
@@ -900,7 +950,9 @@
      "plain",
      "plain_dmg",
      "parade",
-     "parade_dmg"
+     "parade_dmg",
+     "gold",
+     "gold_dmg"
     ],
     "hulls": [
      [
@@ -998,7 +1050,9 @@
      "plain",
      "plain_dmg",
      "parade",
-     "parade_dmg"
+     "parade_dmg",
+     "gold",
+     "gold_dmg"
     ],
     "hulls": [
      [
@@ -1100,7 +1154,9 @@
      "plain",
      "plain_dmg",
      "parade",
-     "parade_dmg"
+     "parade_dmg",
+     "gold",
+     "gold_dmg"
     ],
     "hulls": [
      [
@@ -1146,7 +1202,9 @@
      "plain",
      "plain_dmg",
      "parade",
-     "parade_dmg"
+     "parade_dmg",
+     "gold",
+     "gold_dmg"
     ],
     "hulls": [
      [
@@ -1202,7 +1260,16 @@
      "phase5_parade",
      "phase6_parade",
      "phase7_parade",
-     "blur_parade"
+     "blur_parade",
+     "phase0_gold",
+     "phase1_gold",
+     "phase2_gold",
+     "phase3_gold",
+     "phase4_gold",
+     "phase5_gold",
+     "phase6_gold",
+     "phase7_gold",
+     "blur_gold"
     ],
     "hulls": [
      [
@@ -1266,7 +1333,16 @@
      "phase5_parade",
      "phase6_parade",
      "phase7_parade",
-     "blur_parade"
+     "blur_parade",
+     "phase0_gold",
+     "phase1_gold",
+     "phase2_gold",
+     "phase3_gold",
+     "phase4_gold",
+     "phase5_gold",
+     "phase6_gold",
+     "phase7_gold",
+     "blur_gold"
     ],
     "hulls": [
      [

@@ -1428,6 +1428,7 @@ def weather(o, s, lo_z=0.0):
     m = smoothstep(0.92, 0.50, z / t + 0.55 * s.f(0.06, 3, 502) + 0.45 * s.mid + 0.24 * s.hi + 0.08 * s.fine) + smoothstep(0.35, 0.40, sp) * smoothstep(1.9, 0.6, z / t + 0.3 * s.lo) * 0.8; m *= top > 0
     r = smoothstep(0.02, 0.42, 0.9 * s.f(0.13, 3, 503) + 0.35 * s.hi + 0.55 * smoothstep(1.6, 0.2, s.cv) - 0.25 * smoothstep(0.9, 0.2, s.ed)); m = np.where(spin > 0, r * 0.75 * spin, m)
     m = np.clip(m, 0, 1) * (0.72 + 0.28 * smoothstep(-0.4, 0.3, s.hi)); wet = np.where(spin > 0, 0.15, smoothstep(0.55, 0.0, z / t + 0.5 * s.mid) * 0.75)
+    if getattr(s, 'clean', 1.0) < 0.5: m = m * (0.25 + 0.75 * s.clean)          # a paint for show: washed before it goes out
     col = M.mix(col, M.mix(EARTH * (1 + 0.16 * s.hi + 0.12 * s.mid + 0.08 * s.fine)[:, None], EARTH_WET, wet), m); rough = rough * (1 - m) + m * (0.94 - 0.35 * wet); metal *= 1 - m; h = h * (1 - 0.6 * m) + m * (0.09 + 0.10 * s.mid + 0.05 * s.hi)
     return dict(color=np.clip(col * (0.72 + 0.28 * ao)[:, None], 0.008, 0.90), rough=np.clip(rough, 0.08, 1), metal=np.clip(metal, 0, 1), height=h)
 

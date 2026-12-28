@@ -13,9 +13,11 @@ from tankgl import fbm          # brings create/ onto the path
 from noise import smoothstep
 
 c_ = lambda *v: np.array(v, np.float32)
-# id, name for people, colour texture only (all else shared with the first paint), track wheels of its own, how much of the dust and mud it carries
-PAINTS = {'w': [dict(id='camo', name='Three-colour'), dict(id='winter', name='Winter wash'), dict(id='plain', name='Plain olive', extra=1), dict(id='city', name='City blocks', extra=1, clean=0.8)],
-          'e': [dict(id='camo', name='Three-colour'), dict(id='winter', name='Winter wash'), dict(id='plain', name='Plain green', extra=1), dict(id='parade', name='Parade green', extra=1, wheels=1, clean=0.35)]}
+# id, name for people, extra: colour texture only (all else shared with the first paint), full: all maps its own but the occlusion, wheels: track wheels of its own, clean: how much of the dust and mud it carries
+PAINTS = {'w': [dict(id='camo', name='Three-colour'), dict(id='winter', name='Winter wash'), dict(id='plain', name='Plain olive', extra=1), dict(id='city', name='City blocks', extra=1, clean=0.8),
+                dict(id='gold', name='Gold', extra=1, wheels=1, clean=0.22, full=1)],
+          'e': [dict(id='camo', name='Three-colour'), dict(id='winter', name='Winter wash'), dict(id='plain', name='Plain green', extra=1), dict(id='parade', name='Parade green', extra=1, wheels=1, clean=0.35),
+                dict(id='gold', name='Gold', extra=1, wheels=1, clean=0.22, full=1)]}
 FIRST = 'camo'
 COL = {'w': dict(green=c_(0.214, 0.243, 0.182), brown=c_(0.278, 0.213, 0.162), black=c_(0.082, 0.083, 0.080), white=c_(0.640, 0.635, 0.590), grey=c_(0.330, 0.355, 0.350), earth=c_(0.262, 0.194, 0.142)),
        'e': dict(green=c_(0.256, 0.286, 0.202), sand=c_(0.456, 0.418, 0.302), pale=c_(0.640, 0.592, 0.440), black=c_(0.098, 0.098, 0.092), deep=c_(0.150, 0.205, 0.128), white=c_(0.760, 0.755, 0.720))}
@@ -31,9 +33,11 @@ def skins(side):
     return ('camo', 'winter', 'camo_dmg', 'winter_dmg') + tuple(q['id'] + e for q in PAINTS[side] if q.get('extra') for e in ('', '_dmg'))
 
 
-def scheme(skin): p = skin.replace('_dmg', ''); return {'winter': 'limed', 'burnt': 'plain', 'green': 'plain'}.get(p, p)          # the lime went over the pattern; the wreck keeps the plain paint it was drawn with
+def scheme(skin): p = skin.replace('_dmg', ''); return {'winter': 'limed', 'burnt': 'plain', 'green': 'plain', 'gold': 'plain'}.get(p, p)          # the lime went over the pattern; the wreck keeps the plain paint it was drawn with
 def of(side, skin): p = skin.replace('_dmg', ''); return next((q for q in PAINTS.get(side, ()) if q['id'] == p), {})
-def base_of(side, skin, have): r = FIRST + ('_dmg' if 'dmg' in skin else ''); return r if of(side, skin).get('extra') and r in have else None          # the skin whose roughness, metal, normals and shade this one uses
+def shared(side, skin, have): r = FIRST + ('_dmg' if 'dmg' in skin else ''); return r if of(side, skin).get('extra') and r in have else None
+def marks_of(side, skin, have): return None if of(side, skin).get('full') else shared(side, skin, have)          # the skin whose marks this one wears; None = marks of its own
+def base_of(side, skin, have): return None if of(side, skin).get('full') else shared(side, skin, have)          # the skin whose roughness, metal, normals and shade this one uses
 
 
 def listing(side, sk):
@@ -231,6 +235,72 @@ def parade(s):
 
 DRAW = {'w': dict(camo=nato, limed=nato, city=city), 'e': dict(camo=troop, limed=warsaw, parade=parade)}
 SOLID = {'w': dict(camo='green', limed='green', city='grey'), 'e': dict(camo='green', limed='green', parade='deep')}
+
+
+# ---------------------------------------------------------------- gold: a surface, not a colour
+GOLD = dict(field=c_(0.925, 0.755, 0.460), satin=c_(0.790, 0.605, 0.335), deep=c_(0.330, 0.200, 0.085), inlay=c_(0.060, 0.056, 0.054))
+PANEL = ('turret_no', 'smoke_', 'unit_sign', 'tac_', 'reg_', 'gun_name', 'exhaust_hot', 'battery'); BARE = ('reflector', 'badge', 'first_aid', 'plate_', 'mlc', 'leitkreuz')          # marks on a black enamel panel, and marks that sit on the gold as they are; all others (chalk, boot prints, small labels) are left out
+FRIEZE = (20.0, 7.5)          # u: length of one repeat of the scrollwork, height of the band
+_F = {}
+
+
+def scrolls():
+    """one repeat of the engraved frieze, 0..1, 32 texels a unit: a wavy stem, a coiled tendril with a flower in each of its bays, leaves where they part"""
+    if _F: return _F['a']
+    from PIL import Image, ImageDraw
+    L, H = FRIEZE; k = 64; W_, H_ = int(L * k), int(H * k); im = Image.new('L', (W_ * 3, H_), 0); d = ImageDraw.Draw(im); A = H * 0.27
+    def line(p, w0, w1):
+        for i, (x, y) in enumerate(p): r = (w0 + (w1 - w0) * i / len(p)) * k / 2; d.ellipse((x * k - r, y * k - r, x * k + r, y * k + r), fill=255)
+    def leaf(x, y, a, n, w): t = np.linspace(0, 1, 24); b = w * np.sin(np.pi * t ** 0.75); c, s = np.cos(a), np.sin(a); e = n * t; q = [(x + c * u - s * v, y + s * u + c * v) for u, v in list(zip(e, b)) + list(zip(e, -b))[::-1]]; d.polygon([(X * k, Y * k) for X, Y in q], fill=255)
+    for r in range(-1, 4):
+        x = np.linspace(0, L, 700); line(np.c_[r * L + x, H / 2 + A * np.sin(2 * np.pi * x / L)], 0.42, 0.42)
+        for g, x0 in ((1, 0.0), (-1, L / 2)):          # g = 1: the stem swings down here, the coil lies above it
+            cx, cy = r * L + x0 + L / 4 + 0.2, H / 2 - g * 0.55; t = np.linspace(0, 1, 900); a = np.pi * (0.62 + 2.55 * t) * -g + (np.pi if g > 0 else np.pi); rad = 2.75 * (1 - t) ** 0.8 + 0.42
+            line(np.c_[cx + 1.18 * rad * np.cos(a), cy + rad * np.sin(a) * 0.86], 0.40, 0.24); d.ellipse(((cx - 0.55) * k, (cy - 0.55) * k, (cx + 0.55) * k, (cy + 0.55) * k), fill=255)
+            for j in range(5): leaf(cx, cy, j * 2 * np.pi / 5 + 0.3, 1.15, 0.24)
+            for u, v, a_, n, w in ((0.02, 0.0, -0.9, 2.3, 0.42), (0.02, 0.0, -0.25, 1.9, 0.34), (0.38, 0.66, 0.9, 1.7, 0.36), (0.12, 0.66, 2.3, 1.7, 0.34)): leaf(r * L + x0 + u * L, H / 2 + g * v * A, g * a_, n, w)
+    a = np.asarray(im, np.float32)[:, W_:2 * W_] / 255; _F['a'] = a = a.reshape(H_ // 2, 2, W_ // 2, 2).mean((1, 3)); return a
+
+
+def frieze(u, v, d):
+    """ink of the frieze at u along it and v from its middle (u), softened to what d texels a unit can show"""
+    from scipy import ndimage
+    if d not in _F: f = max(32 / d * 0.45, 0.5); _F[d] = ndimage.gaussian_filter(scrolls(), f, mode=('constant', 'wrap'))
+    a = _F[d]; h, w = a.shape; return ndimage.map_coordinates(a, [(0.5 - v / FRIEZE[1]) * h - 0.5, (u / FRIEZE[0] % 1) * w - 0.5], order=1, mode='grid-wrap') * (np.abs(v) < FRIEZE[1] / 2)
+
+
+def gilded(o, s, name):
+    """polished gold on everything that was painted: fields like a mirror gone a little soft, every third piece brushed satin, brown patina in the corners, a black inlaid line with an engraved one beside it
+    along the edges of the large plates, scrollwork along the sides, rings round the gun. Light marks stand on black enamel with a gold rim. Chips are filled; rubber keeps its bare lower edge"""
+    mix = lambda a, b, t: a + (b - a) * np.asarray(t)[..., None]; soft = name == 'skirt'; armour = name in ('paint', 'weld', 'sleeve'); m = np.ones(s.n, np.float32) if armour else smoothstep(0.25, 0.75, o['paint']) if not soft else smoothstep(32.4, 32.4 + max(0.3, 1.2 / s.c.d), s.z)          # skirts: a straight rubber lip below the gold
+    if not (m > 0).any(): return o
+    px = 1 / s.c.d; ay = np.abs(s.N[:, 1]); wheel = np.full(s.n, name == 'wheel') | (s.p('spin', 0) > 0); wh = s.wh(); size = wh.min(1); sat = (np.modf(np.abs(s.tone(29)) * 7.31)[0] > 0.64) & (size < 40); G = GOLD
+    col = mix(np.tile(G['field'], (s.n, 1)), G['satin'], 0.75 * sat + 0.10 + 0.10 * s.lo) * (1 + 0.035 * s.tone(5) + 0.07 * s.lo + 0.025 * s.mid + 0.012 * s.fine)[:, None]
+    ro = np.where(sat, 0.40, 0.250) + 0.030 * s.lo + 0.028 * s.mid + 0.012 * s.hi; h = 0.30 * o['height'] + 0.004 * s.mid
+    pat = smoothstep(1.5, 0.05, s.cv + 0.35 * s.mid) * (np.where((ay > 0.80) & (np.abs(s.y) > 66) & (s.z < 52), 0.30, 0.58) if armour else 0.28) + 0.16 * smoothstep(0.12, 0.45, s.run) * (1 - s.up); col = mix(col, G['deep'], np.clip(pat, 0, 0.85)); ro = ro + 0.22 * pat
+    if wheel.any(): pat = np.where(wheel, 0.0, pat)
+    rub = smoothstep(0.45, 0.1, s.ed + 0.2 * s.hi) * (1 - pat); col = col * (1 + 0.07 * rub)[:, None]; ro = ro - 0.05 * rub
+    band = lambda q, c, w: smoothstep(w / 2 + 0.6 * px, w / 2 - 0.6 * px, np.abs(q - c)) * min(1.0, w / (1.2 * px))
+    ch = s.c.chart; nc = int(ch.max()) + 1; one = np.stack([np.bincount(ch, s.N[:, i], nc) for i in range(3)], 1); one = np.linalg.norm(one, axis=1) / np.maximum(np.bincount(ch, minlength=nc), 1); cast = (one[ch] < 0.93) & (s.z > 58) & (s.x < 58) & (size > 25)          # a cast dome has no plate edges, only fittings
+    big = smoothstep(9, 12, size) * (not soft) * ~wheel * ~cast; ink = band(s.ed, 1.95, 0.62) * big; cut = band(s.ed, 3.05, 0.24) * big
+    inn = smoothstep(3.0, 3.5, s.ed) * big; fr = smoothstep(1.7, 1.4, s.ed) * big; br = fbm(s.x * 0.25, s.y * 0.25, s.z * 3.2, 2, seed=831)          # a bright polished frame round a field that was brushed level, a shade deeper
+    col = col * (1 - 0.12 * inn + 0.05 * fr + 0.035 * br * inn)[:, None] * (1 - inn[:, None] * c_(0.0, 0.015, 0.06)); ro = ro + 0.055 * inn + 0.03 * br * inn - 0.06 * fr
+    side = (ay > 0.80) & (np.abs(s.y) > 66) & (s.z < 52)
+    if side.any(): q = frieze(s.x, s.z - 42.0, s.c.d) * side; ink = np.maximum(ink * ~side, q); cut = np.maximum(cut * ~side, (band(s.z, 46.6, 0.30) + band(s.z, 37.4, 0.30)) * side, band(s.z, 33.8, 0.35) * soft)
+    ink, cut = [np.clip(q, 0, 1) for q in (ink, cut)]; col = mix(mix(col, G['deep'], 0.80 * cut), G['inlay'], 0.96 * ink); ro = ro + 0.16 * cut + (0.40 - ro) * ink; me = (1 - 0.12 * pat) * (1 - 0.92 * ink); h = h - 0.030 * cut - 0.022 * ink
+    for p, r, light, (hw, hh), n, up, nm in _G[s.side]:          # enamel under the light marks
+        if not nm.startswith(PANEL) or px > 0.42 and not nm.startswith(('turret_no', 'unit_sign')): continue          # px: from LOD2 on only the large ones are still there
+        for y in (1,):
+            f = c_(1, y, 1); q = s.P * f - p.astype(np.float32); rt = np.cross(up, n); k = np.flatnonzero((np.abs(q @ n.astype(np.float32)) < 5) & (s.N * f @ n.astype(np.float32) > 0.3))
+            if not len(k): continue
+            e = np.maximum(np.abs(q[k] @ rt.astype(np.float32)) - hw, np.abs(q[k] @ up.astype(np.float32)) - hh); g = min(1.1, 0.35 + 0.25 * min(hw, hh)); i = smoothstep(g + 0.6 * px, g - 0.6 * px, e); w = band(e, g + 0.45, 0.35)
+            col[k] = mix(mix(col[k], G['field'], np.maximum(i, w)), G['inlay'] * 0.9, i); ro[k] += (0.30 - ro[k]) * i; me[k] = np.maximum(me[k], w) * (1 - i); h[k] = h[k] * (1 - i) - 0.02 * i
+    if soft: ro = ro + 0.03; o['color'] = c_(0.082, 0.080, 0.077) * (1 + 0.2 * s.mid + 0.08 * s.fine)[:, None]; o['rough'] = np.maximum(o['rough'], 0.80)
+    dim = np.clip(o['color'].mean(1) / 0.21, 0.25, 1) if not armour and not soft else 1.0          # bars, slats, dishes: what the material had darkened stays dark
+    col = col * np.broadcast_to(dim, s.n)[:, None]; o['color'] = mix(o['color'], col, m).astype(np.float32); o['rough'] = (o['rough'] + (ro - o['rough']) * m).astype(np.float32); o['metal'] = (o['metal'] + (me - o['metal']) * m).astype(np.float32); o['height'] = (o['height'] + (h - o['height']) * m).astype(np.float32); o['paint'] = np.maximum(o['paint'], m * armour); return o
+
+
+FULL = dict(gold=gilded)
 
 
 def tone(s, base):

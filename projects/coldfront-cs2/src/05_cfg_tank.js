@@ -61,9 +61,9 @@ CONFIG.TANK = {
     KICK: 1, SECS: 0.4, ROCK: 1.2, BACK: 8, CAM: 10, MEN: 130 },
   AI: { ON: false, RANGE: 2600, REACH: 170, SLOW_R: 420, REACT: 1.0, STAY: 12, STUCK: 3 },
   // What a server's shop may change (src/34_tank_up.js, docs/SERVER_TANK.md). Without its plugin nothing of this is used.
-  // PAINT: the looks are the model's own (LAYOUT.models.tank_<side>.paints, from models/tanks/parts.json). STD = what every tank wears; NOT = kept back (winter: for a winter map, as its STD);
+  // PAINT: the looks are the model's own (LAYOUT.models.tank_<side>.paints, from models/tanks/parts.json). STD = what every tank wears; NOT = ids kept back from the shop (none now);
   // ID = begins the name on the wire (cfwcity); HOME = u round the pad in which the first driver gives it his paint; DMG = share of the health from which the damaged look shows, FIXED = from which it is gone again
-  PAINT: { ON: true, STD: "camo", NOT: ["winter"], ID: "cf", HOME: 300, DMG: 0.5, FIXED: 0.75 },
+  PAINT: { ON: true, STD: "camo", NOT: [], ID: "cf", HOME: 300, DMG: 0.5, FIXED: 0.75 },
   // UP: a man's levels, 1 to 3, count while he drives. Each number is a factor on the tank's own number; LIMIT holds every one, whatever TREE says (a wrong table cannot make a monster).
   // hit_<weapon>[_<plate>] = the share of DMG that hits take off. Only frontal rockets and the gunship's lighter hits: 1,000 HP is a whole number of hits for most of DMG, so 1 % less anywhere makes one hit more.
   // reload, turret (turning and laying), speed, acc (pulling away), stop (s it stands and crawls after a mine), repair (what a mechanic and the bay give it)

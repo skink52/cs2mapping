@@ -446,6 +446,8 @@ def bake_atlas(m, side, size=2048, skins=('green',), ao_tris=None, ground=0.0, s
                 if 'winter' in k:
                     o = winter(o, s); wn = [{**q, 'color': q['winter'], 'alpha': 1.0} for q in stencils if q.get('winter')] if name in ('paint', 'skirt', 'sleeve') else ()          # numbers painted anew over the wash (stencil key winter = colour)
                     if wn: o = lay_stencils(o, s, wn)
+                fu = TP.FULL.get(k.replace('_dmg', ''))          # a paint with a surface of its own; numbers go on anew over it
+                if fu: o = fu(o, s, name); o = lay_stencils(o, s, [q for q in stencils if max(q['color']) > 0.5]) if name in ('paint', 'skirt', 'sleeve') else o
                 if 'dmg' in k or k == 'burnt': o = HOOKS.get(('damaged', side), damaged)(o, s, hits)
                 if k == 'burnt': o = HOOKS.get(('burnt', side), burnt)(o, s)
                 o = HOOKS.get(('weather', side), weather)(o, s, mud_z)

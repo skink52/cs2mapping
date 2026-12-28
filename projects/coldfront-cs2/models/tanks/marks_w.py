@@ -464,6 +464,7 @@ MARKS = [dict(name=n, part=p, at=at, n=nn, up=up, size=(w, h), art=_inset(_WHAT[
          for i, (n, (p, at, nn, up, (w, h))) in enumerate(PLACES.items())]
 for _i, _m in enumerate(MARKS):
     if _m['name'] in ('mlc_front', 'first_aid', 'hot_l', 'hot_r'): _m['hug'] = 1
+    if _m['name'] == 'turret_no_l': _m['art_gold'] = _art(_number, *_m['size'], _SEED.get(_m['name'], 11 + 7 * _i))          # no olive patch on gold
     if _m['winter'] == 'repaint': _m['art_winter'] = _winter_art(_m['art'], *_m['size'], _SEED.get(_m['name'], 11 + 7 * _i), 0.7 if _m['name'] in _DRAWN else 0.55)
 
 

@@ -7,7 +7,7 @@
 
 A mark is cut out of the part's own triangles, lifted LIFT along the normals and laid out by arc length, so it follows castings and tubes. What the tank wears shows on the
 paint: chips, soot, dust, whitewash and shade are read from the tank's own maps under every texel. The contract of a mark is in METHOD.md; since then also art_winter (drawing for winter='repaint'),
-soot=(right, up, strength) for the damaged skins, brush (0..1: how ragged the green field of winter='keep' is), fresh (tone of that green, below 1 where it had no dust yet) field=(r, g, b), its colour from LOD2 on,
+soot=(right, up, strength) for the damaged skins, art_gold (drawing for a paint with `full`, tankpaint.py), brush (0..1: how ragged the green field of winter='keep' is), fresh (tone of that green, below 1 where it had no dust yet) field=(r, g, b), its colour from LOD2 on,
 and hug=1: that field follows the outline of the paint, not its rectangle (a round sign).
 Rendered with our own renderer only, never seen in CS2. AI-generated (Claude) for skink52.
 """
@@ -15,6 +15,7 @@ import os
 import numpy as np
 from PIL import Image
 from scipy import ndimage
+import tankpaint as TP
 
 LIFT, REACH, RISE, GUT, MODE = 0.10, 3.0, 1.2, 4, 'blend'          # MODE 'test' = the fallback material; u over the paint; u the surface may fall away from the mark's plane or rise over it (bolts, welds); texels round a tile
 MAX = (1200, 400)                                   # triangles of all overlays of a tank at LOD0, LOD1
@@ -116,12 +117,13 @@ def raster(T, A, w, h):
 def picture(q, w, h): a = np.asarray(q['art'](w * 2, h * 2), np.float32); a = a.reshape(h, 2, w, 2, 4); c = (a[..., :3] * a[..., 3:]).sum((1, 3)); s = a[..., 3:].sum((1, 3)); return np.dstack([np.where(s > 0.02, c / np.maximum(s, 1e-3), (c.sum((0, 1)) / max(s.sum(), 1e-3))[None, None]), s / 4])
 
 
-def weathered(q, im, get, skins, seed):
+def weathered(q, im, get, skins, seed, gold=None):
     """the mark in every skin. get(skin) = the tank's maps under each texel. winter: keep = the crew washed round it, faint, gone, repaint; dmg: keep, burnt, gone"""
     c0, a0 = im[..., :3], im[..., 3]; h, w = a0.shape; rs = np.random.RandomState(seed); px = w / q['size'][0]; out = {}; g = get(skins[0]); lum = lambda x: x.mean(2)
     nz = sum(k * ndimage.zoom(rs.rand(*(max(2, int(np.ceil(s / px / f)) + 2) for s in (h, w))), px * f, order=1)[:h, :w] for k, f in ((0.6, 1.6), (0.4, 0.45))); gp = get('plain'); dust = np.clip(lum(gp['color']) / max(np.median(lum(gp['color'])), 0.02) - 1, 0, 0.8)[..., None]          # dust is read from the plain paint: on a pattern every paler patch would pass for it
     for sk in skins:
-        x = get(sk); c = c0 * (1 - 0.08) + 0.08 * gp['color']; c = c + (gp['color'] - c) * 0.6 * dust; a = a0 * (1 - 0.95 * step(0.20, 0.55, x['metal'])) * (1 - 0.85 * step(0.80 - 0.45 * q.get('wear', 0.25), 0.95 - 0.45 * q.get('wear', 0.25), nz)) * (1 - 0.35 * q.get('wear', 0.25) * nz); wi = q.get('winter', 'keep'); new = np.broadcast_to(np.array(q.get('repaint', 0.0)), c0.shape) if 'repaint' in q else c0; a1 = a0
+        full = TP.FULL.get(sk.replace('_dmg', '')) is not None; c0, a0 = (im if not full or gold is None else gold)[..., :3], (im if not full or gold is None else gold)[..., 3]          # a paint like gold: signs stay, what has no enamel under it goes with the metal
+        x = get(sk); c = c0 * (1 - 0.08) + 0.08 * gp['color']; c = c + (gp['color'] - c) * 0.6 * dust; a = a0 * (1 - (0.95 if not full else 0 if q['name'].startswith(TP.BARE) else 1) * step(0.20, 0.55, x['metal'])) * (1 - 0.85 * step(0.80 - 0.45 * q.get('wear', 0.25), 0.95 - 0.45 * q.get('wear', 0.25), nz)) * (1 - 0.35 * q.get('wear', 0.25) * nz); wi = q.get('winter', 'keep'); new = np.broadcast_to(np.array(q.get('repaint', 0.0)), c0.shape) if 'repaint' in q else c0; a1 = a0
         if 'dmg' in sk:          # how much the fight darkened the plate under each texel: that much the paint of the mark suffers too, and no more
             ref = get(sk.replace('_dmg', '')) if sk.replace('_dmg', '') in skins else g; k = np.clip(ndimage.gaussian_filter(lum(x['color']), 1) / np.maximum(ndimage.gaussian_filter(lum(ref['color']), 1), 0.02), 0.12, 1.1); hot = np.clip((0.92 - k) / 0.6, 0, 1)
             if 'soot' in q:          # (right, up, strength): smoke blown over the mark from the nearest hit, which lies that way
@@ -190,7 +192,7 @@ def build(marks, P, UV, maps, piv, skins, sizes=((512, 512), (1024, 512), (1024,
                 sk = sk if sk in at_ else skins[0]
                 if (i, sk) not in c: z = at_[sk]['ao'].shape[0]; yx = [uv[..., 1] * z - 0.5, uv[..., 0] * z - 0.5]; s = lambda a: ndimage.map_coordinates(a.astype(np.float32) / 255, yx, order=1, mode='nearest'); c[(i, sk)] = {n: np.dstack([s(at_[sk][n][..., e]) for e in range(3)]) if n == 'color' else s(at_[sk][n]) for n in ('color', 'metal', 'ao')}
                 return c[(i, sk)]
-            for s, m in weathered(q, picture(q, w, h), get, skins, i).items():
+            for s, m in weathered(q, picture(q, w, h), get, skins, i, picture(dict(q, art=q['art_gold']), w, h) if 'art_gold' in q else None).items():
                 x, y = at[i]
                 for n, v in m.items(): tex[s][n][y - GUT:y + h + GUT, x - GUT:x + w + GUT] = np.pad(v, [(GUT, GUT)] * 2 + [(0, 0)] * (v.ndim - 2), 'edge')
         tex = {s: {n: (v * 255 + 0.5).clip(0, 255).astype(np.uint8) for n, v in m.items()} for s, m in tex.items()}

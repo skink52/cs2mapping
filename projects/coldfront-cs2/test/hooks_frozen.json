@@ -12,7 +12,7 @@
   "mapInternal": ["guest_hurt"],
   "features": ["shop", "credits", "skins", "upgrades"],
   "refused": { "skin": [1, 2, 3, 4], "vehicle": [1, 2], "up": [1, 5] },
-  "vehicles": { "tank": { "cfeplain": ["t", 4], "cfeparade": ["t", 6], "cfwplain": ["ct", 4], "cfwcity": ["ct", 6] } },
+  "vehicles": { "tank": { "cfeplain": ["t", 4], "cfeparade": ["t", 6], "cfwplain": ["ct", 4], "cfwcity": ["ct", 6], "cfewinter": ["t", 1], "cfegold": ["t", 8], "cfwwinter": ["ct", 1], "cfwgold": ["ct", 8] } },
   "upgrades": { "armour": 3, "gun": 3, "turret": 3, "engine": 3, "tracks": 3, "repair": 3 },
   "uniforms": {
     "cfwpilot": ["ct", "crew-rifleman"], "cfwchem": ["ct", "support-rifleman"], "cfwnbc": ["ct", "support-rifleman"], "cfwcommando": ["ct", "rifleman-sniper"], "cfwgunner": ["ct", "support"],

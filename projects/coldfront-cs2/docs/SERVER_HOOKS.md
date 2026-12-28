@@ -27,7 +27,7 @@ Words have only `A-Z a-z 0-9 _ . / -`, at most 160 characters; a line stays unde
 | `-1 round <n>` | after such an `on`, and at each round start |
 | `-1 items skin 0` | after each `on` with `shop`: "I can show uniforms, tell me yours" |
 | `-1 items skin <id-id-..> [<..>]` | the uniforms it took: 9 in an argument, 2 arguments a line, more lines if needed (19 = two lines) |
-| `-1 items vehicle cfeplain-cfeparade-cfwplain-cfwcity` | the tank paints it has |
+| `-1 items vehicle cfewinter-cfeplain-cfeparade-cfegold-cfwwinter-cfwplain-cfwcity-cfwgold` | the tank paints it has (eight ids, one line) |
 | `-1 ping` | every 10 s. No `p1` within 3 s: the plugin counts as gone, class uniforms, no events. After 3 such losses in one map load it says no more hello; an `on` still counts |
 | `-1 nomail` | an `on` came and its text could not be read |
 | `<slot> wear <t or ct>` | a man is on this side: what does he wear? Three times after 5 s, then once a minute |
@@ -103,7 +103,7 @@ Uniforms, each with the model `models/player/gmod/<id>/<id>.vmdl` inside the map
 | `cfepilot` | t | Gunship pilot, leather helmet | crew, rifleman |
 | `cfegeneral` | t | Soviet general | rifleman, crew |
 
-Tank paints: `cfwplain` (ct, material group 4), `cfwcity` (ct, 6), `cfeplain` (t, 4), `cfeparade` (t, 6). The map goes by the id.
+Tank paints: `cfwwinter` (ct, material group 1), `cfwplain` (ct, 4), `cfwcity` (ct, 6), `cfwgold` (ct, 8), `cfewinter` (t, 1), `cfeplain` (t, 4), `cfeparade` (t, 6), `cfegold` (t, 8). The map goes by the id.
 
 Gun skins: group 0 as issued, 1 arctic, 2 gold, 3 autumn, on these twelve (T / CT):
 

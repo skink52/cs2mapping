@@ -10,7 +10,9 @@ AI-generated (Claude) for skink52. Third warfare map: 64 players, five flags, 1-
 - The processor viewer paints BACK faces pink: under a snow cap that is no missing picture.
 - **Uniforms v18 are packed** (28 Dec, `uniforms/ship.py`, then `own_addon.py`): W6 badge right; E5 with more sand and W8 recoloured (dirty light grey, dark hood: no longer lost on snow; he STAYS on sale, same id and path), both passed an independent
   review with 8 of 10 (`uniforms/review_e5w8/`). W8's jacket was darkened once more after it. Estimated 123 MB compiled, wished 120: measure after the build; first to halve: `nbc_web_*`. The packed state before: `F:/CS2Offload/coldfront_work_20261228/ship_before_e5w8`.
-- `VERSION` is 0.3.0. Nothing is left to do before the build.
+- **Tank paints** (28 Dec, skink52): winter is on sale (`CONFIG.TANK.PAINT.NOT` empty) and gold is new, both sides: `cfwwinter`, `cfwgold`, `cfewinter`, `cfegold`, skins 1 and 8. Second build of both tanks staged (`models/tanks/PAINT.md`; shop
+  pictures and sheet: `F:/CS2Offload/coldfront_work_20261228/tanks_paint`). 40 to 46 MB more a tank compiled (estimate). Not seen in CS2: look at gold's glare in the low sun. The map for the full build is `full7` (made with these tanks).
+- `VERSION` is 0.3.1.
 
 ## Trial 5 (28 Dec 2026, 08:30)
 

@@ -89,7 +89,7 @@ def bake_own(T, side, P, piv, names, size, skins, occ, stencils, where, swap=Non
         t = M.bake_atlas(m, side, z * k, skins, occ(l), stencils=[q for q in stencils if q.get('first', 0) <= l <= q.get('last', 3)], hits=T.HITS, rects=(dens[l] * size / 2048 * k, [(x * k, y * k, w * k, h * k, tn) for x, y, w, h, tn in r]), alone=al, states=own if getattr(T, 'DMG_EDGE', False) else None, share=getattr(T, 'SHARE_AO', False))
         if not l: out = t; continue
         for sk in skins:
-            q = M.shrink(t[sk], k); r_ = q['rough'].astype(np.float32) / 255; q['rough'] = np.clip(255 * (r_ + getattr(T, 'FAR_ROUGH', 0.0) * np.clip((0.65 - r_) / 0.2, 0, 1)) + 0.5, 0, 255).astype(np.uint8)          # smoother shapes shine in one piece: their satin paint is made duller
+            q = M.shrink(t[sk], k); r_ = q['rough'].astype(np.float32) / 255; q['rough'] = np.clip(255 * (r_ + getattr(T, 'FAR_ROUGH', 0.0) * (0.35 if TP.of(side, sk).get('full') else 1) * np.clip((0.65 - r_) / 0.2, 0, 1)) + 0.5, 0, 255).astype(np.uint8)          # smoother shapes shine in one piece: their satin paint is made duller
             for c in ('color', 'rough', 'metal', 'normal', 'ao'): out[sk][c][:z, at[l - 1]:at[l - 1] + z] = q[c]
     a0 = out[skins[0]]['ao']
     for sk in skins: out[sk]['ao'] = a0
@@ -325,18 +325,19 @@ def build_own(T, side, args, P, c, tot, piv, t0):
         if a == 'w' and 'wreck' not in P: continue
         t, u, d = bake_own(T, side, P, {**piv, 'gear': np.zeros(3)}, names, size, (('burnt',) if a == 'w' else skins) if go else None, occ[a], st.get(a, ()), getattr(T, 'BLOCK', BLOCK) if a != 'w' else getattr(T, 'BLOCK_W', (448, 224)))
         UV.update(u); dens[a] = d[0]; print('atlas %s: texels per unit at 2048, LOD by LOD: %s' % (a, ' '.join('%.2f' % x for x in d)), flush=True)
-        if go: tx[a] = t; [m.update(T.DETAIL(m)) for m in t.values() if hasattr(T, 'DETAIL')]
+        if go: tx[a] = t; [m.update(T.DETAIL(m)) for m in t.values() if hasattr(T, 'DETAIL')]; [m.update(dmask=(m['dmask'] * (1 - 0.95 * m['metal'].astype(np.float32) / 255)).astype(np.uint8)) for sk, m in t.items() if TP.of(side, sk).get('full') and 'dmask' in m]          # no grain of paint on polished metal
         if go and a == 'a' and getattr(T, 'FLAT', ()): [M.flatten([q for sk, q in t.items() if not TP.base_of(side, sk, t)], P['gear'][l], UV['gear'][l], T.FLAT, size, getattr(T, 'FLAT_GAIN', 1.0)) for l in (0, 1)]          # tank_x.FLAT = materials of the wheels whose relief moves into the normal map
     bm = M.belt_maps(T.SIDE, T.TW, T.BELT.pitch); belt = M.phases(bm); wb = T.burnt_belt(bm); vm = {}
     if go and getattr(T, 'MATCH', False): match_lods(T, P, UV, tx, piv, belt, size)
     if go and getattr(T, 'MATCH_WRECK', False) and 'wreck' in P: match_lods(T, P, UV, tx, piv, belt, size, wb)
-    mk = DK.build(T.MARKS, P, UV, tx if go else None, piv, [s for s in skins if not TP.base_of(side, s, skins)]) if T.MARKS else None; print('marks: %s' % mk['info']) if mk else None
+    mk = DK.build(T.MARKS, P, UV, tx if go else None, piv, [s for s in skins if not TP.marks_of(side, s, skins)]) if T.MARKS else None; print('marks: %s' % mk['info']) if mk else None
     spin = spin_sets(T, P, UV, tx['a'], size) if go and getattr(T, 'SPIN', ()) else {}
     if go:
         for a in tx:
             first = dm_ = None; mine = {}
             for sk, m in tx[a].items():
                 sh = {k: first[k] for k in (('normal', 'ao') if 'dmg' not in sk else ('ao',))} if first else None
+                if TP.of(side, sk).get('full') and sh: sh.pop('normal', None)
                 if 'dmg' in sk and getattr(T, 'DMG_AO', False): sh = dict(ao=dm_['ao']) if dm_ else None
                 if TP.base_of(side, sk, tx[a]): sh = {k: v for k, v in mine[TP.base_of(side, sk, tx[a])].items() if k != 'color'}          # only the colour is new
                 vm[(a, sk)], t = write_set(out, rr, '%s_%s_%s' % (T.NAME, a, sk), m, sh); first = first or t; dm_ = dm_ or (t if 'dmg' in sk else None); mine[sk] = t
@@ -384,7 +385,7 @@ def write_models(T, P, UV, vm, out, mr, skins, mk=None):
             dn = ['%s_dmg_lod%d' % (nm, l) for l in range(len(dmg))]; txt = body_group(txt, nm, ms, dn, mr)
             for d_, s in zip(dn, dmg): smd(os.path.join(out, mr, d_ + '.smd'), s)
         open(os.path.join(out, mr, nm + '.vmdl'), 'w', newline='\n').write(groups(txt, remaps, gr))
-    k0 = skins[0]; mark = lambda s_: vm[('marks', s_)] if ('marks', s_) in vm else vm[('marks', TP.base_of(T.SIDE, s_, skins))]          # further paints wear the first one's marks
+    k0 = skins[0]; mark = lambda s_: vm[('marks', s_)] if ('marks', s_) in vm else vm[('marks', TP.marks_of(T.SIDE, s_, skins))]          # further paints wear the first one's marks
     for part, a in (('hull', 'a'), ('turret', 'b'), ('barrel', 'b'), ('roof_mg', 'b')):
         mt = '%s_%s' % (n0, a); mn = '%s_marks' % n0; on = mk and part in mk['mesh']          # marks: a second material in the same mesh, LOD0 and 1, with the same skins
         ov = lambda p, l: [S(q, q.UV, mn) for q in (mk['mesh'].get(p, []) if on else [])[l:l + 1] if len(q.F)]; v = lambda s_: {vm[(a, k0)]: vm[(a, s_)], **({vm[('marks', k0)]: mark(s_)} if on else {})}
