@@ -18,6 +18,7 @@ Simulated only (22 Dec 2026): nothing here has been seen in CS2. File names are 
 
 - **Rack**: E takes a tube in place of the main gun. One round, then the rifle is back after 0.9 s with the rounds it had. G drops the tube: anybody can take it for 20 s; beside its rack it goes back on it.
 - **SUPPORT**: 2 rockets and 2 mines a life. E at his own crate or at a rocket rack takes the rockets (5 s between two). G puts them away. Near either, one of each comes back every 25 s.
+- **MEDIC**: F puts a health box down (`CONFIG.HEALTHBOX`): 50 health to every man of his side who lacks 10 or more, 30 s between two, 12 in all, 120 s. It is a crate with `kind: "health"`: no ammunition, no tubes. The server knows no MEDIC: its words are frozen, so he is a `support` there (`as` in `CONFIG.CLASSES`): shop uniform, class in the kill line, `resupply` for a man healed.
 - **Mine**: look at the ground, hold E 1.5 s. Enemy tanks only: 400 damage and stopped. Any bullet or blast on it sets it off. It outlives its owner by 30 s.
 - **Repair**: hold E at the rear half: 5 % a second by hand, 15 % for SUPPORT ("Torch" below). A damaged tank's prompt there is REPAIR (a short E still gets in), at the bow TANK. Neutral workshops repair both sides.
 - **Missile**: 1.5 s in the 8 deg cone with a clear line, then it fires. The stock gun stays empty until then. Fired early = kept. Six **hits** a sortie are the limit; those the flares drew off do not count.

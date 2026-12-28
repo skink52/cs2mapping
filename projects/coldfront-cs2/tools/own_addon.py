@@ -28,6 +28,7 @@ SOURCES = {'houses': (WORK + '/own/houses/out', 'addon'), 'gunships': (WORK + '/
            'inside': ('F:/CS2Offload/coldfront_partb_20261228/inside/addon', 'addon'),     # furniture: tools/make_props_in.py writes it
            'outside': ('F:/CS2Offload/coldfront_partb_20261228/outside/addon', 'addon'),   # carts, stacks, booths, walls' tops: tools/make_props.py writes them
            'front': ('F:/CS2Offload/coldfront_work_20261228/front/addon', 'addon'),        # what hangs on the house fronts and lies under the outside stairs: tools/gen/town_front.py writes it
+           'small': ('F:/CS2Offload/coldfront_work_20261228/fix_play/small/addon', 'addon'),  # tracer, tank shell, mine, ammunition crate: models/small/build.py writes them
            'bikes': (WORK + '/models/bikes/out/addon', 'addon'),                           # the two motorbikes: models/bikes/build.py writes them
            'rider': (WORK + '/models/bikes/rider/addon', 'addon'),                         # the riders' invisible carrier and the box that stops bullets: models/bikes/rider/pack.py writes them
            'flags': (WORK + '/own/flags/out', 'addon'),                                     # masts and waving cloths of the five flags: tools/flag_models.py writes them

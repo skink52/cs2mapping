@@ -53,7 +53,7 @@ function statGun(weapon, inflictor) {      // "other": the game named nothing th
 function srvKill(p, name, src, weapon, inflictor) {
   if (srv.as) src = srv.as;                      // 30_vehicle: the crew of a vehicle that somebody else's round finished
   const how = src ? STAT_HOW[src] || src : statGun(weapon, inflictor);
-  srvEvent(p, name, 1, how, STAT_CREW.includes(how) ? "crew" : how === "mine" ? "support" : p.cls);
+  srvEvent(p, name, 1, how, STAT_CREW.includes(how) ? "crew" : how === "mine" ? "support" : srvCls(p.cls));
 }
 function srvRoundWon(winner) {
   if (winner !== T && winner !== CT) return;

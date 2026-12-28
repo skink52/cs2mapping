@@ -30,7 +30,7 @@ def plan(C):
         ln, z = q['line'], q['z']
         if q['id'] == 'vault_hall': continue
         for k in range(len(ln) - 1):
-            if z[k] == z[k + 1]: pad = [0.0 if S.inside(*ln[j], hall) else q['w'] / 2 for j in (k, k + 1)]; R.append(S.ccw(S.strip(ln[k], ln[k + 1], q['w'], *pad)))
+            if z[k] == z[k + 1]: pad = [0.0 if S.inside(*ln[j], hall) else q['w'] / 2 * bend(ln, j) for j in (k, k + 1)]; R.append(S.ccw(S.strip(ln[k], ln[k + 1], q['w'], *pad)))
         for e, before in ((ln[0], ln[1]), (ln[-1], ln[-2])):
             for i, b in enumerate(C.d['buildings']):
                 if b.get('enter') and S.inside(*e, house(C, i)[1]): ends.setdefault(i, []).append((tuple(e), tuple(before)))
@@ -54,6 +54,12 @@ def plan(C):
     C.reserve(Y.oven_spot(0)[1], 'oven of E1')
     for i, b in enumerate(C.d['buildings']):
         for d in b.get('doors') or []: C.reserve(S.rect(d[:2], (d[2] + 24, d[2] + 24), b.get('yaw', 0)), 'door ' + b['id'])
+
+
+def bend(ln, j):
+    """how far a strip goes on past a bend, in half widths: just to the mitre, so that no corner of it stands in the wall outside; 1 at an end"""
+    if j in (0, len(ln) - 1): return 1.0
+    a, b = [math.atan2(ln[k + 1][1] - ln[k][1], ln[k + 1][0] - ln[k][0]) for k in (j - 1, j)]; return min(1.0, math.tan(abs((b - a + math.pi) % (2 * math.pi) - math.pi) / 2))
 
 
 def b_id(C, i): return C.d['buildings'][i]['id']
@@ -92,22 +98,14 @@ def cellar_stair(C, i, ends):
 
 # ---------------------------------------------------------------- under the ground
 def cellar(C):
-    R, W = C.cellar['rooms'], C.cellar['wells']; rooms = [(r, None) for r in R] + [(w['poly'], w) for w in W]; polys = [r for r, _ in rooms]; out, k = [], 0
-    for i, (p, w) in enumerate(rooms):
+    import ground_vault as GV
+    R, W = C.cellar['rooms'], C.cellar['wells']; polys = R + [w['poly'] for w in W]; out = [(p, DEEP - 8, LID) for p in GV.walls(C, DEEP - 8, LID, WALL)]
+    for w in W:                                                          # the four sides of a stair well over the ceiling, up to its curb; low where men come in
+        p = w['poly']; o = S.grow(p, WALL)
         for e in range(len(p)):
-            # outside = right of a -> b
-            a, b = p[e - 1], p[e]; L = math.dist(a, b); ux, uy = (b[0] - a[0]) / L, (b[1] - a[1]) / L; n = max(2, int(L / 4)); s = [(k + 0.5) * L / n for k in range(n)]
-            free = [not any(j != i and S.inside(a[0] + ux * t + uy * 1.5, a[1] + uy * t - ux * 1.5, q) for j, q in enumerate(polys)) for t in s]; runs, t0 = [], 0
-            for t in range(1, n + 1):
-                if t == n or free[t] != free[t0]: runs.append((t0 * L / n, t * L / n, free[t0])); t0 = t
-            entry = w and math.dist(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), w['high']) < 8
-            for s0, s1, open_ in runs:
-                top = LID if w is None else w['top'] - 0.3 if entry else w['top'] + w['curb']; bot = DEEP - 8 if open_ else LID
-                if top - bot < 1: continue
-                s0, s1 = s0 - (WALL if s0 < 1 and open_ else 0), s1 + (WALL if s1 > L - 1 and open_ else 0)
-                q = S.ccw([(a[0] + ux * s + uy * t, a[1] + uy * s - ux * t) for s, t in ((s0, 0), (s1, 0), (s1, WALL), (s0, WALL))]); out.append(S.prism(q, bot, top, 'cellar'))
-                C.solid(q, bot, top, 'cellar wall')
-    for k in range(0, len(out), 24): T.mesh(C, C.P.merge(*out[k:k + 24]), 'world', 'cellar/walls%d' % (k // 24))
+            a, b = p[e - 1], p[e]; entry = math.dist(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), w['high']) < 8; out.append(([b, a, o[e - 1], o[e]], LID, w['top'] - 0.3 if entry else w['top'] + w['curb']))
+    for q, z0, z1 in out: C.solid(S.ccw(q), z0, z1, 'cellar wall')
+    GV.brickwork(C, out, 'cellar/walls')
     b = [S.bounds(p) for p in polys]; x0, y0 = [math.floor(min(q[k] for q in b) / 64 - 1) * 64 for k in (0, 1)]
     x1, y1 = [math.ceil(max(q[k] for q in b) / 64 + 1) * 64 for k in (2, 3)]; np = C.core.np
     X, Y = np.meshgrid(np.arange(x0, x1 + 1, 64.0), np.arange(y0, y1 + 1, 64.0), indexing='ij')

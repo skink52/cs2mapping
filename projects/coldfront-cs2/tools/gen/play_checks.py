@@ -33,6 +33,23 @@ def scenes(C):
     yield 'team select, intro and end places have their room', not bad and len(C.scenes) == 4, '%d of 4' % (len(C.scenes) - len(bad)), short(bad)
 
 
+def waiting(C):
+    """the waiting rooms (play.briefing): few enough props, none within 40 of a man's place or in the room a picture place needs, at most four lamps"""
+    import props_in, room_sets as Q
+    size = {'models/%s.vmdl' % p: Q.facts()[n][:2] for n, (p, _) in Q.PROPS.items() if n in Q.facts()}; size.update({o['model']: (o['lo'], o['hi']) for o in props_in._OWN.values()}); bad = []; most = 0; next(ents(C), None)
+    for (s, b), men in zip(C.lobbies, [q['lobby'] for q in C.d['bases'].values()]):
+        E = [(p, at, e) for e in C.main_ents for p in [X.G.props_of(e)] for at in [e.get('origin')] if all(b[k] - 1 < at[k] < b[k + 3] + 1 for k in range(3))]; props = [q for q in E if q[0].get('classname') == 'prop_static']; most = max(most, len(props))
+        if len(props) > 60: bad.append('%s: %d props' % (s, len(props)))
+        if sum(q[0].get('classname').startswith('light_') for q in E) > 4: bad.append(s + ': more than four lamps')
+        keep = [(S.rect(q[:2], (80, 80)), 'a man') for q in men] + [([(at[0] + r[i], at[1] + r[j]) for i, j in ((0, 1), (2, 1), (2, 3), (0, 3))], c) for c, at, box in C.scenes if tuple(box) == tuple(b) for r in [play.SCENE_ROOM[c]]]
+        for p, at, e in props:
+            m = p.get('model')
+            if m not in size: bad.append('%s: no size known of %s' % (s, m)); continue
+            (x0, y0, _), (x1, y1, _) = size[m][0], size[m][1]; k = e.get('scales')[0]; a = math.radians(e.get('angles')[1]); f = [(at[0] + (x * math.cos(a) - y * math.sin(a)) * k, at[1] + (x * math.sin(a) + y * math.cos(a)) * k) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
+            bad += ['%s: %s in the room of %s' % (s, m.split('/')[-1][:-5], w) for q, w in keep if S.touch(f, q)]
+    yield 'waiting rooms: props clear of the men and the picture places', not bad, '%d props at most, %d allowed' % (most, 60), short(sorted(set(bad)))
+
+
 def zones(C):
     """the base zone (data for the script): every base spawn, both parks and the repair place of the side inside it, none of its corners outside the play line"""
     bad = []; P = play.tanks(C)
@@ -224,7 +241,7 @@ def sky(C):
 
 def store(C):
     """everything the script takes out later waits inside the dark room"""
-    a = play.STORE; bad = []; pat = ('cf_shell_', 'cf_rocket_', 'cf_missile_', 'cf_pickup_', 'cf_mine_', 'cf_fx_', 'cf_crate_', 'cf_snd', 'cf_gunship_', 'cf_torch_'); n = 0
+    a = play.STORE; bad = []; pat = ('cf_shell_', 'cf_rocket_', 'cf_missile_', 'cf_pickup_', 'cf_mine_', 'cf_fx_', 'cf_crate_', 'cf_medbox_', 'cf_snd', 'cf_gunship_', 'cf_torch_'); n = 0
     for p in pat:
         for name, cls, at, _ in ents(C, None, p):
             n += 1
@@ -235,7 +252,7 @@ def store(C):
     yield 'guns hang on a class that keeps them', all(c == 'prop_dynamic_override' for _, c in guns), '%d of them' % len(guns), short('%s is a %s' % g for g in guns if g[1] != 'prop_dynamic_override')
 
 
-ALL = (scenes, zones, parts, lamps, racks, roofs, stairs, throws, nav, sound, probes, fog, sun, sky, store)
+ALL = (scenes, waiting, zones, parts, lamps, racks, roofs, stairs, throws, nav, sound, probes, fog, sun, sky, store)
 
 
 def run(C):

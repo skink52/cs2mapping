@@ -11,7 +11,7 @@ const inFight = (p) => isUp(p) && p.deployed && !game.over;
 const sees = (p, at) => TNOW - at < CONFIG.HUD.CARD_STALE;
 const feedUp = (p, i) => !!feedLines[i] && TNOW - feedLines[i].at <= CONFIG.HUD.FEED_TIME && hqShown(p, "cf_feed_" + (i + 1));
 Object.assign(HUD_RULES, {
-  cf_obj: (p) => onSide(p) && !game.over,
+  cf_obj: (p) => onSide(p),      // always: it lies over CS2's own clock and portraits
   cf_cap: (p) => inFight(p) && !!capFlag(p),
   cf_prompt: (p) => isUp(p) && p.deployed && !p.seat && !!p.ptText && !p.hold.kind,
   cf_hold: (p) => isUp(p) && (!!p.hold.kind || p.stk.fAt > 0 || !!p.tkHold),
@@ -24,13 +24,15 @@ Object.assign(HUD_RULES, {
   cf_end: () => game.over && !!game.end,
 });
 Object.assign(HUD_TEXTS, {
-  cf_toast: ["cf_toast_text"], cf_ann: ["cf_ann_title", "cf_ann_sub"], cf_brief: ["cf_brief_class", "cf_brief_gun", "cf_brief_count", "cf_brief_n1", "cf_brief_n2", "cf_brief_n3"],
+  cf_toast: ["cf_toast_text"], cf_ann: ["cf_ann_title", "cf_ann_sub"], cf_brief: ["cf_brief_class", "cf_brief_gun", "cf_brief_count", "cf_brief_n1", "cf_brief_n2", "cf_brief_n3", "cf_brief_n4", "cf_brief_does"],
   cf_hold: ["cf_hold_text"], cf_veh: ["cf_veh_ammo", "cf_veh_mate"], cf_gun: ["cf_gun_left"],
   cf_end: ["cf_end_title", "cf_end_sub", "cf_end_me"].concat(...[1, 2, 3, 4, 5].map((i) => ["cf_end_" + i, "cf_end_k" + i, "cf_end_f" + i])),
 });
 
 // ------------------------------------------------------------------ calls for every part
-function toast(p, text, secs) { if (p.bot) return; hText(p, "cf_toast_text", text); p.hudp.toastUntil = TNOW + (secs || CONFIG.HUD.TOAST); hClass(p, "cf_toast", "show", true); }
+function toast(p, text, secs) { if (p.bot) return; hText(p, "cf_toast_text", text); hSwap(p, "cf_toast", "size", msgSize(text, "", 15, 22)); p.hudp.toastUntil = TNOW + (secs || CONFIG.HUD.TOAST); hClass(p, "cf_toast", "show", true); }
+// a plate as wide as its words: n0, n1 or n2 (tools/cf_hud.py MSG_W); a and b = letters that fit the first two
+function msgSize(text, sub, a, b) { const n = Math.max(String(text).length, String(sub || "").length * 0.6); return n <= a ? "n0" : n <= b ? "n1" : "n2"; }
 // tone: e | w | n
 function feed(text, tone) { feedLines.push({ text, tone: tone || "n", at: TNOW, seq: ++feedSeq }); while (feedLines.length > CONFIG.HUD.FEED_LINES) feedLines.shift(); }
 // p null = everybody. kind: round | good | bad | warn. rank: 0 flags under attack, 1 flags, 2 the rest, 3 gunship, round and last tickets.
@@ -41,7 +43,7 @@ function announce(p, title, sub, kind, secs, rank) {
   const pr = kind === "warn" ? 0 : 2, rk = rank === undefined ? 2 : rank, H = p.hudp;
   if (TNOW < H.annUntil && rk < H.annRank) { if (rk > 0 && (!H.annNext || rk >= H.annNext[4])) H.annNext = [title, sub, kind, secs, rk, TNOW]; return; }
   H.annRank = rk; H.annNext = null;
-  hText(p, "cf_ann_title", title, pr); hText(p, "cf_ann_sub", sub, pr); hSwap(p, "cf_ann", "kind", "k_" + kind, pr); hClass(p, "cf_ann", "show", true, pr);
+  hText(p, "cf_ann_title", title, pr); hText(p, "cf_ann_sub", sub, pr); hSwap(p, "cf_ann", "kind", "k_" + kind, pr); hClass(p, "cf_ann", "solo", !sub, pr); hSwap(p, "cf_ann", "size", msgSize(title, sub, 10, 15), pr); hClass(p, "cf_ann", "show", true, pr);
   H.annUntil = TNOW + (secs || 3);
 }
 // what had to wait comes next, unless it is stale by then
@@ -108,8 +110,8 @@ function drawObjective(p) {
     const g = gsPhase(), up = g.state !== "none" && !!g.team; hSwap(p, "cf_air", "air", up ? (g.team === T ? "air_e" : "air_w") : ""); hClass(p, "cf_air", "call", up && g.state === "called");
   }
   const left = Math.max(0, Math.ceil(game.phase === "battle" ? CONFIG.PHASE.ROUND - (TNOW - game.start) : (game.phaseEnd || TNOW) - TNOW));
-  if (left !== hp.objSec) { hp.objSec = left; hText(p, "cf_clock", game.clock && game.phase === "battle" ? "" : mmss(left)); }      // one clock: CS2's own shows the battle's time
-  hText(p, "cf_tag", p.deployed && !p.seat ? classOf(p.cls).label : "", 3); const k = p.deployed && !p.seat && p.streak > 0; hText(p, "cf_streak", k ? p.streak : "", 3); hClass(p, "cf_streak", "on", k, 3);
+  if (left !== hp.objSec) { hp.objSec = left; hText(p, "cf_clock", mmss(left)); }      // the only clock on screen: the strip covers CS2's
+  { const g = p.deployed && !p.seat && !game.over; hText(p, "cf_tag", g ? classOf(p.cls).label : "", 3); hClass(p, "cf_tag", "on", g, 3); } const k = p.deployed && !p.seat && p.streak > 0; hText(p, "cf_streak", k ? p.streak : "", 3); hClass(p, "cf_streak", "on", k, 3);
 }
 // the flag he stands at, while something happens to it
 function capFlag(p) { const f = p.here ? flagById(p.here) : null; return f && f.active && game.phase === "battle" && (f.prog > 0 || f.state === "contested") ? f : null; }
@@ -124,13 +126,14 @@ function drawFeed(p) {
   for (let i = 0; i < CONFIG.HUD.FEED_LINES; i++) { const l = feedLines[i], id = "cf_feed_" + (i + 1), on = !!l && TNOW - l.at <= CONFIG.HUD.FEED_TIME; if (on) { hText(p, id, l.text, 3); hSwap(p, id, "tone", "t_" + l.tone, 3); } hClass(p, id, "show", on, 3); }
 }
 
-// ------------------------------------------------------------------ the briefing room: three classes, the deploy place, the seconds left
+// ------------------------------------------------------------------ the briefing room: the classes, the deploy place, the seconds left
 function drawBrief(p) {
   const on = HUD_RULES.cf_brief(p); if (!on && !hqShown(p, "cf_brief")) return;
   hClass(p, "cf_brief", "show", on); if (!on) return;
   const L = CONFIG.CLASS_ORDER; hSwap(p, "cf_brief", "pick", "k" + Math.max(0, L.indexOf(p.cls)));
   hText(p, "cf_brief_class", classOf(p.cls).label); hText(p, "cf_brief_gun", CONFIG.KITS[classKit(p)].name[p.team]);
-  for (let i = 0; i < 3; i++) {
+  hText(p, "cf_brief_does", classOf(p.cls).does || ""); hSwap(p, "cf_brief", "side", p.team === T ? "ce" : "cw");
+  for (let i = 0; i < L.length; i++) {
     const C = CONFIG.CLASSES[L[i]]; let n = 0; if (C && C.max) for (const r of roster) if (r.team === p.team && (r.p.cls === L[i] || r.p.clsNext === L[i])) n++;
     hText(p, "cf_brief_n" + (i + 1), C && C.max ? n + "/" + classLimit(p.team, L[i]) : "", 3); hClass(p, "cf_brief_n" + (i + 1), "full", !!C && !!C.max && n >= classLimit(p.team, L[i]) && p.cls !== L[i]);
   }
@@ -162,7 +165,7 @@ function tickHud() {
       if (!game.over) runHook("hud", p, r.pawn);
     }
     if (hqPhase(p, H.OBJ_HZ)) {
-      if (!game.over) { drawObjective(p); drawCap(p); } else { hClass(p, "cf_obj", "show", false); hClass(p, "cf_cap", "show", false); drawEnd(p); }
+      drawObjective(p); if (!game.over) drawCap(p); else { hClass(p, "cf_cap", "show", false); drawEnd(p); }
       if (SHED < 1 || ((TICK + p.slot * 5) & 63) === 0) drawFeed(p);
     }
     if (hqPhase(p, H.BRIEF_HZ)) drawBrief(p);

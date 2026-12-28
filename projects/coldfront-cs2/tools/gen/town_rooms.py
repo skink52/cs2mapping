@@ -280,6 +280,26 @@ class Room:
                 if rail and mid and not any(o[2] < mid + 2 and o[3] > mid - 2 for o in hole): shapes.append(sd.box(s0, s1, 0, 2.0, mid - 1.4, mid + 1.4, rail, 'blr'))
             self.K.add('trim', shapes)
 
+    def timbers(self, pitch=78.0, rail=36.0, mat='timber'):
+        """posts, plates, a rail and braces before the bare walls of a barn, 3 deep; call it when the furniture stands and before the papers hang: they keep between the posts"""
+        H = self.F.high; d = 3.2
+        for k, ((sd, ops), run) in enumerate(zip(self.walls, self.runs)):
+            if not run or run[1] - run[0] < 50: continue
+            a, b = max(0.0, run[0] - 3.5), min(sd.L, run[1] + 3.5); n = max(1, round((b - a - 7) / pitch)); P = []
+            for j in range(n + 1):
+                c = a + 3.5 + (b - a - 7) * j / n; hit = next((o for o in ops if abs(o[0] - c) < o[1] / 2 + 6), None)
+                if hit: c = hit[0] + (1 if c > hit[0] else -1) * (hit[1] / 2 + 7)
+                if a + 3 < c < b - 3 and all(abs(c - q) > 16 for q in P) and not any(abs(o[0] - c) < o[1] / 2 + 5 for o in ops): P.append(c)
+            P.sort(); X = [sd.box(a, b, 0, d + .8, H - 8, H - .1, mat, 'b')] + [sd.box(c - 3.5, c + 3.5, 0, d, 0, H - 8, mat, 'btu') for c in P]
+            for i, (c, e) in enumerate(zip(P, P[1:])):
+                full = not any(c < o[0] + o[1] / 2 and e > o[0] - o[1] / 2 for o in ops); low = full or all(o[2] > rail + 6 for o in ops if c < o[0] + o[1] / 2 and e > o[0] - o[1] / 2)
+                if low: X.append(sd.box(c + 3.5, e - 3.5, 0, d - .6, rail, rail + 6, mat, 'blr'))
+                if full and e - c > 44:
+                    for g, x in ((1, c + 3.5), (-1, e - 3.5)): X.append(sd.bar(x - g * 2, H - 40, x + g * 27, H - 9, 5.4, d - .9, mat))
+                    if i % 2: X.append(sd.bar(c + 4, 3, e - 4, rail + 1, 5.4, d - 1.2, mat))
+            for c in P: self.on.append((k, c - 5, c + 5, 44.0, H))
+            self.K.add('trim', *X)
+
     def lay(self, mat, z=.5):
         """a covering over the boards of this half"""
         for p in S.convex_parts(S.grow(self.half, -.2)):

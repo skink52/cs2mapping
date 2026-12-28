@@ -210,7 +210,7 @@ function enLoad() {
 }
 function enCrateSync() {
   for (const c of crates) {
-    const id = "enc" + c.id;
+    if (c.kind === "health") continue; const id = "enc" + c.id;
     if (enCrates.has(c.id)) { prMove(id, c.pos); continue; }
     enCrates.set(c.id, id);
     prAdd({ id, kind: "rockets", pos: c.pos, r: CONFIG.LAUNCHER.RACK.R, prio: 45, eyeZ: 20, can: (p) => (p.slot === c.slot && !p.held && !laFixed() && classOf(p.cls).engineer && enStock(p).rockets > 0 ? "ROCKETS" : ""), use: (p, pawn) => enTake(p, pawn) });
@@ -220,7 +220,7 @@ function enCrateSync() {
 // one rocket and one mine come back every REFILL s he spends near a rack or his crate
 function enRefill(p, r, secs) {
   const E = CONFIG.ENGINEER, s = enStock(p); if (s.rockets + (p.held && p.held.cls === "class" ? p.held.rounds : 0) >= E.ROCKETS && s.mines >= E.MINES) { s.near = 0; return; }
-  if (!crates.some((c) => c.slot === p.slot && dist3(c.pos, r.pos) < E.R) && !laRacks.some((q) => q.kind === "at" && laMayUse(q, p.team) && dist3(q.pos, r.pos) < E.R)) return;
+  if (!crates.some((c) => c.slot === p.slot && c.kind !== "health" && dist3(c.pos, r.pos) < E.R) && !laRacks.some((q) => q.kind === "at" && laMayUse(q, p.team) && dist3(q.pos, r.pos) < E.R)) return;
   s.near += secs; if (s.near < E.REFILL) return;
   s.near = 0; if (!(p.held && p.held.cls === "class")) s.rockets = Math.max(s.rockets, Math.min(E.ROCKETS, s.rockets + 1)); s.mines = Math.min(E.MINES, s.mines + 1);
   toast(p, "RESUPPLIED", 1.2);

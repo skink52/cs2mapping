@@ -522,17 +522,18 @@ def manor(R):
     R.line('sh_brown', 48, 'wp_crown'); many(R, ('tilestove', 'stove_small'), ('dining', 'bigtable', 'table2', 'table_side', 'table_wall')); entry(R, antlers); many(R, 'cooker', 'sink', 'tallclock', 'armchair', 'console', 'tins', 'milk', 'trunk', 'lampstand', 'lowbooks'); R.curtains('190 170 130', ('half pair', 'pair')); R.rug(); [wallshelf(R, n) for n in (('pot', 'mug', 'mug', 'kettle'), ('bottle1', 'mug', 'plate', 'pot'))]; hangs(R, CLOCK, 'wedding', 'farm', 'painting_b', 'calendar')
 def manor_up(R):
     R.line('wp_tulip', 0, 'wp_tulip'); R.cover('tipped', 'dresser', 'crates_s', most=1); R.lookout(); many(R, ('bed', 'cot_s'), 'packing', 'fallen', 'wardrobe', 'dresser', 'tilestove', 'cot', 'armchair', 'wardrobe', 'bookshelf', 'chest', 'radio', *HOME); R.curtains('126 146 128', ('long', 'half long')); R.rug(); hangs(R, 'painting_b', 'winter', 'painting3')
-def barn(R): many(R, 'haystack', 'haystack', 'barrow', 'haystack', 'ladder', 'workbench', 'crates', 'hay', 'shovels', 'fruit', 'barrels', 'hay', 'haystack', 'sacks', 'lowtools'); hangs(R, 'farm', 'tools'); harness(R)
-def stable(R): R.line('w_white', 66, None, None, None); many(R, 'manger', 'hay', 'manger', 'manger', 'hay', 'barrow', 'milk', 'manger', 'shovels', 'crates_s', 'sacks', 'trunk', 'bench'); harness(R); harness(R); hangs(R, 'farm')
+def barn(R): R.line('brick_r', 39, 'brick_w', None, None); many(R, 'haystack', 'haystack', 'barrow', 'haystack', 'ladder', 'workbench', 'crates', 'hay', 'shovels', 'fruit', 'barrels', 'hay', 'haystack', 'sacks', 'lowtools'); R.timbers(); hangs(R, 'farm', 'tools'); harness(R); harness(R)
+def stable(R): R.line('w_white', 60, 'brick_w', None, None); many(R, 'manger', 'hay', 'manger', 'manger', 'hay', 'barrow', 'milk', 'manger', 'shovels', 'crates_s', 'sacks', 'trunk', 'bench'); R.timbers(rail=57.0); harness(R); harness(R); hangs(R, 'farm')
 def mill(R):
     R.line('e_blue', 46, 'w_white'); entry(R, nothing); many(R, 'quern', 'cooker', ('bigtable', 'table2'), 'fallen', 'millstones', 'flour', 'buffet', 'sink', 'tilestove', 'tins', 'sacks', 'pew', 'broom', 'milk', 'sacks', 'lowtins'); R.curtains('206 200 182', ('one pair', 'pair')); wallshelf(R, ('mug', 'bottle1', 'mug', 'pot')); hangs(R, 'mill', 'border', 'calendar', 'watermill')
 def mill_up(R):
     R.line('planks', 40, 'w_white', None); many(R, 'quern'); R.cover('sackwall', 'tipped'); many(R, 'flour', 'flour', 'flour', 'cot', 'barrels', 'flour', 'crates', 'toolshelf', 'radio', 'ladder', 'workbench', 'sacks', 'lowtools', 'sacks', 'trunk', 'broom'); hangs(R, 'farm', 'tools')
 def tannery(R): R.line('w_white', 60, None, None, None); many(R, 'vat', 'hideframe', 'vat_mid', 'hideframe', 'vat', 'workbench', 'barrels', 'vat', 'toolshelf', 'drums', 'shovels', 'crates_s', 'lowtools', 'broom'); [hide(R) for _ in range(3)]; hangs(R, ('smoking', 76))
 def roundhouse(R):
+    R.line('e_olive', 56, 'brick_w', None, 'sill')
     many(R, 'workbench', 'drums', 'toolshelf', 'workbench_mid', 'lockers', 'stores', 'switchboard', 'tyres', 'drums_mid', 'workbench', 'crates', 'lockers', 'crates_mid', 'ladder', 'desk', 'toolshelf', 'boiler', *WORK)
     hangs(R, 'tools', 'trains', 'smoking', 'timeclock', 'roster', 'fusebox')
-def goods(R): many(R, 'crates', 'desk', 'crates_mid', 'crates', 'barrels', 'flour', 'archive', 'cement', 'crates_s', 'drums', 'fruit', 'barrow', 'onecrate', 'sacks', 'broom', 'lowtins'); hangs(R, 'trains', 'customs', ('clock', 98), 'smoking')
+def goods(R): R.line('brick_r', 44, 'brick_w', None, None); many(R, 'crates', 'desk', 'crates_mid', 'crates', 'barrels', 'flour', 'archive', 'cement', 'crates_s', 'drums', 'fruit', 'barrow', 'onecrate', 'sacks', 'broom', 'lowtins'); hangs(R, 'trains', 'customs', ('clock', 98), 'smoking')
 def gate_low(R): R.line('w_white', 60, None, None, None); many(R, 'crates_s', 'pew', 'keg', 'broom', 'bench', 'onecrate'); hangs(R, 'evacuate', 'plan')
 def gate_up(R): R.line('planks_d', 46, 'inside'); many(R, ('sackwall', 'crates_s'), ('cot', 'cot_s'), 'crates_s', 'radio', 'trunk', 'bench', 'stool', 'broom'); hangs(R, 'roster', 'coathooks')
 def gate_watch(R): R.line('planks_d', 38, 'w_white'); many(R, ('desk', 'console'), 'crates_s', 'radio', 'chairs3', 'trunk', 'bench', 'stool', 'onecrate', 'broom'); hangs(R, 'plan', 'border')
@@ -555,9 +556,11 @@ def fuelstation(R):
     R.line('e_olive', 56, 'w_warm', None, 'sill'); many(R, 'drums', 'drums_mid', ('customs_counter', 'inn_bar_s'), 'toolshelf', 'tyres', 'drums', 'workbench', 'tins_s', 'spill', 'crates_s', 'tyres', 'lockers', *WORK); [wheel(R) for _ in range(2)]; hangs(R, 'smoking', 'border', 'tools', 'timeclock', 'fusebox')
 def stoneworks(R):
     """stonemason: blocks on bearers, stones for graves, the hammer laid down on the last one"""
+    R.line('brick_r', 42, 'brick_w', None, None)
     many(R, 'blocks_mid', 'blocks', 'blocks_mid', 'headstones', 'workbench', 'blocks', 'cement', 'toolshelf', 'headstones', 'barrow', 'blocks_mid', 'crates', 'shovels', 'desk', 'drums', *WORK); hangs(R, 'tools', 'calendar', 'smoking', 'evacuate')
 def brickworks(R):
     """brickworks: stacks half carried off to build the barricades outside"""
+    R.line('brick_r', 60, 'brick_w', None, None)
     many(R, 'bricks_mid', 'bricks', 'bricks_mid', 'bricks', 'barrow', 'bricks_mid', 'cement', 'workbench', 'palletblocks', 'bricks', 'toolshelf', 'shovels', 'bricks_mid', 'desk', 'drums', *WORK); hangs(R, 'tools', 'roster', 'smoking', 'evacuate')
 
 

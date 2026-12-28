@@ -51,7 +51,7 @@ starts with its owner's prefix** and is unique (duplicate function names load no
 | `20_players.js` | base | none | player records, classes, kits, equip, skins, spawn choice, deploy | 520 |
 | `25_streak.js` | base | `stk` | streak rewards: grenades, a better gun, a gunship seat; bots take theirs at once | 90 |
 | `27_server.js` | base | `srv` | plugin bridge: hello, queue, mail, `srvEvent` | 280 |
-| `28_crate.js` | base | `crate` | SUPPORT's ammunition crate | 180 |
+| `28_crate.js` | base | `crate` | SUPPORT's ammunition crate, the MEDIC's health box | 180 |
 | `29_skins.js` | base | `skins` | what a player wears, over the bridge (`items`, `wear`, `refused`) | 90 |
 | `30_vehicle.js` | tank | `veh` | vehicle core: seats, cameras, damage, death, wreck, respawn, exits | 450 |
 | `31_tank_core.js` | tank | `TC` (one object) | pure maths: solve, ground fit, turret, box hits, push. No engine call | 550 |

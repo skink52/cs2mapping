@@ -73,7 +73,7 @@ def _no_lone(old):
 if not hasattr(vmesh.polymesh_open, 'no_lone'): vmesh.polymesh_open = _no_lone(vmesh.polymesh_open)
 
 MODELS = {'pole': (OWN + 'cf_flag/cf_flag_mast.vmdl', _POLE), 'pole_roof': (OWN + 'cf_flag/cf_flag_roof.vmdl', _POLE), 'pole_cloth': (OWN + 'cf_flag/cf_flag_cloth.vmdl', _POLE), 'tree': ('models/foliage/trees/maple/maple_01/maple_tree_01.vmdl',) * 2}
-for _q, _m in dict(shell=SHELL_, mine=DRUM, tracer=SHELL_, crate=BOX).items(): MODELS[_q] = (OWN + 'cf_%s.vmdl' % _q, _m)
+for _q, _m in dict(shell=SHELL_, mine=DRUM, tracer=SHELL_, crate=BOX, medbox=BOX).items(): MODELS[_q] = (OWN + 'cf_%s.vmdl' % _q, _m)
 MODELS['rack'] = (OWN2 + 'cf_rack/cf_rack_rack.vmdl', BOX)
 for _s in 'we':
     for _k, _n, _r in (('at', 'cf_at_', 'rocket'), ('aa', 'cf_aa_msl_', 'missile')):                    # tube on the rack, round in the air, unfired tube on the ground

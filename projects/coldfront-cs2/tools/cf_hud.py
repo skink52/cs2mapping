@@ -30,23 +30,26 @@ SIGHT = dict(FOCAL=720, STEP=12, FINE=2, NX=57, NY=31, EDGE_X=672, EDGE_Y=360)
 ARC_STEP, TURRET_STEP = 15, 7.5
 ARC_N, TUR_N = int(360 / ARC_STEP), int(360 / TURRET_STEP)
 # ---- palette: paint, stencil ink, two sides, one alarm colour
-INK = (17, 20, 21); PLATE = (20, 24, 25); BONE = (226, 226, 214); GREY = (150, 156, 154); DIM = (104, 110, 109)
-WEST = (118, 170, 208); EAST = (221, 163, 78); WARN = (236, 88, 58); AMBER = (240, 184, 88); GOOD = (160, 206, 138)
+INK = (17, 20, 21); PLATE = (20, 24, 25); STEEL = (50, 56, 53); WELL = (17, 20, 20)     # rolled armour, and what is cut into it
+BONE = (226, 226, 214); GREY = (150, 156, 154); DIM = (104, 110, 109)
+WEST = (126, 164, 192); EAST = (206, 161, 92); WARN = (222, 92, 66); AMBER = (226, 180, 100); GOOD = (160, 206, 138)
 SIDE = dict(e=EAST, w=WEST, n=BONE)
 # ---- boxes (px at 1080 high). Centre boxes that reach under y 600 are at most 288 wide: on 4:3 CS2's chat takes x 0-576 while someone types
-OBJ_W, OBJ_H, OBJ_Y, OBJ_P = 548, 100, 72, 64              # strip: plate 64 high, the clock under it
-CELL, CELL0, BADGE = 64, 114, 46
-CAP_W, CAP_H, CAP_Y = 248, 44, 176
-ANN_W, ANN_H, ANN_Y = 640, 92, 236
-TOAST_Y = 338                                              # above y 600: clear of the chat on 4:3, clear of the lock ring
-BR_W, BR_H, BR_Y = 640, 200, 396
+OBJ_W, OBJ_H, OBJ_Y, OBJ_P = 900, 102, 0, 66               # strip: hangs from the top edge over CS2's clock, score and portraits (ours is drawn on top of them); the clock in a tab under it
+CELL, CELL0, BADGE = 68, 280, 46; TAB_W, TAB_H = 132, 36; SLAB = 104      # SLAB: the side's name at the outer end
+CAP_W, CAP_H, CAP_Y = 256, 46, 108
+MSG_W = (220, 300, 420); ANN_H1, ANN_H2, ANN_Y, TOAST_H = 38, 58, 160, 34      # announcements and hints are as wide as their words need (n0 to n2, chosen by 71_hud.js msgSize), one line high when there is one line
+TOAST_Y = 224                                              # above y 600: clear of the chat on 4:3, clear of the lock ring
+BR_W, BR_H, BR_Y = 772, 204, 312; BR_X = BR_W - 228                 # BR_X: where the deploy half begins
+# portraits of the classes: <w|e>_<key>.png, a man of our own soldiers seen in CS2, cut out (tools/class_portraits.py). Private like the soldiers: never in a repo. Without them the map symbols stay
+PORTRAITS = os.environ.get('COLDFRONT_PORTRAITS', 'F:/CS2Offload/coldfront_work_20261228/portraits')
 WARN_W, WARN_H, WARN_Y = 300, 48, 396
 LOW_W = 288
 VEH_H, VEH_Y, GUN_H, GUN_Y = 112, 872, 122, 864
 END_W, END_H, END_Y = 640, 278, 322                         # under CS2's own ROUND WON (y 190 to 316, seen 28 Dec), over the chat
 SB, RING, RET, ARC = 96, 240, 520, 680; FINE = SIGHT['STEP'] // SIGHT['FINE']; RED = (255, 52, 40)
 FLAGS = 'abcde'
-CLS = [('INFANTRY', 'inf'), ('SNIPER', 'snp'), ('SUPPORT', 'sup')]
+CLS = [('INFANTRY', 'inf'), ('SNIPER', 'snp'), ('SUPPORT', 'sup'), ('MEDIC', 'med')]
 
 
 def seq(p, n, first=0): return [p + str(i) for i in range(first, n)]
@@ -64,17 +67,17 @@ PANELS = [
     ('cf_air', 'panel', ['call'], [['air_e', 'air_w']], None, 'a gunship is up; call = on its way'),
     ('cf_cap', 'panel', ['show', 'contest'], [['l' + f for f in FL], ['own_e', 'own_w', 'own_n', 'locked'], ['by_e', 'by_w']], None, 'the flag he stands at'),
     ('cf_cap_bar', 'panel', [], [W20], None, 'capture'),
-    ('cf_tag', 'text', [], [], 'INFANTRY', 'his class'), ('cf_streak', 'text', ['on'], [], '12', 'kills since his last death'),
+    ('cf_tag', 'text', ['on'], [], 'INFANTRY', 'his class'), ('cf_streak', 'text', ['on'], [], '12', 'kills since his last death'),
     ('cf_prompt', 'panel', ['show'], [], None, 'use point'), ('cf_prompt_key', 'text', [], [], 'E', ''), ('cf_prompt_text', 'text', [], [], '(HOLD)  SABOTAGE', ''),
     ('cf_hold', 'panel', ['show'], [], None, 'key held'), ('cf_hold_text', 'text', [], [], 'ROOF GUN', ''), ('cf_hold_bar', 'panel', [], [W20], None, ''),
-    ('cf_toast', 'panel', ['show'], [], None, 'short message'), ('cf_toast_text', 'text', [], [], 'F  GALIL SNIPER RIFLE', ''),
-    ('cf_ann', 'panel', ['show'], [['k_round', 'k_good', 'k_bad', 'k_warn']], None, 'announcement'),
+    ('cf_toast', 'panel', ['show'], [seq('n', 3)], None, 'short message'), ('cf_toast_text', 'text', [], [], 'F  GALIL SNIPER RIFLE', ''),
+    ('cf_ann', 'panel', ['show', 'solo'], [['k_round', 'k_good', 'k_bad', 'k_warn'], seq('n', 3)], None, 'announcement; n = width; solo = no second line'),
     ('cf_ann_title', 'text', [], [], 'E TAKEN BY WEST', ''), ('cf_ann_sub', 'text', [], [], 'EAST 12 : 10 WEST', ''),
     ('cf_feed_1', 'text', ['show'], [['t_e', 't_w', 't_n']], 'EAST: 100 TICKETS LEFT', 'event lines'),
     ('cf_feed_2', 'text', ['show'], [['t_e', 't_w', 't_n']], 'EAST: 100 TICKETS LEFT', ''), ('cf_feed_3', 'text', ['show'], [['t_e', 't_w', 't_n']], 'EAST: 100 TICKETS LEFT', ''),
-    ('cf_brief', 'panel', ['show'], [seq('k', 3), ['at_base'] + ['at_' + f for f in FL]], None, 'briefing: class picked, deploy place picked'),
+    ('cf_brief', 'panel', ['show'], [seq('k', 4), ['at_base'] + ['at_' + f for f in FL], ['ce', 'cw']], None, 'briefing: class picked, deploy place picked, whose portraits'),
     ('cf_brief_class', 'text', [], [], 'INFANTRY', ''), ('cf_brief_gun', 'text', [], [], 'GALIL AR', ''), ('cf_brief_count', 'text', [], [], '28', 'seconds to deploy'),
-    ('cf_brief_n1', 'text', ['full'], [], '32/32', 'men of the class / limit'), ('cf_brief_n2', 'text', ['full'], [], '5/5', ''), ('cf_brief_n3', 'text', ['full'], [], '4/4', ''),
+    ('cf_brief_n1', 'text', ['full'], [], '32/32', 'men of the class / limit'), ('cf_brief_n2', 'text', ['full'], [], '5/5', ''), ('cf_brief_n3', 'text', ['full'], [], '4/4', ''), ('cf_brief_n4', 'text', ['full'], [], '4/4', ''), ('cf_brief_does', 'text', [], [], 'F  AMMO CRATE', 'the box this class puts down'),
     ('cf_sp_*', 'panel', ['open'], [], None, 'flags a to e as deploy places'),
     ('cf_veh', 'panel', ['show', 'limp', 'low', 'ready', 'bike', 'gun'], [], None, 'tank; bike = a motorbike, gun = he sits behind and shoots'), ('cf_veh_hp', 'panel', [], [W20], None, 'hull'), ('cf_veh_reload', 'panel', [], [W20], None, 'gun, or heat of the roof gun'),
     ('cf_veh_turret', 'panel', [], [seq('r', TUR_N)], None, 'r%d = straight ahead, %g degrees a step clockwise' % (TUR_N // 2, TURRET_STEP)),
@@ -182,11 +185,31 @@ class Art:
     def save(self, D, name): self.im.resize((int(self.w * self.k), int(self.h * self.k)), Image.LANCZOS).save(os.path.join(D, name + '.png'), optimize=True)
 
 
-def plate(w, h, alpha=176, edge=True):
-    """flat paint, a hairline of light on top. No glow, no rivets"""
-    a = Art(w, h); a.rect(0, 0, w, h, 2, fill=PLATE + (alpha,))
-    if edge: a.rect(0, 0, w, 1, 0, fill=BONE + (46,)); a.rect(0, h - 1, w, h, 0, fill=(0, 0, 0, 120))
-    return a
+def corners(w, h, cut, which):
+    """outline of a plate with some corners cut at 45 degrees, clockwise. which: any of tl tr br bl"""
+    c = {k: cut if k in which else 0 for k in ('tl', 'tr', 'br', 'bl')}
+    return [p for q in (((0, c['tl']), (c['tl'], 0)), ((w - c['tr'], 0), (w, c['tr'])), ((w, h - c['br']), (w - c['br'], h)), ((c['bl'], h), (0, h - c['bl']))) for p in (q if q[0] != q[1] else q[:1])]
+
+
+def steel(w, h, cut=10, which=('tl', 'br'), col=STEEL, light=1.0):
+    """THE panel: a solid piece of painted armour plate, corners cut like a tank obstacle's, a thin lit edge above. Plain on purpose: no rivets, no wear, no stripes. Everything the HUD shows lies on one"""
+    a = Art(w, h); W, H = a.im.size; y = np.linspace(0, 1, H)[:, None]
+    v = np.clip(np.array(col)[None, None] * np.broadcast_to(1.0 - .26 * y, (H, W))[..., None] * light, 0, 255); m = Image.new('L', (W, H), 0); pts = [(x * a.s, q * a.s) for x, q in corners(w, h, cut, which)]
+    ImageDraw.Draw(m).polygon(pts, fill=255); im = Image.fromarray(v.astype('u1')).convert('RGBA'); im.putalpha(m); d = ImageDraw.Draw(im); d.line(pts + pts[:1], fill=(8, 10, 10, 255), width=int(1.6 * a.s), joint='curve')
+    inner = [(x * a.s, q * a.s) for x, q in [(min(max(px, 1.5), w - 1.5), min(max(py, 1.5), h - 1.5)) for px, py in corners(w, h, cut, which)]]; n = len(inner)
+    for i in range(n):
+        p, q = inner[i], inner[(i + 1) % n]; up = q[0] > p[0] or (q[0] == p[0] and q[1] < p[1]); d.line([p, q], fill=tuple(int(min(255, c * (1.42 if up else .74))) for c in col) + (255,), width=int(1.0 * a.s))
+    im.putalpha(m); a.im = im; a.d = ImageDraw.Draw(im); return a
+
+
+def well(a, x0, y0, x1, y1):
+    """a place sunk into the plate: bars and numbers lie in it"""
+    a.rect(x0, y0, x1, y1, 0, fill=WELL + (255,)); a.rect(x0, y0, x1, y0 + 1, 0, fill=(6, 8, 8, 255)); a.rect(x0, y1 - 1, x1, y1, 0, fill=tuple(int(c * 1.45) for c in STEEL) + (255,))
+
+
+def slab(a, pts, c, k=1.0):
+    """a field of the side's paint"""
+    a.poly(pts, fill=tuple(int(v * k) for v in c) + (255,))
 
 
 def keycap(a, x, y, w, h, label=None, size=17):
@@ -197,17 +220,20 @@ def keycap(a, x, y, w, h, label=None, size=17):
 # ================================================================ pictures
 def art(D):
     # ---------------- strip
-    a = Art(OBJ_W, OBJ_P); a.rect(0, 0, OBJ_W, OBJ_P, 2, fill=PLATE + (170,)); a.rect(0, 0, OBJ_W, 1, fill=BONE + (46,))
-    for x0, s, nm in ((0, 'w', 'WEST'), (OBJ_W - 108, 'e', 'EAST')):
-        a.rect(x0, 0, x0 + 108, OBJ_P, 2, fill=(0, 0, 0, 70)); a.stencil(x0 + 54, 46, nm, 14, SIDE[s], 0.22, gap=0.09); a.rect(x0 + 12, 55, x0 + 96, 59, fill=(0, 0, 0, 170))
+    a = steel(OBJ_W, OBJ_P, 18, ('bl', 'br')); W2 = CELL0 - 12; well(a, W2, 4, OBJ_W - W2, 62)
+    for x0 in (SLAB + 14, OBJ_W - W2 + 12): well(a, x0, 51, x0 + W2 - SLAB - 26, 58)
     a.save(D, 'strip')
-    a = Art(108, 4); a.rect(0, 0, 108, 3, fill=BONE + (255,)); a.save(D, 'me')
+    for s, nm in (('w', 'WEST'), ('e', 'EAST')):           # the name's field: plain steel for the others, painted for his own side
+        for mine in (0, 1):
+            b = Art(SLAB + 12, OBJ_P); p = [(1.5, 1.5), (SLAB + 11, 1.5), (SLAB - 5, OBJ_P - 1.5), (18.6, OBJ_P - 1.5), (1.5, OBJ_P - 18.6)]; p = p if s == 'w' else [(SLAB + 12 - x, y) for x, y in p]
+            slab(b, p, SIDE[s] if mine else STEEL, 1.0 if mine else .72); cx = 50 if s == 'w' else SLAB - 38; b.stencil(cx, 33, nm, 25, INK if mine else SIDE[s], 0.08); b.save(D, 'side_%s%d' % (s, mine))
+    steel(TAB_W, TAB_H, 12, ('bl', 'br'), light=.86).save(D, 'tab')
     for nm, c in (('e', EAST), ('w', WEST)):
-        b = Art(BADGE, BADGE); b.rect(0, 0, BADGE, BADGE, 2, fill=c + (255,)); b.rect(3, 3, BADGE - 3, BADGE - 3, 1, outline=INK + (110,), width=1.2); b.save(D, 'fb_' + nm)
-    b = Art(BADGE, BADGE); b.rect(0, 0, BADGE, BADGE, 2, fill=(0, 0, 0, 130), outline=GREY + (230,), width=1.6); b.save(D, 'fb_n')
+        b = Art(BADGE, BADGE); b.rect(0, 0, BADGE, BADGE, 2, fill=c + (255,)); b.save(D, 'fb_' + nm)
+    b = Art(BADGE, BADGE); b.rect(0, 0, BADGE, BADGE, 2, fill=(38, 43, 42, 255), outline=GREY + (255,), width=1.6); b.save(D, 'fb_n')
     b = Art(BADGE, BADGE); b.rect(0, 0, BADGE, BADGE, 2, fill=(0, 0, 0, 120), outline=DIM + (150,), width=1.2); b.hatch(2, 2, BADGE - 2, BADGE - 2, 8, 1.6, DIM + (120,)); b.save(D, 'fb_x')
     b = Art(BADGE + 8, BADGE + 8); b.rect(0, 0, BADGE + 8, BADGE + 8, 3, outline=WARN + (255,), width=3); b.save(D, 'fb_con')
-    b = Art(24, 8); b.poly([(12, 0), (22, 8), (2, 8)], fill=BONE + (255,)); b.save(D, 'here')
+    b = Art(24, 8); b.poly([(12, 0), (22, 8), (2, 8)], fill=BONE + (255,)); b.under(.8, 200); b.save(D, 'here')
     for l in FLAGS:
         for nm, c in (('i', INK), ('b', BONE)):
             b = Art(BADGE, BADGE); b.stencil(BADGE / 2, BADGE / 2 + 1, l.upper(), 32, c)
@@ -220,51 +246,61 @@ def art(D):
         b.poly([(20, 2), (28, 2), (29, 9), (47, 10.5), (47, 14), (29, 15.5), (27.5, 21), (33, 23), (33, 25), (15, 25), (15, 23), (20.5, 21), (19, 15.5), (1, 14), (1, 10.5), (19, 9)], fill=c + (255,))
         for x in (9, 15, 33, 39): b.rect(x - 1.4, 6.5, x + 1.4, 12, 1, fill=c + (255,))
         b.under(1.2, 200); b.save(D, 'air_' + nm)
-    plate(CAP_W, CAP_H, 190).save(D, 'pl_cap')
-    b = Art(190, 14); b.hatch(0, 0, 190, 14, 12, 5, WARN + (255,)); b.save(D, 'hatch')
+    b = steel(CAP_W, CAP_H); well(b, 50, 14, 246, 32); b.save(D, 'pl_cap')
+    b = Art(190, 14); b.rect(0, 0, 190, 14, fill=WARN + (255,)); b.save(D, 'hatch')
     # ---------------- small panels
     b = Art(26, 22)
     for k in range(2): b.poly([(3, 12 + 7 * k), (10, 5 + 7 * k), (17, 12 + 7 * k), (17, 15.5 + 7 * k), (10, 8.5 + 7 * k), (3, 15.5 + 7 * k)], fill=BONE + (255,))
-    b.under(1.0, 200); b.save(D, 'streak')
-    b = Art(LOW_W, 44); b.rect(0, 0, LOW_W, 44, fill=PLATE + (200,)); b.fade('b'); keycap(b, 62, 5, 34, 34); b.save(D, 'pl_prompt')
-    b = Art(LOW_W, 42); b.rect(0, 0, LOW_W, 42, fill=PLATE + (200,)); b.fade('b'); b.rect(24, 30, 264, 36, fill=(0, 0, 0, 190)); b.save(D, 'pl_hold')
-    b = Art(560, 42); b.rect(0, 0, 560, 42, fill=PLATE + (215,)); b.fade('b').save(D, 'pl_toast')
-    for nm, c in (('round', BONE), ('good', GOOD), ('bad', WARN), ('warn', WARN)):
-        b = Art(ANN_W, ANN_H); b.rect(0, 0, ANN_W, ANN_H, fill=PLATE + (205,))
-        if nm == 'warn': b.hatch(0, 0, ANN_W, 8, 16, 7, c + (255,)); b.hatch(0, ANN_H - 8, ANN_W, ANN_H, 16, 7, c + (255,))
-        else: b.rect(0, 0, ANN_W, 3, fill=c + (255,)); b.rect(0, ANN_H - 3, ANN_W, ANN_H, fill=c + (255,))
-        b.fade('b').save(D, 'ann_' + nm)
+    m = steel(66, 34, 8); m.im.alpha_composite(b.im, (int(5 * m.s), int(6 * m.s))); m.save(D, 'streak'); steel(156, 34, 8).save(D, 'pl_tag')
+    b = steel(LOW_W, 46); b.rect(1.5, 11, 4.5, 44.5, fill=AMBER + (255,)); keycap(b, 14, 6, 34, 34); b.save(D, 'pl_prompt')
+    b = steel(LOW_W, 46); well(b, 14, 32, 274, 40); b.save(D, 'pl_hold')
+    for i, w in enumerate(MSG_W): steel(w, ANN_H1, 9).save(D, 'ann%d_1' % i); steel(w, ANN_H2, 9).save(D, 'ann%d_2' % i); steel(w, TOAST_H, 8).save(D, 'toast%d' % i)
     for nm, c in (('e', EAST), ('w', WEST), ('n', BONE)):
-        b = Art(420, 26); b.rect(0, 0, 420, 26, fill=PLATE + (190,)); b.fade('l'); b.rect(416, 0, 420, 26, fill=c + (255,)); b.save(D, 'feed_' + nm)
+        b = steel(420, 27, 8, ('bl',)); b.rect(415, 1.5, 418.5, 25.5, fill=c + (255,)); b.save(D, 'feed_' + nm)
     art_brief(D); art_tank(D); art_gunship(D); art_sight(D); art_end(D)
 
 
-def icon_class(a, x, y, k, c):
-    """map symbols of the time, 64 x 44: infantry (crossed belts), marksman (sight), support (box with a wrench)"""
-    a.rect(x, y, x + 64, y + 44, 0, outline=c, width=2.6)
-    if k == 'inf': a.line([(x + 1, y + 1), (x + 63, y + 43)], c, 2.6); a.line([(x + 63, y + 1), (x + 1, y + 43)], c, 2.6)
+def icon_class(a, x, y, k, c, z=1.0):
+    """map symbols of the time, 64 x 44 times z: infantry (crossed belts), marksman (sight), support (box with a wrench), medic (plain cross in the box, never in red)"""
+    X = lambda v: x + v * z; Y = lambda v: y + v * z; w = 2.6 * max(z, .6); a.rect(X(0), Y(0), X(64), Y(44), 0, outline=c, width=w)
+    if k == 'inf': a.line([(X(1), Y(1)), (X(63), Y(43))], c, w); a.line([(X(63), Y(1)), (X(1), Y(43))], c, w)
     elif k == 'snp':
-        a.circ(x + 32, y + 22, 12, outline=c, width=2.6)
-        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)): a.line([(x + 32 + 5 * dx, y + 22 + 5 * dy), (x + 32 + 17 * dx, y + 22 + 17 * dy)], c, 2.6)
+        a.circ(X(32), Y(22), 12 * z, outline=c, width=w)
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)): a.line([(X(32 + 5 * dx), Y(22 + 5 * dy)), (X(32 + 17 * dx), Y(22 + 17 * dy))], c, w)
+    elif k == 'med': a.line([(X(32), Y(9)), (X(32), Y(35))], c, 6 * z); a.line([(X(19), Y(22)), (X(45), Y(22))], c, 6 * z)
     else:
-        a.line([(x + 20, y + 22), (x + 44, y + 22)], c, 5)
-        for q in (-1, 1): a.arc(x + 32 + q * 16, y + 22, 9, 90 * q + 50, 90 * q + 310, c, 4.6)
+        a.line([(X(20), Y(22)), (X(44), Y(22))], c, 5 * z)
+        for q in (-1, 1): a.arc(X(32 + q * 16), Y(22), 9 * z, 90 * q + 50, 90 * q + 310, c, 4.6 * z)
+
+
+def art_class(D, nm, k, side, on):
+    """one tile, 124 x 128: the man of this class and side in front of a dark ground in his side's colour, symbol in the corner, name on the strip. Not picked: dimmed, almost without colour"""
+    t = Art(124, 128); f = '%s/%s_%s.png' % (PORTRAITS, side, k); col = SIDE[side]
+    if not os.path.exists(f):
+        c = INK if on else GREY; t.rect(0, 0, 124, 128, 2, fill=(BONE + (244,)) if on else (0, 0, 0, 95)); icon_class(t, 30, 18, k, c + (255,)); t.stencil(62, 82, nm, 17, c, 0.1); return t
+    W, H = t.im.size; y = np.linspace(0, 1, H)[:, None, None]; x = np.linspace(-1, 1, W)[None, :, None]; glow = np.clip(1.15 - np.hypot(x * .9, (y - .42) * 1.7), 0, 1)
+    ground = np.array(PLATE) * (.75 - .3 * y) + np.array(col) * (.62 if on else .20) * glow ** 1.4; ground = np.broadcast_to(ground, (H, W, 3)); base = Image.fromarray(np.clip(ground, 0, 255).astype('u1')).convert('RGBA')
+    m = Image.open(f).convert('RGBA').resize((W, H), Image.LANCZOS); q = np.asarray(m).astype('f4')
+    if not on: g = q[..., :3].mean(2, keepdims=True); q[..., :3] = (q[..., :3] * .35 + g * .65) * .68
+    base.alpha_composite(Image.fromarray(np.clip(q, 0, 255).astype('u1'))); a = np.asarray(base).copy(); lo = np.clip((np.linspace(0, 1, H) - .52) / .22, 0, 1)[:, None, None] * (.62 if on else .74); a[..., :3] = (a[..., :3] * (1 - lo)).astype('u1')
+    t.im = Image.fromarray(a); t.d = ImageDraw.Draw(t.im); icon_class(t, 6, 6, k, (BONE if on else GREY) + (235,), .36)
+    if on: t.rect(0, 80, 124, 103, 0, fill=BONE + (244,)); t.stencil(62, 92, nm, 17, INK, 0.1); t.rect(0, 0, 124, 128, 0, outline=BONE + (255,), width=2.4)
+    else: t.stencil(62, 92, nm, 17, GREY, 0.1); t.rect(0, 0, 124, 128, 0, outline=BONE + (40,), width=1)
+    return t
 
 
 def art_brief(D):
-    b = Art(BR_W, BR_H); b.rect(0, 0, BR_W, BR_H, 2, fill=PLATE + (205,)); b.rect(0, 0, BR_W, 1, fill=BONE + (46,))
-    b.rect(412, 0, 414, BR_H, fill=(0, 0, 0, 120))
-    b.stencil(424, 24, 'DEPLOY', 16, GREY, 0.1, 'lm'); keycap(b, 512, 9, 30, 30, 'R', 17)
+    b = steel(BR_W, BR_H, 16); b.rect(BR_X, 12, BR_X + 1.2, BR_H - 12, fill=(12, 14, 14, 255)); b.rect(BR_X + 1.2, 12, BR_X + 2.4, BR_H - 12, fill=(92, 100, 95, 255))
+    b.stencil(BR_X + 12, 24, 'DEPLOY', 16, GREY, 0.1, 'lm'); keycap(b, BR_X + 100, 9, 30, 30, 'R', 17)
     # mouse with both buttons: change the class
-    b.rect(366, 150, 392, 188, 11, outline=BONE + (255,), width=2); b.line([(379, 151), (379, 166)], BONE + (255,), 2); b.line([(367, 166), (391, 166)], BONE + (255,), 2)
-    b.poly([(352, 169), (360, 163), (360, 175)], fill=BONE + (255,)); b.poly([(406, 169), (398, 163), (398, 175)], fill=BONE + (255,))
+    m = BR_X - 33; b.rect(m - 13, 150, m + 13, 188, 11, outline=BONE + (255,), width=2); b.line([(m, 151), (m, 166)], BONE + (255,), 2); b.line([(m - 12, 166), (m + 12, 166)], BONE + (255,), 2)
+    b.poly([(m - 27, 169), (m - 19, 163), (m - 19, 175)], fill=BONE + (255,)); b.poly([(m + 27, 169), (m + 19, 163), (m + 19, 175)], fill=BONE + (255,))
     b.save(D, 'pl_brief')
-    for i, (nm, k) in enumerate(CLS):
-        for on in (0, 1):
-            c = INK if on else GREY; t = Art(124, 128)
-            t.rect(0, 0, 124, 128, 2, fill=(BONE + (244,)) if on else (0, 0, 0, 95)); icon_class(t, 30, 18, k, c + (255,)); t.stencil(62, 82, nm, 17, c, 0.1); t.save(D, 'cls_%s_%d' % (k, on))
+    for nm, k in CLS:
+        for side in 'we':
+            for on in (0, 1): art_class(D, nm, k, side, on).save(D, 'cls_%s_%s%d' % (k, side, on))
     for nm, w in (('b', 62), ('f', 30)):
-        for st, f, o in (('x', (0, 0, 0, 90), DIM + (110,)), ('o', (0, 0, 0, 150), BONE + (210,)), ('s', BONE + (245,), BONE + (255,))):
+        for st, f, o in (('x', WELL + (150,), DIM + (170,)), ('o', WELL + (255,), BONE + (230,)), ('s', BONE + (245,), BONE + (255,))):
             if nm + st == 'bx': continue
             b = Art(w, 30); b.rect(0, 0, w, 30, 2, fill=f, outline=o, width=1.3)
             if nm == 'b': b.stencil(w / 2, 15.5, 'BASE', 17, INK if st == 's' else BONE, 0.08)
@@ -279,20 +315,20 @@ def hull(a, cx, cy, k, c, tracks=None):
 
 
 def art_tank(D):
-    b = plate(LOW_W, VEH_H, 190); b.rect(0, 0, 112, VEH_H, 2, fill=(0, 0, 0, 70))
-    hull(b, 56, 56, 1.12, GREY + (215,), DIM + (235,))
-    b.rect(146, 15, 278, 27, fill=(0, 0, 0, 190)); b.rect(146, 41, 278, 49, fill=(0, 0, 0, 190))
+    b = steel(LOW_W, VEH_H, 12); well(b, 8, 12, 108, VEH_H - 8)
+    hull(b, 56, 56, 1.12, GREY + (255,), DIM + (255,))
+    well(b, 146, 14, 278, 28); well(b, 146, 40, 278, 50)
     b.poly([(122, 26), (122, 18), (127, 13), (132, 18), (132, 26)], fill=BONE + (255,)); b.rect(122, 27.5, 132, 30, fill=BONE + (255,))          # shell
     b.poly([(118, 48), (118, 42), (123, 38), (136, 38), (138, 42), (138, 48), (134, 51), (121, 51)], fill=BONE + (255,))                        # hull
     b.save(D, 'pl_veh')
     for nm in ('pl_bike', 'pl_bikeg'):                                             # the motorbike from its side, nose to the right; g: with the row of the passenger's gun
-        b = plate(LOW_W, VEH_H, 190); b.rect(0, 0, 112, VEH_H, 2, fill=(0, 0, 0, 70)); c = BONE + (255,)
+        b = steel(LOW_W, VEH_H, 12); well(b, 8, 12, 108, VEH_H - 8); c = BONE + (255,)
         for x in (26, 86): b.circ(x, 68, 17, outline=c, width=4); b.circ(x, 68, 3, fill=c)
         b.line([(26, 68), (46, 50), (72, 50), (60, 70), (44, 70), (26, 68)], c, 3.4); b.line([(86, 68), (74, 38)], c, 3.6); b.line([(74, 38), (66, 35)], c, 3.4)
         b.poly([(50, 50), (52, 42), (70, 41), (74, 49)], fill=c); b.poly([(20, 44), (24, 40), (49, 43), (49, 49), (30, 49)], fill=c); b.rect(46, 56, 62, 72, 2, fill=c); b.line([(48, 74), (18, 76)], c, 3); b.circ(79, 43, 4, fill=c)
-        b.rect(146, 41, 278, 49, fill=(0, 0, 0, 190)); b.poly([(118, 48), (118, 42), (123, 38), (136, 38), (138, 42), (138, 48), (134, 51), (121, 51)], fill=c)
+        well(b, 146, 40, 278, 50); b.poly([(118, 48), (118, 42), (123, 38), (136, 38), (138, 42), (138, 48), (134, 51), (121, 51)], fill=c)
         if nm == 'pl_bikeg':
-            b.rect(146, 15, 278, 27, fill=(0, 0, 0, 190))
+            well(b, 146, 14, 278, 28)
             for x in (120, 126, 132): b.poly([(x, 28), (x, 18), (x + 2, 14), (x + 4, 18), (x + 4, 28)], fill=c)
         b.save(D, nm)
     b = Art(112, VEH_H)
@@ -301,7 +337,7 @@ def art_tank(D):
     t = Art(112, 112); t.rect(54, 1, 58, 46, fill=BONE + (255,)); t.poly([(47, 45), (65, 45), (70, 52), (69, 66), (63, 72), (49, 72), (43, 66), (42, 52)], fill=BONE + (255,)); t.circ(60, 59, 4, fill=INK + (255,)); t.under(1.0, 230); t.save(D, 'veh_turret')
     for st, c, f in (('e', DIM, None), ('f', GREY, GREY), ('m', INK, BONE)):       # seats: empty, somebody, me
         for nm in ('drv', 'mg'):
-            b = Art(30, 26); b.rect(0, 0, 30, 26, 2, fill=BONE + (245,) if st == 'm' else (0, 0, 0, 110)); c4 = c + (255,)
+            b = Art(30, 26); b.rect(0, 0, 30, 26, 2, fill=BONE + (255,) if st == 'm' else WELL + (255,)); c4 = c + (255,)
             if nm == 'drv':
                 b.circ(15, 13, 8, outline=c4, width=2.2); b.circ(15, 13, 2.4, fill=c4)
                 for q in (90, 210, 330): b.line([(15, 13), (15 + 7.5 * math.cos(math.radians(q)), 13 + 7.5 * math.sin(math.radians(q)))], c4, 2)
@@ -310,10 +346,10 @@ def art_tank(D):
 
 
 def art_gunship(D):
-    b = plate(LOW_W, GUN_H, 170); b.rect(8, 110, 280, 116, fill=(0, 0, 0, 190)); b.save(D, 'pl_gun')
+    b = steel(LOW_W, GUN_H, 12); well(b, 8, 109, 280, 117); b.save(D, 'pl_gun')
     for i, nm in enumerate(('25', '40', '105')):
         for on in (0, 1):
-            b = Art(88, 54); b.rect(0, 0, 88, 54, 2, fill=BONE + (244,) if on else (0, 0, 0, 120)); b.stencil(44, 24, nm, 31, INK if on else GREY); b.rect(6, 44, 82, 49, fill=(0, 0, 0, 90 if on else 170)); b.save(D, 'gun_%d_%d' % (i, on))
+            b = Art(88, 54); b.rect(0, 0, 88, 54, 2, fill=BONE + (255,) if on else WELL + (255,)); b.stencil(44, 24, nm, 31, INK if on else GREY); b.rect(6, 44, 82, 49, fill=(150, 150, 140, 255) if on else (52, 58, 56, 255)); b.save(D, 'gun_%d_%d' % (i, on))
     for on, c in ((0, DIM + (120,)), (1, AMBER + (255,))):
         b = Art(26, 32); b.circ(13, 9, 5, fill=c); b.line([(13, 14), (13, 30)], c, 2.4)
         for q in (-50, -25, 25, 50): b.line([(13 + 8 * math.sin(math.radians(q)), 9 + 8 * math.cos(math.radians(q))), (13 + 15 * math.sin(math.radians(q)), 9 + 15 * math.cos(math.radians(q)))], c, 1.6)
@@ -340,7 +376,7 @@ def art_gunship(D):
     for sx in (0, 1):
         for sy in (0, 1): x, y = 2 + sx * 996, 2 + sy * 636; f.line([(x, y + (1 - 2 * sy) * 46), (x, y), (x + (1 - 2 * sx) * 46, y)], BONE + (170,), 2.4)
     f.under(1.4, 120).save(D, 'gs_frame')
-    b = Art(WARN_W, WARN_H); b.rect(0, 0, WARN_W, WARN_H, 2, fill=WARN + (240,)); b.stencil(18, 25, 'MISSILE', 30, INK, 0.08, 'lm'); keycap(b, 196, 9, 90, 30, 'SPACE', 17); b.save(D, 'gs_warn')
+    b = steel(WARN_W, WARN_H, 10, col=WARN); b.stencil(18, 25, 'MISSILE', 30, INK, 0.08, 'lm'); keycap(b, 196, 9, 90, 30, 'SPACE', 17); b.save(D, 'gs_warn')
 
 
 def art_sight(D):
@@ -375,7 +411,7 @@ def art_sight(D):
     for q in range(4): b.arc(c, c, 118, q * 90 - 8, q * 90 + 8, WARN + (255,), 14)
     b.under(1.4, 170).save(D, 'ring_lock')
     for n in range(1, 11): b = Art(RING, RING); b.arc(c, c, 109, 0, n * 36, AMBER + (255,), 6.5); b.under(1.2, 140).save(D, 'ring_q%d' % n)
-    b = Art(120, 30); b.rect(0, 0, 120, 30, 2, fill=WARN + (240,)); b.stencil(60, 15.5, 'LOCKED', 20, INK, 0.1); b.save(D, 'locked')
+    b = steel(120, 30, 8, col=WARN); b.stencil(60, 15.5, 'LOCKED', 20, INK, 0.1); b.save(D, 'locked')
     c = ARC / 2
     def threat(name, half, col, parts):
         b = Art(ARC, ARC, 1)
@@ -386,14 +422,14 @@ def art_sight(D):
 
 
 def art_end(D):
-    b = Art(END_W, END_H); b.rect(0, 0, END_W, END_H, 2, fill=PLATE + (226,))
+    b = steel(END_W, END_H, 16)
     for i in range(5):
-        if i % 2 == 0: b.rect(16, 98 + i * 29, END_W - 16, 127 + i * 29, fill=(0, 0, 0, 70))
+        if i % 2 == 0: b.rect(16, 98 + i * 29, END_W - 16, 127 + i * 29, fill=(24, 28, 27, 255))
     c = GREY + (255,); b.circ(476, 85, 6, outline=c, width=2)
     for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)): b.line([(476 + 4 * dx, 85 + 4 * dy), (476 + 10 * dx, 85 + 10 * dy)], c, 2)
     b.line([(567, 75), (567, 95)], c, 2); b.poly([(568, 75), (583, 79.5), (568, 85)], fill=c); b.save(D, 'pl_end')
     for nm, col in (('e', EAST), ('w', WEST), ('n', BONE)):
-        b = Art(END_W, 72); b.rect(0, 0, END_W, 72, 2, fill=col + (255,)); b.rect(4, 4, END_W - 4, 68, 1, outline=INK + (110,), width=2); b.save(D, 'end_' + nm)
+        b = steel(END_W, 72, 16, ('tl',), col=col, light=1.02); b.save(D, 'end_' + nm)
 
 
 # ================================================================ layout + css
@@ -482,11 +518,12 @@ def build(out, do_art=True, slides=0):
                 img('gs_warn', (1000 - WARN_W) // 2, WARN_Y, WARN_W, WARN_H, 'GsWarn'), P(None, pin((1000 - LOW_W) // 2, GUN_Y, LOW_W, GUN_H), box)]))
 
     # ---------------------------------------------------------------- strip
-    TX = OBJ_W - 108
-    kids = [img('strip', 0, 0, OBJ_W, OBJ_P), lab('cf_tk_w', 0, 2, 108, 40, 33, WEST, 'center', 'Tk'), lab('cf_tk_e', TX, 2, 108, 40, 33, EAST, 'center', 'Tk'),
-            bar('cf_tb_w', 84, 12, 55, 4, WEST), bar('cf_tb_e', 84, None, 55, 4, EAST, right=12), img('me', 0, 61, 108, 3, 'Me MeW'), img('me', TX, 61, 108, 3, 'Me MeE'),
-            lab('cf_clock', OBJ_W // 2 - 60, OBJ_P + 4, 120, 30, 24, BONE, 'center'), P('cf_air', 'Pic Air ' + pin(OBJ_W // 2 + 66, OBJ_P + 6, 48, 26))]
-    R('.Tk.bleed', color=HEXC(WARN), animation_duration='1.0s', **BLINK); R('.Me', opacity='0'); R('.Obj.me_w .MeW', opacity='1'); R('.Obj.me_e .MeE', opacity='1')
+    BW = CELL0 - 12 - SLAB - 26; TW = SLAB + 14; TX = OBJ_W - TW - BW
+    kids = [img('tab', (OBJ_W - TAB_W) // 2, OBJ_P - 2, TAB_W, TAB_H), img('strip', 0, 0, OBJ_W, OBJ_P), img('side_w0', 0, 0, SLAB + 12, OBJ_P, 'SdW'), img('side_e0', OBJ_W - SLAB - 12, 0, SLAB + 12, OBJ_P, 'SdE'),
+            lab('cf_tk_w', TW, 3, BW, 46, 38, WEST, 'center', 'Tk'), lab('cf_tk_e', TX, 3, BW, 46, 38, EAST, 'center', 'Tk'),
+            bar('cf_tb_w', BW, TW, 52, 5, WEST), bar('cf_tb_e', BW, None, 52, 5, EAST, right=TW),
+            lab('cf_clock', OBJ_W // 2 - 60, OBJ_P + 1, 120, 32, 25, BONE, 'center'), P('cf_air', 'Pic Air ' + pin((OBJ_W + TAB_W) // 2 + 8, OBJ_P + 5, 48, 26))]
+    R('.Tk.bleed', color=HEXC(WARN), animation_duration='1.0s', **BLINK); R('.Obj.me_w .SdW', background_image=url('side_w1')); R('.Obj.me_e .SdE', background_image=url('side_e1'))
     R('.Air', opacity='0')
     for s in 'ew': R('.Air.air_' + s, opacity='1', background_image=url('air_' + s))
     R('.Air.call', animation_duration='0.7s', **BLINK)
@@ -500,46 +537,54 @@ def build(out, do_art=True, slides=0):
     R('.FlC', opacity='0'); R('.contest .FlC', opacity='1', animation_duration='0.6s', **BLINK); R('.FlH', opacity='0'); R('.here .FlH', opacity='1')
     o = (CELL - BADGE) // 2
     for i, l in enumerate(FLAGS):
-        kids.append(P('cf_flag_' + l, 'Fl ' + pin(CELL0 + i * CELL, 0, CELL, OBJ_P + 8), [img('', o, 8, BADGE, BADGE, 'FlB'), P(None, 'FlP ' + pin2(R, cnt, o, 8)), img('', o, 8, BADGE, BADGE, 'FlL FlL_' + l),
-                                                                                      img('fb_con', o - 4, 4, BADGE + 8, BADGE + 8, 'FlC'), img('here', CELL // 2 - 12, 62, 24, 8, 'FlH')]))
+        kids.append(P('cf_flag_' + l, 'Fl ' + pin(CELL0 + i * CELL, 0, CELL, OBJ_P + 8), [img('', o, 7, BADGE, BADGE, 'FlB'), P(None, 'FlP ' + pin2(R, cnt, o, 7)), img('', o, 7, BADGE, BADGE, 'FlL FlL_' + l),
+                                                                                      img('fb_con', o - 4, 3, BADGE + 8, BADGE + 8, 'FlC'), img('here', CELL // 2 - 12, 55, 24, 8, 'FlH')]))
     body.append(P('cf_obj', 'Box Obj ' + pin(None, OBJ_Y, OBJ_W, OBJ_H, center=True), kids))
     R('.CapF', background_color=HEXC(BONE))
     for l in FLAGS:
         R('.Cap.l%s .CapL' % l, background_image=url('l_%s_b' % l))
         for s in 'ew': R('.Cap.own_%s.l%s .CapL' % (s, l), background_image=url('l_%s_i' % l))
-    body.append(P('cf_cap', 'Box Cap ' + pin(None, CAP_Y, CAP_W, CAP_H, center=True), [img('pl_cap', 0, 0, CAP_W, CAP_H), img('', 4, 4, 36, 36, 'FlB'), img('', 4, 4, 36, 36, 'CapL'),
-                P(None, pin(50, 15, 190, 14, background_color='#000000b0')), bar('cf_cap_bar', 190, 50, 15, 14, BONE, 'CapF'), img('hatch', 50, 15, 190, 14, 'FlC')]))
+    body.append(P('cf_cap', 'Box Cap ' + pin(None, CAP_Y, CAP_W, CAP_H, center=True), [img('pl_cap', 0, 0, CAP_W, CAP_H), img('', 9, 5, 36, 36, 'FlB'), img('', 9, 5, 36, 36, 'CapL'),
+                bar('cf_cap_bar', 190, 53, 16, 14, BONE, 'CapF'), img('hatch', 53, 16, 190, 14, 'FlC')]))
 
     # ---------------------------------------------------------------- announcement, toast, prompt, hold, feed, class tag
-    for k in ('round', 'good', 'bad', 'warn'): R('.Ann.k_%s .AnnP' % k, background_image=url('ann_' + k))
-    R('.Ann.k_warn .AnnT', color=HEXC(WARN)); R('.Ann.k_bad .AnnT', color=HEXC(WARN)); R('.Ann.k_good .AnnT', color=HEXC(GOOD))
-    body.append(P('cf_ann', 'Box Ann ' + pin(None, ANN_Y, ANN_W, ANN_H, center=True), [img('', 0, 0, ANN_W, ANN_H, 'AnnP'), lab('cf_ann_title', 40, 8, 560, 50, 40, BONE, 'center', 'AnnT', letter_spacing='3px'),
-                                                                                    lab('cf_ann_sub', 40, 56, 560, 28, 21, BONE, 'center', letter_spacing='1px')]))
-    body.append(P('cf_toast', 'Box ' + pin(None, TOAST_Y, 560, 42, center=True), [img('pl_toast', 0, 0, 560, 42), lab('cf_toast_text', 20, 5, 520, 32, 24, BONE, 'center', letter_spacing='1px')]))
-    body.append(P('cf_prompt', 'Box ' + pin(None, 612, LOW_W, 44, center=True), [img('pl_prompt', 0, 0, LOW_W, 44), lab('cf_prompt_key', 62, 7, 34, 28, 22, INK, 'center', text_shadow='0px 0px 0px 0.0 #00000000'),
-                                                                               lab('cf_prompt_text', 106, 9, 182, 30, 18, BONE, 'left')]))
-    body.append(P('cf_hold', 'Box ' + pin(None, 562, LOW_W, 42, center=True), [img('pl_hold', 0, 0, LOW_W, 42), lab('cf_hold_text', 24, 3, 240, 26, 19, BONE, 'center', letter_spacing='2px'), bar('cf_hold_bar', 240, 24, 30, 6, AMBER)]))
+    for k, c in (('round', BONE), ('good', GOOD), ('bad', WARN), ('warn', WARN)):          # the news' colour: the words and a thin line at both ends
+        R('.Ann.k_%s .AnnL' % k, background_color=HEXC(c)); R('.Ann.k_%s .AnnT' % k, color=HEXC(c))
+    top = MSG_W[-1]
+    for i, w in enumerate(MSG_W):
+        R('.Ann.n%d .AnnP' % i, background_image=url('ann%d_2' % i), width='%dpx' % w); R('.Ann.solo.n%d .AnnP' % i, background_image=url('ann%d_1' % i), width='%dpx' % w, height='%dpx' % ANN_H1)
+        R('.Ann.n%d .AnnW' % i, width='%dpx' % w); R('.Toast.n%d .ToaP' % i, background_image=url('toast%d' % i), width='%dpx' % w)
+    R('.AnnL', width='3px', height='%dpx' % (ANN_H2 - 24), margin_top='12px'); R('.Ann.solo .AnnL', height='%dpx' % (ANN_H1 - 20), margin_top='10px'); R('.AnnR', horizontal_align='right', margin_right='11px'); R('.AnnQ', margin_left='11px')
+    R('.AnnW', horizontal_align='center', width='%dpx' % MSG_W[0], height='%dpx' % ANN_H2)
+    body.append(P('cf_ann', 'Box Ann ' + pin(None, ANN_Y, top, ANN_H2, center=True), [P(None, 'Pic AnnP ' + pin(None, 0, top, ANN_H2, center=True)), P(None, 'AnnW', [P(None, 'AnnL AnnQ'), P(None, 'AnnL AnnR')]),
+        lab('cf_ann_title', 0, 4, top, 30, 23, BONE, 'center', 'AnnT', letter_spacing='2px'), lab('cf_ann_sub', 0, 33, top, 20, 15, BONE, 'center', letter_spacing='1px')]))
+    body.append(P('cf_toast', 'Box Toast ' + pin(None, TOAST_Y, top, TOAST_H, center=True), [P(None, 'Pic ToaP ' + pin(None, 0, top, TOAST_H, center=True)), lab('cf_toast_text', 0, 4, top, 27, 19, BONE, 'center', letter_spacing='1px')]))
+    body.append(P('cf_prompt', 'Box ' + pin(None, 612, LOW_W, 46, center=True), [img('pl_prompt', 0, 0, LOW_W, 46), lab('cf_prompt_key', 14, 8, 34, 28, 22, INK, 'center', text_shadow='0px 0px 0px 0.0 #00000000'),
+                                                                               lab('cf_prompt_text', 60, 9, 216, 30, 20, BONE, 'left', letter_spacing='1px')]))
+    body.append(P('cf_hold', 'Box ' + pin(None, 560, LOW_W, 46, center=True), [img('pl_hold', 0, 0, LOW_W, 46), lab('cf_hold_text', 14, 4, 260, 26, 19, BONE, 'center', letter_spacing='2px'), bar('cf_hold_bar', 260, 14, 33, 6, AMBER)]))
     for t in 'ewn': R('.Feed.t_' + t, background_image=url('feed_' + t))
     R('.Feed', background_size='100% 100%', padding='1px 16px 0px 0px')
-    for i in (1, 2, 3): body.append(lab('cf_feed_%d' % i, None, 198 + (i - 1) * 29, 420, 26, 19, BONE, 'right', 'Box Feed', horizontal_align='right', margin_right='24px'))
-    body.append(lab('cf_tag', 26, 336, 150, 28, 20, BONE, 'left', letter_spacing='1px'))
-    R('.Streak', opacity='0', background_image=url('streak'), background_size='26px 22px', background_repeat='no-repeat'); R('.Streak.on', opacity='1')
-    body.append(lab('cf_streak', 26, 370, 48, 26, 20, BONE, 'right', 'Streak'))
+    for i in (1, 2, 3): body.append(lab('cf_feed_%d' % i, None, 198 + (i - 1) * 30, 420, 27, 19, BONE, 'right', 'Box Feed', horizontal_align='right', margin_right='24px'))
+    for q, w in (('Tag', 156), ('Streak', 66)): R('.' + q, opacity='0', background_size='%dpx 34px' % w, background_repeat='no-repeat', padding='4px 12px 0px 12px'); R('.%s.on' % q, opacity='1')
+    R('.Tag', background_image=url('pl_tag')); R('.Streak', background_image=url('streak'))
+    body.append(P('cf_tag', 'Tag ' + pin(26, 332, 156, 34, font_size='19px', color=HEXC(BONE), text_align='left', letter_spacing='1px', text_shadow='0px 1px 2px 2.0 #000000c0'), tag='Label', extra='text="{s:t}"'))
+    body.append(P('cf_streak', 'Streak ' + pin(188, 332, 66, 34, font_size='19px', color=HEXC(BONE), text_align='right', text_shadow='0px 1px 2px 2.0 #000000c0'), tag='Label', extra='text="{s:t}"'))
 
     # ---------------------------------------------------------------- briefing
-    kids = [img('pl_brief', 0, 0, BR_W, BR_H)]
+    kids = [img('pl_brief', 0, 0, BR_W, BR_H), P(None, 'BrA ' + pin(18, 1, BR_W - 19, 3))]
+    for q in 'we': R('.Br.c%s .BrA' % q, background_color=HEXC(SIDE[q]))
     for i, (nm, k) in enumerate(CLS):
-        R('.Br.k%d .BrT%d' % (i, i), background_image=url('cls_%s_1' % k)); R('.Br.k%d .BrN%d' % (i, i), color=HEXC(INK), text_shadow='0px 0px 0px 0.0 #00000000')
-        kids += [img('cls_%s_0' % k, 10 + i * 132, 10, 124, 128, 'BrT%d' % i), lab('cf_brief_n%d' % (i + 1), 10 + i * 132, 104, 124, 26, 18, GREY, 'center', 'BrN BrN%d' % i)]
+        for q in 'we': R('.Br.c%s .BrT%d' % (q, i), background_image=url('cls_%s_%s0' % (k, q))); R('.Br.c%s.k%d .BrT%d' % (q, i, i), background_image=url('cls_%s_%s1' % (k, q)))
+        kids += [img('cls_%s_w0' % k, 10 + i * 132, 10, 124, 128, 'BrT%d' % i), lab('cf_brief_n%d' % (i + 1), 10 + i * 132, 111, 124, 24, 17, BONE, 'center', 'BrN')]
     R('.BrN.full', color=HEXC(WARN))
-    kids += [lab('cf_brief_class', 14, 142, 330, 32, 26, BONE, 'left', letter_spacing='2px'), lab('cf_brief_gun', 14, 171, 330, 24, 18, GREY, 'left', letter_spacing='1px'),
-             lab('cf_brief_count', 552, 2, 76, 58, 48, BONE, 'right')]
-    R('.SpB', background_image=url('spb_o')); R('.Br.at_base .SpB', background_image=url('spb_s')); kids.append(img('', 428, 72, 62, 30, 'SpB'))
+    kids += [lab('cf_brief_does', 172, 171, 250, 24, 18, AMBER, 'left', letter_spacing='1px'), lab('cf_brief_class', 14, 142, 330, 32, 26, BONE, 'left', letter_spacing='2px'), lab('cf_brief_gun', 14, 171, 230, 24, 18, GREY, 'left', letter_spacing='1px'),
+             lab('cf_brief_count', BR_X + 140, 2, 76, 58, 48, BONE, 'right')]
+    R('.SpB', background_image=url('spb_o')); R('.Br.at_base .SpB', background_image=url('spb_s')); kids.append(img('', BR_X + 16, 72, 62, 30, 'SpB'))
     R('.SpF', background_image=url('spf_x')); R('.open .SpF', background_image=url('spf_o'))
     for i, l in enumerate(FLAGS):
         R('.SpL_' + l, background_image=url('sl_%s_x' % l)); R('.open .SpL_' + l, background_image=url('sl_%s_b' % l))
         R('.Br.at_%s .SpF_%s' % (l, l), background_image=url('spf_s')); R('.Br.at_%s .SpL_%s' % (l, l), background_image=url('sl_%s_i' % l))
-        kids.append(P('cf_sp_' + l, pin(428 + i * 40, 112, 30, 30), [img('', 0, 0, 30, 30, 'SpF SpF_' + l), img('', 0, 0, 30, 30, 'SpL_' + l)]))
+        kids.append(P('cf_sp_' + l, pin(BR_X + 16 + i * 40, 112, 30, 30), [img('', 0, 0, 30, 30, 'SpF SpF_' + l), img('', 0, 0, 30, 30, 'SpL_' + l)]))
     body.append(P('cf_brief', 'Box Br ' + pin(None, BR_Y, BR_W, BR_H, center=True), kids))
 
     # ---------------------------------------------------------------- tank
@@ -622,21 +667,21 @@ def states():
             'cf_tk_w': tx('612'), 'cf_tk_e': tx('548'), 'cf_tb_w': on('w14'), 'cf_tb_e': on('w13'), 'cf_clock': tx('17:42')}
     def st(over, **k): d = dict(base); d.update(over); d.update({q: v for q, v in k.items()}); return d
     feed = {'cf_feed_1': tx('EAST: 100 TICKETS LEFT', 'show', 't_e'), 'cf_feed_2': tx('WEST: 100 TICKETS LEFT', 'show', 't_w')}
-    foot = {'cf_tag': tx('INFANTRY'), 'cf_streak': tx('4', 'on')}
+    foot = {'cf_tag': tx('INFANTRY', 'on'), 'cf_streak': tx('4', 'on')}
     pair = lambda *a: {'_no_overlap': [list(x) for x in a]}
     tank = {'cf_veh': on('show', 'ready'), 'cf_veh_hp': on('w16'), 'cf_veh_reload': on('w20'), 'cf_veh_turret': on('r29'), 'cf_veh_seats': on('s0f'), 'cf_veh_mate': tx('Wolfgang1987'), 'cf_veh_ammo': tx('')}
     def gm(x, y, *c): F = SIGHT['FINE']; a, b = round(x / F), round(y / F); i, j = (a + FINE // 2) // FINE, (b + FINE // 2) // FINE; return {'cf_p_gun': on('show', 'x%d' % (i + SIGHT['NX'])), 'cf_p_gun_y': on('y%d' % (j + SIGHT['NY'])), 'cf_p_gun_f': on('f%d' % ((b - j * FINE + FINE // 2) * FINE + a - i * FINE + FINE // 2), *c)}      # as 72_sight.js does it
     gun = {'cf_gun': on('show', 'g0', 'f2'), 'cf_gun_left': tx('0:43'), 'cf_gun_hp': on('w15'), 'cf_gun_b0': on('w14'), 'cf_gun_b1': on('w20'), 'cf_gun_b2': on('w8')}
     return {
-        'briefing': st({'cf_clock': tx('0:12'), 'cf_brief': on('show', 'k0', 'at_b'), 'cf_brief_class': tx('INFANTRY'), 'cf_brief_gun': tx('FAMAS'), 'cf_brief_count': tx('12'), 'cf_brief_n1': tx(''), 'cf_brief_n2': tx('5/5', 'full'), 'cf_brief_n3': tx('2/4'),
-                        'cf_sp_a': on('open'), 'cf_sp_b': on('open'), 'cf_ann': on('show', 'k_round'), 'cf_ann_title': tx('ROUND 1'), 'cf_ann_sub': tx('EAST 0 : 0 WEST'), 'cf_toast': on('show'), 'cf_toast_text': tx('SNIPER FULL')},
+        'briefing': st({'cf_clock': tx('0:12'), 'cf_brief': on('show', 'k0', 'at_b', 'cw'), 'cf_brief_class': tx('INFANTRY'), 'cf_brief_gun': tx('G3A3'), 'cf_brief_count': tx('12'), 'cf_brief_n1': tx(''), 'cf_brief_n2': tx('5/5', 'full'), 'cf_brief_n4': tx('0/4'), 'cf_brief_n3': tx('2/4'),
+                        'cf_sp_a': on('open'), 'cf_sp_b': on('open'), 'cf_ann': on('show', 'k_round', 'n0'), 'cf_ann_title': tx('ROUND 1'), 'cf_ann_sub': tx('EAST 0 : 0 WEST'), 'cf_toast': on('show', 'n0'), 'cf_toast_text': tx('SNIPER FULL')},
                        **pair(('cf_ann', 'cf_brief'), ('cf_brief', 'cf_toast'), ('cf_ann', 'cf_obj'))),
-        'briefing_support': st({'cf_obj': on('show', 'me_e'), 'cf_brief': on('show', 'k2', 'at_base'), 'cf_brief_class': tx('SUPPORT'), 'cf_brief_gun': tx('PK'), 'cf_brief_count': tx('3'), 'cf_brief_n2': tx('1/5'), 'cf_brief_n3': tx('3/4'), 'cf_sp_d': on('open')}),
+        'briefing_support': st({'cf_obj': on('show', 'me_e'), 'cf_brief': on('show', 'k2', 'at_base', 'ce'), 'cf_brief_class': tx('SUPPORT'), 'cf_brief_gun': tx('PK'), 'cf_brief_count': tx('3'), 'cf_brief_n2': tx('1/5'), 'cf_brief_n3': tx('3/4'), 'cf_brief_n4': tx('1/4'), 'cf_brief_does': tx('F  AMMO CRATE'), 'cf_sp_d': on('open')}),
         'infantry': st(dict(feed, **foot, **{'cf_flag_c': on('own_n', 'c6', 'by_w', 'here'), 'cf_cap': on('show', 'lc', 'own_n', 'by_w'), 'cf_cap_bar': on('w12'), 'cf_prompt': on('show'), 'cf_prompt_key': tx('E'), 'cf_prompt_text': tx('(HOLD)  SABOTAGE'),
-                                             'cf_toast': on('show'), 'cf_toast_text': tx('F  GRENADES')}), **pair(('cf_cap', 'cf_obj'), ('cf_prompt', 'cf_toast'), ('cf_tag', 'cf_streak'))),
-        'contested': st(dict(foot, **{'cf_flag_c': on('own_e', 'c3', 'by_w', 'here', 'contest'), 'cf_cap': on('show', 'lc', 'own_e', 'by_w', 'contest'), 'cf_cap_bar': on('w6'), 'cf_ann': on('show', 'k_warn'), 'cf_ann_title': tx('LOSING TICKETS'), 'cf_ann_sub': tx(''),
+                                             'cf_toast': on('show', 'n0'), 'cf_toast_text': tx('F  GRENADES')}), **pair(('cf_cap', 'cf_obj'), ('cf_prompt', 'cf_toast'), ('cf_tag', 'cf_streak'))),
+        'contested': st(dict(foot, **{'cf_flag_c': on('own_e', 'c3', 'by_w', 'here', 'contest'), 'cf_cap': on('show', 'lc', 'own_e', 'by_w', 'contest'), 'cf_cap_bar': on('w6'), 'cf_ann': on('show', 'k_warn', 'solo', 'n1'), 'cf_ann_title': tx('LOSING TICKETS'), 'cf_ann_sub': tx(''),
                                       'cf_tk_w': tx('412', 'bleed'), 'cf_hold': on('show'), 'cf_hold_text': tx('REPAIR'), 'cf_hold_bar': on('w13'), 'cf_air': on('air_e', 'call'), 'cf_arc_1': on('show', 'a_shell', 'a8')}), **pair(('cf_ann', 'cf_cap'), ('cf_hold', 'cf_ann'))),
-        'small_battle': st(dict(foot, **{'cf_flag_a': on('locked'), 'cf_flag_e': on('locked'), 'cf_ann': on('show', 'k_good'), 'cf_ann_title': tx('C TAKEN'), 'cf_flag_c': on('own_w', 'c0', 'here')})),
+        'small_battle': st(dict(foot, **{'cf_flag_a': on('locked'), 'cf_flag_e': on('locked'), 'cf_ann': on('show', 'k_good', 'solo', 'n0'), 'cf_ann_title': tx('C TAKEN'), 'cf_flag_c': on('own_w', 'c0', 'here')})),
         'tank_driver': st(dict(tank, **gm(94, 22), **{'cf_arc_1': on('show', 'a_tank', 'a16')}), **pair(('cf_veh', 'cf_toast'),)),
         'tank_on_aim': st(dict(tank, **gm(2, 0))),
         'bike_driver': st(dict(tank, **{'cf_veh': on('show', 'bike'), 'cf_veh_reload': on('w0'), 'cf_veh_mate': tx('Wolfgang1987')})),
@@ -669,9 +714,9 @@ TOP = [('skink52', 'w', '24', '5'), ('Oberfeldwebel Schmid', 'e', '21', '4'), ('
 class View(hud_check.Hud):
     def draw(self, items, img_):
         for it in items:
-            if 'Feed' in it[0].cls and it[0].text:         # hud_check has no padding: the picture first, then the text 16 px in
-                k, t = it[0], it[0].text; k.text = ''; super().draw([it], img_); k.text = t
-                super().draw([(k, it[1], it[2] + 1, it[3] - 16, *it[4:7], {a: b for a, b in it[7].items() if a != 'background-image'})], img_); continue
+            if {'Feed', 'Tag', 'Streak'} & set(it[0].cls) and it[0].text:         # hud_check has no padding: the picture first, then the text 16 px in
+                k, t = it[0], it[0].text; k.text = ''; super().draw([it], img_); k.text = t; tag = 'Feed' not in it[0].cls
+                super().draw([(k, it[1] + 12 * tag, it[2] + 1 + 3 * tag, it[3] - (24 if tag else 16), *it[4:7], {a: b for a, b in it[7].items() if a != 'background-image'})], img_); continue
             m = re.search(r'rotateZ\((-?[\d.]+)deg', it[7].get('transform', ''))
             if not m or float(m.group(1)) == 0 or it[6] <= 0.01: super().draw([it], img_); continue
             l = Image.new('RGBA', img_.size, (0, 0, 0, 0)); super().draw([it], l); x, y, w, h = it[1:5]
@@ -708,7 +753,7 @@ def main(argv):
     st = {k: {q: v for q, v in s.items() if q != '_hide'} for k, s in states().items()}; sp = os.path.join(ROOT, 'out', 'hud_states.json'); json.dump(st, open(sp, 'w'), indent=1)
     print('hud: %d ids, %d switched classes, %d css rules, %d pictures (%d KB)' % (n_ids, n_cls, open(cp, encoding='utf-8').read().count('{'), len(os.listdir(D)), sum(os.path.getsize(os.path.join(D, f)) for f in os.listdir(D)) // 1024))
     rc = 0
-    if '--no-check' not in argv: rc = subprocess.call([sys.executable, '-I', os.path.join(CREATE, 'hud_check.py'), '--addon', out, '--name', NAME, '--states', sp, '--check-widths', '1440,1920,2333', '--text-fit'] + (['--label-font', 'Noto Sans JP=' + LIVE_TTF] if os.path.exists(LIVE_TTF) else []))
+    if '--no-check' not in argv: rc = subprocess.call([sys.executable, '-I', os.path.join(CREATE, 'hud_check.py'), '--addon', out, '--name', NAME, '--states', sp, '--check-widths', '1440,1920,2333', '--text-fit', '--covers', 'team-counter=cf_obj'] + (['--label-font', 'Noto Sans JP=' + LIVE_TTF] if os.path.exists(LIVE_TTF) else []))
     if '--no-pictures' not in argv: print('previews: ' + previews(xp, cp, out, st, opt('--bg', 'D:/work/warfare3/design/combined')))
     sys.exit(1 if bad or rc else 0)
 

@@ -2,7 +2,16 @@
 
 AI-generated (Claude) for skink52. Third warfare map: 64 players, five flags, 1-2 tanks a side, a gunship with a gunner that can be shot down.
 
-## Resume here (28 Dec 2026, 16:00)
+## Resume here (28 Dec 2026, 17:15)
+
+**Next build v20, map from `full9`** (`F:/CS2Offload/coldfront_work_20261228/full9`): `python -X cfkeep D:/work/warfare3/ready/night_v20.py go`. New in it after skink52 saw the photos:
+- **MEDIC** (class 4, limit 4 a side): infantry rifle, F = health box (`src/28_crate.js`, `CONFIG.HEALTHBOX`, model `cf_medbox` from `models/small/build.py`). To the server he is a `support`: hooks and shop words stay frozen.
+- **Class card**: four tiles with a portrait of the side's own soldier. `tools/class_portraits.py` cuts them out of CS2 pictures (`cfp pose`, steps `D:/work/warfare3/look/steps_pose.txt`); private, in `F:/CS2Offload/coldfront_work_20261228/portraits` (`COLDFRONT_PORTRAITS`). Without them the HUD builds with map symbols.
+- **HUD restyled** (skink52, 28 Dec: solid, at the top over CS2's clock, one classy theme): "Look" in `docs/SCRIPT_HUD.md`. Drawn preview only until the build.
+- **Gunship**: each gun stands on a platform bolted to the deck (`models/gunships/station.py`); before, half of the base hung over the sill.
+- Own small models: tracer, shell, mine, crate. Two-player fixes from the list below.
+
+## Before that (28 Dec 2026, 16:00)
 
 **v19 is built** (28 Dec 14:53, 109 min, reflections 15:00) and seen in CS2, hidden, one player with bots in the other seats (`ready/pair_live.sh`, test words `lab/debug/95_pair.js`). Not uploaded, by order. Maps kept: `F:/CS2Offload/coldfront_v19_20261228`.
 - Works in CS2: tank duel (front 340, side 500, rear 1000 of 1000), repair, wreck, two men on a bike in the right uniforms, gunship seat with three guns and flares, capture, class card, launchers, result table.

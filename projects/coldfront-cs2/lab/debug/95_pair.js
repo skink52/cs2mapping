@@ -13,6 +13,7 @@ function cpHp(why) {
   const men = [...players.values()].filter((p) => onSide(p) && (!p.bot || p.seat || !p.deployed)).map((p) => { const b = pawnOf(p.slot); let h = 0; try { h = b.GetHealth(); } catch (e) {} return p.slot + (p.bot ? "b" : "ME") + sideOf(p.team) + (p.deployed ? "" : "(brief)") + (isAlive(b) ? " " + h : " dead") + (p.seat && p.seat.v ? " in " + p.seat.v.id + "." + p.seat.i : p.seat ? " at a gun" : ""); });
   log("pair " + why + " | " + L.join(" | ")); log("pair men " + men.join(", ") + " | tickets " + game.tickets[T] + "/" + game.tickets[CT] + " flags " + flags.map((f) => f.id + f.owner).join(" ") + " phase " + game.phase);
 }
+/** @type {any} */ let cpPose = null; let cpPoseYaw = 0;
 function cpDo(w) {
   const p = scMe(); if (!p) return log("pair: nobody"); const pawn = pawnOf(p.slot), foe = w[1] === "foe";
   const seatIn = (q, v, i) => { const b = pawnOf(q.slot); if (!q.deployed) deploy(q, b); return vehEnter(q, b, v, i); };
@@ -40,6 +41,15 @@ function cpDo(w) {
   else if (w[0] === "gsdown") { const b = cpBot(true); log("pair gsdown " + gsDamage(1e6, foe ? p.slot : b ? b.slot : -1, "missile")); }
   else if (w[0] === "flagset") { const f = flagById(w[1].toLowerCase()); captureFlag(f, w[2] === "foe" ? otherTeam(p.team) : p.team); }
   else if (w[0] === "men") { let n = 0; for (const q of players.values()) if (q.bot && q.team === (w[1] === "foe" ? otherTeam(p.team) : p.team) && !q.seat && n < +w[2]) { const b = pawnOf(q.slot); if (!q.deployed) deploy(q, b); const f = flagById(w[3].toLowerCase()); b.Teleport({ position: v3(f.pos.x + (n % 4) * 45 - 60, f.pos.y + Math.floor(n / 4) * 45 - 40, f.pos.z + 40) }); n++; } }
+  else if (w[0] === "pose") {      // cfp pose <own|foe|none> <class> x y <yaw he looks to>: one man of that class with his gun, for a portrait; the one before goes home
+    if (cpPose) { const b = pawnOf(cpPose.slot); if (b && isAlive(b)) deploy(cpPose, b); cpPose = null; } if (w[1] === "none") return;
+    const q = cpBot(foe), b = q && pawnOf(q.slot); if (!q) return log("pair pose: no bot"); for (const r of players.values()) if (r !== q && r.bot && r.team === q.team) { if (r.cls === w[2]) r.cls = "rifleman"; if (r.clsNext === w[2]) r.clsNext = ""; } q.cls = w[2]; q.clsNext = ""; q.skinDone = false; deploy(q, b); cpPose = q; const x = +w[3], y = +w[4];
+    const go = () => { try { b.Teleport({ position: v3(x, y, tkGround([x, y, 0]) + 2), angles: { pitch: 0, yaw: +w[5], roll: 0 }, velocity: v3(0, 0, 0) }); b.SetEyeAngles({ pitch: 0, yaw: +w[5], roll: 0 }); } catch (e) {} };
+    go(); cpLate.push({ at: TNOW + 1, f: go }); cpPoseYaw = +w[5]; if (w[6]) cpLate.push({ at: TNOW + .5, f: () => { try { const g = b.FindWeaponBySlot(CSGearSlot.PISTOL); if (g) b.SwitchToWeapon(g); } catch (e) {} } }); log("pair pose " + q.slot + " " + q.cls + " " + q.kit);
+  }
+  else if (w[0] === "brief") { p.deployAt = TNOW + 60; p.deployed = false; toLobby(p, pawn); if (w[1]) { p.cls = w[1]; p.kit = classKit(p); } }      // the class card again, in the waiting room
+  else if (w[0] === "wound") pawn.SetHealth(Math.max(1, +w[1] | 0));
+  else if (w[0] === "boxkey") { crateKey(p, pawn, rosterAt[p.slot]); log("pair box " + crates.map((c) => c.kind + " " + c.k + " " + !!c.ent).join(", ")); }
   else if (w[0] === "peace") { tkAiDrive = () => ({ fwd: 0, turn: 0, slow: false }); for (const v of tkAll) v.data.ai = null; }
   else if (w[0] === "paint") { const v = cpVeh("tank", foe, +w[2]); v.data.paint = w[3]; tpShow(v); }
   else if (w[0] === "cam") {      // cfp cam <part it follows> <0|1 kept out of walls> <u back> <u over the ground>: which of them shows the bike?
@@ -53,6 +63,7 @@ function cpDo(w) {
 }
 /** @type {any} */ let cpRam = null; /** @type {any[]} */ const cpLate = [];
 mod({ name: "pair", order: 97, tick(dt) {
+  if (cpPose) try { const b = pawnOf(cpPose.slot); if (isAlive(b)) b.SetEyeAngles({ pitch: 0, yaw: cpPoseYaw, roll: 0 }); } catch (e) {}
   for (let i = cpLate.length - 1; i >= 0; i--) if (TNOW >= cpLate[i].at) cpLate.splice(i, 1)[0].f();
   if (cpRam) { cpRam.t.data.S.v = cpRam.v; cpRam.t.data.still = 0; if (TNOW > cpRam.till) { cpRam = null; cpHp("ram over"); } }
 } });

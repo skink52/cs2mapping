@@ -121,7 +121,7 @@ Streaks stay in the map: 3 kills grenades, 5 the better rifle (SUPPORT: rockets)
 
 ## Chat, console, cvars
 
-- Chat: `!class [word]`, `!rifleman` `!infantry` `!rifle` `!assault`, `!sniper` `!scout`, `!support` `!mg` `!engineer`; `!spawn <a to e, or base>`; `!crate` `!ammo`; `!gunship`. `!bench` and `!xhair` only on a listen server. No answer to any other word; no `!help`, no `!bots`.
+- Chat: `!class [word]`, `!rifleman` `!infantry` `!rifle` `!assault`, `!sniper` `!scout`, `!support` `!mg` `!engineer`, `!medic` `!doctor`; `!spawn <a to e, or base>`; `!crate` `!ammo`; `!gunship`. `!bench` and `!xhair` only on a listen server. No answer to any other word; no `!help`, no `!bots`.
 - Console: `cf_gun_skin <0 to 3>`, a test, only with `sv_cheats 1`.
 - The map's console lines begin with `[cf] `; one a minute is `[cf] perf: ...`.
 - Bots: none by themselves; only the server's `bot_quota` and `bot_add`.

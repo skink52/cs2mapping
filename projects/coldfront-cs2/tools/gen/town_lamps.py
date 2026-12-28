@@ -51,6 +51,13 @@ def places(C, polys, z0, z1, reach, most, rooms=(13.0,)):
 def fixture(K, x, y, top, drop, kind):
     c = (x, y); z = top - drop; ring = lambda r, h, n=8: [(*q, h) for q in S.ngon(c, r, n)]
     if kind == 'drain': K.add('trim', S.prism(S.rect(c, (30, 7)), top - 4, top + .5, 'gutter'), S.prism(S.rect(c, (26, 4)), top - 6, top - 3.9, 'pane_lit')); return
+    if kind == 'church':                                                    # wrought iron wheel on three chains, eight candle bulbs
+        on = lambda r, k, n=12: (x + r * math.cos(2 * math.pi * k / n), y + r * math.sin(2 * math.pi * k / n)); rod = lambda a, b, r: T.loft([[(q[0] + r * math.cos(t), q[1] + r * math.sin(t), q[2]) for t in (0, 2.094, 4.189)] for q in (a, b)], ['iron'] * 3, ('iron', 'iron'))
+        v = [(*on(r, k), h) for k in range(12) for r, h in ((19.0, z - 4), (21.4, z - 4), (21.4, z - 1), (19.0, z - 1))]; f = [[k * 4 + j, (k * 4 + 4) % 48 + j, (k * 4 + 4) % 48 + (j + 1) % 4, k * 4 + (j + 1) % 4] for k in range(12) for j in range(4)]
+        tube = lambda c, r, n, h0, h1, m, top=False, low=False: ([(*q, h) for h in (h0, h1) for q in S.ngon(c, r, n)], [[k, (k + 1) % n, n + (k + 1) % n, n + k] for k in range(n)] + ([list(range(n, 2 * n))] if top else []) + ([list(range(n))[::-1]] if low else []), [m] * (n + top + low))      # no faces nobody sees
+        K.add('trim', (v, f, ['iron'] * 48), tube(c, .9, 3, z + 25, top + .5, 'iron'), S.prism(S.ngon(c, 3.2, 5), z + 22, z + 26, 'iron'), *[rod((*on(20.2, k), z - 1.6), (*on(1.6, k), z + 23), .55) for k in (1, 5, 9)])
+        for j in range(6): q = on(20.2, j, 6); K.add('trim', tube(q, 2.6, 4, z - 1, z + .4, 'iron', True, True), tube(q, 1.1, 4, z + .4, z + 4.4, 'white'), tube(q, 1.0, 4, z + 4.4, z + 7.0, 'pane_lit', True))
+        return
     K.add('trim', S.prism(S.rect(c, (1.2, 1.2)), z + 6, top + .5, 'iron'), S.prism(S.ngon(c, 2.6, 6), z + 3.5, z + 8, 'iron'),
         T.loft([ring(9.5, z), ring(3.0, z + 5)], ['sh_green'] * 8, ('gutter', 'iron')), S.prism(S.ngon(c, 2.6, 6), z - 3, z + .2, 'pane_lit'))
 
@@ -64,7 +71,7 @@ def light(C):
         K = T.Kit(C, 'town/%s/lamps' % key); drop = 5.0 if drain else min(26.0 if high < 190 else 60.0, high - 100)
         if share < WANT - .06: bad.append('%s %.0f %%' % (key, 100 * share))
         for j, (x, y) in enumerate(at):
-            fixture(K, x, y, z1, drop, kind); z = z1 - drop - (6 if not drain else 5); r = z - z0 - 40      # r = to a table under it
+            fixture(K, x, y, z1, drop, 'church' if key == 'church' else kind); z = z1 - drop - (6 if not drain else 5); r = z - z0 - 40      # r = to a table under it
             lm = min(3400.0, max(1400.0, .0115 * 4 * math.pi * max(r, 78.0) ** 2)); wall = next((d for d in range(10, 60, 2) if C.hit(x, y, z - 8, z + 2, d)), 60)
             if not drain: lm = max(700.0, min(lm, .045 * 4 * math.pi * wall ** 2)); close.append((round(wall), key, round(lm)))
             kw = dict(brightness_units='1', brightness='2', color=COLD if drain else WARM, colormode='0', enabled='1', shape='0')

@@ -114,7 +114,7 @@ const S = {
     for (let i = 0; i < 24; i += 2) press(s, i, KEY.ATTACK);
     const n = (t, c) => [...D.players.values()].filter((p) => p.team === t && p.cls === c).length;
     ok(n(T, "sniper") === C.CLASSES.sniper.max, "sniper limit", n(T, "sniper")); ok(n(T, "support") >= 1 && n(T, "support") <= C.CLASSES.support.max, "the next class instead", n(T, "support"));
-    press(s, 1, KEY.ATTACK2); ok(D.P(1).cls === "support", "MOUSE2 goes back", D.P(1).cls);
+    press(s, 1, KEY.ATTACK2); ok(D.P(1).cls === "medic", "MOUSE2 goes back", D.P(1).cls); s.run(0.3); ok(s.text(1, "cf_brief_does") === "F  HEALTH BOX", "what the MEDIC's F does is on the panel", s.text(1, "cf_brief_does")); press(s, 1, KEY.ATTACK2); s.run(0.3); ok(D.P(1).cls === "support", "and once more", D.P(1).cls);
     s.run(0.3); ok(s.text(1, "cf_brief_class") === "SUPPORT", "class on the briefing panel", s.text(1, "cf_brief_class"));
     s.chat(3, "!sniper"); ok(D.P(3).cls === "sniper", "!sniper"); s.chat(3, "!spawn a"); ok(D.P(3).spawnSel === "base", "a flag that is not ours is refused");
     { const h = D.P(3).hudp, was = h.toastUntil = -1; for (const x of ["!help", "!shop", "!rtv", "!ws", "!spawn", "!spawn xyz", "!"]) s.chat(3, x); ok(h.toastUntil === was, "a chat word of the server's plugins gets no answer"); s.chat(3, "!class"); ok(h.toastUntil > 0, "our own word still does"); }
@@ -135,6 +135,14 @@ const S = {
     // bipod, assists
     s.key(5, KEY.DUCK, 2); s.run(1.5); ok(D.P(5).bipod, "a ducked machine gunner has the bipod up"); s.run(1);
     street(s); uncover(s); const n0 = evs.length; shoot(s, 11, 2, 60); kill(s, 9, 2); s.run(0.5); ok(evs.slice(n0).map((e) => e.slot + e.name).sort().join() === "11assist,9kill" && D.P(9).streak === 1 && !D.P(11).streak, "one kill, one assist", evs.slice(n0)); s.newRound(); s.run(0.2); ok(!D.crates.length, "a new round takes the crates away"); end(s);
+  },
+  // the MEDIC: his box heals men of his side, no crate for the ammunition or the tubes; the server knows him as SUPPORT
+  async medic() {
+    const s = await stand(12, { plugin: {}, config: (C) => { C.PHASE.ROUND = 9999; } }), D = s.D, evs = s.plugin.evs, H = D.CONFIG.HEALTHBOX; s.run(9);
+    D.P(5).cls = "medic"; const hp = (i) => s.ctls[i].pawn.hp, w = s.ctls[7].pawn.weapons.find((q) => q.n === "weapon_mp5sd"); s.put(5, -1450, 0); s.put(7, -1450, 60); s.put(9, -1450, -60); s.ctls[5].pawn.eye.yaw = 0; s.ctls[7].pawn.hp = 40; s.ctls[9].pawn.hp = 95; w.reserve = 5; s.run(0.2);
+    press(s, 5, KEY.LOOK_AT_WEAPON); s.run(1); ok(D.crates.length === 1 && D.crates[0].kind === "health", "F puts the health box down", D.crates.length); ok(hp(7) === 40 + H.HEAL, "a hurt man beside it gets " + H.HEAL, hp(7)); ok(hp(9) === 95, "a scratch is left alone", hp(9)); ok(w.reserve === 5, "no ammunition from it", w.reserve);
+    ok(evs.filter((e) => e.slot === 5 && e.name === "resupply").length === 1, "the server hears of it as of a crate"); s.ctls[7].pawn.hp = 30; s.run(3); ok(hp(7) === 30, "once in 30 s", hp(7)); s.run(D.CONFIG.CRATE.AGAIN); ok(hp(7) === 80, "then again", hp(7)); s.ctls[9].pawn.hp = 80; s.run(1.2); ok(hp(9) === 100, "never over the full 100", hp(9));
+    street(s); uncover(s); const n0 = evs.length; kill(s, 5, 2); s.run(0.5); const k = evs.slice(n0).find((e) => e.slot === 5); ok(!!k && JSON.stringify(k).includes("support") && !JSON.stringify(k).includes("medic"), "a MEDIC's kill is a SUPPORT's for the server", k); end(s);
   },
   // our own guns, and the server's word g1.1 / g1.0 (WarfareMode docs/CONTRACT.md section 21)
   async ownguns() {
@@ -210,7 +218,7 @@ const S = {
   },
   async hud() {
     const s = await stand(16, { config: (C) => { C.PHASE.ROUND = 9999; } }), D = s.D, g = D.game; s.run(4);
-    ok(s.shows(0, "cf_root", "on") && s.shows(0, "cf_obj"), "the strip is up"); ok(s.text(0, "cf_tk_e") === String(g.tickets[T]), "tickets", s.text(0, "cf_tk_e")); ok(s.text(0, "cf_clock") === "", "one clock: CS2's own", s.text(0, "cf_clock"));
+    ok(s.shows(0, "cf_root", "on") && s.shows(0, "cf_obj"), "the strip is up"); ok(s.text(0, "cf_tk_e") === String(g.tickets[T]), "tickets", s.text(0, "cf_tk_e")); ok(/^\d+:\d\d$/.test(s.text(0, "cf_clock")), "our clock runs: the strip covers CS2's", s.text(0, "cf_clock"));
     flag(s, "b").owner = T; s.run(0.5); ok(s.shows(3, "cf_flag_b", "own_e") && !s.shows(3, "cf_flag_b", "own_n"), "one owner class at a time"); ok(!s.shows(3, "cf_brief") && !s.shows(3, "cf_end"), "no briefing panel in the field");
     // what is on screen equals what the script wants, for everybody
     let bad = ""; for (const p of D.players.values()) { const m = s.hud.get(p.slot); for (const r of p.hudp.txt.values()) if (r.want !== undefined && !r.q && (m.get(r.id + "$") || "") !== r.want) bad = p.slot + " " + r.id; for (const r of p.hudp.cls.values()) if (!r.q && !!m.get(r.id + "#" + r.a) !== !!r.want) bad = p.slot + " " + r.id + "." + r.a; for (const r of p.hudp.swp.values()) if (!r.q && r.want && !m.get(r.id + "#" + r.want)) bad = p.slot + " " + r.id + "/" + r.want; } ok(!bad, "screens match the wanted state", bad);
@@ -371,7 +379,7 @@ const S = {
   },
   // the bots alone: they move, capture, and nobody stands about
   async bots() {
-    const s = await makeSim({ seed: 5, echo, config: fast }); s.start(); s.fill(32, 0); s.run(110); const D = s.D; ok(D.stats.captures >= 4, "bots take flags", D.stats.captures); ok(D.stats.deaths > 20, "and fight", D.stats.deaths); ok(D.stats.flagSpawns > 5, "they deploy at flags", D.stats.flagSpawns); const c = {}; for (const p of D.players.values()) c[p.cls] = (c[p.cls] || 0) + 1; ok(c.support >= 3 && c.rifleman > 20, "a mix of classes", c); ok(!Object.keys(s.counts).includes("hud"), "no HUD call for bots"); const b = D.P(3); b.fightAt = -99; s.ctls[3].still = true; s.put(3, -2800, 1700); s.run(28); ok(Math.hypot(s.ctls[3].pawn.pos.x + 2800, s.ctls[3].pawn.pos.y - 1700) > 300, "an idle one is fetched back"); end(s);
+    const s = await makeSim({ seed: 5, echo, config: fast }); s.start(); s.fill(32, 0); s.run(110); const D = s.D; ok(D.stats.captures >= 4, "bots take flags", D.stats.captures); ok(D.stats.deaths > 20, "and fight", D.stats.deaths); ok(D.stats.flagSpawns > 5, "they deploy at flags", D.stats.flagSpawns); const c = {}; for (const p of D.players.values()) c[p.cls] = (c[p.cls] || 0) + 1; ok(c.support >= 3 && c.medic >= 1 && c.rifleman >= 18, "a mix of classes", c); ok(!Object.keys(s.counts).includes("hud"), "no HUD call for bots"); const b = D.P(3); b.fightAt = -99; s.ctls[3].still = true; s.put(3, -2800, 1700); s.run(28); ok(Math.hypot(s.ctls[3].pawn.pos.x + 2800, s.ctls[3].pawn.pos.y - 1700) > 300, "an idle one is fetched back"); end(s);
   },
 };
 // a 64-man match with rounds, under the switches of the command line

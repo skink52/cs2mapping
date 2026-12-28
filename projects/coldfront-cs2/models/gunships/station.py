@@ -8,6 +8,10 @@ X, YB, ZF, ZC = 86.0, -16.0, -36.0, 33.0                                   # end
 SIDE = [(13, 33), (20.5, 27), (24.5, 19), (25.8, 12.5), (26, 6), (25.9, -1), (25, -8), (23.2, -14.5), (20.5, -20), (17.3, -24.9), (13.5, -29), (8.4, -32.8), (3.4, -35.4)]      # the curved ship's side (y, z), top to sill
 
 
+PW = 8.6                                                                    # half width of a gun's platform
+PADS = ((-79, -74.6), (-38.4, 41.4), (58.6, 79))                            # the sill's pad between the platforms (guns at x -66, -47 and 50)
+
+
 def build(side):
     k = Kit(); w = side == 'w'; wall, fr, sh = k.part(room=1), k.part(frame=1), k.part(shiny=1); IN = lambda q: ('c', q)
     y, z = np.array(SIDE, float).T; xs = np.linspace(-X, X, 9)
@@ -27,7 +31,7 @@ def build(side):
     for x in np.linspace(-60, 60, 6): k.strap(np.array([(x, 14, 32), (x, 20.0, 26.4), (x, 23.4, 20.5)]), 2.2, 1.5, 'frame', fr, up=np.array([(0, -1, -1.6), (0, -1, -.7), (0, -1, -.3)]), lod=1)
     for x in np.linspace(-68, 68, 5): k.strap([(x, YB, ZF), (x, YB, ZC)], 2.6, 1.6, 'frame', fr, up=(0, 1, 0), lod=1, dens=.6)
     # sill: a thick padded coaming with a boot-worn step, tie-down rings
-    k.tube([(-X + 7, 3.0, -35.4), (-40, 3.0, -35.0), (0, 3.0, -34.8), (40, 3.0, -35.0), (X - 7, 3.0, -35.4)], 1.5, 'pad', fr, sides=9, caps=False, dens=1.5)
+    for a, b in PADS: k.tube([(a, 3.0, -35.2), ((a + b) / 2, 3.0, -35.0), (b, 3.0, -35.2)], 1.5, 'pad', fr, sides=9, dens=1.5)      # broken where a gun's platform stands
     # hand rail and cable runs along the upper rail
     k.tube([(-70, 20.6, 16.2), (-68, 19.6, 15.2), (-44, 19.4, 15.0), (-42, 20.6, 16.2)], .7, 'steel', sh, sides=7, caps=False, lod=1, dens=1.5); k.tube([(42, 20.6, 16.2), (44, 19.4, 15.0), (68, 19.6, 15.2), (70, 20.6, 16.2)], .7, 'steel', sh, sides=7, caps=False, lod=1, dens=1.5)
     for o, r in ((0, .75), (1.9, .55), (3.4, .55)):
@@ -51,7 +55,12 @@ def guns(k, side):
         for it in k.items[m:]: k.charts[it['chart']]['w'] *= 1.0
         R = geo.rot('z', 90) @ geo.rot('y', dn); k.xform(m, R, at); H[key] = (v3(*at) + R @ v3(*mz)).round(2).tolist()
         fp = k.part(frame=1); x, y, z = at; h = z - ZF
-        k.lathe([(6.5, 0), (6.5, 1.2), (3.6, 2.2), (3.0, h * .45), (4.2, h * .5)], 'gunpaint', fp, p0=(x, y - 1.5, ZF), axis=(0, 0, 1), sides=12, out=('a', (x, y - 1.5, 0), (x, y - 1.5, 1)), lod=1)      # pedestal
+        # the platform the pedestal is bolted to: it reaches over the sill as far as the pedestal does, with a rim, two straps back onto the deck and eight bolts
+        a, b, yo, zt = x - PW, x + PW, y - 1.5 + 8.2, ZF + 1.0; k.box((a, -5.0, ZF - 1.6), (b, yo, zt), 'gunpaint', fp, bev=.35, dens=1.3)
+        k.box((a - .1, yo - 1.0, ZF - 2.6), (b + .1, yo + .2, zt + .9), 'frame', fp, bev=.3, dens=1.4)
+        for q in (a + .1, b - 1.1): k.box((q, -13.0, ZF + .1), (q + 1.0, yo - .6, zt + .6), 'frame', fp, bev=.25, dens=1.3)
+        k.lathe([(6.5, 0), (6.5, 1.2), (3.6, 2.2), (3.0, h * .45), (4.2, h * .5)], 'gunpaint', fp, p0=(x, y - 1.5, zt), axis=(0, 0, 1), sides=12, out=('a', (x, y - 1.5, 0), (x, y - 1.5, 1)), lod=1)      # pedestal
+        for q in np.arange(8) * np.pi / 4 + .39: c = (x + 5.5 * np.cos(q), y - 1.5 + 5.5 * np.sin(q), zt + 1.2); k.lathe([(.55, 0), (.55, .5), (0, .55)], 'steel', fp, p0=c, axis=(0, 0, 1), sides=6, out=('a', c, (c[0], c[1], c[2] + 1)), lod=1)
     k.muz = H
     p, sh = k.part(frame=1), k.part(shiny=1); g = k.part(gun=1)                      # what crews touch: breech lever, elevating wheel, spent-case chute, feed belt
     x, y, z = -47, 3.5, -21.5; k.tube([(x + 5.6, y - 9, z + 4), (x + 8.0, y - 10, z + 6.5), (x + 8.2, y - 10.5, z + 11)], .55, 'steel', g, sides=7, dens=1.5); k.lathe([(0, 0), (1.0, .3), (1.25, 1.1), (1.0, 1.9), (0, 2.2)], 'pad', g, p0=(x + 8.2, y - 10.5, z + 10.4), axis=(0, 0, 1), sides=8, out=('a', (x + 8.2, y - 10.5, 0), (x + 8.2, y - 10.5, 1)))

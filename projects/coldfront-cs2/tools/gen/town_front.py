@@ -866,6 +866,27 @@ HATCH = dict(up_N1=60.0, up_S1=66.0, up_B1=44.0, up_E_hall=36.0, up_A_house=72.0
 STREWN = dict(up_N1='steel', up_S1='split', up_B1='steel', up_E_hall='concrete', up_A_house='split', up_B_mill='burlap')      # wood ash, sand, ash, grit, sand, bran
 
 
+def stack(K, w, d, h, sd, top, r=4.3):
+    """K.logs without posts and roof, and its two ends as they are: the split logs seen from the side, one beside the other over the whole depth (a flat board of one stretched colour before)"""
+    kt = kit(); f_ = kt.f; kt.logs(K, w, d, h, sd, False, False, top, r); g = np.random.default_rng(sd + 90)
+    if K.lod == 2: return
+    for s in (-1, 1):
+        x = s * (w / 2 - .4); hi = min(h, max(1.0, top(x))) - 2.0; z = .3; k = 0
+        while z < hi - 2.0:
+            q = min(r * float(g.choice((.72, .9, 1.05, 1.2))), (hi - z) / 2 + .4); bark = g.random() < .5; m = f_('bark') if bark else f_('split'); y0, y1 = -d + 1.7 + float(g.uniform(0, 1.1)), 0.0; o = q * (.62 if bark else .8); zc = z + q
+            ring = [(0, zc - q), (o * .74, zc - q * .66), (o, zc), (o * .74, zc + q * .66), (0, zc + q)] if bark else [(0, zc - q), (o * (.35 if k % 2 else 1), zc - q * .25), (o * (1 if k % 2 else .55), zc + q * .4), (0, zc + q)]
+            if K.lod: ring = [ring[0], ring[len(ring) // 2], ring[-1]]
+            for j, (a, b) in enumerate(zip(ring, ring[1:])): K.face([(x + s * a[0], y0, a[1]), (x + s * b[0], y0, b[1]), (x + s * b[0], y1, b[1]), (x + s * a[0], y1, a[1])], m if j or bark else f_('bark'), (0, 1, 0), (s * (abs(b[1] - a[1]) + .1), 0, -(b[0] - a[0])), u0=float(37 * k + 11 * sd), v0=3.0 * j)
+            c = f_('log%d' % int(g.integers(0, 7))); ys = min(a[1] for a in ring), max(a[1] for a in ring); K.add([(x + s * a, y0, c_) for a, c_ in (ring if s > 0 else ring[::-1])], [kt.cuv(c, .5 + s * .45 * a / max(o, .1), (c_ - ys[0]) / (ys[1] - ys[0]) * .9 + .05) for a, c_ in (ring if s > 0 else ring[::-1])], c)
+            z += 2 * q * .93; k += 1
+
+
+def boiler_down(K, r=13.0, h=19.0):
+    """the copper wash boiler of the manor kitchen, bottom up on the floor for the winter (on its hook it seemed to float); two handles"""
+    kt = kit(); K.lathe([(r + 1.4, 0), (r + 1.4, 1.2), (r, 1.4), (r * .97, h * .75), (r * .72, h * .95), (0, h)], kt.f('brass'), 18)
+    for s in (-1, 1): K.tube([(s * (r - .4), -3.4, 5.4), (s * (r + 2.0), -3.0, 5.0), (s * (r + 2.0), 3.0, 5.0), (s * (r - .4), 3.4, 5.4)], .55, kt.IRON, 6)
+
+
 def under(F, h):
     """the outside stair: hatch, shoes and braces, what the house strews on it, and the store in the dry bay under the landing. Every house by its trade (WHY). All of it stays inside the posts"""
     C, K = F.C, kit(); sp, f_ = K.sp, K.f
@@ -892,7 +913,7 @@ def under(F, h):
         if oid == 'up_N1': P(-14, wd - 9, sp.stormlamp, z=fl - 12.5 - gl)
         # below the flight, behind the open slats: what fits under the slope, highest at the landing
         end = mid + run - WAY.FRONT; room = lambda a: WAY.string_low(fl, g, a) - 12 - gl
-        def wedge(a0, a1, dep, sd, r_=4.3): c_ = (a0 + a1) / 2; P(c_, 1, K.logs, a1 - a0, dep, 108.0, sd, False, False, lambda u_: max(4.0, min(100.0, room(c_ + u_ * up))), r_, name='wedge')
+        def wedge(a0, a1, dep, sd, r_=4.3): c_ = (a0 + a1) / 2; P(c_, 1, stack, a1 - a0, dep, 108.0, sd, lambda u_: max(4.0, min(100.0, room(c_ + u_ * up))), r_, name='wedge')
         if oid == 'up_N1': wedge(mid + 5, end - 10, 46.0, 21)
         elif oid == 'up_S1': wedge(mid + 34, end - 22, 40.0, 22, 3.9); P(mid + 18, 30, sp.basket); P(mid + 17, 50, sp.basket)
         elif oid == 'up_B1': [P(a, b_, K.crate, 24.0, 17.0, 13.0, False, z=13.4 * i) for a, b_, i in ((mid + 18, 36, 0), (mid + 18, 36, 1), (mid + 19, 34, 2), (mid + 45, 36, 0), (mid + 44, 34, 1), (mid + 72, 36, 0))]; wedge(mid + 88, end - 16, 38.0, 23)
@@ -901,7 +922,7 @@ def under(F, h):
         # the store. The bay is 56 wide between the posts and 56 deep; its open side is the street, only the gates close it
         top, B = 40.0, wd - 8.0; F.store = getattr(F, 'store', {})
         if oid == 'up_N1':
-            P(4, 1, K.logs, 46.0, 28.0, 104.0, 7, False, False, lambda u: max(30.0, 104.0 - 74.0 * max(0.0, min(1.0, (u * up + 23) / 46.0)))); P(-16, 44, sp.block); P(16, 42, sp.basket); top = 100.0
+            P(4, 1, stack, 46.0, 28.0, 104.0, 7, lambda u: max(30.0, 104.0 - 74.0 * max(0.0, min(1.0, (u * up + 23) / 46.0))), name='logs'); P(-16, 44, sp.block); P(16, 42, sp.basket); top = 100.0
         elif oid == 'up_S1':
             P(0, B - 1.0, sp.slats, 51.0, 112.0); [P(a, b, sp.carboy, z=0.0) for a, b in ((-16, 14), (4, 16), (-8, 33))]; [P(17, 40, K.crate, 23.0, 17.0, 13.0, True, z=13.4 * i) for i in range(3)]; P(18, 2, sp.sledge); top = 100.0
         elif oid == 'up_B1':
@@ -910,7 +931,7 @@ def under(F, h):
         elif oid == 'up_E_hall':
             P(0, 2, sp.coke, 54.0, 46.0, 34.0); [P(a, 51, sp.scuttle) for a in (15, 1)]; P(-18, 50, sp.ashcan); top = 52.0
         elif oid == 'up_A_house':
-            [P(a, 13, sp.roots, z=z) for a, z in ((-15, 0), (-14, 15.6), (13, 0))]; P(0, 34, sp.bench_low, 50.0); P(0, 38, sp.clogs, z=16.0); P(15, 1, sp.boiler, z=78.0); [P(a, 50, sp.pots, n) for a, n in ((20, 4), (9, 2))]; top = 46.0
+            [P(a, 13, sp.roots, z=z) for a, z in ((-15, 0), (-14, 15.6), (-15, 31.2))]; P(0, 34, sp.bench_low, 50.0); P(0, 38, sp.clogs, z=16.0); P(12, 16.5, boiler_down); [P(a, 50, sp.pots, n) for a, n in ((20, 4), (9, 2))]; top = 46.0
         elif oid == 'up_B_mill':
             [P(-20 + i * 11.0, 4 + i * 2.4, sp.paddle) for i in range(4)]; P(12, 24, sp.trolley); [P(a, 38, sp.folded, n) for a, n in ((-14, 7), (8, 4))]; [h.put('under', w, x(mid + 40), gl + z, sp.icepole, base=1.0, name='icepole') for z in (58.0, 50.0) if x(mid + 95) > 4 and x(mid + 95) < w.L - 4]; top = 46.0
         for q in h.done[keep:]: q['why'] = WHY[oid]

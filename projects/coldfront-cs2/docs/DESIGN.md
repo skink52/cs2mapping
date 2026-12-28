@@ -234,6 +234,7 @@ Source of truth is `src/00` to `09` (`CONFIG`); this is the readable copy. **Row
 | Infantry | none | FAMAS | Galil | M4A4 / AK-47 | |
 | Sniper | 5 | SSG 08 | SSG 08 | AWP | |
 | Support | 4 | MG3 | PK | none, gets grenades again | ammo crate, 2 rockets, 2 mines, blowtorch (repairs three times as fast) |
+| Medic (28 Dec) | 4 | as infantry | as infantry | none, gets grenades again | health box: 50 health to a man of his side, 30 s between two; same rules as the crate |
 
 Everybody: 50 armour, helmet, pistol, one medi-shot at each deploy. The ammo crate is free, one a man, 45 s cooldown, 12 refills. Anybody may drive, take a launcher from a rack or man a gun.
 

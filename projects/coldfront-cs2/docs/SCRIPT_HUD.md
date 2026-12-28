@@ -1,12 +1,18 @@
 # mg_coldfront HUD
 
 Files: `src/08_cfg_hud.js`, `src/70_hudq.js` (queue, the only file that calls the layout), `src/71_hud.js` (panels), `src/72_sight.js` (sights, lock ring, threat arcs),
-`tools/cf_hud.py` (layout, css, pictures, this table), `test/test_hud.mjs`. Everything here is simulated; nothing has been seen in CS2.
+`tools/cf_hud.py` (layout, css, pictures, this table), `test/test_hud.mjs`. Everything here is simulated; the new look (28 Dec evening) has not been seen in CS2 yet.
 
 ```
 python tools/cf_hud.py [<addon content out>] [--slides N]     layout + css + pictures + this table + out/hud.json, then create/hud_check.py, then previews in out/hud/
 node --jitless test/test_hud.mjs                              names, packed size at 64 players, queue, sights, arcs
 ```
+
+## Look
+
+One material: painted steel (`steel()`), corners cut at 45 degrees, solid, with sunk places (`well()`) for bars and numbers. Colour only says something: the side, amber = act or loading, red = danger. No stripes, rivets or wear
+(skink52, 28 Dec: "opaque", "consistent theme", "classy, not too cartoony or over the top"). The strip hangs from the top edge, 900 wide, over CS2's clock, score and portraits (a custom HUD is drawn above CS2's own), so our clock is the only one.
+The class card shows soldiers of his own side: `tools/class_portraits.py`; the pictures are private and stay outside the repo.
 
 ## Calls for the other parts
 
@@ -58,7 +64,7 @@ The HUD hides under the scoreboard, the team menu and CS2's end screen.
 ## Panels
 
 <!-- HUD-CONTRACT-BEGIN -->
-Written by `tools/cf_hud.py`: 88 panels with an id, 405 class names.
+Written by `tools/cf_hud.py`: 90 panels with an id, 412 class names.
 
 | Id | Kind | Classes | One of | Longest text | What |
 |---|---|---|---|---|---|
@@ -73,7 +79,7 @@ Written by `tools/cf_hud.py`: 88 panels with an id, 405 class names.
 | `cf_air` | panel | `call` | `air_e` `air_w` |  | a gunship is up; call = on its way |
 | `cf_cap` | panel | `show` `contest` | `la` `lb` `lc` `ld` `le`; `own_e` `own_w` `own_n` `locked`; `by_e` `by_w` |  | the flag he stands at |
 | `cf_cap_bar` | panel |  | `w0`-`w20` |  | capture |
-| `cf_tag` | text |  |  | INFANTRY | his class |
+| `cf_tag` | text | `on` |  | INFANTRY | his class |
 | `cf_streak` | text | `on` |  | 12 | kills since his last death |
 | `cf_prompt` | panel | `show` |  |  | use point |
 | `cf_prompt_key` | text |  |  | E |  |
@@ -81,21 +87,23 @@ Written by `tools/cf_hud.py`: 88 panels with an id, 405 class names.
 | `cf_hold` | panel | `show` |  |  | key held |
 | `cf_hold_text` | text |  |  | ROOF GUN |  |
 | `cf_hold_bar` | panel |  | `w0`-`w20` |  |  |
-| `cf_toast` | panel | `show` |  |  | short message |
+| `cf_toast` | panel | `show` | `n0` `n1` `n2` |  | short message |
 | `cf_toast_text` | text |  |  | F  GALIL SNIPER RIFLE |  |
-| `cf_ann` | panel | `show` | `k_round` `k_good` `k_bad` `k_warn` |  | announcement |
+| `cf_ann` | panel | `show` `solo` | `k_round` `k_good` `k_bad` `k_warn`; `n0` `n1` `n2` |  | announcement; n = width; solo = no second line |
 | `cf_ann_title` | text |  |  | E TAKEN BY WEST |  |
 | `cf_ann_sub` | text |  |  | EAST 12 : 10 WEST |  |
 | `cf_feed_1` | text | `show` | `t_e` `t_w` `t_n` | EAST: 100 TICKETS LEFT | event lines |
 | `cf_feed_2` | text | `show` | `t_e` `t_w` `t_n` | EAST: 100 TICKETS LEFT |  |
 | `cf_feed_3` | text | `show` | `t_e` `t_w` `t_n` | EAST: 100 TICKETS LEFT |  |
-| `cf_brief` | panel | `show` | `k0` `k1` `k2`; `at_base` `at_a` `at_b` `at_c` `at_d` `at_e` |  | briefing: class picked, deploy place picked |
+| `cf_brief` | panel | `show` | `k0` `k1` `k2` `k3`; `at_base` `at_a` `at_b` `at_c` `at_d` `at_e`; `ce` `cw` |  | briefing: class picked, deploy place picked, whose portraits |
 | `cf_brief_class` | text |  |  | INFANTRY |  |
 | `cf_brief_gun` | text |  |  | GALIL AR |  |
 | `cf_brief_count` | text |  |  | 28 | seconds to deploy |
 | `cf_brief_n1` | text | `full` |  | 32/32 | men of the class / limit |
 | `cf_brief_n2` | text | `full` |  | 5/5 |  |
 | `cf_brief_n3` | text | `full` |  | 4/4 |  |
+| `cf_brief_n4` | text | `full` |  | 4/4 |  |
+| `cf_brief_does` | text |  |  | F  AMMO CRATE | the box this class puts down |
 | `cf_sp_a` `cf_sp_b` `cf_sp_c` `cf_sp_d` `cf_sp_e` | panel | `open` |  |  | flags a to e as deploy places |
 | `cf_veh` | panel | `show` `limp` `low` `ready` `bike` `gun` |  |  | tank; bike = a motorbike, gun = he sits behind and shoots |
 | `cf_veh_hp` | panel |  | `w0`-`w20` |  | hull |

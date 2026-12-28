@@ -36,7 +36,7 @@ def models(s, which):
     A = AIR[s]
     if which == 'body': return {'body': (lodset(A.body(), 7150, 4000, 1620), None)}
     if which == 'parts': return dict([('prop', (lodset(A.the_prop(), 660, 360, 220), None))] + [(GUNNAME[g], (lodset(guns.gun(s, g)[0], 800 if g == 'g25' else 430, 280, 120, drop=.45), None)) for g in PORT_ORDER])
-    if which == 'station': return {'gunner_station': (lodset(station.build(s), 3480, eye=1), None)}
+    if which == 'station': return {'gunner_station': (lodset(station.build(s), 3440, eye=1), None)}
     r = {}
     for n in WR:
         k, T = wreck.MAKE[n](A, s); l = lodset(k, 4600, 2000, 660)

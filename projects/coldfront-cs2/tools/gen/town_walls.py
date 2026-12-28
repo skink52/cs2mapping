@@ -78,11 +78,11 @@ def wall_run(C, key, line, h, t, look, mat, gaps=(), layer=None, tag=None, wire=
             K.add(layer, S.ribbon(pts, t * .36, [q - 24 for q in lo], [q + h - cut for q in g], mat, None)); C.mesh(S.ribbon(pts, t, [q - 20 for q in lo], [q + h for q in g], 'clip'), 'clip', key + '/clip')
             if wire and not P_OUT.barbs(C, key, line, a, b, h): wire_top(K, C, line, a, b, h)
             continue
-        K.add(layer, S.ribbon(pts, t, [q - 24 for q in lo], [q + h for q in g], mat, None))
+        if look == 'border': segments(K, C, line, a, b, h, t, layer, mat)
+        else: K.add(layer, S.ribbon(pts, t, [q - 24 for q in lo], [q + h for q in g], mat, None))
         if look == 'plain': continue
-        if look == 'border':                                            # segments with a pipe on top, joints every 60
+        if look == 'border':                                            # the pipe on top of the segments
             q = w + 7; K.add('trim', sweep(pts, g, [(q * math.cos(x), h - 5 + 11 * math.sin(x)) for x in [math.pi * k / 4 for k in range(8)]], 'concrete', .8))
-            [K.add('trim', *[Fr(c, y, C.surf(*c)).bx(0, e * (w + .15), -16, 1.3, .5, h + 10, 'soot', 'tu') for e in (-1, 1)]) for c, y, s in along(line, a, b, 60)]
         elif look == 'slalom':
             K.add('trim', sweep(pts, g, [(w + 14, -8), (w + 14, 7), (-w - 14, 7), (-w - 14, -8)], 'concrete', 1.6),
                 sweep(pts, g, [(w + .6, h - 34), (w + .6, h - 22), (-w - .6, h - 22), (-w - .6, h - 34)], 'red', .6),
@@ -103,6 +103,30 @@ def wall_run(C, key, line, h, t, look, mat, gaps=(), layer=None, tag=None, wire=
         if wire: wire_top(K, C, line, a, b, h)
     K.write({layer: '0'})
     return K
+
+
+def segments(K, C, line, a, b, h, t, layer, mat):
+    """border wall: one cast segment beside the other, edges knocked off, so that each joint is a real groove with its own shadow; a thinner core closes them behind (black strips before)"""
+    w, e = t / 2, 1.3; cuts = [a] + [s for s in S.cum(line) if a + 8 < s < b - 8] + [b]
+    for u, v in zip(cuts, cuts[1:]):
+        n = max(1, round((v - u) / 60)); q = [u + (v - u) * k / n for k in range(n + 1)]; m = 2.0 if v - u > 12 else .2; A, B = S.at_s(line, u + m), S.at_s(line, v - m)
+        K.add(layer, S.ribbon([A, B], t - 2 * e - .8, [min(C.surf(*c) for c in (A, B)) - 24] * 2, [C.surf(*c) + h - 1 for c in (A, B)], mat, None))
+        for s0, s1 in zip(q, q[1:]):
+            A, B = S.at_s(line, s0), S.at_s(line, s1); L = math.dist(A, B); f = Fr(A, math.degrees(math.atan2(B[1] - A[1], B[0] - A[0])), 0); za, zb = C.surf(*A), C.surf(*B); lo = min(za, zb) - 24
+            p = [(e, -w), (L - e, -w), (L, -w + e), (L, w - e), (L - e, w), (e, w), (0, w - e), (0, -w + e)]; K.add(layer, T.loft([[(*f.at(x, y), lo) for x, y in p], [(*f.at(x, y), za + (zb - za) * x / L + h) for x, y in p]], [mat] * 8, (mat, mat)))
+
+
+def joint_posts(C):
+    """where one piece of the border wall ends a hand's breadth before the next, a cast post closes the slit"""
+    W_ = [w for w in C.d['walls'] if style(C, w)[0] == 'border']; done = []
+    for i, w in enumerate(W_):
+        for o in W_[i + 1:]:
+            p, q = min(((tuple(a[:2]), tuple(b[:2])) for a in (w['line'][0], w['line'][-1]) for b in (o['line'][0], o['line'][-1])), key=lambda k: math.dist(*k)); d = math.dist(p, q)
+            if not 1 < d < 24: continue
+            c = S.centre([p, q]); f = Fr(c, math.degrees(math.atan2(q[1] - p[1], q[0] - p[0])), C.surf(*c)); h, t = min(w['h'], o['h']), w['t'] + 6; l = d + 8; k = 1.6; z = f.z; key = 'wall/%s/post%d' % (w['id'], i); K = Kit(C, key, f.u)
+            ring = lambda y, l_=l / 2, t_=t / 2: [(*f.at(a, b), y) for a, b in ((-l_ + k, -t_), (l_ - k, -t_), (l_, -t_ + k), (l_, t_ - k), (l_ - k, t_), (-l_ + k, t_), (-l_, t_ - k), (-l_, -t_ + k))]
+            K.add('world', T.loft([ring(z - 24), ring(z + h + 9), ring(z + h + 12, l / 2 - 3, t / 2 - 3)], ['concrete'] * 8, ('concrete', 'concrete'))); C.solid(S.ccw([f.at(a, b) for a, b in ((-l / 2, -t / 2), (l / 2, -t / 2), (l / 2, t / 2), (-l / 2, t / 2))]), z - 24, z + h + 9, w['id']); K.write(); done.append(w['id'])
+    C.note('border wall: %d posts in slits between two pieces' % len(done))
 
 
 def sacks(K, C, line, a, b, h, t, r):
@@ -213,6 +237,7 @@ def walls(C):
     for w in C.d['walls']:
         look, mat = style(C, w); wall_run(C, 'wall/' + w['id'], w['line'], float(w['h']), float(w['t']), look, mat, w.get('gaps', ()), tag=w['id'], wire=w['h'] > 200)
         if 'last piece' in w.get('note', ''): gate_foot(C, w)
+    joint_posts(C)
 
 
 def edge(C):

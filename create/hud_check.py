@@ -627,6 +627,7 @@ def zone_check(hud, items, W, state='', chat_top=600):
         for t in hit:
             x, y, w, h = rect.get(id(t), (0, 0, 0, 0))
             nm = t.id or '.'.join(sorted(c for c in t.base if not re.match(r'^L\d+$', c))) or t.tag
+            if (zn.replace('CS2 ', '').replace(' ', '-').lower(), nm) in hud.opts.get('covers', ()): continue
             hud.problems.append('%s at %d wide: %s (%d,%d %dx%d) is under %s' % (state or 'layout', W, nm, x, y, w, h, zn))
 
 
@@ -653,6 +654,7 @@ def main(argv=None):
     ap.add_argument('--glyph-class', default='g%d'); ap.add_argument('--glyph-space', action='store_true'); ap.add_argument('--screen-class', default='Screen')
     ap.add_argument('--css-allow', action='append', default=[], help='a css property seen to load in CS2 that the lint does not know yet')
     ap.add_argument('--no-css-lint', action='store_true')
+    ap.add_argument('--covers', action='append', default=[], metavar='ZONE=ID', help='a panel that lies over one of CS2\'s own places on purpose, e.g. team-counter=my_strip')
     ap.add_argument('--text-fit', action='store_true', help='fail a shown Label whose text does not fit its box')
     ap.add_argument('--overlap-widths', default='1440,1728,1920,2333', help='screen widths for the "_no_overlap" pairs (4:3, 16:10, 16:9, 21:9)')
     a = ap.parse_args(argv)
@@ -670,7 +672,7 @@ def main(argv=None):
         if os.path.exists(path): LABEL_FONTS[fam.strip().lower()] = path
         else: print('hud_check: --label-font file not found, using the stand-in font: ' + path)
     hud = Hud(xml, css, images, dict(allow_outside=a.allow_outside, allow_nosize=a.allow_nosize, allow_valign=a.allow_valign, glyph_space=a.glyph_space,
-                                     glyph_class=a.glyph_class, screen_class=a.screen_class, text_fit=a.text_fit))
+                                     glyph_class=a.glyph_class, screen_class=a.screen_class, text_fit=a.text_fit, covers=[tuple(c.split('=')) for c in a.covers]))
     if not a.no_css_lint:
         lp, ln = css_lint(open(hud.css_path, encoding='utf-8').read(), open(xml, encoding='utf-8').read(), a.css_allow)
         hud.problems += ['CSS: ' + p for p in lp]; hud.notes += ln

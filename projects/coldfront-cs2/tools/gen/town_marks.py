@@ -6,7 +6,7 @@ columns, roofs over places, watchtower, water tower, chimneys, headframes, trees
 Heights from the layout; anything put here on top of it is said in a C.note. AI-generated (Claude) for skink52."""
 import math, re
 import shapes as S, ground_look as LK
-import props_in, props_out as P_OUT, town_house as H, town_parts as T
+import church_in, props_in, props_out as P_OUT, town_house as H, town_parts as T
 from town_parts import Side, Kit, Roof
 from town_cover import Fr, tri
 
@@ -88,8 +88,9 @@ def church(C, i):
         for sd in sds:
             for s in [x for x in H.bays(sd, 124, 40)] if sd.L > 100 else []:
                 for q in (s - 62, s + 62): buttress(K, C, sd, q, by, h)
-        for w in seats(C, b, z): K.add('detail', *w)
-    lk = dict(typ='stone', wall='w_warm', base='w_warm', roof='r_slate', quoin=1, stone='ashlar', tall_glass=(136.0, 286.0)); H.LOOK['church'] = lk; return H.opened(C, i, more)
+        for w in altar(C, b, z): K.add('detail', *w)
+        church_in.build(C, i, b, p, z, h, by)
+    lk = dict(typ='stone', wall='w_warm', base='w_warm', roof='r_slate', quoin=1, stone='ashlar', floor='ashlar', tall_glass=(136.0, 286.0)); H.LOOK['church'] = lk; return H.opened(C, i, more)
 
 
 def buttress(K, C, sd, s, by, h):
@@ -108,35 +109,15 @@ def orient(sh, sd, s):
     v, f, m = sh; good = [f[0][::-1], f[1]] + f[2:]; t = (v, good, m); return t if T.P.volume(t) > 0 else (v, [q[::-1] for q in good], m)
 
 
-def seats(C, b, z):
-    """pews in the nave in two blocks, an altar, all 46 u high, off the paths the design keeps free"""
-    out = []
-    for x in range(-120, 230, 78):
-        for y in (560, 740):
-            p = S.rect((x, y), (28, 118))
-            if C.may_dress(S.grow(p, 8), 80, z + 1) or any(math.dist((x, y), d[:2]) < 120 for d in b['doors']) or any(S.touch(S.grow(w['poly'], 44), p) for w in C.cellar['wells']):
-                continue
-            C.solid(p, z, z + 46, 'pew', 'detail')
-            if props_in.ready(C):                                     # the game's own bench, a little longer and less deep; one stands askew, a bundle is left on another
-                k = (x + 120) // 78; skew = 4 if (k, y) == (2, 740) else 0; C.prop('models/props/de_inferno/bench_wood_new.vmdl', (x + .25, y, z), 180 + skew, (.74, 1.2, 1.08), 'church/pew%d_%d' % (k, y)); C._count('town/pews'); continue
-            f = Fr((x, y), 90, z)
-            out.append([f.bx(0, 0, 1, 118, 20, 17, 'planks_d'), f.bx(0, 8, 18, 118, 4, 28, 'planks_d'), f.bx(-57, 0, 18, 4, 20, 22, 'timber'), f.bx(57, 0, 18, 4, 20, 22, 'timber')])
-    return out + altar(C, b, z)
-
-
 def altar(C, b, z):
-    """the altar against the east wall of the choir (18 deep: the way round the cellar stair stays 46 wide), the hymn board, and what the families left who slept here until this morning"""
+    """the altar against the east wall of the choir, its back panel to the wall (18 deep: the way round the cellar stair stays 46 wide)"""
     if not props_in.ready(C): return []
     import room_sets as Q
-    f = Fr((449, 650), 90, z); C.solid(S.rect((449, 650), (18, 72)), z, z + 42, 'altar', 'detail'); out = [[f.bx(0, -1, 0, 66, 15, 4, 'ashlar'), f.bx(0, -.5, 4, 56, 13, 32, 'ashlar'), f.bx(0, 0, 36, 68, 16, 2, 'sill'), f.bx(0, 0, 38, 72, 18, 4, 'sill'), f.bx(0, 6.3, 10, 40, 1.2, 20, 'plaster'),
+    f = Fr((449, 650), -90, z); C.solid(S.rect((449, 650), (18, 72)), z, z + 42, 'altar', 'detail'); out = [[f.bx(0, -1, 0, 66, 15, 4, 'ashlar'), f.bx(0, -.5, 4, 56, 13, 32, 'ashlar'), f.bx(0, 0, 36, 68, 16, 2, 'sill'), f.bx(0, 0, 38, 72, 18, 4, 'sill'), f.bx(0, 6.3, 10, 40, 1.2, 20, 'plaster'),
         f.bx(0, -7.4, 42, 62, 2.6, 28, 'planks_d'), f.bx(0, -6.6, 70, 66, 4.2, 3, 'timber'), f.bx(0, -6.6, 42, 66, 4, 2.4, 'timber'), f.bx(0, -6.4, 73, 3, 3, 40, 'timber'), f.bx(0, -6.4, 98, 24, 3, 3, 'timber')] + [f.bx(x, -6.6, 44.4, 3, 4, 25.6, 'timber') for x in (-31.5, -10.5, 10.5, 31.5)] + [f.bx(0, .8, 42, 44, 17.4, .4, 'white'), f.bx(0, 9.2, 30, 44, .4, 12.4, 'white')]]
     def put(name, x, y, h, yaw=0.0, scale=1.0, tilt=(0.0, 0.0)):
         lo, hi, _ = Q.facts()[name]; a = math.radians(yaw); mx, my = (lo[0] + hi[0]) / 2 * scale, (lo[1] + hi[1]) / 2 * scale; C.prop('models/%s.vmdl' % Q.PROPS[name][0], (x - mx * math.cos(a) + my * math.sin(a), y - mx * math.sin(a) - my * math.cos(a), z + h - lo[2] * scale), yaw, scale, 'church/' + name, '0', tilt=tilt, disableshadows='1')
     put('candles', 449, 628, 42.4, 20); put('candles', 449, 673, 42, 200); put('papers', 446, 648, 42.6, 85)
-    for x in range(-150, 60, 20):                                         # two mattresses by the north wall, a lantern, a pot, a toy box of a child
-        p = S.rect((x, 838), (112, 52))
-        if C.may_dress(p, 30, z + 1): continue
-        put('mattress', x - 28, 840, 0, 90); put('mattress', x + 28, 836, 0, 84); put('pillow', x - 28, 856, 9, 95); put('lantern', x, 846, 0, 30); put('pot', x + 1, 818, 0, 10); put('filebox', x + 50, 852, 0, 70, .7); C.reserve(p, 'church beds'); C._count('town/church beds'); break
     return out
 
 

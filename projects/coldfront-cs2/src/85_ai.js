@@ -35,8 +35,8 @@ function botSpawnChoice(p) {
   for (const f of flags) { if (!flagOpen(f, p.team) || hot[f.id]) continue; const d = dist2(f.pos, g.pos); if (d < bd) { bd = d; sel = f.id; } }
   return sel;
 }
-// classes of the bots: most are infantry, one in five supports, one sniper in ten
-function botClass(p) { const k = (p.slot >> 1) % 10, c = k === 3 || k === 7 ? "support" : k === 5 ? "sniper" : "rifleman"; if (p.cls !== c && classFree(p, c)) changeClass(p, c, true); }
+// classes of the bots: most are infantry, one in five supports, one sniper and one medic in ten
+function botClass(p) { const k = (p.slot >> 1) % 10, c = k === 3 || k === 7 ? "support" : k === 5 ? "sniper" : k === 9 ? "medic" : "rifleman"; if (p.cls !== c && classFree(p, c)) changeClass(p, c, true); }
 
 // ------------------------------------------------------------------ the director: a side short of humans gets bots for the modules' roles
 function roleDrop(p) { const m = p.aiMod; p.aiRole = ""; p.aiMod = null; if (m) { try { m.release(p); } catch (e) { logErr("role " + m.key, e); } } }

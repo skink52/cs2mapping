@@ -89,6 +89,7 @@ function onFootNear(pos, r, team) {
 
 // ------------------------------------------------------------------ classes and kits
 const classOf = (c) => CONFIG.CLASSES[c] || CONFIG.CLASSES.rifleman;
+const srvCls = (c) => classOf(c).as || c;       // the class as the server and its shop know it
 function classLimit(team, c) { return classOf(c).max || 99; }
 function classFree(p, c) { return sideCount(p.team, (q) => q !== p && (q.cls === c || q.clsNext === c)) < classLimit(p.team, c); }
 // what his class carries now: its better weapon once he has earned and taken it
@@ -180,8 +181,8 @@ const skinsOf = (team, key) => (CONFIG.SKINS[team][key] || []).filter((m) => cac
 // inside a vehicle: the crew look he bought; else the look he bought for his class stays on; else the gunner's uniform in the gunship, the crew's in a tank.
 // "gunner" is the map's own word: the server's shop knows rifleman, sniper, support and crew only (29_skins.js SKIN_KEYS)
 function skinKey(p) {
-  if (!inHull(p) || p.seat.v.kind === "bike" || (p.wear[p.cls] && !p.wear.crew)) return p.cls; if (p.wear.crew) return "crew";
-  return p.seat.v.kind === "gunship" && skinsOf(p.team, "gunner").length ? "gunner" : skinsOf(p.team, "crew").length ? "crew" : p.cls;
+  if (!inHull(p) || p.seat.v.kind === "bike" || (p.wear[srvCls(p.cls)] && !p.wear.crew)) return srvCls(p.cls); if (p.wear.crew) return "crew";
+  return p.seat.v.kind === "gunship" && skinsOf(p.team, "gunner").length ? "gunner" : skinsOf(p.team, "crew").length ? "crew" : srvCls(p.cls);
 }
 function skinFor(p, key) {
   const own = wearModel(p, key); if (own) return own;

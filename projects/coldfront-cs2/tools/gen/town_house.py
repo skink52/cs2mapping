@@ -450,7 +450,7 @@ def beams(K, p, q, z):
 def floors(C, K, b, p, q, z, by, key, lk):
     """ground floor (with the cellar stair cut out), upper floor, stair, rails, cross wall, furniture"""
     st = (b.get('inside') or {}).get('stair'); wells = [w['poly'] for w in C.cellar['wells'] if w['id'] == 'cellar_' + b['id']]; up = b.get('upper') and st
-    f0 = 'slab' if lk['typ'] in ('barn', 'block', 'stone') else 'floor_w'
+    f0 = lk['floor'] if lk.get('floor') else 'slab' if lk['typ'] in ('barn', 'block', 'stone') else 'floor_w'
     T.mesh(C, S.prisms([r for t in S.convex_parts(S.grow(p, -.6) if O.use(C, b) else p) for r in S.minus_all(t, wells)], z - 14, z + 1, f0), 'world', key + '/floor'); C.floor(p, z + 1, b['id'])
     C.inner = getattr(C, 'inner', []); room = dict(id=b['id'], p=p, q=q, by=by, base=z, z=(z + 1,), high=(lid_of(b) - 1,), wells=wells, ends=[tuple(w['high'][k] + (w['high'][k] - w['low'][k]) / math.dist(w['high'], w['low']) * 26 for k in (0, 1)) for w in C.cellar['wells'] if w['id'] == 'cellar_' + b['id']])
     if b['id'] != 'church': C.inner.append(room)                      # town_rooms.py furnishes them when the town stands; the church has its pews

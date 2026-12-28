@@ -211,8 +211,62 @@ def opened(C, i, H, extra=None):
     K.write({'world': 'walls', 'detail': 'inside'}); C._count('mesh/houses of the kit'); return K
 
 
+def burnt_inside(r, name):
+    """the inside of a ruin's walls. The kit gives it one dark render (tint .20), flat black in CS2. Here: sooty brick, and what is left of the lime render on it as torn sheets
+    .9 u thick, the high and the small ones grey with smoke, the others paler. Same pictures and tints as the ruins outside, so no new material. -> (walls, sheets, level tops of the walls [(corners, z)])"""
+    import random, re
+    import numpy as np, shapely
+    from shapely.geometry import Polygon, box
+    from shapely.ops import unary_union
+    A = sys.modules['atlas']; ST, N_, PAD = A.STRIPS, A.N, A.PAD; ex = load()['export']; rnd = lambda t: tuple(min(1.0, round(v * SHADES) / SHADES) for v in t); dark = {ex.hexc(rnd(t)) for t in sys.modules['ruin'].BURNT}
+    def mat(strip, tint, uv): at = ST[strip][0]; sf, _ = ex.surface_at(at, np.array(uv)); t = rnd(tint); m = 'cf_house_%s_%s_%s' % (at, sf, ex.hexc(t)); r['used'][m] = (at, t, sf, False); return '%s/%s.vmat' % (ex.MREL, m)
+    out, sheets, tops = [], [], []; y1, h1, pu, pv = ST['plaster'][1:]
+    for n, j in enumerate(r['shell']):
+        V = np.array(j['verts'], float); mats, uvs, wall = list(j['mats']), list(j['uvs']), {}; rn = random.Random('%s/%d' % (name, n))
+        for i, f in enumerate(j['faces']):
+            a = V[f]; nn = np.cross(a - a[0], np.roll(a, -1, 0) - a[0]).sum(0); nn = nn / max(1e-9, np.linalg.norm(nn))
+            if nn[2] > .985 and a[:, 2].min() > 30: tops.append((a[:, :2].tolist(), float(a[:, 2].mean())))
+            q = re.search(r'cf_house_a_plaster_([0-9a-f]{6})\.', mats[i])
+            if not q or q[1] not in dark or abs(nn[2]) > .1: continue
+            uv = np.array(uvs[i], float); u, v = uv[:, 0] * N_ / pu, (y1 + h1 - PAD - uv[:, 1] * N_) / pv; uv = [A.suv('brick', x, y) for x, y in zip(u, v)]; uvs[i] = uv; mats[i] = mat('brick', (.62, .58, .56), uv)
+            t = (-nn[1], nn[0]); wall.setdefault((round(nn[0], 2), round(nn[1], 2), round(float(a[0] @ nn) * 2)), []).append((np.array(t), nn, a))
+        out.append(dict(j, mats=mats, uvs=uvs))
+        for L in wall.values():
+            t, nn, a = L[0]; t = t / np.linalg.norm(t); d = float(a[0] @ nn); F = unary_union([Polygon([(q[:2] @ t, q[2]) for q in b]).buffer(.05) for _, _, b in L]).buffer(-.05)
+            if F.area < 1500: continue
+            x0, z0, x1, z1 = F.bounds
+            def blob(x, z, w, h, k=29):
+                e = [rn.uniform(.74, 1.1) + .16 * math.sin(3 * i / k * 6.28 + w) for i in range(k)]; return Polygon([(x + w * q * math.cos(6.2832 * i / k), z + h * q * math.sin(6.2832 * i / k)) for i, q in enumerate(e)]).buffer(0)
+            on, off = [], []; m = max(2, int(F.area / 5200))
+            for _ in range(m + 1): on.append(blob(rn.uniform(x0, x1), z0 + (z1 - z0) * rn.random() ** 1.5 * .8, rn.uniform(34, 74), rn.uniform(26, 58)))
+            for _ in range(2 * m + 2): off.append(blob(rn.uniform(x0, x1), rn.uniform(z0, z1), rn.uniform(8, 26), rn.uniform(6, 20), 15))
+            R = unary_union(on).difference(unary_union(off)).intersection(F.buffer(-2.5)).buffer(-1.2).buffer(1.2).simplify(.5)
+            for area, tint in [(g, (.44, .44, .44) if g.centroid.y > z0 + 92 or g.area < 420 else tone) for tone in [(.62, .62, .56) if rn.random() < .7 else (.56, .56, .50)] for g in shapely.get_parts(R)]:       # the small and the high pieces are black with smoke
+                H = A.strip_h('plaster') - 1
+                for b in range(int(z0 // H), int(z1 // H) + 1):
+                    for g in shapely.get_parts(shapely.get_parts(area.intersection(box(x0 - 9, b * H, x1 + 9, b * H + H)))):
+                        if g.geom_type != 'Polygon' or g.area < 45: continue
+                        g = shapely.geometry.polygon.orient(g, 1.0); v, fs, us, ms, ids = [], [], [], [], {}
+                        def at(q, e):
+                            q = (round(q[0], 2), round(q[1], 2)); k_ = (q, e)
+                            if k_ not in ids: ids[k_] = len(v); w = t * q[0] + nn[:2] * (d + e); v.append((round(float(w[0]), 3), round(float(w[1]), 3), q[1]))
+                            return ids[k_]
+                        uv = lambda q, e=0: A.suv('plaster', q[0] + 3000 + e, q[1] - b * H)
+                        for c in shapely.constrained_delaunay_triangles(g).geoms:
+                            c = shapely.geometry.polygon.orient(c, 1.0).exterior.coords[:-1]; f = [at(q, .9) for q in c]
+                            if len(set(f)) == 3: fs.append(f); us.append([uv(q) for q in c])
+                        for ring in [g.exterior, *g.interiors]:                     # the broken edge of the render
+                            c = ring.coords
+                            for p_, q in zip(c, c[1:]):
+                                f = [at(p_, -.1), at(q, -.1), at(q, .9), at(p_, .9)]
+                                if len(set(f)) == 4: fs.append(f); us.append([uv(p_, 1), uv(q, 1), uv(q), uv(p_)])
+                        if fs: sheets.append(dict(verts=v, faces=fs, uvs=us, mats=[mat('plaster', tint, us[0])] * len(fs)))
+    return out, sheets, tops
+
+
 def ruin(C, i, H):
     """standing walls exactly where layout_core.py has them (20 u on the line, no hole at eye height), a thin cover of rubble on the ground mesh, which has the layout's steps in it"""
+    import winter
     b, p, z = H.house(C, i); key = 'town/' + b['id']; lo, hi = C.low(p)
     for w in b['ruin']['walls']:
         for a, c in zip(w['line'], w['line'][1:]): C.solid(S.ccw(S.strip(a[:2], c[:2], float(w.get('t', C.core.RUIN_T)))), min(C.surf(*a[:2]), C.surf(*c[:2])) - 24, z + float(w['h']), b['id'] + ' ruin')
@@ -221,7 +275,10 @@ def ruin(C, i, H):
         pl = Place(q, z); L, W = q['args']['footprint']; g = lambda x, y: max(C.surf(*pl.out(x, y)) - z, 1.0 if abs(x) <= L / 2 and abs(y) <= W / 2 else -1e9)
         s = [round(g(x, y), 2) for x in C.core.np.arange(-L / 2 - 16, L / 2 + 17, 16) for y in C.core.np.arange(-W / 2 - 16, W / 2 + 17, 16)]
         e = (.4, .8, -.4)[i % 3]; q = dict(q, at=[q['at'][0] + e, q['at'][1] + e])            # two ruins share the line of a wall: not one plane for both
-        write(C, b, n, q, make(C, b['id'], dict(q['args'], ground=g), s), Place(q, z), key)
+        r = make(C, b['id'], dict(q['args'], ground=g), s); pl = Place(q, z); walls, sheets, tops = burnt_inside(r, '%s/%d' % (b['id'], n)); r = dict(r, shell=walls); write(C, b, n, q, r, pl, key); put(C, sheets, pl, 'deco', key + '/render%s' % (n or ''))
+        for p_, h in tops:                                    # snow lies on what is level up there
+            p_ = S.ccw([pl.out(*c) for c in p_]); b_ = S.bounds(p_)
+            if abs(S.area(p_)) > 150 and min(b_[2] - b_[0], b_[3] - b_[1]) > 5: winter.top(C, p_, h + z, 3.4)
     C._count('mesh/houses of the kit')
 
 
