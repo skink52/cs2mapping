@@ -222,6 +222,8 @@ function vehKill(v, by, src) {
   for (const s of v.seats) {
     if (s.slot < 0) continue;
     const p = players.get(s.slot), pawn = pawnOf(s.slot);
+    // he rides under the floor: dying there is a black screen. Up to the hatch first, and he sees what is left of it
+    if (pawn && isAlive(pawn) && !s.exposed && K.hatch) { try { pawn.Teleport({ position: K.hatch(v), velocity: v3(0, 0, 0) }); pawn.SetEyeAngles({ pitch: 30, yaw: v.pose.ang.yaw, roll: 0 }); } catch (e) {} }
     if (pawn && isAlive(pawn)) { srv.as = as; scriptKill(pawn, a ? creditOf(by, a.team) : undefined, src); srv.as = ""; }
     if (p && p.seat && p.seat.v === v) seatClear(p, pawn, "vehicle");
     s.slot = -1;

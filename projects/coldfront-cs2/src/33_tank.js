@@ -45,6 +45,7 @@ vehKind({
   boxes: (v) => tkBoxes(v),
   face: (h, b, dir) => TC.face({ axis: h.axis, sign: h.sign, B: b.B }, dir),
   exits: (v, s) => TC.exits(v.data.V, s, grHeight),
+  hatch: (v) => vadd(v.pose.pos, v.pose.B.u, 100),
   home: (v) => ({ pos: v3(v.home0.at[0], v.home0.at[1], tkGround(v.home0.at)), ang: { pitch: 0, yaw: v.home0.yaw || 0, roll: 0 } }),
   onRespawn(v) {
     const D = v.data; taApply.reset(v, { x: v.pose.pos.x, y: v.pose.pos.y, z: v.pose.pos.z, yaw: v.pose.ang.yaw }); tkPose(v, 1);
