@@ -672,3 +672,4 @@ One off the radar sticks to its edge. `Entities.Spawn` refuses the class ("bad c
 ## A big light bake loses the graphics device (24 Dec 2026, mg_monsoon, Arc B580)
 `VK_ERROR_DEVICE_LOST` in vrad3: one compute block takes longer than Windows' 2 s limit. `create/bake_blocks.py`, running beside the compile, cuts the blocks to 512 and rewrites the chart list in the new order (270,000 charts at 2048: 15 min, no crash).
 Without the new order walls come out black or striped and no log says so: look at pictures from the game after every bake.
+"Couldn't find routine 'compute_lpv_...'" with every retry failing the same way: `script-gpu.vrad3` is cut off. The tool rewrote it while the compiler was still writing it (mg_coldfront, 29 Dec 2026, five attempts lost). Fixed: it waits until every `run X` has its `X:` and the last line is `exit 0`. Retries reuse the same script, so stop at the first such line.

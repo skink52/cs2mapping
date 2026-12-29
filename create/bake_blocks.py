@@ -8,6 +8,9 @@ This waits for the script and rewrites it in place: the same lightmap in 512 blo
 (lightmap_info.dat: a chart number for every texel) is stored block by block too, so a copy in the new block order is written beside it and named
 in the script; with the old order every wall and floor comes out black and striped, without any error message. vrad3 reads the script when it
 starts; if it was faster than this, its first attempt may still fail and the next one uses the rewritten file.
+The compiler writes the script in pieces. It is only touched once it is whole: every "run X" has its "X:" and the last line is "exit 0" (or, should
+the ending ever change, nothing was added for 2 s). A half-written one was rewritten on 29 Dec 2026 (Coldfront v22): the rest was gone, and six light
+bakes of 23 min each ended with "Couldn't find routine 'compute_lpv_...'" before the map failed.
 Quality settings and lightmap size stay as they are. Found on mg_monsoon, 24 Dec 2026 (Arc B580, driver 32.0.101.8629): blocks of 1024 took
 497 s or lost the device, blocks of 512 take 14 to 22 s. --once <file> rewrites one script and ends.
 """
@@ -41,9 +44,23 @@ def rewrite(text, block=512):
     return re.sub(r'^(lightmap_image_gpu \d+ \d+ )\d+[ \t]*$', lambda q: q.group(1) + str(block), t, count=1, flags=re.M).replace('\n', nl), b.group(1), w, h, old
 
 
-def fix(path, block):
+def missing(text):
+    """the routines that the script runs and does not hold: a list, empty when all are there"""
+    have = set(re.findall(r'^(\w+):[ \t]*\r?$', text, re.M))
+    return [n for n in dict.fromkeys(re.findall(r'^[ \t]*run (\w+)', text, re.M)) if n not in have]
+
+
+def whole(text, still=0.0):
+    """is the script written to its end? `still`: seconds since it last changed"""
+    lines = text.rstrip().splitlines()
+    if not lines or missing(text): return False
+    return lines[-1].strip() == 'exit 0' or (still >= 2 and text.endswith('\n'))
+
+
+def fix(path, block, still=0.0):
+    """True = rewritten, False = nothing to do, None = not written to its end yet (look again)"""
     with open(path, encoding='utf-8', newline='') as f: s = f.read()
-    if not s.rstrip(): return False
+    if not whole(s, still): return None
     r = rewrite(s, block)
     if r is None: return False
     r, info, w, h, old = r; folder = os.path.dirname(os.path.abspath(path))
@@ -57,14 +74,19 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('folder'); ap.add_argument('--block', type=int, default=512); ap.add_argument('--hours', type=float, default=6); ap.add_argument('--once', action='store_true')
     a = ap.parse_args()
-    if a.once: print('rewritten' if fix(a.folder, a.block) else 'nothing to do'); return 0
-    p = os.path.join(a.folder, 'script-gpu.vrad3'); end = time.time() + a.hours * 3600; print('waiting for', p, flush=True); seen = None
+    if a.once:
+        r = fix(a.folder, a.block, 2); print('rewritten' if r else 'nothing to do' if r is False else 'left alone: the script is cut off'); return 2 if r is None else 0
+    p = os.path.join(a.folder, 'script-gpu.vrad3'); end = time.time() + a.hours * 3600; print('waiting for', p, flush=True); seen = part = None; since = time.time(); told = False
     while time.time() < end:
         try:
             st = os.stat(p).st_mtime_ns
             if st != seen:
-                if fix(p, a.block): print(time.strftime('%H:%M:%S'), 'rewritten to blocks of', a.block, flush=True)
-                seen = os.stat(p).st_mtime_ns
+                size = os.stat(p).st_size
+                if (st, size) != part: part, since, told = (st, size), time.time(), False
+                r = fix(p, a.block, time.time() - since)
+                if r: print(time.strftime('%H:%M:%S'), 'rewritten to blocks of', a.block, flush=True)
+                if r is not None: seen = os.stat(p).st_mtime_ns
+                elif not told and time.time() - since > 10: told = True; print(time.strftime('%H:%M:%S'), 'left alone: the script is not whole and has not grown for 10 s', flush=True)
         except (OSError, ValueError) as e:
             if isinstance(e, ValueError): print('left alone:', e, flush=True); seen = st
             pass                                  # not there yet, or being written
