@@ -117,4 +117,14 @@ def ramps(C):
     for k, lo, hi, w, z0, z1, n in C.ramps: C.mesh(ramp(lo, hi, w - 1, z0, z1, n), 'clip', 'clip/stair/' + k)
 
 
-def build(C): edge(C); over(C); ramps(C)
+# pockets the compiled bot routes of v21 name as "dropped into with no way back" (ready/traps.py): behind and under outside stairs, between a wall and a house, in the turntable's pit. Rectangle a man's middle
+# can be in, floor, height of what he falls from: filled up to there he lands level with it and walks on
+POCKETS = {'mill_stair': (-2288, 1387, -2209, 1450, 0, 124), 'estate_wall': (-2670, -836, -2579, -755, 0, 128), 'estate_stair': (-2834, -1263, -2819, -1115, 0, 124), 'turntable': (1862, -1522, 1902, -1497, -44, 108),
+           'gun_e': (1507, -2522, 1519, -2448, 72, 150), 'gun_w': (-1519, 2447, -1508, 2521, 72, 150), 'hall_wall': (2513, 721, 2581, 741, 0, 124)}
+
+
+def pockets(C):
+    for k, (x0, y0, x1, y1, z0, z1) in POCKETS.items(): C.block([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], z0, z1, 'clip', 'clip', 'clip/pocket/' + k, tag='pocket clip')
+
+
+def build(C): edge(C); over(C); ramps(C); pockets(C)

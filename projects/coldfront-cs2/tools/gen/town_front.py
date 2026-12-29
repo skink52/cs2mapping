@@ -642,7 +642,7 @@ def on_wall(F, h):
     if h.kind in ('works', 'garage', 'quarters', 'mason', 'weigh', 'guard', 'store', 'signal') and not F.near(h, 'stove', r=300):
         for w in sorted(h.W, key=lambda w: w.front):
             top = min(w.eave - 12, 220.0); z = max(HEAD + 8 + w.level, top - 70)
-            if top - z > 26 and not w.party and spot(F, h, w, 'stove', 14, 20, top + 8 - w.level, z - w.level, lambda x, g, y: h.put('stove', w, x, z, K.stovepipe, top - z, base=y, box=(x - 9, x + 9, z - 8, top + 10))): break
+            if top - z > 26 and w.eave < 236 and not w.party and spot(F, h, w, 'stove', 14, 20, top + 8 - w.level, z - w.level, lambda x, g, y: h.put('stove', w, x, z, K.stovepipe, top - z, base=y, box=(x - 9, x + 9, z - 8, top + 10))): break
     if h.kind in ('barn', 'smith', 'mason', 'shed', 'store') and not F.near(h, 'ladder'):
         for w in sorted(h.W, key=lambda w: (not w.gutter, w.front)):
             if w.L > 170 and not w.party and spot(F, h, w, 'ladder', 134, 6, 112, 94, lambda x, g, y: h.put('ladder', w, x, g + 90, K.ladder, 130.0, base=y, box=(x - 68, x + 68, g + 86, g + 110))): break

@@ -23,7 +23,7 @@ function teamChange(p, pawn, team) {
 function lobbyIn(p, dead) {
   classDue(p); p.deployed = false; p.lobbyAt = TNOW; p.readyAt = TNOW + (dead ? CONFIG.WAVE.RESPAWN : !p.bot && p.deployedAt < 0 && game.phase === "battle" ? CONFIG.WAVE.NEW : CONFIG.WAVE.FIRST);
   p.deployAt = dead ? waveDeploy(p.team, p.readyAt) : game.phase === "prep" ? Math.max(p.readyAt, game.phaseEnd) : p.readyAt;
-  burst(p.slot, () => { if (p.deployed) return; const w = pawnOf(p.slot); if (!w || !isAlive(w) || !points) return; toLobby(p, w); try { w.DestroyWeapons(); } catch (e) {} });
+  burst(p.slot, () => { if (p.deployed || players.get(p.slot) !== p) return; const w = pawnOf(p.slot); if (!w || !isAlive(w) || !points) return; toLobby(p, w); try { w.DestroyWeapons(); } catch (e) {} });
 }
 function forget(slot, taken) {
   const p = players.get(slot); endBotControl(slot); const hs = botTaken.get(slot); if (hs !== undefined) endBotControl(hs);
@@ -98,7 +98,7 @@ function inLobby(r) {
     if (inPressed(p, IN.ATTACK)) stepClass(p, 1); else if (inPressed(p, IN.ATTACK2)) stepClass(p, -1);
     if (inPressed(p, IN.RELOAD)) { const c = spawnChoices(p); p.spawnSel = c[(Math.max(0, c.indexOf(p.spawnSel)) + 1) % c.length]; }
   }
-  if (TNOW >= p.deployAt && !p.deployDue) { p.deployDue = true; burst(p.slot, () => { p.deployDue = false; const w = pawnOf(p.slot); if (!p.deployed && onSide(p) && isAlive(w) && !game.over && game.phase === "battle" && !deploy(p, w)) p.deployAt = TNOW + 0.1; }); }
+  if (TNOW >= p.deployAt && !p.deployDue) { p.deployDue = true; burst(p.slot, () => { p.deployDue = false; if (players.get(p.slot) !== p) return; const w = pawnOf(p.slot); if (!p.deployed && onSide(p) && isAlive(w) && !game.over && game.phase === "battle" && !deploy(p, w)) p.deployAt = TNOW + 0.1; }); }
 }
 
 // ------------------------------------------------------------------ the frame (plan section 4). Every step on its own: one that throws never starves the next

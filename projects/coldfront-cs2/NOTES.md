@@ -2,7 +2,32 @@
 
 AI-generated (Claude) for skink52. Third warfare map: 64 players, five flags, 1-2 tanks a side, a gunship with a gunner that can be shot down.
 
-## Resume here (29 Dec 2026, night)
+## Resume here (30 Dec 2026, 02:30)
+
+**v23 is built and stands in the addon** (29 Dec 23:56 to 30 Dec 01:24, 87 min, 0 failed, light at the first try; map 104.4 MB; reflections kept), generated map `F:/CS2Offload/coldfront_work_20261228/full20`. **Seen in CS2 on a hidden desktop** (45 pictures, 43 places without bots: median 213 fps, v22 202; slowest 98 to 111 from the air, 118 on foot; other programs took about 11 % of the processor). Hooks 198 as written. **Not uploaded, by order.** v22 back: `python -X cfkeep D:/work/warfare3/ready/night_v23.py restore` (v22 whole: `F:/CS2Offload/coldfront_v22_whole_20261229`; v23's maps: `F:/CS2Offload/coldfront_v23_20261230`).
+New since v21:
+- **Eight walls that break** (`src/48_break.js`, `tools/gen/breaks.py`, `tools/make_breaks.py`; the same cracks from both sides are the tell, no other wall has them). One hit of a rocket, tank shell, mine or 105 mm, three of 40 mm, or a tank driving through; rifles and hand grenades do nothing. Whole again each round. The chunks lie all round (`STAY`), and a pile lies at the open ends of walls 2, 4, 7 and 8 (`free_end`). All eight opened in CS2 (6 and 5 from both sides).
+
+  | | place | what a tank can do |
+  |---|---|---|
+  | 1 | red brick, -1470,642 | nose through, back out; an opening for shots and men |
+  | 2 | red brick, -847,1239 | front half through, gun over the river; the quay parapet stops it (not the lime tree), it backs out |
+  | 3 | white brick, 590,-1358 | right through |
+  | 4 | concrete, 3114,779 | right through, both ways |
+  | 5 | concrete, 3743,182 | right through; it stands askew behind the wall: turn right and drive on along the strip |
+  | 6 | concrete in the timber wall, 2462,-2048 | front half through, back out; the salt wagons stand 160 u south of it (a test shot from 420 u starts inside one) |
+  | 7 | concrete, -2560,958 | no tank gets there; view over the river |
+  | 8 | concrete, -19,-2224 | nose through, back out |
+
+  Tools: `test/probe_breach.mjs` (every wall, and how the driver gets away again), `test/probe_one.mjs go=<wall>,<side>,<from> "plans=..."` (one wall, step by step; it gave the same places as CS2 to a few units). In CS2 the test keys are `+left` / `+right`; `+moveleft` does nothing.
+- **Breakable props** with pieces of their material (crates, chairs, plates, fences, snowman, stalls, bottles), Advent market, wall paint and posters, foot dressing of walls (`advent.py`, `wallart.py`, `feet.py`, `cheap.py`).
+- **Stone-faced banks**: earth behind the stones, a flat top course (`walls_extra.py` `turf`, `coping`), snow over it, grass only at the top edge (`make_banks.py`).
+- The tree in the mill water is gone; boulders (`c900`) keep the cover the river bed needs (layout check 58 of 58).
+- **Rules of play that changed:** a joiner in a leaver's slot is no longer sent into battle in his name; both sides out of tickets within a quarter second: the side that ran out first loses; a gunship shot down before its caller boards leaves him his reward ("SEAT GIVEN UP"); the grenade reward waits while he carries both; "(HOLD) MINE" only where laying works; a prompt behind a wall goes after 3 s; no second crosshair in the tank; a proper new round when somebody comes back to an empty server.
+- Navcheck: 0 errors; the two large "traps" lie wholly inside player clips, the four open ones were walked out of in CS2.
+- Left as it is: three kerb overlaps of a few units, thin dark joints between some top stones seen from close by, 2,846 world meshes (aim 2,500, stop 4,000).
+
+## v21 (29 Dec 2026, night)
 
 **v21 is built and stands in the addon** (29 Dec 03:43 to 05:30, 108 min; 1,655 files compiled, 0 failed; map 102.5 MB, sky 8.3 MB; 11,853 nav areas; reflections kept), map from `F:/CS2Offload/coldfront_work_20261228/full14`. **Not seen in CS2, not uploaded, by order**; skink52 looks at it first. v20 back: `python -X cfkeep D:/work/warfare3/ready/night_v21.py restore` (v20 whole: `F:/CS2Offload/coldfront_v20_whole_20261229`; v21's maps: `F:/CS2Offload/coldfront_v21_20261229`).  New in v21, all from skink52's look at v20:
 - **Roads**: `w_ruts`/`w_road` with dark wet wheel lines, slush prints, cobbles through the snow, tar, drains, roadside posts, level crossings; no painted centre line under snow. Eastern loader, snow on crane, loaders and heaps, longer crane arm.

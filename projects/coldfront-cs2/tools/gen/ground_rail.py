@@ -82,6 +82,7 @@ def deck(C, line, g, key):
         e = 4 * len(pts) - 4; f += [[0, 3, 2, 1], [e, e + 1, e + 2, e + 3]]; sh = (v, [q[::-1] for q in f], [mat] * len(f)); sh = sh if not C.P.check(sh) else (v, f, [mat] * len(f))
         C.mesh(sh, 'detail', '%s/%s' % (key, name))
     strip(-24, 24, HEAD - .8, HEAD - .8, 'g_plank', 'mid'); strip(-96, -33, .3, HEAD - .8, 'g_kerb', 'right'); strip(33, 96, HEAD - .8, .3, 'g_kerb', 'left')
+    strip(-105, -96, 1.3, 1.3, 'g_plank', 'edge_r'); strip(96, 105, 1.3, 1.3, 'g_plank', 'edge_l')                 # oak beams that hold the slabs: the road's paint ends at them
 
 
 def build(C, lines):

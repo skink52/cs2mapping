@@ -243,7 +243,36 @@ def canopies(C):
         if len(p) == 4:
             a, b = sorted((Side(p[k - 1], p[k], z) for k in (0, 1)), key=lambda s: -s.L); n = max(1, round(a.L / 60))
             K.add('trim', *[a.box(a.L * j / n - 3, a.L * j / n + 3, -b.L + 2, -2, -7, 3, 'timber' if not big else 'iron', 't', (*a.n, 0.0)) for j in range(1, n)])
-        pillars(C, K, o, p, z, 14.0 if big or t > 20 else 8.0, 'iron' if big or S.centre(p)[0] > 0 else 'timber'); K.write()
+        n = pillars(C, K, o, p, z, 14.0 if big or t > 20 else 8.0, 'iron' if big or S.centre(p)[0] > 0 else 'timber')
+        if n < 3: held(C, K, o, p, z, t, n)
+        K.write()
+
+
+HANGS = {'D_coal': 'D_signals'}                                        # a roof under a bridge whose ground is full of ways: it hangs from the bridge
+
+
+def held(C, K, o, p, z, t, n):
+    """a roof that has too few posts, because men and hulls need the ground under its edge: steel rods up to the bridge over it, or raking struts from the house wall it leans on"""
+    m = 'steel' if S.centre(p)[0] > 0 else 'timber'; k = 0; up = next((q for q in C.d['canopies'] if q['id'] == HANGS.get(o['id'])), None)
+    if up:
+        x0, y0, x1, y1 = up['box']; top = C.ground(*C.core.centroid(C.core.np.array(S.ccw(C.core.poly_of(up))))) + up['clear']; b = S.bounds(p); lo, hi = max(b[0], x0) + 12, min(b[2], x1) - 12; y = y1 - 14.0
+        for x in (lo, (lo + hi) / 2, hi):
+            f = Fr((x, y), 0.0, 0.0); K.add('trim', f.bx(0, 0, z + t - 1, 2.4, 2.4, top - z - t + 3, m, 'tu'), f.bx(0, 0, z + t - .5, 11, 11, 2.2, 'iron', 'u'), f.bx(0, 0, top - 2.4, 12, 12, 2.4, 'iron', 't'), f.bx(0, 0, z + t + 26, 5, 5, 11, 'iron')); k += 1
+    else:
+        for b in C.d['buildings']:
+            if b.get('state') == 'ruin': continue
+            B = S.ccw(C.core.poly_of(b)); sd = next((Side(p[i - 1], p[i], z) for i in range(len(p)) if max(S.dist(*p[i - 1], B), S.dist(*p[i], B)) < 7), None)
+            if sd is None: continue
+            doors = [q for q in b.get('doors') or [] if S.edge_dist(*q[:2], (sd.a, sd.at(sd.L, 0))) < 14]; g = max(C.surf(*sd.at(s, -30)) for s in (10, sd.L / 2, sd.L - 10)); drop = min(40.0, z - g - 78.0)
+            if drop < 14: continue
+            for j in range(max(2, round(sd.L / 75)) + 1):
+                s = 8 + (sd.L - 16) * j / max(2, round(sd.L / 75)); c = sd.at(s, 0)
+                if any(math.dist(c, q[:2]) < q[2] / 2 + 8 for q in doors): continue
+                r = 2.6; v = [sd.P(s + e, *q) for e in (-r, r) for q in ((1.0, -drop), (1.0, -drop + 7.5), (-drop * 1.05 - 5, 1.0), (-drop * 1.05 + 2, 1.0))]; F = [[0, 1, 3, 2], [4, 6, 7, 5], [0, 2, 6, 4], [1, 5, 7, 3], [0, 4, 5, 1], [2, 3, 7, 6]]
+                np = C.core.np; q = np.array(v)
+                if np.dot(np.cross(q[1] - q[0], q[3] - q[0]), q[4] - q[0]) > 0: F = [w[::-1] for w in F]
+                K.add('trim', (v, F, [m] * 6), sd.box(s - 3.4, s + 3.4, -2.2, 1.0, -drop - 5, -.2, m, 'f')); k += 1
+    C.note('%s: %d posts and %d %s' % (o['id'], n, k, 'rods to the bridge over it' if up else 'struts from the wall'))
 
 
 def may_stand(C, c, q, g, h):
@@ -276,6 +305,7 @@ def pillars(C, K, o, p, z, w, mat):
             elif not P_OUT.post(C, K, f, w, z - g, mat, n): K.add('detail', f.bx(0, 0, -16, w, w, z - g + 16, mat)); K.add('trim', f.bx(0, 0, -4, w + 8, w + 8, 9, 'concrete'))
             C.solid(q, g - 16, z, o['id'] + ' post', 'detail'); done.append(c); n += 1; break
     if n < 2: C.note('%s: %d posts only, no free ground under its edge' % (o['id'], n))
+    return n
 
 
 def net(C, K, o, p, z, t):

@@ -38,7 +38,7 @@ function mountLeave(p, pawn, why) {
   const S = p.seat; if (!S || !S.mount) return;
   const m = S.mount; p.seat = null; inEat(p); if (m.slot === p.slot) m.slot = -1;
   camStop(p, pawn); drawSight(p, null);
-  if (isAlive(pawn) && why !== "deploy" && why !== "round") { try { pawn.SetMoveType(CSMoveType.WALK); pawn.Teleport({ position: vadd(mountStand(m), v3(0, 0, 1), 2), velocity: v3(0, 0, 0) }); } catch (e) {} unstow(p, pawn); }
+  if (isAlive(pawn) && why !== "deploy" && why !== "round") { try { const at = mountStand(m); if (takenAt(at.x, at.y, at.z, p.slot)) mountRoom(m, p.slot); pawn.SetMoveType(CSMoveType.WALK); pawn.Teleport({ position: vadd(mountStand(m), v3(0, 0, 1), 2), velocity: v3(0, 0, 0) }); } catch (e) {} unstow(p, pawn); }
   else { p.stowed = null; if (pawn) { try { pawn.SetMoveType(CSMoveType.WALK); } catch (e) {} } }
 }
 function mountTurn(m, snap) {

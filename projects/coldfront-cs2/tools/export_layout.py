@@ -121,7 +121,7 @@ class Ground(C.Raster):
 
 class Export:
     def __init__(self, src, own=(), far=None):
-        self.far = json.load(open(far, encoding='utf8')) if far else []; self.own = tuple(own); self.L = C.Layout(src); self.R = Ground(self.L); self.d = self.L.d; b = self.L.boundary
+        self.far = json.load(open(far, encoding='utf8')) if far else []; self.own = tuple(own); self.L = C.Layout(src); self.breach = self.holes(); self.R = Ground(self.L); self.d = self.L.d; b = self.L.boundary
         self.bounds = [float(b[:, 0].min()), float(b[:, 1].min()), float(b[:, 0].max()), float(b[:, 1].max())]
         tb = self.R.tank_block; c = self.R.cell
         edt = lambda q: np.where(q, -(ndi.distance_transform_edt(q) - 0.5), ndi.distance_transform_edt(~q) - 0.5) * c
@@ -201,6 +201,15 @@ class Export:
         self.wet = R.water > self.top + 1
         # what men walk on; under a floating deck that is no bridge the ground counts
         self.hgt = self.top.astype(np.float32)
+
+    def holes(self):
+        """wall sections that break (tools/gen/breaks.py): the tanks' ground has the hole, the script puts the section into it while it stands. Same order as breaks.places"""
+        out = []
+        for w in self.L.d['walls']:
+            for x, y, wide in [g[:3] for g in w.get('breach') or ()]:
+                ln = [q[:2] for q in w['line']]; a, b = min(zip(ln, ln[1:]), key=lambda q: math.dist(q[0], (x, y)) + math.dist(q[1], (x, y)) - math.dist(*q)); out.append([x, y, round(math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])), 2), wide, w['t'], w['h']])
+                w['gaps'] = list(w.get('gaps') or []) + [[x, y, wide + 24]]      # the grid is 32 u coarse: with the true width a hull that fits would touch both ends
+        return out
 
     # ---- grids
     def grids(self):
@@ -427,7 +436,7 @@ class Export:
                     bays=[dict(id=b['id'], at=P(*b['at']), r=float(b.get('bay_r', 140)), side=SIDE[b['side']] if 'side' in b else side(b['id'])) for b in d['repair']],
                     racks=[dict(id=r['id'], at=P(*(own_addon.rack_at(r, d) if 'launchers' in self.own else r['at'])), yaw=r.get('yaw', 0), kind=r.get('kind', 'AT').lower(), side=SIDE[r.get('side', '')], flag=ids.get(r['id'].split('_')[-1], '')) for r in d['racks']],
                     aa=aa, orbit=dict(c=o.get('c', [0, 0]), r=o.get('r', 3200), h=o.get('h', 3200), lap=o.get('lap', 60), dir=o.get('dir', 1)), crash=[P(*c['at']) for c in d.get('crash', [])], wrecks=[self.wrecks(c['at']) for c in d.get('crash', [])],
-                    lamps=[dict(id=l['id'].replace('lamp_', ''), at=l['at'], z=l['z']) for l in d.get('lamps', [])], aid=aid, roads=roads, roofs=roofs, models=models(self.own), pools=POOLS, skins={}, precache=[])
+                    lamps=[dict(id=l['id'].replace('lamp_', ''), at=l['at'], z=l['z']) for l in d.get('lamps', [])], aid=aid, roads=roads, roofs=roofs, models=models(self.own), pools=POOLS, breach=[self.P(q[0], q[1]) + q[2:] for q in self.breach], skins={}, precache=[])
 
     # ---- section 12.2
     def check(self, L):

@@ -6,8 +6,8 @@
 //   glBlast(pos, r)             every pane inside r goes, the nearest first (blast() calls it)
 // Nothing here runs per tick, and a trace costs more only when it did hit a pane. A map without panes works as before.
 // MAX names looked for; PASS panes one trace may pass; WAVE of a blast in u/s; GAP = least time between two panes of one blast (each falls into about 65 pieces)
-const GL = { PRE: "cf_pane_", MAX: 99, PASS: 4, WAVE: 3000, GAP: 0.015 };
-/** @type {{ name: string, ent: any, pos: V, gone: boolean }[]} */
+const GL = { PRE: "cf_pane_", MAX: 99, PASS: 4, WAVE: 3000, GAP: 0.015, PROPS: 8 };      // PROPS: so many boxes, chairs, mugs (48_break) one blast breaks at most: each throws 3 to 7 pieces
+/** @type {{ name: string, ent: any, pos: V, gone: boolean, prop?: boolean }[]} */
 const glPanes = [];
 /** @type {Map<string, any>} */
 const glBy = new Map();
@@ -33,9 +33,9 @@ function glTrace(kind, cfg, breaks) {
 }
 function glBlast(pos, r) {
   /** @type {{ g: any, d: number }[]} */
-  const near = []; for (const g of glPanes) if (!g.gone) { const d = dist3(g.pos, pos); if (d < r) near.push({ g, d }); }
-  near.sort((a, b) => a.d - b.d); let at = -1;
-  for (const q of near) { at = Math.max(q.d / GL.WAVE, at + GL.GAP); glBreak(q.g, at); }
+  const near = []; for (const g of glPanes) if (!g.gone) { const d = dist3(g.pos, pos); if (d >= r) continue; if (live(g.ent)) near.push({ g, d }); else g.gone = true; }      // bullets broke that one: CS2 does not tell us
+  near.sort((a, b) => a.d - b.d); let at = -1, props = 0;
+  for (const q of near) { if (q.g.prop && ++props > GL.PROPS) continue; at = Math.max(q.d / GL.WAVE, at + GL.GAP); glBreak(q.g, at); }
 }
 mod({
   name: "glass", order: 12,

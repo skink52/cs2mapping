@@ -90,7 +90,7 @@ AI-generated code and text for skink52, 23 Dec 2026, extended 24 Dec. The map (m
 
 ## Not a lesson yet: the largest open bet
 
-The map's main saving, about a quarter fewer scene objects in the ten worst views, rests on one assumption: that props of one model without a fade distance are drawn as one object. One earlier compile points that way; nobody has checked it in CS2. If they came out as two objects a model, the saving of that step would drop from 25 to 16 % (Simulated). A small test map at the start would have answered it. Test the assumption that carries the most before building on it.
+The map's main saving, about a quarter fewer scene objects in the ten worst views, rests on one assumption: that props of one model without a fade distance are drawn as one object. One earlier compile points that way; nobody has checked it in CS2. If they came out as two objects a model, the saving of that step would drop from 25 to 16 % (Simulated). A small test map at the start would have answered it. Test the assumption that carries the most before building on it. **Checked 29 Dec 2026 in the compiled map: the assumption is wrong.** Probe-lit props stay one object each; only `baketoworld 1` merges them, and its gain in frame rate is not shown yet ([gotchas](../reference/cs2-gotchas.md), row on `baketoworld`).
 
 ## What the first game found that no check had
 
@@ -109,3 +109,10 @@ One evening, one player, 23 Dec 2026. All of these had passed every offline chec
 | "Unknown command" over the server's own chat words | the test only sent the map's own words | [cs_script notes](../reference/cs_script-notes.md#players-parking-cameras-and-input) |
 
 **What to take from it.** A check finds what somebody thought of. After each game, turn every note into a check that fails on the old map, and look for the same fault in the sister maps on the same day.
+
+## Walls that break: what the work taught
+
+- **Every breakable wall opens something with a name** (a sightline, a flank), carries one tell that no other wall has, and is whole again in the next round.
+- **Ask where the tank goes afterwards.** A hole as wide as the hull says nothing about the room behind it. Drive it in the simulation with real keys, then ask for each wall: through, or back out? A straight "back" is not the answer when the hull stands askew behind the gap; try the turns too before calling it a trap.
+- **A test shot needs a free start.** Three "walls that do not break" were rockets that started inside a wagon or behind a bank 420 u away. Fire from close by before looking for a fault in the wall.
+- **End pieces.** Where the breakable section is the end of a wall there is no stub left to lean the rubble on: give that end a heap that runs out.

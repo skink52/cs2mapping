@@ -281,7 +281,7 @@ def packing(P): trunk(P); P.prop('bookpile', 26, 9, 0, 25); P.prop('radio', -30,
 def tipped(P):
     """the thick table on its long side, its top to the window, a sack against the foot"""
     P.prop('worktable', 0, 18.5, 0, 180, True, tilt=(90.0, 0.0), small=False); sack(P, -30, 47, 0, 20); P.prop('ammobox', 22, 27, 0, 12)
-def dressing(P): cot(P); P.prop('bucket', 27, 34, 0, 20); P.prop('crate_s', 31, 12, 0, 90, True); P.prop('bottle1', 27, 11, 22); P.prop('bottle2', 35, 14, 22)
+def dressing(P): cot(P); P.prop('bucket', 29, 39.5, 0, 20); P.prop('crate_s', 31, 12, 0, 90, True); P.prop('bottle1', 27, 11, 22); P.prop('bottle2', 35, 14, 22)
 
 
 def lookout(P): P.prop('sidetable', -12, 18, 0, 0, True); P.prop('papers', -13, 17, 30, 95); P.prop('fieldphone', -4, 24, 30, 170, small=True); P.prop('mug', -20, 11, 30, 40); P.prop('chair', 13, 22, 0, 165, True)

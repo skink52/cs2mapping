@@ -24,8 +24,8 @@ def bad(C, x, y, more=0.0, ford=0.0):
 
 
 def rim(C, at, r):
-    """the broken edge of a hole: 13 corners at uneven distance"""
-    q = C.rng('break/%d,%d' % (at[0], at[1])); n = 13; return [(at[0] + e * math.cos(a), at[1] + e * math.sin(a)) for k in range(n) for a, e in ((2 * math.pi * (k + q.uniform(-.28, .28)) / n, r * q.uniform(.86, 1.05)),)]
+    """the broken edge of a hole: 23 corners at uneven distance"""
+    q = C.rng('break/%d,%d' % (at[0], at[1])); n = 23; return [(at[0] + e * math.cos(a), at[1] + e * math.sin(a)) for k in range(n) for a, e in ((2 * math.pi * (k + q.uniform(-.28, .28)) / n, r * q.uniform(.86, 1.05)),)]
 
 
 def patches(C, roads):
@@ -59,7 +59,7 @@ def dress(C, roads):
         def ground(p): return next((o['kind'] for o in reversed(roads) if o['kind'] in HARD and S.arc(o['line'], p)[1] < o['half'] - 4), None)
         for a, b in zip(P, P[1:] + P[:1]):
             c = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); k = ground(c)
-            if not k or q.random() < .2: continue
+            if not k or q.random() < .52: continue
             m = {'asphalt': 'asphalt', 'sett': 'sett', 'slab': 'slabs'}[k]; u = math.degrees(math.atan2(c[1] - at[1], c[0] - at[0])); size = q.uniform(15, 25)
             if C.may_dress(S.rect(c, (2 * size, 2 * size), u), 20): continue
             out.append(slab(C, c, size, u + q.uniform(-25, 25), q.uniform(-13, -4) if h < -20 else q.uniform(3, 8), 4.5, m, q))                 # tipped into a deep hole, thrown up round a flat one

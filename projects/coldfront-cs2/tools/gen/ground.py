@@ -90,7 +90,12 @@ def kerbs(C, roads):
 def water(C):
     """func_water: one closed prism for each stretch (form: monsoon mv_terrain.water_volume; a long or curved mesh gets no physics hull)"""
     for w in C.d['water']:
-        ln = [q[:2] for q in w['line']]; st = S.stations(ln, 0, S.cum(ln)[-1], 256); pts = [S.at_s(ln, s) for s in st]; half = w['w'] / 2 + 40.0; L, R = S.offsets(pts, half)
+        ln = [q[:2] for q in w['line']]; st = S.stations(ln, 0, S.cum(ln)[-1], 256); pts = [S.at_s(ln, s) for s in st]; half = max(w['w'], w.get('surface_w', 0)) / 2 + 40.0; nb = lambda e: next((v['line'][k][:2] for v in C.d['water'] if v is not w for j, k in ((0, 1), (-1, -2)) if math.dist(v['line'][j][:2], ln[e]) < 1), None); p_, q_ = nb(0), nb(-1)      # the next reach: both ends are cut along the bend between them, no wedge without water
+        L, R = S.offsets([p_] * bool(p_) + pts + [q_] * bool(q_), half); L, R = (o[bool(p_):][:len(pts)] for o in (L, R))      # surface_w: as wide as the banks let it stand, and 40 u into them, else it ends in a ruled line on the snow
+        for i, q in enumerate(pts):                                                                # between the quays of the town it is as wide as the pond there
+            for v in C.d['water']:
+                if v is not w and v['w'] > w['w'] and min(math.dist(q, k[:2]) for k in (v['line'][0], v['line'][-1])) < 40 and half > v['w'] / 2 + 40:
+                    f = (v['w'] / 2 + 40) / half; L[i], R[i] = [(q[0] + (o[0] - q[0]) * f, q[1] + (o[1] - q[1]) * f) for o in (L[i], R[i])]
         x0, y0, _, x1, y1, _ = C.shell; box = [(x0 + 1, y0 + 1), (x1 - 1, y0 + 1), (x1 - 1, y1 - 1), (x0 + 1, y1 - 1)]; out = []
         for i in range(len(pts) - 1):
             p = S.ccw([R[i], R[i + 1], L[i + 1], L[i]])

@@ -60,6 +60,7 @@ class Green:
             if not wet and w is not None and w > -2: return 'water'
         if soft and self.ras('rim', *p) <= 0: return 'paved'
         if any(math.dist(p, a) < r for a, r in YARD): return 'yard'
+        if any(math.dist(p, b[:2]) < b[2] / 2 + 30 for w in self.d['walls'] for b in w.get('breach') or ()): return 'breach'
         if any(math.dist(p, a) < 130 for a in self.spawns): return 'spawn'
         if h > 30 and not wall and any(math.dist(p, a) < r * .9 for a, r in self.flags): return 'flag'
         if near and any(math.dist(p, a) < near for a, _ in self.at): return 'near'
@@ -226,13 +227,13 @@ def ivy(G):
     L.sort(key=lambda q: q[0])
     for _, p, u, n, w in L:
         if G.left() <= 28: break
-        if not far(p, 340): continue
+        if not far(p, 340) or any(math.dist(p, b[:2]) < b[2] / 2 + 40 for b in w.get('breach') or ()): continue          # where the wall can be broken nothing climbs
         h = w['h']; over = h < 155 and r.random() < .42; bank = w['t'] > 40; T = sorted(OVER if over else IVY, key=lambda q: (G.kinds.get(q, 0) * (1.0 if q in ('ivy_b', 'ivy_e') else .6), q)); half = 0
         for kind in T:
             k = 1.0 if over else min(1.1, (h - 6) / G.J[kind]['max'][2]); half = OVER[kind] if over else IVY[kind][0] * k + 3
             if k > .72 and on_wall(G, p, u, n, half, h * .85, w['id']): break
         else: continue
-        e = 4.2 if bank else 0.0; q = (p[0] + n[0] * e, p[1] + n[1] * e)
+        e = 5.6 if bank else 0.0; q = (p[0] + n[0] * e, p[1] + n[1] * e)
         if over:                                                                                     # hangs along the slope of the wall's top
             yaw = facing(n); e = half - 6; ground = lambda o: C.surf(*turned((p[0] - n[0] * w['t'] / 2, p[1] - n[1] * w['t'] / 2), yaw, o, 0)); za, z0, zb = ground(-e), ground(0), ground(e)
             if abs(za + zb - 2 * z0) < 9: G.put(kind, q, yaw, 1.0, z=min(z0, (za + zb) / 2) + h, reserve=False, tilt=(math.degrees(math.atan2(za - zb, 2 * e)), 0.0))
@@ -260,18 +261,63 @@ def banks(G):
     for w in W:
         ln = [tuple(q[:2]) for q in w['line']]; T = S.cum(ln)[-1]; s = r.uniform(64, 84)
         while s < T - 20: P.append((w, ln, s, T)); s += r.uniform(118, 142)
-    r.shuffle(P); n0 = 0
+    r.shuffle(P); n0 = 0; own = REL_B % 'hedge_a' in own_built()
     for w, ln, s, T in P:
         if n0 >= 60: break
-        for kind, half, k in (('thorn', 62, 1.0), ('thorn', 46, .74), ('bramble_b', 22, .85), ('shrub_low', 13, 1.0)):
+        for kind, half, k in (('thorn', 66 if own else 62, 1.0), ('thorn', 46, 1.0 if own else .74), ('bramble_b', 22, .85), ('shrub_low', 13, 1.0)):
             if s - half < 4 or s + half > T - 4 or not all(stands(w, S.at_s(ln, s + o)) for o in np.linspace(-half, half, 5)): continue
             a, b, c = S.at_s(ln, s - half), S.at_s(ln, s + half), S.at_s(ln, s); up = C.surf(*c) + w['h']
             if C.hits(S.ccw(S.ribbon_parts([a, c, b], 20)[0]), up + 6, up + 28, skip=(w['id'],)) or C.hits(S.ccw(S.ribbon_parts([a, c, b], 20)[-1]), up + 6, up + 28, skip=(w['id'],)): continue      # a fence or a house stands across the bank
             m = ((a[0] + b[0] + 2 * c[0]) / 4, (a[1] + b[1] + 2 * c[1]) / 4); za, zb = C.surf(*a), C.surf(*b); p = math.degrees(math.atan2(za - zb, 2 * half)); yaw = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
-            n0 += G.put(kind, m, yaw + r.uniform(-2, 2), k * r.uniform(.95, 1.04), z=(za + zb + 2 * C.surf(*c)) / 4 + w['h'] + 7.0, reserve=False, tilt=(p, 0.0)); break
+            z = (za + zb + 2 * C.surf(*c)) / 4 + w['h'] + r.uniform(4.0, 7.0)
+            if own and kind == 'thorn':                                                 # the bare hedge of make_banks.py
+                if G.left() <= 0: break
+                turn = 180 * r.randrange(2); q = r.uniform(.84, 1.0) * 255; C.prop(REL_B % ('hedge_c' if half < 60 else ('hedge_a', 'hedge_b')[r.random() < .45]), (*m, z), (yaw + turn + r.uniform(-3, 3)) % 360, r.uniform(.88, 1.08), 'green/bank_hedge%d' % n0, '0', tilt=(-p if turn else p, 0.0), rendercolor='%d %d %d' % (q, q * .98, q * .95))
+                G.n[G.group] = G.n.get(G.group, 0) + 1; G.at.append((m, 'thorn')); n0 += 1; break
+            n0 += G.put(kind, m, yaw + r.uniform(-3, 3), k * r.uniform(.86, 1.10), z=z, reserve=False, tilt=(p, 0.0)); break
+    fringe(G, W, stands)
     for w in sorted(W, key=lambda w: r.random()):
         for p, u, n, s in faces(G, w, 170, r):
             kind = ('weeds', 'bramble_a', 'bramble_b', 'weeds', 'shrub_low')[r.randrange(5)]; o = 7 + G.J[kind]['max'][1] * .6; G.ask(kind, (p[0] + n[0] * o, p[1] + n[1] * o), facing(n) + r.uniform(-4, 4), r.uniform(.84, 1.05), wall=True, foot=56, near=100, slope=20)
+
+
+def fringe(G, W, stands):
+    """dead grass that hangs over both edges of the banks, twigs and canes on their back: models of tools/make_banks.py, two in three lengths have it. Left out while the models are not among own_addon's"""
+    C = G.C
+    if REL_B % 'fringe_a' not in own_built(): return C.note('green: the grass of the field banks (make_banks.py) is not built or not in own_addon.py')
+    r = G.r('fringe'); P = []; n = 0; E = []
+    for w in W:                                                                         # free ends first: seen end on they are the largest bare face
+        ln = [tuple(q[:2]) for q in w['line']]; T = S.cum(ln)[-1]; cut = [(S.arc(ln, g)[0], g[2] / 2) for g in w.get('gaps', ())]
+        for s, e in [(0.0, -1), (T, 1)] + [(c + e * h, -e) for c, h in cut for e in (-1, 1)]:
+            p = S.at_s(ln, max(0.0, min(T, s))); q = S.at_s(ln, max(0.0, min(T, s - 8 * e)))
+            if not -1 < s < T + 1 or math.dist(p, q) < 6 or not stands(w, q): continue
+            u = ((p[0] - q[0]) / 8, (p[1] - q[1]) / 8); o = (p[0] + 16 * u[0], p[1] + 16 * u[1])
+            if TW.buried(C, w['id'], p, u) or C.hits(S.rect(o, (24, 44), math.degrees(math.atan2(u[1], u[0]))), C.surf(*o) + w['h'] * .6, C.surf(*o) + w['h'] + 10, skip=(w['id'],)): continue
+            E.append((r.random(), p, u, w))
+    for _, p, u, w in sorted(E, key=lambda q: q[0])[:ENDS]:
+        q = r.uniform(.86, 1.0) * 255; C.prop(REL_B % 'end', (*p, C.surf(*p) + w['h'] + 1.0), math.degrees(math.atan2(u[1], u[0])) % 360, 1.0, 'green/bank_end_%d' % n, '0', rendercolor='%d %d %d' % (q, q * .97, q * .92), disableshadows='1'); n += 1
+    ends = n
+    for w in W:
+        ln = [tuple(q[:2]) for q in w['line']]; T = S.cum(ln)[-1]; s = r.uniform(74, 84)
+        while s < T - 40: P.append((w, ln, s, T)); s += r.uniform(110, 134)
+    r.shuffle(P)
+    for w, ln, s, T in P:
+        if n >= FRINGE: break
+        for kind, half in ((('fringe_a', 'fringe_b')[n % 2], 74), ('fringe_c', 43)):
+            if s - half < 0 or s + half > T or not all(stands(w, S.at_s(ln, s + o)) for o in np.linspace(-half, half, 5)): continue
+            a, b, c = S.at_s(ln, s - half), S.at_s(ln, s + half), S.at_s(ln, s); m = ((a[0] + b[0] + 2 * c[0]) / 4, (a[1] + b[1] + 2 * c[1]) / 4)
+            if math.dist(m, c) > 4: continue                                            # the bank turns here: one side would hang in the air
+            za, zb = C.surf(*a), C.surf(*b); turn = 180 * r.randrange(2); q = r.uniform(.86, 1.0); g = q * 255
+            C.prop(REL_B % kind, (*m, (za + zb + 2 * C.surf(*c)) / 4 + w['h'] + 1.0), (math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])) + turn) % 360, 1.0, 'green/%s_%d' % (kind, n), '0', tilt=(math.degrees(math.atan2(za - zb, 2 * half)) * (-1 if turn else 1), 0.0),
+                rendercolor='%d %d %d' % (g, g * .97, g * .92), disableshadows='1'); n += 1; break
+    C.note('green: grass on %d lengths and %d of %d free ends of the field banks' % (n - ends, ends, len(E)))
+
+
+REL_B = 'models/coldfront/banks/cf_b_%s.vmdl'; FRINGE, ENDS = 64, 24                                                               # props for the grass in all, and of these for free ends
+
+
+def own_built():
+    import ctx; return ctx.own_addon.built()
 
 
 # ---------------------------------------------------------------- river, railway, edges

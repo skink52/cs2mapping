@@ -168,3 +168,4 @@ Whole rounds of the script on `data/layout_blockout.json` through `tools/export_
 - Test addons mg_cfcut17, mg_cfcut18, mg_cfsnow, mg_cflab: "remove them once the full build is done" (28 Dec).
 - Motorbikes (28 Dec): "build both bikes yourself like the tanks." Two models of our own, one a side; work may run in parallel.
 - Motorbikes ride at "low simulator level, no self driving - so they should be able to climb slopes, etc" (28 Dec).
+- Breaking things (29 Dec): "having breakable environment and props is a good addition too"; "walls that tanks/significant damage can break too - such as the concrete walls lining the street"; "i dont expect every concrete wall to break, but ones that open up interesting sightlines could have a visual tell such as cracks, and could be destriyed to open up another angle"; "rpgs could open them up too". Done as eight cracked sections, four a side of the map, chosen by the view each hole opens (`tools/gen/breaks.py`, `src/48_break.js`).

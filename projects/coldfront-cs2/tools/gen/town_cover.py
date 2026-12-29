@@ -464,35 +464,45 @@ def paint(C, note, x):
 
 def tank_wreck(C, key, note, at, yaw, z):
     """burnt-out tank of the column: our own wreck, the stock hull without --own. The two lie differently and differ in soot and rust"""
-    off = 'turret off' in note; C._count('town/vehicles'); C.prop('tank_e_wreck', (*at, z), (yaw + (180 if off else 0)) % 360, key=key + '/prop0', rendercolor='150 118 96' if off else '104 98 94')
+    off = 'turret off' in note; C._count('town/vehicles'); y_ = (yaw + (180 if off else 0)) % 360; z_ = C.surf(*at); a, b, up = P_OUT.lie(C, Fr(at, y_, z_), 250, 120, most=.27) or (0.0, 0.0, z - z_)
+    C.prop('tank_e_wreck', (*at, z_ + up - 5), y_, tilt=(-math.degrees(math.atan(a)), -math.degrees(math.atan(b))), key=key + '/prop0', rendercolor='150 118 96' if off else '104 98 94')
 
 
-def vehicle(C, key, which, at, yaw, z, k=1.0, tint=None):
-    """stock vehicle or wagon in parts; light from the probes. The body keeps its own collision, wheels and glass have none. k = scale, tint = colour of the body"""
+def vehicle(C, key, which, at, yaw, z, k=1.0, tint=None, lean=None):
+    """stock vehicle or wagon in parts; light from the probes. The body keeps its own collision, wheels and glass have none. k = scale, tint = colour of the body,
+    lean = (rise along yaw, rise to the right of it, up) from P_OUT.lie: on a slope all parts turn together"""
     parts, turn, mid, up, *own = MODEL[which]; k *= own[0] if own else 1.0; burnt = tint == BURNT; mix = lambda e: ' '.join(str(int(255 - (255 - int(v)) * e)) for v in tint.split())
     parts = [(p, tuple(v * k for v in q), t) for p, q, t in parts]; mid = [v * k for v in mid]; up *= k; a = math.radians(yaw + turn); c, s = math.cos(a), math.sin(a); C._count('town/vehicles')
+    e = math.radians(turn); gx, gy, dz = (lean[0] * math.cos(e) - lean[1] * math.sin(e), -lean[0] * math.sin(e) - lean[1] * math.cos(e), lean[2]) if lean else (0.0, 0.0, 0.0)          # the slope in the body's own axes
+    F = [(q[0] - mid[0], q[1] - mid[1]) for p, q, t in parts if re.search('wheel|tire', p)] if lean else []
+    if len(F) >= 4:                                                         # it stands on its wheels, not on its outline: the plane through the ground under them, 15 degrees at most, sunk 5 u at most until none hangs
+        np = C.core.np; g = np.array([C.surf(at[0] + c * x - s * y, at[1] + s * x + c * y) - z for x, y in F]); A = np.array([(x, y, 1.0) for x, y in F]); q = np.linalg.lstsq(A, g, rcond=None)[0]
+        gx, gy = (float(np.clip(v, -.27, .27)) for v in q[:2]); dz = float((g - A[:, :2] @ (gx, gy)).mean()); dz -= min(5.0, max(0.0, float((A[:, :2] @ (gx, gy) + dz - g).max()) - .8))
+    def on(x, y, h, t): h += up; x, y, h = x - gx * h, y - gy * h, h + gx * x + gy * y + dz; return (at[0] + c * x - s * y, at[1] + s * x + c * y, z + h), (yaw + turn + t) % 360
+    def nod(t): t = math.radians(t); return (-math.degrees(math.atan(gx * math.cos(t) + gy * math.sin(t))), math.degrees(math.atan(gy * math.cos(t) - gx * math.sin(t)))) if lean else (0.0, 0.0)
     for i, (path, (x, y, h), t) in enumerate(parts):
         x, y = x - mid[0], y - mid[1]; col = {}
         if tint and (burnt or i == 0 or 'trailer' in path): col = dict(rendercolor=mix(1.0 if burnt or i == 0 else .55))          # the wooden bed keeps more of its own colour
-        C.prop(path, (at[0] + c * x - s * y, at[1] + s * x + c * y, z + up + h), (yaw + turn + t) % 360, k, key='%s/prop%d' % (key, i),
-            solid='6' if i == 0 or 'trailer' in path else '0', **col)
+        C.prop(path, *on(x, y, h, t), k, key='%s/prop%d' % (key, i), solid='6' if i == 0 or 'trailer' in path else '0', tilt=nod(t), **col)
     w = {'bus': 'bus', 'van': 'van', 'lorry': 'lorry', 'car1': 'car1', 'coach': 'coach', 'freight_a': 'frta', 'freight_b': 'frtb'}.get(which)          # snow on roof and bonnet, found on the model's own surface (make_props.snowof)
-    if w and not burnt and LK.SNOW and P_OUT.ready(C) and 'snow_' + w in P_OUT._J: C.prop(P_OUT.ext('snow_' + w)[0], (at[0] - c * mid[0] + s * mid[1], at[1] - s * mid[0] - c * mid[1], z + up), (yaw + turn) % 360, k, key=key + '/snow', solid='0')
+    if w and not burnt and LK.SNOW and P_OUT.ready(C) and 'snow_' + w in P_OUT._J: C.prop(P_OUT.ext('snow_' + w)[0], *on(-mid[0], -mid[1], 0, 0), k, key=key + '/snow', solid='0', tilt=nod(0))
 
 
 def cover(C):
     seen, nth = {}, {}; C.vehicles, C.civil = [], -1
     for o in C.d['cover']:
         n = seen[o['id']] = seen.get(o['id'], 0) + 1; oid = o['id'] + ('_%d' % n if n > 1 else '')                # the layout has cf22 twice: each piece gets a key and a chance of its own
-        p, lo, z = slot(C, o); note = o.get('kind') or o.get('note') or ''; key = 'cover/' + oid; L, W = o.get('size') or (2 * o.get('r', 30),) * 2; h = float(o['h'])
+        p, lo, z = slot(C, o)
+        if P_OUT.off_kerb(C, o, p, z, float(o['h'])): p, lo, z = slot(C, o)
+        note = o.get('kind') or o.get('note') or ''; key = 'cover/' + oid; L, W = o.get('size') or (2 * o.get('r', 30),) * 2; h = float(o['h'])
         yaw = o.get('yaw', 0.0); r = C.rng('town/cover/' + oid); at = S.centre(p); lo = min(lo, z)
         if W > L: L, W, yaw = W, L, yaw + 90
         if 'tank of the column' in note:
             tank_wreck(C, key, note, at, yaw, lo + .5 * (z - lo)); C.mesh(S.prism(p, lo - 8, z + h, 'clip'), 'clip', key + '/0'); C.solid(p, lo - 8, z + h, o['id'], 'detail'); continue
         v = 'bus' if re.search('bus,|coach', note) else 'lorry' if 'lorry' in note else 'van' if ' van' in note else 'car' + r.choice('12') if re.search(' car\\b', note) else None
-        if v:                                                           # parts stand upright: on a slope the high wheels sink a little
+        if v:                                                           # on a slope the whole vehicle lies with it
             q = room(C, at, yaw, L, W, 13.0); k = min(1.0, (q[1] - q[0]) / L, (q[3] - q[2]) / (W * .9)); q = Fr(at, yaw, z).at((q[0] + q[1]) / 2, (q[2] + q[3]) / 2); fn = None        # it moves aside before it gets shorter
-            vehicle(C, key, v, q, yaw + (180 if r.random() < .5 else 0), lo + .3 * (z - lo), k, paint(C, note, at[0])); C.vehicles.append((o['id'], S.rect(q, (L * k, W * k * .9), yaw), z + 12, z + h * .8))
+            y_ = yaw + (180 if r.random() < .5 else 0); z_ = C.surf(*q); e = P_OUT.lie(C, Fr(q, y_, z_), L * k, W * k * .8, most=.27); vehicle(C, key, v, q, y_, z_ if e else lo + .3 * (z - lo), k, paint(C, note, at[0]), e); C.vehicles.append((o['id'], S.rect(q, (L * k, W * k * .9), yaw), z + 12, z + h * .8))
             if k < .995: C.note('cover %s: a wall runs through its slot, the vehicle there is %d u long instead of %d' % (oid, L * k, L))
         else:
             fn = next(f for k, f in KIND if re.search(k, note)); q = room(C, at, yaw, L, W, .6); f = Fr(Fr(at, yaw, z).at((q[0] + q[1]) / 2, (q[2] + q[3]) / 2), yaw, z)

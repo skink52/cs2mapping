@@ -144,6 +144,8 @@ def load_raster(path, log):
     import layout_core as LC
     if fresh: polite()
     L = LC.Layout(path)
+    for w in L.d['walls']:                                                                                    # holes that a cracked section fills (breaks.py)
+        if w.get('breach'): w['gaps'] = list(w.get('gaps') or []) + [[*g[:3], 'breach'] for g in w['breach']]
     if not fresh:
         t = time.time(); R = LC.Raster(L); d2 = json.loads(json.dumps(L.d)); d2['terrain']['plateaus'] = [p for p in d2['terrain'].get('plateaus', []) if p.get('blend', 256) >= 16]
         R2 = LC.Raster(LC.Layout(d2))
@@ -369,6 +371,7 @@ class Ctx:
         """write the .vmap and entities.json. Of the template only its settings and nav data block stay (as in lab/map/make_map.py, whose map ran in CS2)"""
         path = path or '%s/%s.vmap' % (self.out, NAME); old = self._old; main = path.endswith('/%s.vmap' % NAME)
         def settle(d):
+            if main: import cheap; cheap.apply(self, d)                 # after every builder (extras and breaks too): small props out of the shadow maps; CF_BAKE=1 bakes the plain ones into the world
             import planes                                               # faces of two materials in one plane flicker: the smaller piece moves half a unit out
             n, left = planes.part(d, self.surf if main else None); self._count('planes/pieces moved', n); self.note('%s: %d pieces moved half a unit out of the plane of another material, %d stay' % (os.path.basename(path), n, len(left)))
                                                             # sub-elements get their id from their place: same layout, same file, byte for byte

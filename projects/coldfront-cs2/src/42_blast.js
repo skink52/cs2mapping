@@ -28,7 +28,7 @@ function boxDist(b, pos) { const q = toLocal(b.o, b.B, pos); let s = 0; for (let
 function blast(o) {
   /** @type {any[]} */ const hits = [];
   const B = CONFIG.BLAST, r0 = o.r0 || 0, r1 = Math.max(o.r1 || 0, r0 + 1), edge = o.edge || 0, n = o.normal || v3(0, 0, 1), from = vadd(o.pos, n, B.LIFT);
-  bump("blasts"); glBlast(o.pos, r1);
+  bump("blasts"); glBlast(o.pos, r1); brkBlast(o);
   for (const r of roster) {
     if (!blastable(r, o)) continue;
     const d = manDist(r, o.pos); if (d >= r1 || safeFrom(r.pos, o.src, o.team)) continue;

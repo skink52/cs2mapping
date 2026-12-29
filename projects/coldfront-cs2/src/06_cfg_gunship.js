@@ -11,7 +11,8 @@ CONFIG.GUNSHIP = {
   // each model's own places and one common size, so that neither side is easier to hit (tools/export_layout.py hit_boxes)
   HIT: { PAD: 20, R: 560, BOX: [{ key: "body", h: [360, 54, 57], c: [0, 0, 0] }, { key: "wing", h: [60, 470, 15], c: [36, 0, 42] }, { key: "tail", h: [36, 180, 12], c: [-324, 0, 36] }, { key: "fin", h: [54, 9, 72], c: [-324, 0, 114] }] },
   HP: { MIN: 400, PER_ENEMY: 100, MEN: 15, SMOKE: 0.5, FIRE: 0.25 },       // PER_ENEMY x enemies when it is called, never under MIN, no more than MEN count: there are two guns and two racks however many men there are.
-                                                                          // 500 against 5, 800 against 8, 1500 against 15 or more: what 4 of 10 sorties lose on the real layout (test/sim_balance.mjs)
+                                                                          // 500 against 5, 800 against 8, 1500 against 15 or more: what 4 of 10 sorties lost on the first layout.
+                                                                          // Two models disagree since: whole rounds with AA crews that hit with 58 % (sim_balance) shoot 8 to 9 of 10 down, the guesses about people (test_gunship balance) 3 of 10. Settle it on a real round's log, not here
   // small arms and tank machine guns: HP a hit, and HP a second for the whole side with a reserve of BURST. AA and missiles have no such limit
   RIFLE: { HIT: 0.5, CAP: 3, BURST: 6, RANGE: 8192, MIN_UP: 15, SKY_EVERY: 0.5 },
   TANK_MG: { CAP: 5, BURST: 5 },

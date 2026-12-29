@@ -29,11 +29,12 @@ const grG = LAYOUT.grid || null, grD = grLoad(grG), grOk = !!grD;
 const grC = grOk ? grD.c : new Uint8Array(0), grCx = grOk ? grG.clear.x0 : 0, grCy = grOk ? grG.clear.y0 : 0, grCk = grOk ? 1 / grG.clear.cell : 1, grCn = grOk ? grG.clear.nx : 0, grCm = grOk ? grG.clear.ny - 1 : 0;
 const grH = grOk ? grD.h : new Float32Array(0), grHx = grOk ? grG.height.x0 : 0, grHy = grOk ? grG.height.y0 : 0, grHk = grOk ? 1 / grG.height.cell : 1, grHn = grOk ? grG.height.nx : 0, grHm = grOk ? grG.height.ny - 1 : 0;
 const grS = grOk ? grD.s : new Uint8Array(0), grP = grOk ? grD.p.at : new Int32Array(0), grPh = grOk ? grD.p.h : new Float32Array(0), grFine = grOk ? grD.p.n : 0;
+/** @type {((x: number, y: number, c: number) => number) | null} */ let grHole = null;      // a wall section that breaks stands in a hole of this ground (48_break sets it)
 function grClear(x, y) {
   let u = (x - grCx) * grCk, v = (y - grCy) * grCk; const i = Math.floor(u), j = Math.floor(v);
   if (!(i >= 0 && j >= 0 && i < grCn - 1 && j < grCm)) return -64;
   u -= i; v -= j; const k = j * grCn + i, q = k + grCn, a = grC[k], b = grC[q];
-  const lo = a + (grC[k + 1] - a) * u; return lo + (b + (grC[q + 1] - b) * u - lo) * v - 64;
+  const lo = a + (grC[k + 1] - a) * u; const f = lo + (b + (grC[q + 1] - b) * u - lo) * v - 64; return grHole ? grHole(x, y, f) : f;
 }
 function grHeight(x, y) {        // NaN outside
   let u = (x - grHx) * grHk, v = (y - grHy) * grHk; const i = Math.floor(u), j = Math.floor(v);

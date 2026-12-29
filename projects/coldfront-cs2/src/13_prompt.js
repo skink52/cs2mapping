@@ -23,6 +23,8 @@ function prMove(id, pos) {
 function prDrop(id) { const pt = prPts.get(id); if (!pt) return; prUnbin(pt); prPts.delete(id); }
 function prReset() { prCells.clear(); prPts.clear(); }
 function prReach(pt, pos, extra) { return Math.abs(pos.z - pt.pos.z) <= pt.z && dist2(pos, pt.pos) <= pt.r + extra; }
+// a press found a wall before this point: from here its word is not shown again for a moment, and what lies on his side of the wall is
+const prNo = (p, pt, pos) => !!p.ptNo && p.ptNo.id === pt.id && TNOW < p.ptNo.till && dist2(p.ptNo.at, pos) < 16;
 // the best point within reach: priority, then the angle to the view, then the distance. Leaves the words shown in p.ptText
 function prFind(p, pawn, at) {
   const pos = at, cx = Math.floor(pos.x / PR_CELL), cy = Math.floor(pos.y / PR_CELL);
@@ -30,7 +32,7 @@ function prFind(p, pawn, at) {
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
     const c = prCells.get((cx + i) * 65536 + cy + j); if (!c) continue;
     for (let k = 0; k < c.length; k++) {
-      const pt = c[k]; if (!prReach(pt, pos, 0)) continue;
+      const pt = c[k]; if (!prReach(pt, pos, 0) || prNo(p, pt, pos)) continue;
       let t; try { t = pt.can(p); } catch (e) { logErr("prompt " + pt.id, e); continue; }
       if (!t) continue;
       if (!eye) eye = eyeOf(pawn);
@@ -69,7 +71,7 @@ function prFoot(p, pawn, r, dt) {
   const eye = v3(r.pos.x, r.pos.y, r.pos.z + 60), to = v3(pt.pos.x, pt.pos.y, pt.pos.z + (pt.eyeZ || 40)), d = dist3(eye, to);
   if (d > 40 && !pt.through) {
     const tr = trace("use", { start: eye, end: to, ignoreEntity: pawn, ignorePlayers: true });
-    if (tr && tr.didHit && tr.fraction * d < d - (pt.solid || 40)) { bump("promptWalls"); return; }
+    if (tr && tr.didHit && tr.fraction * d < d - (pt.solid || 40)) { bump("promptWalls"); p.ptNo = { id: pt.id, at: v3(r.pos.x, r.pos.y, r.pos.z), till: TNOW + 3 }; prFind(p, pawn, r.pos); return; }
   }
   if (pt.hold) { H.kind = pt.kind; H.pt = pt; H.t = 0; H.need = pt.hold.secs; H.at = r.pos; holdDraw(p, pt); return; }
   bump("uses");

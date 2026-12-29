@@ -22,10 +22,10 @@ CONFIG.BIKE = {
   USE: { R: 80, FAST: 150 },                                // no getting off faster than FAST
   RULE: { FIRST: 20, RESPAWN: 45, WRECK: 20, IDLE: 60, HOME: 400, NEAR: 600 },
   CAM: { D: [58, 130, 16], P: [66, 105, 20], RET: 0.15 },   // pivot over the ground, back, lift: driver, passenger
-  // the passenger's own weapon, fired by the script: damage, rounds/s, magazine, s to load, cone standing, and what full speed adds to it
+  // the passenger's own weapon, fired by the script: damage, rounds/s, magazine, s to load, its sound; cone standing, and what full speed adds to it
   GUNS: {
-    weapon_galilar: [30, 10, 35, 3], weapon_ak47: [36, 10, 30, 2.5], weapon_mp5sd: [27, 12, 30, 3], weapon_m4a1: [33, 11, 30, 3], weapon_negev: [30, 11, 100, 5.7], weapon_m249: [30, 11, 100, 5.7],
-    weapon_ssg08: [88, 0.8, 10, 3.7], weapon_awp: [110, 0.7, 5, 3.7], OTHER: [26, 5, 20, 2.3],
+    weapon_galilar: [30, 10, 35, 3, "riflefire"], weapon_ak47: [36, 10, 30, 2.5, "riflefire"], weapon_mp5sd: [27, 12, 30, 3, "smgfire"], weapon_m4a1: [33, 11, 30, 3, "riflefire"], weapon_negev: [30, 11, 100, 5.7, "mgfire"], weapon_m249: [30, 11, 100, 5.7, "mgfire"],
+    weapon_ssg08: [88, 0.8, 10, 3.7, "snipefire"], weapon_awp: [110, 0.7, 5, 3.7, "snipefire"], OTHER: [26, 5, 20, 2.3, "pistolfire"],
   },
   CONE: [0.012, 0.03], RANGE: 5000, MAX_ONE: 95,            // MAX_ONE: no single round kills a healthy man from a moving bike
   // where things are on the model until the layout export brings models/bikes/parts.json (LAYOUT.models.bike_w, bike_e)

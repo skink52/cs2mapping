@@ -100,6 +100,11 @@ def build(C):
         u, v = np.meshgrid(np.linspace(q[0], q[2], int((q[2] - q[0]) / 64) + 2), np.linspace(q[1], q[3], int((q[3] - q[1]) / 64) + 2)); z = C.ground(u, v)
         w = R.water[np.clip(((v - R.y0) / 8).astype(int), 0, R.ny - 1), np.clip(((u - R.x0) / 8).astype(int), 0, R.nx - 1)]
         box(q, float(min(z.min(), -120)) - 40, max(float(z.max()), float(w.max())) + 420, 'nav/no%d' % k)
+    import breaks
+    for i, w, x, y, wide in breaks.places(C.d):                                           # a hole that only opens when the wall is shot: bots never plan a way through it, men walk through
+        r = math.radians(breaks.pose(w, x, y)); m = math.ceil(wide / 24); z = float(C.ground(np.array([x]), np.array([y]))[0])
+        for j in range(m):
+            e = (j - (m - 1) / 2) * wide / m; q = (x + math.cos(r) * e - 14, y + math.sin(r) * e - 14, x + math.cos(r) * e + 14, y + math.sin(r) * e + 14); C.nav_rects.append(q); box(q, z - 60, z + 260, 'nav/breach%d_%d' % (i, j))
     C.nav_up = []
     for i, b in enumerate(C.d['buildings']):                                              # first floors, roofs and the tops of the roof clips
         if b.get('roof') == 'none' and not b.get('enter'): continue

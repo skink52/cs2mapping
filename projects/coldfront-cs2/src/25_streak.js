@@ -11,7 +11,9 @@ const stkGun = (p) => p.stk.got.has("gun") && !!classOf(p.cls).up;
 function stkName(p, id) { return id === "gunship" ? "GUNSHIP" : id === "rockets" ? "ROCKETS" : id === "gun" ? CONFIG.KITS[classOf(p.cls).up || p.kit].name[p.team] : "GRENADES"; }
 // the reward F gives now: grenades and the gun first, the gunship only while one would come
 const STK_ORDER = ["grenades", "gun", "rockets", "gunship"];
-function stkPick(p) { const D = p.stk.due; for (const id of STK_ORDER) if (D.includes(id) && (id !== "gunship" || !gsWhy(p))) return id; return ""; }
+function stkPick(p) { const D = p.stk.due; for (const id of STK_ORDER) if (D.includes(id) && (id === "gunship" ? !gsWhy(p) : id !== "grenades" || !stkFull(pawnOf(p.slot)))) return id; return ""; }
+// both grenades still in his pouch: a second load would give him nothing, so the reward waits
+function stkFull(pawn) { try { return !!pawn && STK.GRENADES.every((c) => findGun(pawn, c)); } catch (e) { return false; } }
 // in a seat F does nothing: only the gunship is said there, because its time runs; the rest is said when he is out
 function stkSay(p) {
   if (p.seat) { if (p.stk.token && !gsWhy(p)) toast(p, "GET OUT: GUNSHIP", 4); return; }
@@ -54,7 +56,7 @@ function stkTake(p, pawn, id) {
   } else if (id === "rockets") {      // in his pack, not a tube in the hand: he takes them out like the first ones
     if (!classOf(p.cls).engineer) { stkDrop(p, id); return false; }
     enStock(p).rockets = Math.min(2 * CONFIG.ENGINEER.ROCKETS, enStock(p).rockets + CONFIG.ENGINEER.ROCKETS); toast(p, "+" + CONFIG.ENGINEER.ROCKETS + " ROCKETS", 2.5);
-  } else { K.got.add("grenades"); for (const c of STK.GRENADES) give(pawn, c, false); }
+  } else { if (stkFull(pawn)) return false; K.got.add("grenades"); for (const c of STK.GRENADES) give(pawn, c, false); }
   stkDrop(p, id); bump("rewardsTaken"); if (K.due.length) stkSay(p);
   return true;
 }

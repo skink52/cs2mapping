@@ -197,7 +197,7 @@ def briefing(C, s, box):
         P.prop('chair', 4, 48, 0, 166); pin('calendar', 'n', 356, 96); pin('trains', 'n', 392, 102); P.prop('clock', 42, 1.5, 128); board(470); P = on('n', 541); P.prop('metalshelf2', 0, 15.5)
         locker_row((52, 101, 150), 'w'); bags(on('w', 101), -40, 1, 71, 3); S_.radiator(on('w', 303), ribs=5); pin('skat', 'w', 303, 100, 1.3)
         rack(on('w', 497), (('overall', -21, '96 102 66'), ('shirt', 0, '104 108 76'), ('overall', 21, '90 96 64'))); bags(on('w', 497), -20, 2, 18, 1)
-        S_.along(on('w', 650), 'bunk'); bags(on('w', 650), -30, 6, 64.5, 1); P = on('w', 730); P.prop('ammocrate', 0, 18); P.prop('ammocrate', 2, 18, 22.4, 3); P.prop('ammobox', -20, 17, 44.8, 12)
+        S_.along(on('w', 650), 'bunk'); bags(on('w', 650), -30, 6, 55, 1); P = on('w', 730); P.prop('ammocrate', 0, 18); P.prop('ammocrate', 2, 18, 22.4, 3); P.prop('ammobox', -20, 17, 44.8, 12)
         S_.bench(on('e', 109)); bags(on('e', 109), -18, 2, 18); pin('mill', 'e', 109, 96, 1.6); locker_row((254, 303, 352), 'e'); bags(on('e', 303), -30, 1, 71, 2)
         rack(on('e', 497), (('overall', -20, '92 98 64'), ('sweater', 2, '100 104 74'), ('overall', 22, '98 104 70'))); pin('evacuate', 'e', 632, 92, 1.3); pin('border', 'e', 670, 94, 1.2)
         P = on('e', 744); I.own(P, 'shelf'); [I.own(P, 'files', x, 2, z, solid=False) for x, z in ((-15, 21), (14, 21), (-14, 50.4), (15, 35.8))]; on('e', 688).prop('footlocker', 0, 14)

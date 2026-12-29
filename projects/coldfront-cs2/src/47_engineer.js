@@ -233,7 +233,7 @@ mod({
     const k = (TICK + p.slot) & 31, id = "mine" + p.slot; if (k === 9) enRefill(p, rosterAt[p.slot], 0.5);
     const r = rosterAt[p.slot]; if (k === 17 && toHas(p) && !p.held && !p.hudp.hints.has("torch") && tkAll.some((v) => v.team === p.team && vehAlive(v) && v.hp < v.hpMax * CONFIG.REPAIR.FULL && dist3(v.pose.pos, r.pos) < CONFIG.TORCH.TELL)) hintOnce(p, "torch", "E (HOLD)  TORCH");
     if ((k & 7) !== 6 || p.hold.kind) return;                          // one tick before his prompt is looked up
-    const down = !p.held && enStock(p).mines > 0 && eyeOf(pawn).pitch >= CONFIG.MINE.LOOK;
+    let down = !p.held && game.phase === "battle" && enStock(p).mines > 0; if (down) { const e = eyeOf(pawn), a = e.yaw * D2R, M = CONFIG.MINE; down = e.pitch >= M.LOOK && mineAllowed(p, v3(r.pos.x + Math.cos(a) * M.AHEAD, r.pos.y + Math.sin(a) * M.AHEAD, r.pos.z)); }      // the word only where one may lie
     if (!down) { prDrop(id); return; }
     if (prPts.has(id)) prMove(id, r.pos); else prAdd({ id, kind: "mine", pos: r.pos, r: 60, prio: 5, through: true, can: (q) => (q === p && !q.held && enStock(q).mines > 0 ? "(HOLD)  MINE" : ""), use() {}, hold: { secs: CONFIG.MINE.HOLD, text: "MINE", done: (q, w) => { enMine(q, w); prDrop(id); } } });
   },

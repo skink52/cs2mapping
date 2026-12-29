@@ -166,7 +166,7 @@ if (CONFIG.BIKE.ON && typeof Instance.OnGrenadeThrow === "function") Instance.On
 
 // ------------------------------------------------------------------ the passenger's gun: his own main weapon as it was put away (p.stowed), its rounds, rate and bite; the script fires it like the tank's roof gun
 // the main weapon; an empty one leaves him his pistol
-function bkGunOf(p) { const L = (p.stowed || []).filter((q) => q.clip !== undefined), k = L.find((q) => q.clip + q.res > 0) || L[0]; if (!k) return null; const G = CONFIG.BIKE.GUNS[k.c] || CONFIG.BIKE.GUNS.OTHER; return { k, dmg: G[0], rps: G[1], mag: Math.max(G[2], k.clip), load: G[3], next: 0, till: 0 }; }
+function bkGunOf(p) { const L = (p.stowed || []).filter((q) => q.clip !== undefined), k = L.find((q) => q.clip + q.res > 0) || L[0]; if (!k) return null; const G = CONFIG.BIKE.GUNS[k.c] || CONFIG.BIKE.GUNS.OTHER; return { k, dmg: G[0], rps: G[1], mag: Math.max(G[2], k.clip), load: G[3], snd: G[4], next: 0, till: 0 }; }
 function bkLoaded(g) { const n = clampN(g.mag - g.k.clip, 0, g.k.res); g.k.clip += n; g.k.res -= n; g.till = 0; }
 function bkFire(v) {
   const D = v.data, S = D.S, g = D.gun, C = CONFIG.BIKE, p = bkMan(v, 1), r = p ? rosterAt[p.slot] : undefined; if (!p || p.bot || !r || !r.alive || !r.pawn) return; const e = eyeOf(r.pawn); afkLook(p, e);
@@ -176,7 +176,7 @@ function bkFire(v) {
   // at what lies under the crosshair of his camera, from his shoulder. The camera hangs BACK behind him: what is behind him does not count
   const c = v.seats[1].cam, B = angleBasis({ pitch: e.pitch, yaw: e.yaw, roll: 0 }), s = D.M.seat_passenger, eye = vadd(v3(S.x, S.y, S.z + c.pivot.z), B.u, c.lift), end = vadd(eye, B.f, C.RANGE), tr = glTrace("gun", { start: eye, end, ignoreEntity: ignoreFor(eye, end, v.ent.hit || r.pawn) }), h = vehHit(eye, end, { team: 0, skip: v, r: 0 });
   const aim = vadd(eye, B.f, Math.max(60, C.RANGE * Math.min(tr && tr.didHit ? tr.fraction : 1, h ? h.t : 1))), from = local(v.pose.pos, v.pose.B, [s[0], 0, s[2] + 26]), dir = spreadDir(vnorm(vsub(aim, from)), C.CONE[0] + C.CONE[1] * clampN(bkSpeed(v) / C.TOP.ROAD, 0, 1));
-  const far = hitscan({ pos: from, dir, range: C.RANGE, by: p.slot, team: p.team, dmg: Math.min(C.MAX_ONE, g.dmg), src: "gun", ignore: v.ent.hit || r.pawn, veh: 0, air: 0, skip: v }), m = vadd(from, dir, 24); fxMuzzle(m, angOf(dir)); if ((g.k.clip & 1) || g.rps < 6) tracer(m, dir, Math.max(1, far - 24)); sndAt("mgfire", m);
+  const far = hitscan({ pos: from, dir, range: C.RANGE, by: p.slot, team: p.team, dmg: Math.min(C.MAX_ONE, g.dmg), src: "gun", ignore: v.ent.hit || r.pawn, veh: 0, air: 0, skip: v }), m = vadd(from, dir, 24); fxMuzzle(m, angOf(dir)); if ((g.k.clip & 1) || g.rps < 6) tracer(m, dir, Math.max(1, far - 24)); sndAt(g.snd, m);
 }
 
 // ------------------------------------------------------------------ one tick

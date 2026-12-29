@@ -72,6 +72,7 @@ Balance on the real layout: [SCRIPT_REVIEW_1.md](SCRIPT_REVIEW_1.md), "Balance".
 | `06_cfg_bike`, `37_bike_core`, `38_bike` | the motorbikes: numbers; motion; seats, figures, hits, the passenger's gun ([SCRIPT_BIKE.md](SCRIPT_BIKE.md), `test/test_bike.mjs`) |
 | `40_gunship`, `42_blast`, `43_proj` | aircraft and guns; explosions; one loop for all projectiles |
 | `44_glass` | window panes that break by shots, blasts, knives and men; back each round (`test/test_glass.mjs`) |
+| `48_break` | cracked wall sections (`cf_brw_NN`, places in the layout: `breach` of a wall) that one tank shell, rocket, mine or 105 mm round opens, three 40 mm rounds, or a tank: at speed (it keeps 55 %), or pushing against it for 1.5 s. Holes are 176 u, the hull 146; `test/probe_breach.mjs` drives a tank at each. The tanks' ground has the hole; `brkClear` fills it while the section stands. Props `cf_brk_NNN` break by shots, blasts and under machines. All whole again each round (`test/test_break.mjs`) |
 | `45_launcher`, `46_missile`, `47_engineer`, `50_mounted` | tubes and racks; lock and flight; repair, torch, mines, rockets; AA guns |
 | `60_conquest`, `62_spawnsafe` | flags, tickets, waves; sanctuaries, cover, fade |
 | `70_hudq`, `71_hud`, `72_sight`, `75_sound` | write queue; panels; sight marks; sound starts |

@@ -33,6 +33,11 @@ SOURCES = {'houses': (WORK + '/own/houses/out', 'addon'), 'gunships': (WORK + '/
            'shops': ('F:/CS2Offload/coldfront_extras_20261229/shops/addon', 'addon'),          # signs, shop windows, posters: tools/make_shops.py writes them
            'litter': ('F:/CS2Offload/coldfront_extras_20261229/litter/addon', 'addon'),        # rubbish and marks on the ground and walls: tools/make_litter.py writes them
            'yard': ('F:/CS2Offload/coldfront_extras_20261229/yard/addon', 'addon'),            # playground, gardens, bus stop: tools/make_yard.py writes them
+           'advent': ('F:/CS2Offload/coldfront_extras_20261229/advent/addon', 'addon'),        # the market in December: tools/make_advent.py writes it
+           'banks': ('F:/CS2Offload/coldfront_extras_20261229/banks/addon', 'addon'),          # hedge and grass of the field banks: tools/make_banks.py writes them
+           'breaks': ('F:/CS2Offload/coldfront_extras_20261229/breaks/addon', 'addon'),        # walls and props that break: tools/make_breaks.py writes them
+           'wallart': ('F:/CS2Offload/coldfront_extras_20261229/wallart/addon', 'addon'),      # paint on the border wall: tools/make_wallart.py writes it
+           'feet': ('F:/CS2Offload/coldfront_extras_20261229/feet/addon', 'addon'),            # drifts, grass, dressing at the foot of walls: tools/make_feet.py writes them
            'wheel': ('F:/CS2Offload/coldfront_extras_20261229/wheel/addon', 'addon'),          # the mill wheel's two materials at Valve's paths: tools/make_wheel.py writes them
            'small': ('F:/CS2Offload/coldfront_work_20261228/fix_play/small/addon', 'addon'),  # tracer, tank shell, mine, ammunition crate: models/small/build.py writes them
            'bikes': (WORK + '/models/bikes/out/addon', 'addon'),                           # the two motorbikes: models/bikes/build.py writes them

@@ -5,7 +5,7 @@ const SIGHT_MARKS = ["gun", "lead", "lock"], SIGHT_FINE = Math.round(CONFIG.HUD.
 const SX = Array.from({ length: 2 * CONFIG.HUD.SIGHT.NX + 1 }, (_, i) => "x" + i), SY = Array.from({ length: 2 * CONFIG.HUD.SIGHT.NY + 1 }, (_, i) => "y" + i);
 const ARC_N = Math.round(360 / CONFIG.HUD.ARC.STEP), ARC_TONES = { shell: "a_shell", tank: "a_tank", missile: "a_missile" };
 Object.assign(HUD_RULES, {
-  cf_xh: (p) => p.hudp.sightOn && isUp(p), cf_ring: (p) => p.hudp.sightOn && isUp(p) && hqShown(p, "cf_ring"),
+  cf_xh: (p) => p.hudp.sightOn && isUp(p) && hqShown(p, "cf_xh"), cf_ring: (p) => p.hudp.sightOn && isUp(p) && hqShown(p, "cf_ring"),
   cf_p_gun: (p) => markUp(p, "gun"), cf_p_lead: (p) => markUp(p, "lead"), cf_p_lock: (p) => markUp(p, "lock"),
   cf_arc_1: (p) => arcUp(p, 0), cf_arc_2: (p) => arcUp(p, 1), cf_arc_3: (p) => arcUp(p, 2),
 });

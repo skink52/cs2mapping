@@ -4,7 +4,7 @@
 const flags = [];
 /** @type {any} */
 const game = { phase: "none", phaseEnd: 0, start: 0, round: 0, rounds: 0, tickets: { 2: 0, 3: 0 }, full: 1, players: 0, bleed: { 2: 0, 3: 0 }, bleeding: { 2: false, 3: false }, held: { 2: 0, 3: 0 },
-  over: false, overAt: 0, clock: false, empty: false, winner: 0, why: "", reason: 0, fallback: 0, low: { 2: 0, 3: 0 }, small: false, warned: { final: false, 2: false, 3: false }, wave: { 2: 0, 3: 0 }, score: { 2: 0, 3: 0 }, flagAt: 0, tickAt: 0, growAt: 0, end: null };
+  over: false, overAt: 0, clock: false, empty: false, askAt: 0, winner: 0, why: "", reason: 0, fallback: 0, low: { 2: 0, 3: 0 }, small: false, warned: { final: false, 2: false, 3: false }, wave: { 2: 0, 3: 0 }, score: { 2: 0, 3: 0 }, flagAt: 0, tickAt: 0, growAt: 0, outTick: 0, end: null };
 
 function loadFlags() {
   const was = new Map(flags.map((f) => [f.id, f])); flags.length = 0;
@@ -79,7 +79,7 @@ function onSides() { let n = 0; for (const p of players.values()) if (onSide(p) 
 function setActive(all) { game.small = !all; const S = CONFIG.FLAGS.SMALL_IDS; for (const f of flags) { f.active = all || S.includes(f.id) || !flags.some((q) => S.includes(q.id)); f.state = f.active ? "idle" : "locked"; } }
 function startGame() {
   const P = CONFIG.PHASE, prep = game.rounds === 0 ? P.PREP_FIRST : P.PREP;
-  Object.assign(game, { phase: "prep", phaseEnd: TNOW + prep, start: TNOW + prep, round: game.rounds + 1, over: false, overAt: 0, winner: 0, why: "", fallback: 0, flagAt: 0, growAt: 0, end: null });
+  Object.assign(game, { phase: "prep", phaseEnd: TNOW + prep, start: TNOW + prep, round: game.rounds + 1, over: false, overAt: 0, winner: 0, why: "", fallback: 0, flagAt: 0, growAt: 0, outTick: 0, end: null, empty: false, askAt: 0 });
   game.players = onSides(); game.full = CONFIG.TICKETS.BASE; setActive(game.players >= CONFIG.FLAGS.SMALL);
   for (const t of TEAMS) { game.tickets[t] = game.full; game.bleed[t] = 0; game.bleeding[t] = false; game.held[t] = 0; game.low[t] = 0; game.warned[t] = false; game.wave[t] = 0; }
   game.warned.final = false; feedLines.length = 0;
@@ -182,7 +182,8 @@ function flagDefence(a, apos, vpos, air) {
 // ------------------------------------------------------------------ tickets
 function loseTicket(team, n) {
   if (game.phase !== "battle" || !onSide({ team }) || !(n > 0)) return;
-  const was = game.tickets[team], K = CONFIG.TICKETS; game.tickets[team] = Math.max(0, was - n); stats.lost[team] += was - game.tickets[team];
+  if (game.tickets[otherTeam(team)] <= 0 && TICK > game.outTick) return;      // the other side ran out first: the round is lost for them, though it is ended only at the next look
+  const was = game.tickets[team], K = CONFIG.TICKETS; game.tickets[team] = Math.max(0, was - n); stats.lost[team] += was - game.tickets[team]; if (was > 0 && !game.tickets[team]) game.outTick = TICK;
   while (game.low[team] < K.LOW.length && game.tickets[team] <= K.LOW[game.low[team]]) {
     const m = K.LOW[game.low[team]++]; if (game.tickets[team] <= 0) continue;
     feed(TEAM_NAME[team] + ": " + m + " TICKETS LEFT", team === T ? "e" : "w");
@@ -198,7 +199,11 @@ function tickTickets(dt) {
   const K = CONFIG.TICKETS, F = CONFIG.FLAGS;
   // the server stood empty: the first man there starts an old battle anew
   if (![...players.values()].some(onSide)) game.empty = true;
-  else if (game.empty) { game.empty = false; if (TNOW - game.start >= K.YOUNG) { log("people again after an empty server: a new round"); resetRound(true); return; } }
+  else if (game.empty) {                         // CS2 is asked first: only its own restart brings broken walls, panes and props back. If it does not come the script starts alone
+    if (TNOW - game.start < K.YOUNG) game.empty = false;
+    else if (!game.askAt) { game.askAt = TNOW; log("people again after an empty server: a new round"); Console.ServerCommand("mp_restartgame 1"); }
+    else if (TNOW - game.askAt > K.ASK) { log("CS2 made no new round: the script restarts its own"); resetRound(true); return; }
+  }
   if (TNOW - game.start < K.YOUNG || onSides() >= 2 * game.players) growBattle();      // later on only when twice as many are there
   if (flags.some((f) => !f.active)) {            // more men came: the outer flags open, and stay open for this round
     if (onSides() < F.SMALL) game.growAt = 0;

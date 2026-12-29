@@ -52,7 +52,7 @@ def wall_run(C, key, line, h, t, look, mat, gaps=(), layer=None, tag=None, wire=
     """a wall that follows the ground, in stretches between its gaps [(x, y, width)]"""
     line = [q[:2] for q in line]; L = S.cum(line)[-1]; layer = layer or ('world' if h >= 110 else 'detail'); r = C.rng('town/' + key)
     ns = S.spans(L, [(S.arc(line, g)[0], g[2]) for g in gaps]); d0 = Fr(line[0], math.degrees(math.atan2(line[1][1] - line[0][1], line[1][0] - line[0][0])), 0).u
-    K = Kit(C, key, d0, 50.0 if look in ('bags', 'logs', 'mound', 'bank') else None)
+    K = Kit(C, key, d0, 50.0 if look in ('bags', 'logs', 'mound', 'bank') else None); old_bank = look == 'bank' and t >= 40 and LK.SNOW and C.look == 'full' and P_OUT.ready(C)
     if not ns and L > t:                                                # an opening as wide as the wall: the stones at the foot of it stay, 3 u over the ground, nothing to trip over
         pts, g, lo, _ = run(line, 0, L, C, t); layer = 'detail'; K.add(layer, S.ribbon(pts, t, [q - 24 for q in lo], [q + 3 for q in g], mat, None))
     for a, b in ns:
@@ -75,12 +75,12 @@ def wall_run(C, key, line, h, t, look, mat, gaps=(), layer=None, tag=None, wire=
             C.mesh(S.ribbon(pts, t, [q - 20 for q in lo], [q + h for q in g], 'clip'), 'clip', key + '/clip'); continue
         cut = P_OUT.panels(C, K, key, line, a, b, h, t, look == 'slalom') if look in ('panel', 'slalom') else None
         if cut is not None:                                             # real panels: of the wall itself only a thin core stays, inside them
-            K.add(layer, S.ribbon(pts, t * .36, [q - 24 for q in lo], [q + h - cut for q in g], mat, None)); C.mesh(S.ribbon(pts, t, [q - 20 for q in lo], [q + h for q in g], 'clip'), 'clip', key + '/clip')
+            K.add(layer, S.ribbon(pts, t * .24, [q - 24 for q in lo], [q + h - cut for q in g], mat, None)); C.mesh(S.ribbon(pts, t, [q - 20 for q in lo], [q + h for q in g], 'clip'), 'clip', key + '/clip')
             if wire and not P_OUT.barbs(C, key, line, a, b, h): wire_top(K, C, line, a, b, h)
             continue
         if look == 'border': segments(K, C, line, a, b, h, t, layer, mat)
-        else: K.add(layer, S.ribbon(pts, t, [q - 24 for q in lo], [q + h for q in g], mat, None))
-        if look == 'plain': continue
+        else: K.add(layer, S.ribbon(pts, t, [q - 24 for q in lo], [q + h for q in g], mat, 'earth' if old_bank else None))      # earth: no snow cap of its own, walls_extra.turf lies over it
+        if look == 'plain' or old_bank: continue
         if look == 'border':                                            # the pipe on top of the segments
             q = w + 7; K.add('trim', sweep(pts, g, [(q * math.cos(x), h - 5 + 11 * math.sin(x)) for x in [math.pi * k / 4 for k in range(8)]], 'concrete', .8))
         elif look == 'slalom':

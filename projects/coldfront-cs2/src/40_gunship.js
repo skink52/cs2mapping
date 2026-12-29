@@ -163,9 +163,9 @@ function gsSortie(p) {
   return gsCall(p.team, p);
 }
 // F again before he is aboard: the seat is free for others and his to take once more. True when there was something to give back
+function gsRefund(p) { const K = p.stk; if (!K.token) { K.token = true; K.seatT = 0; K.seatAt = TNOW; if (!K.due.includes("gunship")) K.due.push("gunship"); } }
 function gsCancel(p) {
-  const S = GS; if (!S || S.want !== p.slot || p.bot) return false; S.want = -1; S.vac = TNOW;
-  const K = p.stk; if (!K.token) { K.token = true; K.seatT = 0; K.seatAt = TNOW; if (!K.due.includes("gunship")) K.due.push("gunship"); }
+  const S = GS; if (!S || S.want !== p.slot || p.bot) return false; S.want = -1; S.vac = TNOW; gsRefund(p);
   toast(p, "SEAT GIVEN UP", 2); bump("gsCancelled"); return true;
 }
 function gsCall(team, p) {
@@ -246,7 +246,7 @@ function gsBoard(S) {
   if (TNOW > S.t1 - 3) { gsCancel(p); toast(p, "TOO LATE", 2); return; }      // hardly any station left: he keeps his seat for the next one
   const door = gsDoor(p, r); if (TNOW >= t - R.SOON && TNOW >= S.sayAt && p.deployed) { S.sayAt = TNOW + 1; if (!door) toast(p, "GO TO A FLAG", 1.2); else if (TNOW < t) toast(p, "ABOARD IN " + Math.ceil(t - TNOW), 1.2); }
   if (TNOW < t) return;
-  if (!r || !r.alive || !r.pawn || !door || TNOW - p.spawnAt < 0.3) { if (late) gsVacant(S); return; }
+  if (!r || !r.alive || !r.pawn || !door || TNOW - p.spawnAt < 0.3) { if (late) { toast(p, "SEAT GIVEN UP", 3); gsVacant(S); } return; }
   if (p.seat) { if (p.seat.v) vehLeave(p, r.pawn, "vehicle"); else mountLeave(p, r.pawn, "key"); }
   const was = p.deployed; if (!was) { p.deployed = true; p.deployedAt = TNOW; p.safe.until = -1; }
   if (!vehEnter(p, r.pawn, S.v, 0)) { p.deployed = was; if (late) gsVacant(S); }
@@ -382,7 +382,8 @@ function gsFall(v) {
   // a map with no crash place: down along its own way, no wreck left
   const to = site || v3(P.pos.x + h.x * 1500 - (P.pos.x - gsPlane.c[0]) * 0.3, P.pos.y + h.y * 1500 - (P.pos.y - gsPlane.c[1]) * 0.3, DATUM), secs = clampN(dist3(P.pos, to) / T0.CRASH_V, T0.CRASH_MIN, T0.CRASH_MAX), k = 1.15 / secs;
   gsLook(S); gsParts(S.team, (i) => i > 2, false);      // the left wing goes, the two left engines (prop 1 and 2) stand still
-  S.crash = { at: TNOW, secs, p0: P.pos, v0: P.vel, p1: to, v1: v3((to.x - P.pos.x) * k, (to.y - P.pos.y) * k, (to.z - P.pos.z) * 1.6 / secs), wreck: !!site, site, done: false }; S.st = "crash"; S.want = -1; gsNow = null;
+  S.crash = { at: TNOW, secs, p0: P.pos, v0: P.vel, p1: to, v1: v3((to.x - P.pos.x) * k, (to.y - P.pos.y) * k, (to.z - P.pos.z) * 1.6 / secs), wreck: !!site, site, done: false }; S.st = "crash"; gsNow = null;
+  const w = players.get(S.want); S.want = -1; if (w && !w.bot && w.team === S.team) gsRefund(w);      // he waited for a seat that is gone: the reward stays his
   announceTeam(S.team, "GUNSHIP LOST", "", "bad", 4, 3); announceTeam(foe, "GUNSHIP DOWN", "", "good", 4, 3);
   const q = players.get(v.last.slot); if (q) feed(String(q.name).slice(0, 16) + ": GUNSHIP DOWN", sideOf(foe));
   sndWarn("gsdown", { pos: P.pos, id: "gs" }); gsLamps(""); gsReport(S, "shot down by " + v.last.src);

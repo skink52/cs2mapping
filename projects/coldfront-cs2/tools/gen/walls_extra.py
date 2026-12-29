@@ -298,6 +298,7 @@ def gates(C):
         if not w: continue
         line = [tuple(map(float, p[:2])) for p in w['line']]; L = S.cum(line)[-1]; t, h = float(w['t']), float(w['h']); K = KK(line[0]); F = -face(C, line, 0, L, {}); own = i in LOOK and LOOK[i][0] != 'piers'; bank = t > 40 and i not in LOOK
         for g in w.get('gaps', ()):
+            if len(g) > 3: continue                                                                               # a section that breaks stands in it
             c = S.arc(line, g)[0]
             for e in (-1, 1):
                 s = c + e * g[2] / 2; room = s if e < 0 else L - s; l = min(g[2] / 2 - 4, room - (12 if bank else 4)); H = min(h - 12, 92.0 if kind == 'mesh' else 62.0)
@@ -332,6 +333,7 @@ def end_posts(C):
         for s, e in ((0.0, -1), (L, 1)):
             f = seat(C, line, s); u = (f.u[0] * e, f.u[1] * e)
             if W.buried(C, w['id'], S.at_s(line, s), u): continue
+            if any(abs(S.arc(line, q)[0] - s) < q[2] / 2 + 6 for q in w.get('gaps') or ()): continue          # the wall ends in a hole: its section brings its own post
             g = lambda z, q, c=1.6: [f.P(e * -3 + a, b, z) for a, b in ((-7 + c, -y + q), (7 - c, -y + q), (7, -y + q + c), (7, y - q - c), (7 - c, y - q), (-7 + c, y - q), (-7, y - q - c), (-7, -y + q + c))]
             KK(f.a).add('trim', (*T.loft([g(-20, 0), g(h + 6, 0), g(h + 9, 2)], ['concrete'] * 8, ('concrete', 'sill')), None)); n += 1
     [K.write() for K in KK.all.values()]
@@ -355,31 +357,108 @@ def heaps(C):
     return n
 
 
+def coping(K, at, a, b, hf, h, r):
+    """the top course of a field bank: flat, roughly squared stones laid along both faces and round free ends, 7 to 9 u high, their front 1 to 2.6 u proud of the wall. at(s, y, z) = place; seen, not touched. -> how many"""
+    n = 0; IN = 11.0
+    def stone(q, w, z0, z1):
+        """q = four corners (s, y) seen from above, the front edge first; w = how far the upper edge is drawn in"""
+        c = (sum(p[0] for p in q) / 4, sum(p[1] for p in q) / 4); up = [(p[0] + (c[0] - p[0]) * w, p[1] + (c[1] - p[1]) * w) for p in q]
+        V = [at.free(*p, z0) for p in q] + [at.free(*p, z1 - 1.6) for p in q] + [at.free(*p, z1 + r.uniform(-.5, .5)) for p in up]; F = []
+        for i in range(4):
+            j = (i + 1) % 4
+            if i != 2: F.append([i, j, j + 4, i + 4])                                   # not the back: it lies in the earth
+            F.append([i + 4, j + 4, j + 8, i + 8])
+        F += [[8, 9, 10, 11], [3, 2, 1, 0]]; import numpy as np
+        A, B, D = (np.array(V[k]) for k in (8, 9, 10))
+        if np.cross(B - A, D - A)[2] < 0: F = [f[::-1] for f in F]
+        K.add('trim', (V, F, ['ashlar' if r.random() < .3 else 'rubble'] * len(F)))
+    for y in (-1, 1):
+        s = a - 1.5
+        while s < b + 1.5 - 1:
+            l = r.uniform(20, 44); l = b + 1.5 - s if b + 1.5 - s - l < 14 else l; o = r.uniform(1.0, 2.6); g = r.uniform(.2, .6)
+            stone([(s + g, y * (hf + o)), (s + l - g, y * (hf + o + r.uniform(-.5, .5))), (s + l - g, y * (hf - IN)), (s + g, y * (hf - IN))], .035, h - r.uniform(7.0, 9.0), h + r.uniform(.8, 2.0)); s += l; n += 1
+    for e, s0 in ((-1, a), (1, b)):                                                     # across the ends, between the two rows
+        y = -hf + IN + .4; m = 2 * hf - 2 * IN - .8; k = max(1, round(m / 26)); l = m / k
+        for i in range(k): o = r.uniform(1.0, 2.4); y0 = y + i * l; stone([(s0 + e * o, y0 + .3), (s0 + e * o, y0 + l - .3), (s0 - e * IN, y0 + l - .3), (s0 - e * IN, y0 + .3)], .035, h - r.uniform(7.0, 9.0), h + r.uniform(.8, 2.0)); n += 1
+    return n
+
+
 def turf(C):
-    """the field banks are earth: only their foot is faced with stones, uneven in height; over it the earth and its dead grass hang down on the stones and round the ends. A skin 3 u thick on the body the design gives, so sight and hull stay"""
-    import town_walls as W, winter
+    """the field banks: walls of field stones with an earth core. The stones go up to a clean top course (coping()); behind it the earth lies as a low dome under snow, which reaches over the stones here and
+    there. Nothing of the earth hangs in front of the stones: that looked like a hide thrown over the wall. The first rows (detail, touched) hide behind the top course; what is higher is only seen (deco).
+    Grass and thorns: green.py banks()"""
+    import numpy as np, town_walls as W, winter
     if not winter.LK.SNOW: return
-    B = winter.Bag(C, 'bankturf', 'detail')
+    B, D = winter.Bag(C, 'bankturf', 'detail'), winter.Bag(C, 'banktop', 'deco', cell=2048); T_ = winter.X.MATS['g_dirt'][1]; cl = lambda v, a=0.0, b=1.0: max(a, min(b, v)); n_ = dict(walls=0, stones=0); KK = tiled(C, 'wall/coping')
+
+    def sheet(G, V, F, U, A, K, sm):
+        """corners, faces, and for each face corner its place in the picture, paint, tint: everything in the one material, so that it stays in one mesh a tile"""
+        c = np.mean(V, 0); o = G.G.setdefault(('g_dirt', True, *(int(q // G.cell) * G.cell for q in c[:2]), sm), ([], [], [], [], [])); k = len(o[0]); o[0].extend(tuple(map(float, q)) for q in V)
+        for f, u, a, t in zip(F, U, A, K): o[1].append([k + i for i in f]); o[2].append(u); o[3].extend([(*q, 0.0) for q in a]); o[4].extend([(*(min(1.0, w * x) for w, x in zip(winter.WHITE, q)), 1.0) for q in t]); G.tris += len(f) - 2
+        G.n += 1
+
+    def skin(G, P, uv, paint, tint, sm=70.0, keep=None):
+        """P [column][row] round the bank, the last column is the first again; faces look outwards"""
+        n, m = len(P) - 1, len(P[0]); V = [q for c in P[:-1] for q in c]; F, U, A, K = [], [], [], []
+        for i in range(n):
+            for j in range(m - 1):
+                if keep and not keep(i, j): continue
+                q = []
+                for e in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)):
+                    if all(math.dist(P[e[0]][e[1]], P[g[0]][g[1]]) > .05 for g in q): q.append(e)
+                if len(q) < 3: continue
+                a, b, c = (np.array(P[e[0]][e[1]]) for e in q[:3])
+                if np.linalg.norm(np.cross(b - a, c - a)) < .05: continue
+                F.append([(e[0] % n) * m + e[1] for e in q]); U.append([uv(*e) for e in q]); A.append([paint(*e) for e in q]); K.append([tint(*e) for e in q])
+        if F:
+            use = {i: k for k, i in enumerate(sorted({i for f in F for i in f}))}; sheet(G, [V[i] for i in use], [[use[i] for i in f] for f in F], U, A, K, sm)
+
     for w in C.d['walls']:
         if W.style(C, w)[0] != 'bank' or w['t'] < 40: continue
-        line = [tuple(map(float, p[:2])) for p in w['line']]; L = S.cum(line)[-1]; h, hf = float(w['h']), w['t'] / 2; r = C.rng('town/bankturf/' + w['id']); lowf, fine, snow, mud, puff = winter.wob(r, lo=170, hi=620), winter.wob(r, lo=44, hi=90), winter.wob(r, lo=60, hi=260), winter.wob(r, lo=40, hi=200), winter.wob(r, lo=36, hi=120); low = lambda s: h * min(.80, max(.24, .47 + .15 * lowf(s) + .025 * fine(s)))
+        line = [tuple(map(float, p[:2])) for p in w['line']]; L = S.cum(line)[-1]; h, hf = float(w['h']), w['t'] / 2; r = C.rng('town/bankturf/' + w['id'])
         for a, b in S.spans(L, [(S.arc(line, g)[0], g[2]) for g in w.get('gaps', ())]):
-            pts, g, _, _ = W.run(line, a, b, C, w['t']); Q, Z = [], []
-            for i in range(len(pts) - 1): n = max(1, round(math.dist(pts[i], pts[i + 1]) / 17)); Q += [tuple(pts[i][k] + (pts[i + 1][k] - pts[i][k]) * j / n for k in (0, 1)) for j in range(n)]; Z += [g[i] + (g[i + 1] - g[i]) * j / n for j in range(n)]
-            Q.append(tuple(pts[-1])); Z.append(g[-1]); A, D = S.offsets(Q, 1.0); s_ = S.cum(Q); m = len(Q) - 1; e0, e1 = (S.at_s(line, a + 4), S.at_s(line, a)), (S.at_s(line, b - 4), S.at_s(line, b)); out = [tuple((q[k] - p[k]) / 4 for k in (0, 1)) for p, q in (e0, e1)]
-            nl, nr = [(p[0] - q[0], p[1] - q[1]) for p, q in zip(A, Q)], [(p[0] - q[0], p[1] - q[1]) for p, q in zip(D, Q)]; ring = []                     # patches: ([(corner of the body, ground, outward, length along the ring)], facing)
-            for N, turn in ((nr, 0), (nl, 1)):
-                col = [((q[0] + n[0] * hf, q[1] + n[1] * hf), z, (n[0] + (out[0][0] if i == 0 else out[1][0] if i == m else 0), n[1] + (out[0][1] if i == 0 else out[1][1] if i == m else 0)), s_[i] + 5000 * turn, low(s_[i] + 5000 * turn), .9 + .5 * puff(s_[i] + 5000 * turn)) for i, (q, n, z) in enumerate(zip(Q, N, Z))]; ring.append((col, N[m // 2]))
-            for k, i in ((0, 0), (1, m)):
-                p, q = ring[0][0][i], ring[1][0][i]; c = [p] + [((p[0][0] + (q[0][0] - p[0][0]) * t, p[0][1] + (q[0][1] - p[0][1]) * t), p[1], out[k], p[3] + 48 * t, p[4] + (q[4] - p[4]) * t + 5, 1.2) for t in (.33, .67)] + [(*q[:3], p[3] + 48, *q[4:])]; ring.append((c, out[k]))
-            for col, face_ in ring:
-                P, H = [], []
-                for (c, z, n, s, lo, x) in col:
-                    rows_ = ((h + 2.6, .3), (h - .5, 3.0), (h - .33 * (h - lo), 3.3 + x), (h - .70 * (h - lo), 3.0 + .6 * x), (lo + 2.0, 2.1), (lo - .6, -.8))
-                    P.append([(c[0] + n[0] * d, c[1] + n[1] * d, z + y) for y, d in rows_]); H.append([y for y, _ in rows_])
-                ss = [q[3] for q in col]; T_ = winter.X.MATS['g_dirt'][1]; cl = lambda v: max(0.0, min(1.0, v))
-                B.grid('g_dirt', P, up=(*face_, .02), uv=lambda i, j: (ss[i] / T_, -H[i][j] / T_), paint=lambda i, j: (cl(.45 + .55 * mud(ss[i] + 31 * j)), cl(.10 + .16 * (1 - j / 5) + .42 * snow(ss[i] + 47 * j)), 0), smooth=60.0)
-    C.note('walls_extra: earth over the stones of the field banks, %d patches, %d triangles, %d meshes' % (B.n, B.tris, B.write()))
+            def field(k, lo, hi):
+                """uneven in two directions: f(along, across), about +-1"""
+                q = [(2 * math.pi / r.uniform(lo, hi), r.uniform(0, 6.28), r.uniform(0, 6.28), r.uniform(.5, 1)) for _ in range(k)]; n = sum(e[3] for e in q) * .6; return lambda x, y: sum(c * math.sin(f * (x * math.cos(g) + y * math.sin(g)) + e) for f, g, e, c in q) / n
+            big, mid, fine, white, soil, sag, torn = field(5, 90, 320), field(6, 34, 110), field(6, 17, 40), field(6, 60, 230), field(6, 40, 170), field(5, 110, 420), field(6, 26, 74); foot = [r.uniform(.56, .74) for _ in (0, 1)]; wide = [.3 if q > 1 and q < L - 1 else 1.0 for q in (a, b)]              # beside a gateway the end stays slim
+            bend = [q for q in S.cum(line) if a + 24 < q < b - 24]; st = sorted({a, a + 7.0, a + 17.0, b - 17.0, b - 7.0, b, *bend, *[q for q in S.stations(line, a, b, 10.5) if a + 24 < q < b - 24 and all(abs(q - c) > 15 for c in bend)]}); Q = [S.at_s(line, q) for q in st]; Lf, _ = S.offsets(Q, 1.0); _, g0, _, s0 = W.run(line, a, b, C, w['t']); X_ = np.array([(*q, l[0] - q[0], l[1] - q[1], float(np.interp(s, s0, g0))) for s, q, l in zip(st, Q, Lf)]); n_['walls'] += 1      # bend: room, so that columns do not cross on its inner side
+            def at(s, y, z):
+                """s along, y to the left of the middle, z over the ground there"""
+                s = cl(s, a, b); q = [float(np.interp(s, st, X_[:, k])) for k in range(5)]; return (q[0] + q[2] * y, q[1] + q[3] * y, q[4] + z)
+            def free(s, y, z):
+                p = at(s, y, z); e = ends[0] if s < a else ends[1] if s > b else (0.0, 0.0); q = max(a - s, s - b, 0.0); return (p[0] + e[0] * q, p[1] + e[1] * q, p[2])
+            at.free = free
+            ends = [tuple(np.subtract(S.at_s(line, a), S.at_s(line, a + 4)) / 4), tuple(np.subtract(S.at_s(line, b), S.at_s(line, b - 4)) / 4)]; col = []                       # (s, side -1..1, bulge of a round end, is it on an end, which end)
+            col += [(s, -1.0, 0.0, None) for s in st]; col += [(b, y, 1 - y * y, 1) for y in (-.56, 0.0, .56)]; col += [(s, 1.0, 0.0, None) for s in st[::-1]]; col += [(a, y, 1 - y * y, 0) for y in (.56, 0.0, -.56)]; col.append(col[0]); P, rows, base = [], [], []
+            for i, (s, y, e, k) in enumerate(col):
+                corner = k is None and s in (a, b); near = min(s - a, b - s); f = foot[0] if s - a < b - s else foot[1]; lo = cl(.46 + .17 * sag(s, y * 300) + .07 * torn(s, y * 300) + .035 * mid(s, y * 300), .16, .80); t = cl(near / 52.0); t = t * t * (3 - 2 * t); lo = h * (f + .05 * y + (lo - f) * t); H = h - lo; g_ = wide[0] if s - a < b - s else wide[1]; e *= g_; heap = (1 - cl(near / 46.0)) * g_; row = []; u2 = []
+                for d, z in ((-5.0, h - 7.0), (-4.8, h - 4.5), (-4.6, h - 2.0), (-4.6, h + .2), (-5.0, h + 1.6), (-6.2, h + 3.2), (-8.0, h + 4.8), (-13.0, h + 6.8), (-hf, h + 8.6)):
+                    j = len(row); q = cl(-d, 0.0, (b - a) / 2) if j > 6 else 0.0; s1 = cl(s, a + q, b - q); Y = y * (hf + max(0.0, h + 2 - z)) if j < 7 else y * (hf + d); rough = 1.7 * mid(s, Y) + 1.6 * fine(s, Y)
+                    if 3 <= j <= 6: d = cl(d + .55 * rough + .5 * big(s, Y), -11.0, -3.4); z += .5 * fine(s + 50, Y)      # an uneven edge behind the stones
+                    elif j > 6: z = max(h + 4.2, z + (1.0 * mid(s1, Y) + 1.8 * big(s1, Y)) * (1 if near > 20 or j > 7 else .4))
+                    if j < 7:
+                        p = at(s, y * hf, z); o = np.array(ends[k] if k is not None else (0.0, 0.0)); m = X_[st.index(s)][2:4] * (1 if y > 0 else -1) if k is None else np.zeros(2); o = m + np.array(ends[0 if s == a else 1]) if corner else m if k is None else o + X_[0 if k == 0 else -1][2:4] * y * .35; o = o * (.55 if corner else 1.0); p = (p[0] + o[0] * d, p[1] + o[1] * d, p[2])
+                    else: p = at(s1, Y, z); o = np.zeros(2)
+                    row.append(p); u2.append((s1, Y, o, z))
+                P.append(row); rows.append(u2); base.append((lo, h, near))
+            U = [0.0]
+            for i in range(1, len(P)): U.append(U[-1] + max(4.0, math.dist(P[i][5][:2], P[i - 1][5][:2])))
+            k_ = 1 / (T_ * .62); flat = (0, 11, 27); uv = lambda i, j: (U[i] * k_, (-(P[i][j][2] - X_[0][4]) if j < 7 else -(h + flat[j - 6])) * k_)
+            def paint(i, j):
+                s, Y, _, z = rows[i][j]; q = soil(s, Y); grass = (.2, .3, .4, .5, .6, .7, .75, .7, .7)[j]; shelf = (-.25, -.12, -.10, -.08, .02, .16, .34, .45, .5)[j]; lee = rows[i][j][2][0] if j < 7 else 0
+                share = cl((white(s + 20, Y) + .55 * torn(s, Y + 40) + .10 + 2.0 * shelf + .22 * lee) * 1.1, 0, .94); return cl(1.0 - grass * (.62 + 1.15 * q + .5 * fine(s + 90, Y))), float(winter.WM.paint_for('g_dirt', share)), cl(max(.55 * mid(s + 90, Y) - .05, (.55, .45, .2)[j] + .2 * fine(s, Y)) if j < 3 else .55 * mid(s + 90, Y) - .05, 0, .9)
+            def tint(i, j): s, Y, _, _ = rows[i][j]; g = (.72, .95, 1.12, 1.2, 1.24, 1.28, 1.2, 1, 1)[j] * (.94 + .12 * mid(s + 33, Y)); return (g, g * .985, g * .96)
+            cut = lambda j0, j1: ([p[j0:j1] for p in P], lambda i, j: uv(i, j + j0), lambda i, j: paint(i, j + j0), lambda i, j: tint(i, j + j0)); skin(B, *cut(0, 7)); skin(D, *cut(6, 9))
+            SN, TH = [], []                                                              # snow: the same surface again, lifted by its thickness; below 0 it is under the earth
+            for i, p in enumerate(P):
+                lo, _, near = base[i]; q5, q6 = np.array(p[5]), np.array(p[6]); line_ = []; th = []
+                for j, q, thick in ((4, np.array(p[4]), -.8), (5, q5, .7), (5.5, (q5 + q6) / 2, 1.7), (6, q6, 2.6), (7, np.array(p[7]), 3.8), (8, np.array(p[8]), 4.4)):
+                    s, Y, o, _ = rows[i][min(8, int(j + .5))]; t = cl(thick + 4.6 * white(s, Y) + 1.7 * torn(s + 70, Y) + .9 * float(o[0]) + 1.0, -1.8, 7.0); t = min(7.0, t + 2.2 * (1 - near / 30.0)) if near < 30 and j > 5 else t; side = (.80, .62, .60, .55, .12, 0)[len(line_)]; line_.append((q[0] + o[0] * t * side, q[1] + o[1] * t * side, q[2] + t * (.45, .62, .75, .9, 1, 1)[len(line_)])); th.append(t)
+                SN.append(line_); TH.append(th)
+            v = [-w_ for w_ in (30, 14, 8, 0, 11, 27)]; skin(D, SN, lambda i, j: (U[i] / T_, v[j] / T_), lambda i, j: (0, 1, 0), lambda i, j: (1, 1, 1), 70.0, lambda i, j: max(TH[i][j], TH[i + 1][j], TH[i][j + 1], TH[i + 1][j + 1]) > 0)
+            n_['stones'] += coping(KK(at((a + b) / 2, 0, 0)), at, a, b, hf, h, r)
+    [K.write() for K in KK.all.values()]
+    C.note('walls_extra: field banks: %d lengths of earth, %d stones in their top course; %d + %d triangles, %d + %d meshes' % (n_['walls'], n_['stones'], B.tris, D.tris, B.write(), D.write()))
 
 
 def slalom(C):

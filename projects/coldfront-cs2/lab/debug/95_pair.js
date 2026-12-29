@@ -3,6 +3,7 @@
 //   cfp bikebots own|foe <n> | bikehull <share> | bikeboom | gunship own|foe | gsdown | flagset A own|foe | men own|foe <n> <flag> | ram <u/s>: the foe tank drives into my bike | kill | killbot | flag <id> | goto <flag id> | aa | rack | gunship | board | end | tickets <n> | toast <words> | streak
 const cpBot = (foe) => { const me = scMe(); return [...players.values()].find((q) => q.bot && onSide(q) && (q.team !== me.team) === foe && isAlive(pawnOf(q.slot)) && !q.seat); };
 const cpVeh = (k, foe, n) => { const me = scMe(), L = (k === "bike" ? bkAll : tkAll).filter((v) => (v.team !== me.team) === foe); const v = L[n || 0]; if (v && v.state === "none") vehRespawn(v, true); return v; };
+/** @type {any} */ let cpAim = null;
 function cpPut(v, x, y, yaw) {
   const z = tkGround([x, y, 0]);
   if (v.kind === "tank") { v.pose.pos = v3(x, y, z); taApply.reset(v, { x, y, z, yaw }); tkPose(v, 1); v.boxAt = -1; }
@@ -48,6 +49,25 @@ function cpDo(w) {
     go(); cpLate.push({ at: TNOW + 1, f: go }); cpPoseYaw = +w[5]; if (w[6]) cpLate.push({ at: TNOW + .5, f: () => { try { const g = b.FindWeaponBySlot(CSGearSlot.PISTOL); if (g) b.SwitchToWeapon(g); } catch (e) {} } }); log("pair pose " + q.slot + " " + q.cls + " " + q.kit);
   }
   else if (w[0] === "brief") { p.deployAt = TNOW + 60; p.deployed = false; toLobby(p, pawn); if (w[1]) { p.cls = w[1]; p.kit = classKit(p); } }      // the class card again, in the waiting room
+  else if (w[0] === "wall") {      // cfp wall <n> rocket|shell|ram <1|-1: from which side>: a real round, 420 u away, or the own tank set 420 u before it and driven through
+    const b = brkWalls[+w[1] - 1], d = +w[3] || 1; if (!b) return log("pair wall: none"); const nx = -b.s * d, ny = b.c * d, z = b.z + 55;
+    const say = () => log("pair wall " + b.i + " up " + b.up + " hp " + Math.round(b.hp) + " engine " + (live(b.ent) ? "there" : "gone") + " rubble " + (live(b.heap) ? Math.round(b.heap.GetAbsOrigin().z - b.z) : "none"));
+    if (w[2] === "ram") { const v = cpVeh("tank", false, 0); const u = +w[4] || 420; cpPut(v, b.x + nx * u, b.y + ny * u, Math.atan2(-ny, -nx) / D2R); if (!v.seats.some((x) => x.slot === p.slot)) seatIn(p, v, 0); }
+    else if (w[2]) pjFire({ kind: w[2], pos: v3(b.x + nx * (+w[4] || 420), b.y + ny * (+w[4] || 420), z), dir: v3(-nx, -ny, 0), by: p.slot, team: p.team, tag: w[2] === "shell" ? { from: v3(b.x + nx * (+w[4] || 420), b.y + ny * (+w[4] || 420), z), base: false } : "rifleman", show: v3(b.x + nx * (+w[4] || 420), b.y + ny * (+w[4] || 420), z) });
+    say(); cpLate.push({ at: TNOW + 1.5, f: say });
+  }
+  else if (w[0] === "props") { let up = 0, dead = 0, gone = 0; for (const g of brkProps) { if (g.gone) gone++; else if (live(g.ent)) up++; else dead++; } log("pair props whole " + up + ", broken by the script " + gone + ", gone in the engine " + dead + ", walls " + brkWalls.map((b) => (b.up ? "u" : "o") + (live(b.ent) ? "" : "!")).join("")); }
+  else if (w[0] === "aim") {      // cfp aim <word in the model's name> <u away> [which]: sets me before the first such prop that can be seen from there, looking at it
+    let k = +w[3] || 0; for (const g of brkProps) { const e = live(g.ent); if (g.gone || !e || !e.GetModelName().includes(w[1]) || k-- > 0) continue; const t = vadd(g.pos, v3(0, 0, 1), w[4] ? +w[4] : /chair/.test(w[1]) ? 18 : /snowman|fence|sledge|pallets|board/.test(w[1]) ? 22 : /mug|plate|bottle/.test(w[1]) ? 3 : 8);
+      for (let i = 0; i < 24; i++) { const r = i * 15 * D2R, q = v3(t.x + Math.cos(r) * +w[2], t.y + Math.sin(r) * +w[2], g.pos.z + 62), h = trace("line", { start: q, end: vadd(q, v3(t.x - q.x, t.y - q.y, t.z - q.z), 1.35) }); if (!h || !h.didHit || h.hitEntity !== e) continue;
+        const f = trace("line", { start: q, end: v3(q.x, q.y, q.z - 90) }); if (!f || !f.didHit || f.fraction < .5) continue; const y = Math.atan2(t.y - q.y, t.x - q.x) / D2R, pi = Math.atan2(q.z - t.z, +w[2]) / D2R; pawn.Teleport({ position: v3(q.x, q.y, q.z - 62), velocity: v3(0, 0, 0) }); pawn.SetEyeAngles({ pitch: pi, yaw: y, roll: 0 }); cpAim = g; log("pair aim " + g.name + " " + e.GetModelName().split("/").pop() + " from " + Math.round(q.x) + "," + Math.round(q.y) + (h.didHit ? " hit" : " no hit")); return; } }
+    cpAim = null; log("pair aim: no " + w[1] + " in sight"); }
+  else if (w[0] === "aimed") { log("pair aimed " + (cpAim ? cpAim.name + " " + (live(cpAim.ent) ? "stands hp " + cpAim.ent.GetHealth() : "is gone") : "none")); }
+  else if (w[0] === "at") { const o = pawn.GetAbsOrigin(); log("pair at " + [o.x, o.y, o.z].map(Math.round).join(",") + " alive " + isAlive(pawn)); }
+  else if (w[0] === "before") { const b = brkWalls[+w[1] - 1], d = +w[2] || 1, r = w[3] === undefined ? 90 : +w[3], x = b.x - b.s * d * r, y = b.y + b.c * d * r; pawn.Teleport({ position: v3(x, y, tkGround([x, y, 0]) + 3), velocity: v3(0, 0, 0) }); pawn.SetEyeAngles({ pitch: 0, yaw: Math.atan2(b.y - y, b.x - x) / D2R, roll: 0 }); }      // cfp before <wall> <1|-1> [u away, 0 = in the gap]
+  else if (w[0] === "burst") { const o = pawn.GetAbsOrigin(), L = brkProps.filter((g) => !g.gone && live(g.ent)).sort((a, b) => dist3(a.pos, o) - dist3(b.pos, o)).slice(0, +w[1] || 10); for (const g of L) glBreak(g, 0); log("pair burst " + L.length + " farthest " + (L.length ? Math.round(dist3(L[L.length - 1].pos, o)) : 0)); }
+  else if (w[0] === "bikeat") { const b = brkWalls[+w[1] - 1], d = +w[2] || 1, v = cpVeh("bike", false, 0), x = b.x - b.s * d * 300, y = b.y + b.c * d * 300; cpPut(v, x, y, Math.atan2(b.y - y, b.x - x) / D2R); if (!v.seats.some((q) => q.slot === p.slot)) seatIn(p, v, 0); }
+  else if (w[0] === "gibs") { let n = 0, c = 0; const at = {}; for (const e of Entities.FindByClass("prop_physics")) { n++; const m = e.GetModelName(); if (m.includes("cf_br_chunk")) { c++; const o = e.GetAbsOrigin(); let b = "?"; for (const q of brkWalls) if (Math.abs(o.x - q.x) < 300 && Math.abs(o.y - q.y) < 300) b = String(q.i); at[b] = (at[b] || 0) + 1; } } log("pair gibs " + n + " loose things, chunks of walls " + c + " at wall:count " + JSON.stringify(at)); }
   else if (w[0] === "wound") pawn.SetHealth(Math.max(1, +w[1] | 0));
   else if (w[0] === "boxkey") { crateKey(p, pawn, rosterAt[p.slot]); log("pair box " + crates.map((c) => c.kind + " " + c.k + " " + !!c.ent).join(", ")); }
   else if (w[0] === "peace") { tkAiDrive = () => ({ fwd: 0, turn: 0, slow: false }); for (const v of tkAll) v.data.ai = null; }
@@ -62,7 +82,7 @@ function cpDo(w) {
   cpHp(w.join(" "));
 }
 /** @type {any} */ let cpRam = null; /** @type {any[]} */ const cpLate = [];
-mod({ name: "pair", order: 97, tick(dt) {
+mod({ name: "pair", order: 97, onBulletImpact(ev) { if (cpAim) { const q = ev.pos, e = ev.hitEntity, t = live(cpAim.ent); log("pair impact " + (e ? e.GetEntityName() + " " + e.GetClassName() : "none") + " at " + [q.x, q.y, q.z].map((k) => k.toFixed(1)) + " | " + cpAim.name + " at " + [cpAim.pos.x, cpAim.pos.y, cpAim.pos.z].map((k) => k.toFixed(1)) + " hp " + (t ? t.GetHealth() : "gone")); } }, tick(dt) {
   if (cpPose) try { const b = pawnOf(cpPose.slot); if (isAlive(b)) b.SetEyeAngles({ pitch: 0, yaw: cpPoseYaw, roll: 0 }); } catch (e) {}
   for (let i = cpLate.length - 1; i >= 0; i--) if (TNOW >= cpLate[i].at) cpLate.splice(i, 1)[0].f();
   if (cpRam) { cpRam.t.data.S.v = cpRam.v; cpRam.t.data.still = 0; if (TNOW > cpRam.till) { cpRam = null; cpHp("ram over"); } }

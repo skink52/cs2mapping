@@ -63,12 +63,44 @@ def ext(n):
     j = _J[n]; return REL + n + '.vmdl', (j['min'][0], j['min'][1], 0.0), (j['max'][0], j['max'][1], j['top']), j['tris'][0]
 
 
+def lie(C, f, L, W, tilt=True, most=.16):
+    """how a thing L x W lies on sloping ground: (rise along s, rise along d, how much its origin moves up). It follows the slope up to 9 degrees (most = .16; vehicles .27, 15 degrees); what the slope leaves open under a corner is taken by sinking it, 5 u at most.
+    tilt=False: it stands upright and only sinks to its lowest corner (8 u at most)"""
+    q = [(s, d) for s in (-.46 * L, 0, .46 * L) for d in (-.46 * W, 0, .46 * W)]; z = np.array([C.surf(*f.at(*p)) for p in q]) - f.z; s, d = np.array(q).T
+    if z.max() - z.min() < 2.5: return None
+    if not tilt: return (0.0, 0.0, -float(np.clip(-z.min() - .5, 0, 8)))
+    a, b = (float(np.clip((z * v).sum() / (v * v).sum(), -most, most)) for v in (s, d)); m = float(z.mean()); gap = float((m + a * s + b * d - z)[[0, 2, 6, 8]].max()); return a, b, m - min(5.0, max(0.0, gap - .8))
+
+
+def off_kerb(C, o, p, z, h):
+    """a piece of cover that would stand across a kerb stone moves off it, 26 u at most, to the side that asks for less; it stays when something is in the way there. The layout's entry moves with it, so everybody who reads it later agrees. -> moved by"""
+    import shapes as S
+    R = [r for r in getattr(C, 'kerb_runs', []) if min(math.dist(q, S.centre(p)) for q in r) < 220]; c = S.centre(p); best = None
+    if not R or 'at' not in o: return 0.0
+    def cross(q): return any(S.inside(*S.at_s(r, s), S.grow(q, 5.0)) for r in R for s in np.arange(4, S.cum(r)[-1] - 3, 6.0))
+    if not cross(p): return 0.0
+    old = {C.keep[k][1] for k in C._near(C._khash, S.bounds(p)) if S.touch(p, C.keep[k][0])}
+    for d in (6, 10, 14, 18, 22, 26):
+        for a in range(16):
+            x, y = d * math.cos(a * math.pi / 8), d * math.sin(a * math.pi / 8); q = [(u + x, v + y) for u, v in p]
+            if cross(q) or C.hits(q, z + 2, z + h) or {C.keep[k][1] for k in C._near(C._khash, S.bounds(q)) if S.touch(q, C.keep[k][0])} - old: continue
+            best = (x, y); break
+        if best: break
+    if not best: C.note('cover %s stands across a kerb, no room beside it' % o['id']); return 0.0
+    o['at'] = [o['at'][0] + best[0], o['at'][1] + best[1]]; C.note('cover %s: %.0f u off the kerb' % (o['id'], math.hypot(*best))); return math.hypot(*best)
+
+
+UPRIGHT = re.compile(r'telephone|wayside|transformer|splinter|gravestones|fallen|trunk|spruce|pollard|boulder|well|stall|column')           # masonry, posts and what is dug in: level whatever the ground does
+
+
 class Slot:
     """models in a slot: s along, d across (to the right), z over the ground, as in town_cover.Fr"""
-    def __init__(self, C, f, key): self.C, self.f, self.key, self.n = C, f, key, 0
+    def __init__(self, C, f, key): self.C, self.f, self.key, self.n, self.lean = C, f, key, 0, None
 
     def raw(self, n, s, d, z, k=1.0, turn=0.0, tilt=(0.0, 0.0), solid='6', **kv):
         """by the model's own origin; k = one scale or three"""
+        if self.lean:                                      # the whole slot lies on the slope: every piece turns and moves with it
+            a, b, up = self.lean; t = math.radians(turn); s, d, z = s - a * z, d - b * z, z + a * s + b * d + up; tilt = (tilt[0] - math.degrees(math.atan(a * math.cos(t) - b * math.sin(t))), tilt[1] - math.degrees(math.atan(a * math.sin(t) + b * math.cos(t))))
         x, y = self.f.at(s, d); k = tuple(round(v, 3) for v in k) if not isinstance(k, (int, float)) else round(k, 3); self.C.prop(ext(n)[0], (x, y, self.f.z + z), (self.f.yaw + turn) % 360, k, '%s/p%d' % (self.key, self.n), solid, tilt=tilt, **kv)
         self.n += 1; self.C._count('town/outside models'); self.C._count('town/outside triangles', ext(n)[3])
 
@@ -87,10 +119,13 @@ class Slot:
             for p in range(i): self.fit(n, (p - (i - 1) / 2) * L / i, 0, z + q * e * sink, L / i - (1.0 if i > 1 else 0), W * (.97 if q else 1), e, turn + (180 if (p + q) % 2 else 0), **kv)
 
 
+BELONGINGS = {'cover/cf24'}                               # milk churns in the middle of the border road, next to the suitcases and the handcart of people who fled
+
+
 def put(C, note, f, L, W, h, key):
     if not ready(C): return False
     west = f.a[0] < 0; o = Slot(C, f, key); v = f.var; flip = 180 * (v % 2); tarp = OLIVE if west else SLATE; has = lambda *w: any(q in note for q in w); tall = h >= 100
-    r = C.rng('town/out/' + key)
+    r = C.rng('town/out/' + key); o.lean = None if 'concrete block' in note else lie(C, f, L, W, not UPRIGHT.search(note))          # the block stacks are levelled and sunk by feet.py
     # ---- sandbags, sacks, loads under sheets
     if has('under sheet', 'cement'): o.fit('saltsacks', 0, 0, 0, L, W, h, flip, rendercolor=(tarp, SAND)[v % 2])
     elif has('sandbag', 'sacks', 'ballast bags'): o.tile('bags_a' if L < 118 else 'bags_b', L, W, h, turn=flip)
@@ -134,6 +169,8 @@ def put(C, note, f, L, W, h, key):
         k = min(L / 336.1, W / 123.4, h / 171.1 * 1.05); t = 270 - flip; e = 1 if t == 90 else -1; [o.raw(q, e * 17.5 * k, 0, 0, k, t, solid='6' if q != 'loader_g' else '0', **({} if q == 'loader_g' else dict(rendercolor='172 166 162'))) for q in ('loader_b', 'loader_f', 'loader_g')]
         if 'loadsnow' in _J: o.raw('loadsnow', e * 17.5 * k, 0, 0, k, t, solid='0')          # dull, a few winters old, and snowed in like all round it
     # ---- drums, churns, reels
+    elif key in BELONGINGS:                                                             # out on the road beside the handcart: what they could not carry on
+        l = min(L, 92.0); e = 1 if v % 2 else -1; o.fit('crate_l', 0, 0, 0, l, W, h * .56, 90); o.fit('crate_f', -e * l * .22, 0, h * .56, l * .5, W * .88, h * .44, 0); o.raw('case', e * l * .26, 0, h * .56, 1.0, 8, solid='0')
     elif has('churn'): o.fit('churns', 0, 0, 0, L, W, h, flip)
     elif has('milk ramp') and L > 100: o.fit('churns', -17, 0, 0, L - 34, W * .86, h, flip); o.fit('crate_f', L / 2 - 16.5, 0, 0, 32, W * .86, h * .62, 0)
     elif has('milk ramp'): o.fit('churns', 0, 0, 0, L, W, h, flip)
@@ -156,14 +193,14 @@ def put(C, note, f, L, W, h, key):
     elif has('splinter wall'): o.fit('splinter', 0, 0, 0, L, W, h, flip)
     elif has('sleeper wall'): o.tile('sleepers', L, W, h, turn=flip)
     elif has('telephone'): o.fit('phone', 0, 0, 0, L + 2, W + 2, h + 4, 90 * (v % 4), rendercolor='196 160 52' if west else '150 158 160')
-    elif has('grit box'): o.fit('grit', 0, 0, 0, L, W, h, flip, rendercolor='214 190 96') if not tall else o.fit('tarpload', 0, 0, 0, L, W, h, 0, rendercolor=tarp)
+    elif has('grit box'): o.fit('grit', 0, 0, 0, L, W, h, flip, rendercolor='158 164 160') if not tall else o.fit('tarpload', 0, 0, 0, L, W, h, 0, rendercolor=tarp)
     elif has('transformer'):
         for e in (-1, 1): k = (L / 57, W / 2 / 25, h / 104.3); t = 0 if e < 0 else 180; [o.raw(q, 0, 0, 0, k, t, rendercolor='150 156 138') for q in ('elec', 'elec_b')]; o.raw('elec_d', -e * 22.9 * k[0], -e * 23.6 * k[1], 58 * k[2], k, t, rendercolor='150 156 138')          # the door hangs on its right edge
     elif has('hedgehog pile'): [o.fit('hedgehog', e * L * .12, 0, 0, L * .76, W * .94, h, a) for e, a in ((-1, 0), (1, 180))]
     elif has('well') and tall: o.fit('tarpload', 0, 0, 0, L, W, h, 0, rendercolor=SAND)
     elif has('stall'):
-        n = max(1, round(L / 66)); [o.fit('crate_l', (i - (n - 1) / 2) * L / n, 0, 0, L / n - 1, W * .94, 38, 90 + 180 * (i % 2)) for i in range(n)]; m = int(L / 24)          # goods on long cases: nothing to look or shoot through
-        [o.fit('box2', (i - (m - 1) / 2) * L / m, e * W * .24, 38, L / m - 2, W * .44, (h - 38) * r.uniform(.55, 1.0), 180 * r.randrange(2)) for i in range(m) for e in (-1, 1)]
+        n = max(1, round(L / 66)); [o.fit('crate_l', (i - (n - 1) / 2) * L / n, 0, 0, L / n - 1, W * .94, 38, 90 + 180 * (i % 2)) for i in range(n)]; m = max(1, int(L / 39))  # goods on long cases, crates at their own size: gen/breaks.py puts ones there that break
+        [o.fit('box2', (i - (m - 1) / 2) * L / m, e * max(10.6, W * .24), 38, 36.5, 20.2, 16.9, 90 + 180 * r.randrange(2)) for i in range(m) for e in (-1, 1)]
     else: return False
     return o.n > 0
 
@@ -312,6 +349,7 @@ def post(C, K, f, w, h, mat, n=0):
 
 def kerb(C, run, z, key, H, W):
     """a run of single kerb stones, 40 to 52 long, bevelled, some chipped, a few sunk or leaning. Drawn only: the smooth body men and hulls touch lies inside them, 1 u lower"""
+    C.kerb_runs = getattr(C, 'kerb_runs', []) + [list(run)]
     if not ready(C): return False
     import shapes as S
     r = C.rng('town/kerbs/' + key); q = S.cum(run); L = q[-1]; s = 0.0; n = [0, 0]; V, F = [], []; hz = lambda x: float(np.interp(x, q, z)); e = W / 2

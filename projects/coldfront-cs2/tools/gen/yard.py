@@ -53,6 +53,9 @@ class Yard:
         if t and t.startswith('yard ') and mine: t = next((k for k in C.hits(q, C.surf(*S.centre(q)) + 1, C.surf(*S.centre(q)) + min(96.0, v['max'][2])) if not k.startswith('yard ')), None)          # ours: looked at above
         if t == 'reserved: green' and all('weeds' in k for x, y, _, k in self.old if k.startswith('cf_g_') and S.dist(x, y, q) < 34): t = None         # dry grass grows through a fence and under a swing; a shrub does not
         if t: return t
+        if m in POSTS:                                       # what it carries over a man's head must not stick in a wall either
+            a, b = v['min'], v['max']; e = self.local(at, yaw, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, b[0] - a[0] + 4, b[1] - a[1] + 4); g = C.surf(*at); k = next((k for k in C.hits(e, g + 40, g + b[2]) if not k.startswith('yard ')), None)
+            if k: return 'its board in ' + k
         c = S.centre(q); z = [C.surf(*p) for p in q] + [C.surf(*c)]
         if max(z) - min(z) > (9 if max(v['max'][0] - v['min'][0], v['max'][1] - v['min'][1]) < 100 else 13): return 'slope %.0f' % (max(z) - min(z))
         if road is not None and min(self.at(C.gl.road, *p) for p in q + [c]) < road: return 'road'
@@ -159,7 +162,15 @@ def school(Y):
 def stops(Y):
     """shelter with its bench turned to the road, the pole with the H at the kerb"""
     n = 0
-    for k, (at, yaw) in enumerate(STOPS): n += Y.place('stop%d' % k, at, yaw, [('shelter', 0, 0, 0, dict(road=None)), ('stop', 92, -24, 0, dict(road=None, near=18)), ('bin', -84, 8, 0, dict(road=None, near=12)), ('heap_b', 142, 16, 30, dict(near=30))])
+    import winter
+    B = [np.asarray(b, float).reshape(-1, np.asarray(b).shape[-1])[:, :2] for b in winter.BODY if len(b)]; B = np.vstack(B) if B else np.zeros((0, 2))
+    def snowed(a, yaw):                                  # corners of drifts and frozen puddles under a shelter: its floor is swept, and what lies half under a wall of boards looks torn
+        c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw)); d = B - np.array(a); u, v = d @ (c, s), d @ (-s, c); return int(((np.abs(u) < 82) & (np.abs(v) < 52)).sum())
+    for k, (at, yaw) in enumerate(STOPS):                # along the road to the nearest place where no drift lies and all of it fits
+        c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw)); T = [(at[0] + c * u - s * v, at[1] + s * u + c * v) for u in sorted(range(-264, 265, 12), key=abs) for v in (0, 8, -8)]; e_ = Y.at(Y.C.gl.road, *at); T = [q for q in T if abs(Y.at(Y.C.gl.road, *q) - e_) < 14]          # as near to the road as it was
+        T = [(snowed(q, yaw), math.dist(q, at), q) for q in T if Y.why('shelter', q, yaw, road=None) is None and Y.why('stop', (q[0] + 92 * c + 24 * s, q[1] + 92 * s - 24 * c), yaw, road=None) is None]
+        if T: a_ = at; m_, _, at = min(T); Y.C.note('yard: stop %d moved %.0f u along the road, corners of snow under it %d, before %d' % (k, math.dist(a_, at), m_, snowed(a_, yaw)))
+        n += Y.place('stop%d' % k, at, yaw, [('shelter', 0, 0, 0, dict(road=None)), ('stop', 92, -24, 0, dict(road=None, near=18)), ('bin', -84, 8, 0, dict(road=None, near=12)), ('heap_b', 142, 16, 30, dict(near=30))])
     return n
 
 

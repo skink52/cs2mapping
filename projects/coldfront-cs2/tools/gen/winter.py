@@ -324,11 +324,15 @@ class Cover:
 # ---------------------------------------------------------------- snow with thickness on the ground
 class Keep:
     """where nothing may lie: ways, doors, spawns, racks, flags, water, roofed places, the edge of the map"""
-    def __init__(self, C): self.C = C; self.flags = [(f['at'], f['r'] * .8) for f in C.d['flags']]; self.c = C.gl.snow; self.L = C.gl; self.bd = C.d['boundary']
+    def __init__(self, C):
+        import breaks, yard
+        self.gone = lambda p: breaks.near(C.d, p, 12)                                         # where a wall can be broken no drift leans on it
+        self.C = C; self.flags = [(f['at'], f['r'] * .8) for f in C.d['flags']]; self.c = C.gl.snow; self.L = C.gl; self.bd = C.d['boundary']; self.stops = [q for q, _ in yard.STOPS]
 
     def ok(self, x, y, pad=20.0, foot=46.0, track=0.0, road=None):
         C, L = self.C, self.L; at = lambda A: float(L.at(A, x, y))
         if not S.inside(x, y, self.bd) or C.R.water[int((y - C.R.y0) / 8), int((x - C.R.x0) / 8)] > C.surf(x, y) - 6 or at(L.foot) < foot or at(L.track) < track or (road is not None and at(L.road) < road): return False
+        if any(math.dist((x, y), q) < 80 for q in self.stops) or self.gone((x, y)): return False                     # swept floors of the bus shelters
         if at(self.c.roof) > .2 or at(self.c.warm_) > .35 or any(math.dist((x, y), a) < q for a, q in self.flags): return False
         p = S.rect((x, y), (2 * pad, 2 * pad)); b = S.bounds(p); return not any(S.touch(p, C.keep[k][0]) for k in C._near(C._khash, b) if not C.keep[k][1].startswith(('tank lane', 'walk')) or track > 0 or C.keep[k][1] == 'walk')
 
@@ -468,9 +472,10 @@ def ground(C):
                     while k > 30 and C.surf(p[0] + u[0] * k, p[1] + u[1] * k) > z + 1: k -= 6                     # the bank itself: where the ground comes out of the water
                     wide = 5 + 15 * min(1, i / 2, (len(t) - 1 - i) / 2) * max(.15, .7 + .6 * f(s[i])); P.append([(p[0] + u[0] * v, p[1] + u[1] * v, z + .35) for v in (k + 16, k - wide * .5, k - wide * r.uniform(.8, 1.2))])
                 if len(P) > 2: I.grid('w_ice', P); n['ice'] += 1
+    FROZEN = 0                                                                                # none since 29 Dec: seen in CS2 they are smooth grey glass plates with a hard rim, on snow and on earth
     L_ = C.gl; b_ = S.bounds(d['boundary']); done = []; P_ = Bag(C, 'puddle', of=B)                 # frozen puddles where water stands: grey ice, a white rim that runs out into the ground's own paint
     for _ in range(26000):
-        if len(done) >= 46: break
+        if len(done) >= FROZEN: break
         x, y = r.uniform(b_[0], b_[2]), r.uniform(b_[1], b_[3])
         if float(L_.at(L_.puddle, x, y)) < .72 or any(math.dist((x, y), q) < 260 for q in done) or not S.inside(x, y, d['boundary']) or float(L_.at(L_.steep, x, y)) > .06 or float(L_.at(L_.solid, x, y)) < 60 or float(L_.at(L_.track, x, y)) < 100 or float(L_.at(L_.snow.roof, x, y)) > .1 or C.R.water[int((y - C.R.y0) / 8), int((x - C.R.x0) / 8)] > C.surf(x, y) - 6: continue
         key = L_.snow.under(x, y)
@@ -657,7 +662,8 @@ def town(C):
         for w in C.d['walls']:
             if w['t'] > 40: continue
             ln = [tuple(map(float, q[:2])) for q in w['line']]; run = []; top_ = 0.0
-            for q in [S.at_s(ln, s_) for s_ in S.stations(ln, 2, S.cum(ln)[-1] - 2, 60.0)] + [None]:
+            T_ = S.spans(S.cum(ln)[-1], [(S.arc(ln, g)[0], g[2]) for g in w.get('gaps', ())])                              # from gap to gap, or a cap would end in the air beside its wall
+            for q in [x for u_, v_ in T_ if v_ - u_ > 12 for x in [S.at_s(ln, s_) for s_ in S.stations(ln, u_ + 2, v_ - 2, 60.0)] + [None]]:
                 i = near.query_ball_point(q, w['t'] / 2 + 8) if q is not None else []; i = [k for k in i if abs(P_[k, 2] - C.surf(*q) - w['h']) < 34]; i = [k for k in i if P_[k, 2] > P_[i, 2].max() - 14]; z = P_[i, 2] if len(i) else np.zeros(1)
                 if len(i) > 2 and abs(z.max() - C.surf(*q) - w['h']) < 34 and not covered(*q, z.max()): run.append((*q, float(z.min()))); top_ = max(top_, float(z.max() - z.min())); continue
                 if len(run) > 1: bank(G_, run, w['t'] / 2 + 2.0, 5.5 + min(6.0, top_), r, 1.4); n['cope'] = n.get('cope', 0) + 1
@@ -727,19 +733,19 @@ def stack(V, faces, chim, house):
 
 
 def smoke(C, chim, lit):
-    """from six lit houses, none with a flag in its lee: smoke there would hide the gunship"""
-    k = 0; import town_own; T = {q[0]: q[1] for q in town_own.state(C)['models']}
+    """from twelve houses, the lit ones first, 420 u or more apart, none with a flag in its lee: smoke there would hide the gunship"""
+    k = 0; B = []; ruin = {i.lower() for q in C.d['war']['quarters'] for i in q['ruins']} | {'s2b', 'e2'}; import town_own; T = {q[0]: q[1] for q in town_own.state(C)['models']}
     for e in list(X.vmaplib.new_children):                                         # the kit's houses carry their chimney in the trim model: its highest point is the pot
         if e.type != 'CMapEntity': continue
-        m = re.search(r'/(cf_house_\w+?)_trim\.vmdl', e.get('entity_properties').get('model') or ''); h = m and next((q for q in lit if 'cf_house_' + q.lower() == m[1]), None)
+        m = re.search(r'/(cf_house_\w+?)_trim\.vmdl', e.get('entity_properties').get('model') or ''); h = m and next((q for q in lit if 'cf_house_' + q.lower() == m[1]), m[1])
         if not h or h in chim or m[1] not in T: continue
         v = np.asarray(T[m[1]]['trim'][0].triangles()[0], float).reshape(-1, 3); v = v[v[:, 2] > v[:, 2].max() - 3]; a = math.radians(e.get('angles')[1]); q = v.mean(0); o = e.get('origin')
         if max(np.ptp(v[:, :2], 0)) < 60: chim[h] = (o[0] + q[0] * math.cos(a) - q[1] * math.sin(a), o[1] + q[0] * math.sin(a) + q[1] * math.cos(a), o[2] + q[2] - 11)
-    for h in sorted(lit, key=lambda h: (h not in ('E1', 'N1', 'A_house', 'E_guard', 'base_w1', 'base_e1', 'M1', 'base_e2'), h)):
-        if h not in chim or k == 6: continue
+    for h in sorted(lit, key=lambda h: (h not in ('E1', 'N1', 'A_house', 'E_guard', 'base_w1', 'base_e1', 'M1', 'base_e2'), h)) + sorted(set(chim) - set(lit)):
+        if h not in chim or k == 12 or h.lower().replace('cf_house_', '') in ruin: continue
         x, y, z = chim[h]
-        if any(-250 < f['at'][0] - x < 900 and abs(f['at'][1] - y) < 330 for f in C.d['flags']): continue
-        k += 1; C.ent('info_particle_system', (x, y, z + 12), name='cf_smoke_%d' % k, effect_name=SMOKE, start_active='1')
+        if any(-250 < f['at'][0] - x < 900 and abs(f['at'][1] - y) < 330 for f in C.d['flags']) or any(math.dist((x, y), q) < 420 for q in B): continue
+        B.append((x, y)); k += 1; C.ent('info_particle_system', (x, y, z + 12), name='cf_smoke_%d' % k, effect_name=SMOKE, start_active='1')
     C.note('winter: %d chimneys smoke; lit houses %s, chimney found on %d' % (k, ' '.join(sorted(lit)), len(chim)))
 
 

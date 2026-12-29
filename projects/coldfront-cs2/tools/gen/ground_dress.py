@@ -127,6 +127,9 @@ def marks(C):
             if q['surface'] not in ('asphalt', 'slab', 'cobble'): continue
             ln = [k[:2] for k in q['line']]
             for e in (-1, 1): K.strip('d_edge', S.offsets(ln, e * (q['w'] / 2 + 5))[0], 34, 192, (0, 1), ('line', 'market'), step=64, keep=lambda x, y: free(x, y) and float(L.at(L.rim, x, y)) > 40 and (not snow or LK.thin(x, y)))
+    if 'd_edge' in X.MATS:                                                                    # thrown-out earth lies over the broken edge of a shell hole: no cut line
+        import ground_break as GB
+        for at, rad, _ in GB.places(C)[0]: p = GB.rim(C, at, rad); K.strip('d_edge', p + p[:1], 30, 192, (0, 1), step=32, keep=free)
     ruins = [S.centre(C.core.poly_of(b)) for b in d['buildings'] if b.get('state') == 'ruin']; done = []
     if snow: import winter; winter.steps(C, K, free)                                              # boot prints along the foot routes
     def leaves(x, y, s):
@@ -177,7 +180,7 @@ def roadwork(C, K, r, free, near):
 
 def markers(C):
     """white posts with a black band beside the country roads, one every 300 u on both sides, as they stood on both sides of the border. Too thin to hide or to stop anyone: not solid"""
-    import props_out as PO
+    import breaks, props_out as PO
     if not PO.ready(C) or 'marker' not in PO._J: return
     L = C.gl; d = C.d; r = C.rng('markers'); at = lambda A, x, y: float(L.at(A, x, y)); n = 0; flags = [(f['at'], f['r']) for f in d['flags']]; bases = [b['poly'] for b in d['bases'].values()]; inn = [S.ccw(C.core.poly_of(b)) for b in d['buildings']]
     for q in d['roads']:
@@ -188,7 +191,7 @@ def markers(C):
             for e in (-1, 1):
                 p = (x - math.sin(a) * e * (q['w'] / 2 + 20), y + math.cos(a) * e * (q['w'] / 2 + 20))
                 if math.hypot(*p) < 1350 or not S.inside(*p, d['boundary']) or at(L.road, *p) < 12 or at(L.foot, *p) < 44 or at(L.track, *p) < 100 or at(L.solid, *p) < 12 or at(L.steep, *p) > .5 or any(math.dist(p, o) < f * .8 for o, f in flags) or any(S.inside(*p, o) for o in bases + inn): continue
-                if C.R.water[int((p[1] - C.R.y0) / 8), int((p[0] - C.R.x0) / 8)] > C.surf(*p) - 3 or C.may_dress(S.rect(p, (12, 12)), 24): continue
+                if C.R.water[int((p[1] - C.R.y0) / 8), int((p[0] - C.R.x0) / 8)] > C.surf(*p) - 3 or C.may_dress(S.rect(p, (12, 12)), 24) or breaks.near(d, p, 60): continue
                 C.prop(PO.ext('marker')[0], (*p, C.surf(*p) - .5), (math.degrees(a) + r.uniform(-7, 7)) % 360, 1.0, 'marker/%d' % n, '0', tilt=(r.uniform(-3.5, 3.5), r.uniform(-3.5, 3.5)), rendercolor='224 222 214'); n += 1
     C.note('road posts: %d' % n)
 

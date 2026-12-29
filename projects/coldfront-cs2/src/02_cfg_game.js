@@ -16,6 +16,7 @@ CONFIG.FLAGS = {
 };
 // BLEED = tickets a minute for each flag above 2 the enemy holds, for each player a side: fixed, no bonus for the leader (test/sim_balance.mjs)
 CONFIG.TICKETS = { BASE: 80, PER: 22, DEATH: 1, BLEED_FROM: 3, BLEED: 0.56, LOW: [100, 50, 25], LAST: 50,
+  ASK: 5,                      // s CS2 has to make a new round when people come back to an empty server
   YOUNG: 180 };                 // s of a battle in which men who join still add their share of tickets to both sides (also when the outer flags open)
 // a battle that starts with fewer than FLAGS.SMALL players: three flags, fewer tickets that drain from two flags on, one slower tank a side. Over once the
 // outer flags open. BASE, PER, BLEED, BLEED_FROM: as in TICKETS (few men meet less often, so they lose fewer tickets a man and minute: test/sim_balance.mjs); TANK, GUN: over TANK.RULE and TANK.GUN; PER_SIDE: gunships
