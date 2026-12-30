@@ -21,7 +21,7 @@ GAIN, BOUNCE, WHITE = 100.0, 1.4, 6.0
 # lumens of one lamp, how far it hangs from the glowing face, one lamp every so many units of a panel, range (units)
 TUBE = dict(lumens=2900, out=10, every=160, range=420)
 LAMPS = {'skkylite': dict(lumens=4500, out=56, every=112, range=1100), 'emerglight': dict(lumens=2600, out=8, every=0, range=700),
-         '+0~light6a': dict(lumens=700, out=10, every=0, range=256)}
+         '+0~light6a': dict(lumens=700, out=10, every=0, range=256), '+0~generic86': dict(lumens=580, out=8, every=0, range=420)}      # inferno's wall lanterns: 2,900 baked five times 1.6's light
 NOT = ('white', 'black', 'traintop02')      # flat and full for other reasons: map credits outside the map, train roofs in full sun
 SKY = {'train': 2.0}                         # light_environment skyintensity: trainyard's sky gave open ground 0.23, half of nuke's 0.46 (1.6 lit train more, 195 to 70)
 GLOW = 1.0                                  # self-illumination of the glowing textures' materials

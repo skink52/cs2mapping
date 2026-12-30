@@ -27,6 +27,7 @@ import textures as TX
 import vishints as VH
 import probes as PR
 import relight as RL
+import extras16 as XT
 import meshlib as ML
 from meshlib import Face, polymesh, mapmesh, entity, box_faces
 
@@ -39,7 +40,12 @@ ALL_MAPS = [
     {'key': 'dust2', 'bsp': 'de_dust2', 'offset': (0, 0, 0), 'title': 'de_dust2', 'credit': 'Dust II by David Johnston (DaveJ)'},
     {'key': 'train', 'bsp': 'de_train', 'offset': (5632, 0, 0), 'title': 'de_train', 'credit': 'Train by Chris Auty'},
     {'key': 'nuke', 'bsp': 'de_nuke', 'offset': (2048, -5120, 0), 'title': 'de_nuke', 'credit': 'Nuke by Jo Bieg'},
+    {'key': 'inferno', 'bsp': 'de_inferno', 'offset': (0, 0, 0), 'title': 'de_inferno', 'credit': 'Inferno by Chris Auty'},      # 30 Dec 2026: these two only as addons of their own
+    {'key': 'aztec', 'bsp': 'de_aztec', 'offset': (0, 0, 0), 'title': 'de_aztec', 'credit': 'Aztec by Chris Auty'},
 ]
+OWN_ADDON = ('inferno', 'aztec')   # not part of the combined mg_cs16
+# light_environment and env_sky where 1.6's sun was no desert sun: Aztec is overcast and grey ('_light' 192 192 192 90)
+LOOK = {'aztec': dict(sun=dict(color='214 222 232', brightness='1.0', skycolor='176 190 206', skyintensity='3.5'), sky='0.9')}
 WANT = [k.strip() for k in os.environ.get('CS16_MAPS', '').split(',') if k.strip()]
 STACK = int(os.environ.get('CS16_STACK', '1') or 1)
 VOXEL = float(os.environ.get('CS16_VOXEL', '48') or 48)
@@ -47,7 +53,7 @@ STACK_GAP = 1024                   # units of void between the top of one copy (
 WORLD_EDGE = 15000                 # stacked copies stay inside this (CS2's world is +-16384)
 MAPS = []
 for M in ALL_MAPS:
-    if WANT and M['key'] not in WANT: continue
+    if M['key'] not in WANT if WANT else M['key'] in OWN_ADDON: continue
     if STACK == 1:
         MAPS.append(dict(M, map=M['title'], arena=''))
         continue
@@ -161,8 +167,22 @@ def face_uv(b, fi, P, off):
     return uv, axes
 
 
+TILES = {}
+
+
 def tex_name(b, fi):
-    return b.textures[b.texinfo[b.faces[fi]['texinfo']]['miptex']][0].lower()
+    """the face's texture. '-0name', '-1name' ...: 1.6 picks one of the set for every face by where it lies (R_TextureRandomTiling), so big walls don't repeat"""
+    ti = b.texinfo[b.faces[fi]['texinfo']]; name = b.textures[ti['miptex']][0].lower()
+    if not re.match(r'-\d', name): return name
+    if id(b) not in TILES:
+        T = TILES[id(b)] = {}
+        for t in b.textures:
+            if re.match(r'-\d', t[0]): T.setdefault(t[0].lower()[2:], set()).add(t[0].lower())
+    tiles = sorted(TILES[id(b)][name[2:]])
+    if len(tiles) < 2: return name
+    w, h = pool.size(name); V = b.face_verts(fi)
+    k = [int(np.floor(min(np.dot(p, ti[a][:3]) + ti[a][3] for p in V) / 16)) * 16 // n for a, n in (('s', w), ('t', h))]
+    return tiles[(k[0] * 7349 + k[1] * 9151 + (k[0] ^ k[1]) * 193) % 1009 % len(tiles)]
 
 
 def face_poly(b, fi, off):
@@ -188,7 +208,7 @@ def faces_for(b, fis, off, override=None, ent=None):
         if override:
             out.append(Face([tuple(p) for p in P], override))
             continue
-        if name in TX.SKIP or name == TX.SKY: continue
+        if name in TX.SKIP or name == TX.SKY or XT.is_water(name): continue
         uv, axes = face_uv(b, fi, P0, off)
         mat = mat_for(name)
         if 0 < amt < 255 and mat.startswith(TX.MAT_DIR):
@@ -327,7 +347,7 @@ for M in MAPS:
     # ---- world geometry
     world_faces, sky_faces, sky_shell, vis_polys = [], [], [], []
     grid = VH.Grid(b)
-    drawn = [fi for fi in model_faces(b, 0) if tex_name(b, fi) not in TX.SKIP]
+    drawn = [fi for fi in model_faces(b, 0) if tex_name(b, fi) not in TX.SKIP and not XT.is_water(tex_name(b, fi))]
     # sky faces looking into the inside of a sky brush that no open air can see into: drawn by nobody, but most of the sky
     # surface CS2's vis would have to work through
     unseen_sky = VH.unseen_sky(b, grid, drawn, [fi for fi in drawn if tex_name(b, fi) == TX.SKY])
@@ -502,10 +522,17 @@ for M in MAPS:
         add(entity('func_brush', np.array(m['origin']), props={'targetname': '', 'Solidity': '1', 'spawnflags': '2', 'renderamt': '255',
                    'rendercolor': '255 255 255', 'disableshadows': '1', 'StartDisabled': '0'}, kids=[m], group=GROUP))
     st['decals'] = len(dfaces)
+    # water, grass, plants, rain, thunder (de_aztec): tools/extras16.py
+    W16 = XT.water(b, off, GROUP); G16, ng = XT.grass(b, off, (CSTRIKE, VALVE), OUT, GROUP); P16, np16 = XT.plants(b, off, (CSTRIKE, VALVE), OUT, GROUP)
+    add(*W16, *G16, *P16); st['water volumes'] = sum(len(w['children']) for w in W16); st['grass'] = ng; st['plants'] = np16
+    if spawns['T']:
+        A16, ev16 = XT.weather(b, off, (CSTRIKE, VALVE), OUT, key, np.array(spawns['T'][0][0]) + off, GROUP); add(*A16); XT.put_events(OUT, ev16); st['weather'] = [cls_of(a) for a in A16]
     # bomb site letters: dust2 names them tgt_a / tgt_b; train's lower site is B
     if M['bsp'] == 'de_dust2':
         for s in sites: s['letter'] = 'A' if s['target'].endswith('a') else 'B'
-    else:
+    elif all(re.match(r'[ab]_', s['target']) for s in sites):      # aztec: a_crates, b_crates
+        for s in sites: s['letter'] = s['target'][0].upper()
+    else:                                   # (inferno too: its B is a unit lower)
         lowest = min(sites, key=lambda s: s['mins'][2])
         for s in sites: s['letter'] = 'B' if s is lowest else 'A'
     # Radar A / B: the radar showed A on B in r5-r7 whatever we did (designation, overview keys, entity order, BombsiteA / B nav
@@ -583,6 +610,11 @@ for M in MAPS:
     # tiles: CS2 widens the voxels of a volume longer than ~128 of them an axis (tools/probes.py)
     # (origins in air reachable from the spawns: a tile's origin in the void baked it inside out, nuke r14)
     R, clear = PR.reach_air(b, off, [np.array(o) + off + (0, 0, 4) for t in spawns for o, _ in spawns[t]], c - h, c + h)
+    # (nor inside a player clip: Aztec's mapper filled the whole sky over the walls with clip brushes, 30 Dec 2026)
+    if len(boxes):
+        ok_ = np.ones(len(R), bool)
+        for x0, y0, z0, x1, y1, z1 in boxes: ok_ &= ~np.all((R > np.array((x0, y0, z0)) + off - 24) & (R < np.array((x1, y1, z1)) + off + 24), 1)
+        if ok_.any(): R, clear = R[ok_], clear[ok_]
     for k, (po, mn, mx) in enumerate(PR.place(PR.tiles(c, h, VOXEL), R, clear)):
         pp = dict(PROBE_PROTO or {})
         pp.update({'targetname': 'cs16_%s_probes_%d' % (key, k + 1), 'box_mins': '%g %g %g' % tuple(mn),
@@ -633,7 +665,8 @@ le['angles'] = (pitch, yaw, 0.0)
 le['origin'] = tuple(map(float, np.array(mapdata[0]['bounds'][1]) - (256, 256, 0)))
 setp(le, color='255 240 200', brightness='2.6', skycolor='170 200 240', skyintensity='%.1f' % RL.SKY.get(mapdata[0]['key'].split('_')[0], 1.0), castshadows='1', directlight='3')
 sky = find('env_sky')[0]
-setp(sky, skyname=sky_done[mapdata[0]['sky'].lower()][0], brightnessscale='1.0')
+look = LOOK.get(mapdata[0]['key'].split('_')[0], {}); setp(le, **look.get('sun', {}))
+setp(sky, skyname=sky_done[mapdata[0]['sky'].lower()][0], brightnessscale=look.get('sky', '1.0'))
 sky['origin'] = tuple(map(float, np.array(le['origin']) + (0, 0, 32)))
 for f in find('env_cubemap_fog'): f['origin'] = tuple(map(float, np.array(le['origin']) + (0, 64, 0)))
 mp = find('info_map_parameters')[0]

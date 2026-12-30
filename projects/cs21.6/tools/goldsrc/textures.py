@@ -1,8 +1,10 @@
 """1.6 textures -> PNG + CS2 materials (materials/cs16/...)."""
-import os, re
+import os, re, sys
 import numpy as np
 from PIL import Image
 from bsp import Wad
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import matte        # roughness by what 1.6 says a texture is made of
 
 SKIP = {'aaatrigger', 'clip', 'origin', 'null', 'bevel', 'hint', 'skip', 'nodraw'}
 SKY = 'sky'
@@ -28,6 +30,7 @@ def pow2(n):
 
 class TexturePool:
     def __init__(self, wad_paths):
+        self.kinds = matte.kinds(os.path.dirname(wad_paths[0])) if wad_paths else {}
         self.wads = []
         for p in wad_paths:
             if os.path.exists(p):
@@ -96,7 +99,7 @@ class TexturePool:
         rgb.save(os.path.join(d, base + '_color.png'))
         lines += ['\tTextureColor "%s/%s_color.png"' % (MAT_DIR, base),
                   '\tTextureNormal "materials/default/default_normal.tga"',
-                  '\tTextureRoughness "materials/default/default_rough.tga"',
+                  '\tTextureRoughness ' + matte.line(matte.rough(name, self.kinds)),
                   '\tTextureMetalness "materials/default/default_metal.tga"']
         if glow:
             Image.fromarray(np.asarray(rgb.convert('L'))).save(os.path.join(d, base + '_illum.png'))
@@ -143,7 +146,7 @@ def write_decal(out_root, wad_paths, name):
         '\tTextureTranslucency "%s/decals/%s_trans.png"' % (MAT_DIR, base),
         '\tTextureColor "%s/decals/%s_color.png"' % (MAT_DIR, base),
         '\tTextureNormal "materials/default/default_normal.tga"',
-        '\tTextureRoughness "materials/default/default_rough.tga"',
+        '\tTextureRoughness ' + matte.line(.96),
         '\tTextureMetalness "materials/default/default_metal.tga"', '}', '']))
     return rel, w, h
 

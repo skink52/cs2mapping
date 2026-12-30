@@ -74,6 +74,6 @@ Private use, credited, no licence granted: Garry's Mod Workshop packs by Gredwit
 Licence: free for non-commercial use, including community servers (donation and VIP servers are fine) as long as the map is not sold or paywalled. Code: PolyForm Noncommercial 1.0.0. Original art, sounds and map: CC BY-NC 4.0, "mg_monsoon by skink52". Not affiliated with or endorsed by Valve or any author named above.
 
 [h2]Status[/h2]
-[i]Version mv-2.12 (27 Dec 2026), still being tested: please report faults.[/i]
+[i]Version mv-2.13 (30 Dec 2026), still being tested: please report faults.[/i]
 
 [i]Private server build: shared with friends only, not for public release.[/i]

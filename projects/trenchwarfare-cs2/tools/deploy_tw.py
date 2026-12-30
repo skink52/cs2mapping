@@ -901,6 +901,10 @@ def main(argv=None):
     r = subprocess.run(cmd, cwd=PROJ)
     if a.apply and r.returncode == 0:      # what the addon now holds: tools/user_edits.py capture diffs the next Hammer save against it
         shutil.copyfile(fin, os.path.join(STEP9, 'deployed_map.vmap'))
+        # the download size (30 Dec 2026): the pictures of data/textures_1024.txt go to 1024 in the addon; out/addon keeps the full ones
+        if subprocess.run([PY, '-I', os.path.join(REPO, 'create', 'texture_shrink.py'), os.path.dirname(os.path.dirname(USER_VMAP)), '--list',
+                           os.path.join(PROJ, 'data', 'textures_1024.txt'), '--apply']).returncode:
+            print('WARNING: create/texture_shrink.py reported a problem: the map would be up to 390 MB bigger. Run it by hand before the compile.')
     if g is not None and not g['ok']:
         print('NOTE: the gate has new failures: an --apply would be refused.')
     print('deploy_tw: %.0f s' % (time.time() - t0))

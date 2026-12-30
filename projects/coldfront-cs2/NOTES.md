@@ -2,6 +2,12 @@
 
 AI-generated (Claude) for skink52. Third warfare map: 64 players, five flags, 1-2 tanks a side, a gunship with a gunner that can be shot down.
 
+## Smaller download (30 Dec 2026; compiled, not looked at in CS2)
+
+skink52: the maps are over 1 GB, "do 1-3 for all maps"; sandbags are not to be touched. **about 1,860 -> 1,576 MB.** 189 pictures at 1024 (`data/textures_1024.txt`; `create/texture_shrink.py`), materials compiled, the main map's .vpk is the same file as before.
+3D skybox: left alone (8 MB). Tanks and gunships keep 2048: they have 2 to 4 texels a unit.
+`tools/make_addon.py` halves the pictures again after every deploy (`out/` and the stage keep the full ones). Everything from before: `F:/CS2Offload/pre_texsize_20261230`. Not uploaded.
+
 ## Resume here (30 Dec 2026, 02:30)
 
 **v23 is built and stands in the addon** (29 Dec 23:56 to 30 Dec 01:24, 87 min, 0 failed, light at the first try; map 104.4 MB; reflections kept), generated map `F:/CS2Offload/coldfront_work_20261228/full20`. **Seen in CS2 on a hidden desktop** (45 pictures, 43 places without bots: median 213 fps, v22 202; slowest 98 to 111 from the air, 118 on foot; other programs took about 11 % of the processor). Hooks 198 as written. **Not uploaded, by order.** v22 back: `python -X cfkeep D:/work/warfare3/ready/night_v23.py restore` (v22 whole: `F:/CS2Offload/coldfront_v22_whole_20261229`; v23's maps: `F:/CS2Offload/coldfront_v23_20261230`).

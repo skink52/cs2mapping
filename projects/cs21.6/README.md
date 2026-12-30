@@ -3,7 +3,7 @@
 CS2 addons that play like Counter-Strike 1.6: de_dust2, de_train and de_nuke converted from the 1.6 maps, and a map script
 that brings the 1.6 rules, money, buy menu, HUD, radio, gun sounds, player models and guns.
 
-- **cs16_dust2, cs16_train, cs16_nuke** (5 Dec 2026 on): one addon per 1.6 map, one arena with the map's own bomb sites, up to
+- **cs16_dust2, cs16_train, cs16_nuke** (5 Dec 2026 on), **cs16_inferno, cs16_aztec** (30 Dec 2026): one addon per 1.6 map, one arena with the map's own bomb sites, up to
   32 v 32 (6 Dec 2026, r9; until r8 the map was built twice, one copy far above the other, two 16 v 16 arenas: `CS16_STACK=2`).
 - **mg_cs16** (the first version, retired 6 Dec 2026: one map per addon from now on): the three maps side by side in one map.
   `build_all.sh` without a map still builds it.
@@ -111,6 +111,8 @@ disagrees with the 1.6 map. A map edited in Hammer gets the same `mapsanity --li
 | `tools/lightgrid.py` | 1.6's baked light and CS2's on every cell of the floor players can reach (`--vpk` a compiled map) |
 | `tools/probecheck.py` | checks a compiled map's baked light probes: per volume, baked sun against a sun ray traced through the 1.6 hull, and the up-facing probe light (decodes with Source 2 Viewer CLI); exit 1 when a volume is WRONG |
 | `tools/skyshell.py` | removes the moondome sky meshes from an existing map and copies the toolsskybox shell back from the build where it is missing |
+| `tools/build_new.sh` | a further map from an installed one: `build_new.sh <Half-Life> <CS2> <inferno\|aztec>` |
+| `tools/extras16.py` | water, grass sprites, plants, rain and thunder of a 1.6 map (de_aztec) |
 | `tools/fix_nav_seeds.py` | puts a nav seed over a T and a CT spawn of every sub-map in an existing vmap (dust2 had no nav) |
 | `tools/loading.py` | radar overview (the three maps of `mg_cs16`, or both copies of an arena addon), loading screens, map icon |
 | `tools/build.mjs` | joins `src/` into the map script |
@@ -123,7 +125,7 @@ Settings are at the top of `src/cs2/00_config.js` (round time, map split, which 
 
 ## Credits
 
-- de_dust2 by David Johnston (DaveJ), de_train by Chris Auty, de_nuke by Jo Bieg. Counter-Strike by Valve.
+- de_dust2 by David Johnston (DaveJ), de_train, de_inferno and de_aztec by Chris Auty, de_nuke by Jo Bieg. Counter-Strike by Valve.
 - 1.6 rule numbers checked against [ReGameDLL_CS](https://github.com/s1lentq/ReGameDLL_CS).
 - Workflow and CS2 findings from skink52's cs2portdocs, hellmatch-cs2, space-racer-cs2 and cs2-fighter.
 

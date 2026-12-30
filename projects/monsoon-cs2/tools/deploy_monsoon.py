@@ -631,6 +631,10 @@ def main(argv=None):
     result['manifest'] = manifest
     print('deployed: %d created, %d replaced, %d unchanged; %d written files. Record: %s'
           % (summ['create'], summ['modify'], summ['same'], len(man['generated']), manifest))
+    # the download size (30 Dec 2026): the pictures of data/textures_1024.txt go to 1024 in the addon; out/addon keeps the full ones
+    sh = subprocess.run([sys.executable, '-I', os.path.join(HERE, '..', '..', '..', 'create', 'texture_shrink.py'), b['content_dst'], '--list',
+                         os.path.join(HERE, '..', 'data', 'textures_1024.txt'), '--apply'])
+    if sh.returncode: print('WARNING: create/texture_shrink.py reported a problem: the map would be up to 420 MB bigger. Run it by hand before the compile.')
     print('Next: compile (docs/BUILD.md step 9), then bake the cubemaps in game (docs/TESTING_MONSOON.md, "Cubemap bake"). '
           'Nothing here has been compiled or loaded in CS2.')
     return finish(0)

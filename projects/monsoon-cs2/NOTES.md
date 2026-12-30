@@ -2,6 +2,22 @@
 
 Read this first when resuming. Newest state at the top. Design: [docs/DESIGN.md](docs/DESIGN.md).
 
+## mv-2.13: the ammo crate, the pilot's slide, !armory (30 Dec 2026; in the addon, not uploaded)
+
+skink52, on a server: the SUPPORT's ammo crate is an ERROR model, the loading screen shows the Tec-9 for the PILOT, `!armory` is in no card.
+
+- **Crate**: `src/28_crate.js` spawns `ammo_crate.vmdl` (US) / `nva_ammo_case.vmdl` (PAVN), and no entity of the map held either model, so a server's clients never loaded them (their console: `CNetSerializerStrongHandle::Unserialize()`). Static props of the same model do not count: they are baked into the map. Two hidden `prop_dynamic_override`, `mv_crate_model_2` and `_3`, beside `mv_medbox_model` (`tools/mv_entities.py`), as the health box had it all along.
+- **Slide 3**: `tools/render_board.py` stopped working with mv-2.12 (`pilot_pistol` was gone), so the old picture stayed. PILOT: SWEDISH K / THOMPSON, and a line about the armory. The new sheet lies on the old picture: rendered without the built map, the slide's background has no buildings.
+- **!armory** is taken as always there: class card, `!help` page 1, `!controls`, one hint. Both spellings work. The rack's HOLD E stays in `!controls` only where there is an armory.
+- Entities-only compile over the map of mv-2.12: light, nav and cubemaps are the same bytes. Tests: 96 mock runs; the 198 server hooks as written.
+- Seen in a hidden CS2 (one player, own machine): the US crate, the cards, both holder props. **Not seen: a client on a dedicated server, the PAVN crate** (his second crate came inside the cooldown). Before: `F:/CS2Offload/monsoon_mv212_20261230`.
+
+## Smaller download (30 Dec 2026; compiled, and compared in CS2 at 15 or 16 spots a map: no difference seen)
+
+skink52: the maps are over 1 GB, "do 1-3 for all maps"; sandbags are not to be touched. **2,099 -> 1,613 MB.** 345 pictures at 1024 (`data/textures_1024.txt`; `create/texture_shrink.py`), materials compiled, the main map's .vpk is the same file as before.
+3D skybox: `create/sky_lods.py <addon> <skybox> --box 7000 5800 --lean`: 110 -> 57 MB.
+`tools/deploy_monsoon.py` halves the pictures again after every deploy (`out/` and the stage keep the full ones). Everything from before: `F:/CS2Offload/pre_texsize_20261230`. Uploaded 30 Dec 2026, 15:1x.
+
 ## Eight more shop looks (27 Dec 2026, script mv-2.11; not seen in CS2)
 
 mv-2.9: whoever harms the map's guest dies. mv-2.10: the lightning stays in the sky (no white screen). mv-2.11: eight new uniforms for the server's shop, eight more hidden cache props, no new light: the map is the one of

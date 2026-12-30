@@ -1,6 +1,6 @@
 """Steam Workshop descriptions (BBCode) for the arena addons: `<addon> STEAM DESCRIPTION.txt` in each content addon folder.
 
-usage: python3 tools/steam_description.py <content csgo_addons dir> [dust2 train nuke]
+usage: python3 tools/steam_description.py <content csgo_addons dir> [dust2 train nuke inferno aztec]
 Writes <dir>/cs16_<map>/cs16_<map> STEAM DESCRIPTION.txt. A file that differs from what this script wrote last time (its copy in
 <addon>/_gen/steam_description.txt) was edited by hand: it is left alone and the new text goes to `... STEAM DESCRIPTION.new.txt`.
 """
@@ -19,6 +19,14 @@ MAPS = {
         'The nuclear plant from Counter-Strike 1.6: an open yard between red canyon walls, the warehouse roofs, and two bomb sites '
         'stacked one above the other inside the plant.'),
         sites='[b]A[/b] in the warehouse hall, [b]B[/b] on the floor below it.'),
+    'inferno': dict(name='de_inferno', author='Chris Auty', blurb=(
+        'The village from Counter-Strike 1.6, before any of its later rebuilds: narrow streets, balconies and vines, and a gas pipeline that ends in '
+        'two places the Terrorists want to blow up. Terrorists start in the west, Counter-Terrorists in the north-east.'),
+        sites='[b]A[/b] in the south-east of the village, [b]B[/b] in the north.'),
+    'aztec': dict(name='de_aztec', author='Chris Auty', blurb=(
+        'The ruins from Counter-Strike 1.6, in the rain: the rope bridge over the river, the wet stone corridors and the open courts. The river is water '
+        'you wade through, grass and jungle plants stand where they stood, and now and then it thunders. Terrorists start in the east, Counter-Terrorists in the west.'),
+        sites='[b]A[/b] in the south, [b]B[/b] in the west, near the Counter-Terrorists.'),
 }
 
 TEXT = """[h1]Counter-Strike 1.6: {name}[/h1]

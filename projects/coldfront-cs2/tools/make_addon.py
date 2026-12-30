@@ -78,7 +78,10 @@ def main():
     if os.path.isdir(gt): shutil.rmtree(gt)
     if not a.script_only and os.path.exists(ov): os.makedirs(gt + '/resource/overviews'); shutil.copyfile(ov, gt + '/resource/overviews/%s.txt' % ADDON); c += ['--game-tree', gt]
     elif not a.script_only: print('note: no radar yet (tools/make_radar.py)')
-    rc = subprocess.run(c).returncode; print({0: 'copied' if a.apply else 'dry run: nothing written into CS2', 3: 'HELD: CS2 tools or a compile has the addon', 5: 'STOPPED, nothing copied: the addon holds a map this stage did not put there (see KEPT above). Saved in Hammer: keep it. One of ours: --vmap-base <its CRC32>'}.get(rc, 'stopped with exit %d' % rc)); return rc
+    rc = subprocess.run(c).returncode
+    if rc == 0 and a.apply and not a.script_only:      # the download size (30 Dec 2026): pictures of data/textures_1024.txt go to 1024 in the addon, the stage keeps the full ones
+        if subprocess.run([sys.executable, '-I', REPO + '/create/texture_shrink.py', os.environ.get('CS2_ROOT', 'C:/Program Files (x86)/Steam/steamapps/common/Counter-Strike Global Offensive') + '/content/csgo_addons/' + ADDON, '--list', ROOT + '/data/textures_1024.txt', '--apply']).returncode: print('WARNING: create/texture_shrink.py reported a problem: run it by hand before the compile')
+    print({0: 'copied' if a.apply else 'dry run: nothing written into CS2', 3: 'HELD: CS2 tools or a compile has the addon', 5: 'STOPPED, nothing copied: the addon holds a map this stage did not put there (see KEPT above). Saved in Hammer: keep it. One of ours: --vmap-base <its CRC32>'}.get(rc, 'stopped with exit %d' % rc)); return rc
 
 
 if __name__ == '__main__': sys.exit(main())

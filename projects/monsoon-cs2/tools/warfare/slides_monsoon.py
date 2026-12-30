@@ -21,18 +21,18 @@ def load(tools):
 SHORT = {'SPACE / CTRL': 'collective up / down', 'W / S': 'nose down / up', 'A / D': 'bank', 'MOUSE': 'pedals', 'SHIFT': 'free look', 'R': 'hover hold', 'F': 'cockpit / chase view', 'MOUSE1': 'rockets; on LOCK: missile', 'MOUSE2': 'gun'}
 def s_classes(im, F):
     w = 800; m = steel(w, 172, 22, (58, 57, 40), inset=3, r=8, chips=.55, rust=.9, rim=7, bolts=((21, 21), (w-21, 21), (21, 151), (w-21, 151))); head(m, 'CLASSES AND PILOTS', 54, 98, 62, CREAM, wear=.5); goth(m, 'BRIEFING ROOM: MOUSE1 / MOUSE2     ANYWHERE: !class <name>', 54, 136, 20, AMBER, 'l', .6); lay(im, m, 254, 120)
-    nc = len(F['classes']); dy = 96 if nc < 5 else 78; H = 108+nc*dy; ABIL = dict(rifleman='hold E: fire mission', sniper='hold E: recon run', support='hold E: ammo crate', medic='hold E: health box', pilot='after a capture')      # (24 Dec: a fifth class, one ability each)
+    nc = len(F['classes']); dy = 96 if nc < 5 else 78; H = 108+nc*dy+58; ABIL = dict(rifleman='hold E: fire mission', sniper='hold E: recon run', support='hold E: ammo crate', medic='hold E: health box', pilot='after a capture')      # (24 Dec: a fifth class, one ability each)
     W = 1100; m = paper(W, H, 43, (218, 206, 170), inset=5, rough=1.3, age=.7); X = (40, 470, 790)
     for x, t, c in zip(X, ('CLASS', 'US', 'PAVN'), (INK_, (38, 74, 116), (150, 96, 20))): head(m, t, x, 56, 27, c, kind='press')
     rule(m, 36, W-36, 70, 3, INK_, 'press'); rule(m, 36, W-36, 76, 1.2, INK_, 'press'); K = F['kits']; y = 122 if nc < 5 else 114
     for i, c in enumerate(F['classes']):
         head(m, c['label'], X[0], y+4, 31, OXRED, kind='press')
         typed(m, '   '.join(filter(None, ['%d a side' % c['max'] if c['max'] else 'no limit', ABIL.get(c['id'], '')])), X[0]+2, y+34, 19, INK_)
-        if c['kit'] == 'pilot': pv, us = F['pilot_pistol']
-        else: pv, us = K[c['kit']]
+        pv, us = K['smg' if c['kit'] == 'pilot' else c['kit']]                                # a pilot carries the medic's submachine gun (mv-2.12)
         typed(m, us, X[1], y+10, 27, INK_); typed(m, pv, X[2], y+10, 27, INK_)                # points, prices and the armory exist only with the server's plugin: they are not printed
         y += dy
         if i < len(F['classes'])-1: ink(m, bar(m, 38, y-32-(dy-78)*.45, W-38, y-30.8-(dy-78)*.45), INK_, 'press', 4, .5)
+    y = H-62; rule(m, 36, W-36, y, 2.2, INK_, 'press'); head(m, 'ARMORY', X[0], y+37, 31, OXRED, kind='press'); typed(m, '!armory, or hold E at a weapons rack: better guns for round points', X[0]+150, y+34, 21, INK_)      # (30 Dec, skink52: a part of the game)
     lay(im, m, 254, 298); return im
 def s_flying(im, F, B):
     w = 1100; m = steel(w, 158, 26, (58, 57, 40), inset=3, r=8, chips=.55, rust=.9, rim=7, bolts=((21, 21), (w-21, 21), (21, 137), (w-21, 137))); head(m, 'FLYING', 54, 92, 62, CREAM, wear=.5); goth(m, 'US AH-64 APACHE   PAVN Mi-8TV   gun, rockets, %d guided missiles' % F['msl'], 54, 128, 20, AMBER, 'l', .5); lay(im, m, 254, 118)

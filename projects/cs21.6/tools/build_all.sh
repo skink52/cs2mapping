@@ -18,6 +18,7 @@ fi
 ADDON="$CS2/content/csgo_addons/$NAME"
 TEMPLATE="$ADDON/maps/$NAME.vmap"
 [ -f "$TEMPLATE" ] || TEMPLATE="$CS2/content/csgo_addons/mg_cs16/maps/mg_cs16.vmap"
+[ -f "$TEMPLATE" ] || TEMPLATE="$CS2/content/csgo_addons/cs16_dust2/maps/cs16_dust2.vmap"     # mg_cs16 is retired
 SNDEV="$ADDON/soundevents/soundevents_addon.vsndevts"
 [ -f "$SNDEV" ] || SNDEV="$CS2/content/csgo_addons/mg_cs16/soundevents/soundevents_addon.vsndevts"
 export CS16_OUT="$O/addon" CS16_MAP_NAME="$NAME"

@@ -195,7 +195,6 @@ def facts():
     assert [c['id'] for c in cls] == order and len(cls) >= 3, 'render_board: CLASSES in src/ changed shape: %s' % [c['id'] for c in cls]
     assert all(c['kit'] in kits or c['kit'] == 'pilot' for c in cls), 'render_board: a class kit has no name in KITS'
     pist = re.search(r'PISTOL_NAME: \{ 2: "([^"]+)", 3: "([^"]+)" \}', s).groups()
-    ppist = re.search(r'PILOT_PISTOL_NAME\) \|\| \{ 2: "([^"]+)", 3: "([^"]+)" \}', s).groups()
     # (25 Dec) the period guns: src/09_cfg_own_guns.js renames kits and the PAVN pistol after CONFIG was read; the slides print those names
     og = re.search(r'CONFIG\.OWN_GUNS = \{ ON: (true|false), RPD: (true|false), BOLT: (true|false), SMG: (true|false) \}', s)
     if og and og.group(1) == 'true':
@@ -213,8 +212,8 @@ def facts():
             for c, side, nm in by:
                 k = {'weapon_ssg08': 'scout', 'weapon_awp': 'awp'}[c]; kits[k] = (nm, kits[k][1]) if side == '2' else (kits[k][0], nm)
     m4s = kits.get('m4s')
-    for k in ('rifle', 'ak', 'awp', 'mg', 'scout'): assert k in kits, 'render_board: KITS.%s missing' % k
-    F.update(kits=kits, classes=cls, pistol=pist, pilot_pistol=ppist, m4s=m4s)
+    for k in ('rifle', 'ak', 'awp', 'mg', 'scout', 'smg'): assert k in kits, 'render_board: KITS.%s missing' % k
+    F.update(kits=kits, classes=cls, pistol=pist, pilot_pistol=kits['smg'], m4s=m4s)      # a pilot carries the medic's submachine gun (mv-2.12; the pilots' own pistol table is gone, and asking for it stopped every slide)
     # W7 review (W7-R1): the aid line follows CONFIG.AID's CAPTURE / DEPLOY flags (overhaul 4 turned the capture gift off, DEPLOY on)
     aid = re.search(r'CONFIG\.AID = \{[^}]*\}', s); assert aid, 'render_board: CONFIG.AID not found in src/'
     fl = lambda k: (re.search(r'\b%s: (true|false)' % k, aid.group(0)) or [None, 'false'])[1] == 'true'

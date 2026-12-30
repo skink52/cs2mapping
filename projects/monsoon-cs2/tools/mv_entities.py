@@ -257,6 +257,9 @@ def build(d, group, out, T, clone):
         dyn('mv_recon_%d' % (k + 1), S.mv('recon_plane'), (-700.0 + 600.0 * k, -4300.0, pz))
         snd('mv_recon_snd_%d' % (k + 1), (-700.0 + 60.0 * k, -1160.0, pz), 'mv.recon_plane')
     dyn('mv_medbox_model', S.mv('med_box'), (-640.0, -1190.0, pz), disableshadows='1')
+    # (30 Dec 2026) and one of each side's ammunition crate (src/28_crate.js spawns them): the crates that lie about are baked into the world, which keeps no model loaded, so on a server players saw ERROR
+    for t_, m_ in ((2, 'models/mv/ext/nva_ammo_case/nva_ammo_case.vmdl'), (3, S.mv('ammo_crate'))):
+        E('prop_dynamic_override', (-640.0 + 60.0 * (t_ - 1), -1190.0, pz), targetname='mv_crate_model_%d' % t_, model=m_, solid='0', disableshadows='1', rendercolor='255 255 255', skin='default')
     import mv_combatfx                                    # combat effects (src/45_combatfx.js): pools of their own, each optional for the script
     mv_combatfx.pools(E, dyn, snd, fx, pz, os.path.abspath(out))
     cj = os.path.join(os.path.dirname(os.path.abspath(out)), 'cache_models.json')

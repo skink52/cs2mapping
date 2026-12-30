@@ -2,6 +2,12 @@
 
 Read this first when resuming. Newest state at the top.
 
+## Smaller download (30 Dec 2026; compiled, and compared in CS2 at 15 or 16 spots a map: no difference seen)
+
+skink52: the maps are over 1 GB, "do 1-3 for all maps"; sandbags are not to be touched. **1,591 -> 1,178 MB.** 258 pictures at 1024 (`data/textures_1024.txt`; `create/texture_shrink.py`), materials compiled, the main map's .vpk is the same file as before.
+3D skybox: `create/sky_lods.py <addon> <skybox> --box 7500 6500 --lean`, then the maples with `--box 6400 5400 --unit 7.8` and their new far LOD (`models/tw/bare/maple_tree_0*_far1.smd`, from `foliage_lod.py`): 91 -> 66 MB.
+`tools/deploy_tw.py` halves the pictures again after every deploy (`out/` and the stage keep the full ones). Everything from before: `F:/CS2Offload/pre_texsize_20261230`. Uploaded 30 Dec 2026, 15:1x.
+
 > **Committed untested, 14 Dec 2026** (skink52: commit now, test the next time this project is worked on). Check in game before building on it: `TESTER_NOTE_HUD.md` (the HUD failsafe note for testers) next to the 13 Dec HUD failsafe: read it against what the game shows.
 
 > **Warfare overhaul, phase 1 done, 22 Dec 2026: read [docs/OVERHAUL_WARFARE.md](docs/OVERHAUL_WARFARE.md) first.** Fog, trench extension, Battlefield 1 soldiers, look and shop:

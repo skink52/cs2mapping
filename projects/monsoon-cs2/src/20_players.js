@@ -342,7 +342,7 @@ function classMenuLines(p) { return CONFIG.GAME.CLASS_ORDER.map((c) => classLine
 function classCard(p, c, note, secs) {
   if (p.bot) return;
   const title = note ? String(note).toUpperCase() : "CLASS: " + classOf(c).label + (armoryOpen() ? "   YOU HAVE " + (p.rq | 0) + " PTS" : "");
-  const foot = p.deployed ? "!class <name>: NEXT DEPLOY" : p.capOn ? "CLICK  CLASS / DEPLOY POINT" : "MOUSE1 / MOUSE2  CLASS";
+  const foot = (p.deployed ? "!class <name>: NEXT DEPLOY" : p.capOn ? "CLICK  CLASS / DEPLOY POINT" : "MOUSE1 / MOUSE2  CLASS") + "   !armory: UPGRADES";
   stats.classCards = (stats.classCards || 0) + 1;
   uiClass(p, title, classMenuLines(p), foot, secs || CONFIG.GAME.CLASS_POPUP_SECS + (p.deployed ? 2 : 0));
 }

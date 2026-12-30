@@ -561,7 +561,7 @@ function thinkPlayer(r, dt) {
   if (!p.bot) {
     if ((tickNo + p.slot) % 16 === 0) { drawObjective(p); drawFeed(p); }
     // overhaul 4 (R2): the first deploy queues the first-time hints (once per mechanic per player per map, 70_hud hintOnce)
-    if (p.hintAt && TNOW >= p.hintAt) { p.hintAt = 0; if (typeof hintOnce === "function") { hintOnce(p, "keys"); } }     // (killstreak pass: the "mission" hint comes with the first token, msnStreak)
+    if (p.hintAt && TNOW >= p.hintAt) { p.hintAt = 0; if (typeof hintOnce === "function") { hintOnce(p, "keys"); hintOnce(p, "armory"); } }     // (killstreak pass: the "mission" hint comes with the first token, msnStreak)
     if (p.protectUntil && ((held & CSInputs.ATTACK) || TNOW >= p.protectUntil)) p.protectUntil = 0;      // the deploy cover ends with the first shot
     tickAfk(p, pawn, r, held);
   }
@@ -1081,12 +1081,11 @@ Instance.OnPlayerChat(({ player, text }) => {
 // gets the long form (legacy CHAT.HELP)
 // (overhaul 4: no roles; everyone fires the guns, PILOT is a class)
 const HELP_PAGES = [
-  ["!class infantry | medic | ..", "BRIEFING: MOUSE1  CLASS", "BRIEFING: R  DEPLOY POINT", "!spawn a-e | base | heli | gunner", "!controls: KEYS HERE"],
+  ["!class infantry | medic | ..", "!armory: UPGRADES FOR POINTS", "BRIEFING: MOUSE1  CLASS", "BRIEFING: R  DEPLOY POINT", "!controls: KEYS HERE"],      // (30 Dec, skink52: the armory is a part of the game, not an extra: always named)
   ["PILOT: CAPTURE A FLAG FIRST", "!rifle !mg !smg !sniper: KIT", "HOLD E: YOUR CLASS'S ABILITY", "GUNNER, RIDER: E  PARACHUTE", "!pos  !nohud"],
-  ["INFANTRY: FIRE MISSION (5 KILLS)", "SUPPORT: AMMO   MEDIC: HEALTH", "SNIPER: RECON RUN (3 KILLS)", "", ""],
+  ["INFANTRY: FIRE MISSION (5 KILLS)", "SUPPORT: AMMO   MEDIC: HEALTH", "SNIPER: RECON RUN (3 KILLS)", "!spawn a-e | base | heli | gunner", ""],
   ["HOLD 3 FLAGS: THEY BLEED", "FLAG: MORE MEN THAN THE ENEMY", "", "", ""],
 ];
-const HELP_ARMORY = "!armory: UPGRADES";        // in place of page 2's first line, only with an armory
 const HELP_SHOP = ["!looks: UNIFORMS", "", "", "", ""];      // the last page, only with a shop
 const HELP_CHAT = [
   "!class infantry | sniper | support | medic | pilot  -  your class. HOLD E on foot: fire mission (after 5 kills) | recon run | ammo crate | health box",
@@ -1100,7 +1099,7 @@ const HELP_CHAT = [
 const HELP_GAP = 20;
 function helpCard(p, page) {
   if (p.bot) return;
-  const pages = shop.on ? HELP_PAGES.concat([HELP_SHOP]) : HELP_PAGES.slice(); if (armoryOpen()) pages[1] = [HELP_ARMORY, ...pages[1].slice(1)];
+  const pages = shop.on ? HELP_PAGES.concat([HELP_SHOP]) : HELP_PAGES.slice();
   const n = pages.length, k = page > n ? 1 : clampN(page | 0 || 1, 1, n);
   stats.helpPages++;
   uiHelp(p, "COMMANDS " + k + "/" + n, pages[k - 1], "", CONFIG.GAME.HELP_SECS);
@@ -1123,7 +1122,7 @@ function helpCard(p, page) {
 // the keys for what the player is doing now (helicopter seat, emplaced gun, battery, on foot)
 function controlsCard(p, pawn) {
   const h = p.heli, s = h ? h.seats[p.seat] : null;
-  let title = "ON FOOT", lines = [armoryOpen() ? "RACK: E  KIT   HOLD E  ARMORY" : "RACK: E  KIT", "E  HELICOPTER / GUN", "", "", ""];
+  let title = "ON FOOT", lines = [armoryOpen() ? "RACK: E  KIT   HOLD E  ARMORY" : "RACK: E  KIT", "E  HELICOPTER / GUN", "", "!armory: UPGRADES FOR POINTS", ""];
   // his class's ability (34_ability.js)
   const ab = abilityOf(p); if (ab) lines[2] = ab === "mission" ? (p.msnTok > 0 ? "HOLD E, AIM FAR: FIRE MISSION" : "HOLD E  FIRE MISSION (5 KILLS)") : ab === "recon" && reconStreakCfg() && !(p.reconTok > 0) ? "HOLD E  RECON RUN (" + CONFIG.RECON.STREAK.KILLS + " KILLS)" : (ab === "recon" ? "HOLD E, AIM: " : "HOLD E  ") + abilityName(p);
   if (s) { title = h.M.label + " " + s.kind.toUpperCase(); lines = seatHelp(h, s.kind); }

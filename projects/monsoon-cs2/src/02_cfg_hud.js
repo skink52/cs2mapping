@@ -35,7 +35,7 @@ CONFIG.HUDCFG.TOAST_SECS = 2.5;
 // (playtest 10) the class tag under the radar (class and points) comes up for this long at a deploy and when one of them changes, else it is gone
 CONFIG.HUDCFG.TAG_SECS = 6;
 CONFIG.HUDCFG.HINT_GAP = 9;
-CONFIG.HUDCFG.HINTS = { keys: "!controls  YOUR KEYS" };
+CONFIG.HUDCFG.HINTS = { keys: "!controls  YOUR KEYS", armory: "!armory  UPGRADES FOR POINTS" };
 CONFIG.HUDCFG.WORDS = { TOAST: 5, PROMPT: 3, HOLD: 2, HINT: 7, ANN_TITLE: 3, ANN_SUB: 8 };
 // (perf pass) ticks between: a side's objective strip being worked out (its clock and counts are up to 7 ticks late); the briefing card's lines;
 // the artillery board while its gunner presses nothing. 1 = every tick, as before (test/perf.mjs same ... cfg.HUDCFG.STRIP_EVERY=1 proves equal screens).

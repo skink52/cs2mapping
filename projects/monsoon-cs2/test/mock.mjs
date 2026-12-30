@@ -3587,12 +3587,12 @@ if (SCEN === 'review4') {
     yield* take(); seat('a second flag', 2); yield* dieNow(); seat('the death after it', 1); yield ready(); yield* dieNow(); seat('and the next', 0);
     hit('review4: a flag in the grace life gives the whole seat again');
   });
-  // !help's second page and !controls name the armory only where there is one
+  // !help names the armory always (30 Dec, skink52: a part of the game); !controls gives the rack's HOLD E only where there is one
   const cards = function* (armory) {
     yield until(() => !shows(a.slot, 'mv_help'), 'the last card to go', 20);
-    for (const [w, title, re] of [['!help 2', /^COMMANDS 2\//, /!armory/], ['!controls', /^ON FOOT$/, /RACK: E  KIT   HOLD E  ARMORY/]]) {
+    for (const [w, title, re] of [['!help 1', /^COMMANDS 1\//, /!armory/], ['!controls', /^ON FOOT$/, /RACK: E  KIT   HOLD E  ARMORY/]]) {
       chat(a, w); yield 0.2; const l = [1, 2, 3, 4, 5].map((k) => textOf(a.slot, 'mv_help_l' + k));
-      if (!title.test(textOf(a.slot, 'mv_help_title')) || l.some((x) => re.test(x)) !== armory) throw new Error(w + (armory ? ' with' : ' without') + ' an armory: ' + textOf(a.slot, 'mv_help_title') + ': ' + l.join(' | '));
+      if (!title.test(textOf(a.slot, 'mv_help_title')) || l.some((x) => re.test(x)) !== (armory || w === '!help 1')) throw new Error(w + (armory ? ' with' : ' without') + ' an armory: ' + textOf(a.slot, 'mv_help_title') + ': ' + l.join(' | '));
     }
   };
   // every way to ask for the seat or an upgrade has one answer, also with the HUD off (!nohud): in chat then

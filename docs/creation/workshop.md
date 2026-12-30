@@ -19,6 +19,19 @@ Step by step for one map:
 - Ports: credit the original mapper in the loading screen text and description ([../porting/conventions.md](../porting/conventions.md)).
 - **Visibility:** the Workshop tools can't upload an item as unlisted; an update of an unlisted map came out public (27 Dec 2026). Set it back on the item's page (Change Visibility) after every upload, then look without a login.
 
+## Download size
+
+What a player downloads is the game folder. Measured on three 64-player maps of 1.6 to 2.1 GB (30 Dec 2026): two thirds textures, then the map `.vpk` (baked props, physics, light), then the 3D skybox (90 to 110 MB).
+
+1. **Textures** (`create/texture_shrink.py`): 2048 -> 1024 takes 75 % off a file. Halve normal, roughness and AO of props, guns and soldiers first: nothing to see in renders at arm's length. Then the colours of scenery and soldiers: slightly
+   softer up close. Leave ground, first-person arms, gun colours, signs with text, and everything that has under 5 texels per world unit now (tanks, aircraft, bunkers in one atlas): halving those shows.
+   Models, UVs, baked light and the map stay as they are; only the materials compile (150 of them: 2 minutes). `csgo_weapon` and `csgo_complex` with metalness or alpha pick BC7 themselves: a smaller format is not on offer.
+2. **3D skybox** (`create/sky_lods.py`): the skybox carries every LOD of every prop. Leaving out the ones nobody can see: 110 -> 57 MB and 91 -> 66 MB. The skybox map needs a compile of its own (6 to 12 minutes).
+   A bake outside Hammer leaves `_vrad3` (380 MB) in the game folder, and the Workshop tools would upload it: move it away first.
+3. **Unused files:** a project's `prune_game.py` (mg_trenchwarfare) lists compiled files nothing asks for.
+
+The build puts full-size pictures back unless the step is part of the deploy (the three maps' deploy tools run it, with the list in `data/textures_1024.txt`).
+
 ## Page assets
 
 - Images under 1 MB each: preview icon 1024² (or 1080²), gallery 1920×1080, added after publishing via the item page's "Add/edit images & videos".

@@ -63,6 +63,7 @@ def walk(e, out):
     for c in e.get('children', []) or []:
         out.append(c); walk(c, out)
     return out
+FILLER = ('babtech_wall03', 'barrel2b')      # inferno, aztec: the slabs between the streets that nobody sees from the ground
 polys = []
 for node in walk(dm.root['world'], []):
     if node.type != 'CMapMesh': continue
@@ -72,16 +73,18 @@ for node in walk(dm.root['world'], []):
     ev, en, vdi = md['edgeVertexIndices'], md['edgeNextIndices'], md['vertexDataIndices']
     for f, h0 in enumerate(md['faceEdgeIndices']):
         mat = mats[mi[md['faceDataIndices'][f]]]
-        if mat.startswith('materials/tools/') or 'moondome' in mat or '/sky/' in mat: continue
+        if mat.startswith('materials/tools/') or 'moondome' in mat or '/sky/' in mat or mat.endswith(('/alpha_blue.vmat', '/black.vmat')): continue       # {blue: 1.6's 'nothing here'
         L = []; h = h0
         while True:
             L.append(pos[vdi[ev[h]]] + o); h = en[h]
             if h == h0: break
         P = np.array(L)
-        n = np.cross(P[1] - P[0], P[2] - P[0])
+        Q = P - P[0]; n = np.cross(Q[1:-1], Q[2:]).sum(0)       # the whole face, not its first corner: three points in a line there left holes in the radar (30 Dec 2026)
         if np.linalg.norm(n) == 0 or n[2] / np.linalg.norm(n) < 0.5: continue
+        if any(mat.endswith('/%s.vmat' % x) for x in FILLER): continue
         polys.append((P[:, 2].mean(), P, mat))
 polys.sort(key=lambda t: t[0])
+ZLO, ZHI = np.percentile([z for z, _, _ in polys], (3, 97))
 # stacked arenas (cs16_<map>) share x and y (6 Dec 2026: r4 put the upper copy beside the lower one for sun shadows, which halved
 # the radar's detail; the copies are now far apart in z instead): draw and label the lowest copy of each 1.6 map only
 seen = set(); maps = [m for m in sorted(maps, key=lambda m: m['offset'][2]) if not (m.get('map', m['title']) in seen or seen.add(m.get('map', m['title'])))]
@@ -98,8 +101,8 @@ for z, P, mat in polys:
     m = next((m for m in maps if m['bounds'][0][0] - 64 <= P[:, 0].mean() <= m['bounds'][1][0] + 64 and m['bounds'][0][1] - 64 <= P[:, 1].mean() <= m['bounds'][1][1] + 64
               and m['bounds'][0][2] - 64 <= z <= m['bounds'][1][2] + 64), None)
     if not m: continue
-    k = 0.35 + 0.65 * (z - m['bounds'][0][2]) / max(1, m['bounds'][1][2] - m['bounds'][0][2])
-    d.polygon([px(p[0], p[1]) for p in P], fill=tuple(int(v * k) for v in colour(mat)))
+    k = 0.55 + 0.75 * min(1, max(0, (z - ZLO) / max(1, ZHI - ZLO)))      # by the heights of the floors that are there, not of the sky
+    d.polygon([px(p[0], p[1]) for p in P], fill=tuple(min(255, int(v * k)) for v in colour(mat)))
 img = img.resize((R, R), Image.LANCZOS)
 d = ImageDraw.Draw(img)
 f = ImageFont.truetype(FONT, 22)
