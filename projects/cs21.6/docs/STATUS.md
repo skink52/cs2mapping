@@ -5,7 +5,7 @@ AI-generated (Claude) for skink52. Words for how far something was checked follo
 
 ## Resume here
 
-**Two more maps, 30 Dec 2026: `cs16_inferno` and `cs16_aztec`** (skink52: "make a cs16 for inferno and aztec"). Converted from the 1.6 BSPs with the same script, guns, skins and HUD (v0.2.5); not uploaded, no Workshop item yet.
+**Two more maps, 30 Dec 2026: `cs16_inferno` and `cs16_aztec`** (skink52: "make a cs16 for inferno and aztec"). Converted from the 1.6 BSPs with the same script, guns, skins and HUD (v0.2.5); uploaded 30 Dec 2026: `cs16_inferno` 3866325072, `cs16_aztec` 3866326231 (to be Unlisted); dust2, train and nuke uploaded again the same evening (radar, matte surfaces).
 - **Build:** `sh tools/build_new.sh "<Half-Life>" "<CS2>" aztec` (or `inferno`): the parts all maps share are copied from the installed `cs16_dust2`, the map, radar, loading screens, style sheet and script are made. Then deploy, compile the assets, map with `--preset final`.
 - **Aztec** needed `tools/extras16.py`: the river and the pond are a `func_water` (Valve's shallow Aztec water; players wade), 72 grass sprites as crossed cards, 27 plants and skeletons from their `.mdl`, rain round each viewer (mg_trenchwarfare's particle) with the 1.6 rain loops, the thunder
   of the two triggers. Its sun is grey (`LOOK` in `convert_map.py`), its sites are told apart by their crates' names. The mapper filled the sky with clip brushes: probe origins keep out of them now.

@@ -2,7 +2,7 @@
 
 Read this first when resuming. Newest state at the top. Design: [docs/DESIGN.md](docs/DESIGN.md).
 
-## mv-2.13: the ammo crate, the pilot's slide, !armory (30 Dec 2026; in the addon, not uploaded)
+## mv-2.13: the ammo crate, the pilot's slide, !armory (30 Dec 2026; uploaded 18:24)
 
 skink52, on a server: the SUPPORT's ammo crate is an ERROR model, the loading screen shows the Tec-9 for the PILOT, `!armory` is in no card.
 
