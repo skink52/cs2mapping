@@ -10,13 +10,28 @@ girth is one scale for the arm and one for the hand (the hand's own average leng
 the forearm. A palm correction carries each knuckle exactly onto its joint. Two-joint fingers (most Riot rigs) are split at the
 target's third joint. Forearm skin is spread over Forearm/Ulna/Wrist the way Valve's arms are.
 
-No studiomdl needed: `hands_ref` in the json is a compiled v48 c_arms_citizen recompile (Valve's 43 bone skeleton, its procedural
-Ulna/Wrist bones and idle sequence). Its MDL is kept as it is except name, checksum, bounds, textures and body parts, which are
-appended and repointed; the VVD and VTX are written new (srcmdl_write.py). Materials are the player model's own.
+The surface: where the champion's palm lies inside Valve's hand it is moved out to it (the guns are modelled round Valve's hand), the
+sleeve is cut by a plane behind the shoulder, normals are smoothed over UV seams and the mesh gets one round of curved (PN) subdivision,
+because a hand in the view is many times larger than the model it was made for.
 
-Per model: addons/<slug>/models/weapons/c_arms_<slug>.mdl (+ .vvd, .dx90.vtx, .dx80.vtx, .sw.vtx), and the AddValidHands line of
-lua/autorun/<slug>_pm.lua pointed at it. Picture: preview/<slug>_hands.png.
-json options per model: "hands": {"drop_bones": ["regex"], "drop_mats": ["regex"], "finger_map": {"2": 3}, "girth": 1.0}
+Compiled by GMod's own studiomdl (srcmdl_write.compile_hands) on the bones of `hands_ref` in the json (a c_arms_citizen: Valve's 43 bone
+skeleton, its procedural Ulna/Wrist bones, idle pose), then compared with it field by field (srcmdl_write.check); a difference ends in
+exit code 1. Materials are the player model's own.
+
+Per model: addons/<slug>/models/weapons/c_arms_<slug>.mdl (+ .vvd, .dx90.vtx, .dx80.vtx), its source in src/<slug>/hands/, and the
+AddValidHands line of lua/autorun/<slug>_pm.lua. Picture of the compiled files on Valve's view models: preview/<slug>_hands.png
+(--view-only draws it without building; --shade normals|clay|unlit|holes).
+json options per model, "hands": {...}
+  drop_bones, keep_bones, drop_mats   regex lists: what to leave out / keep although its name is on the DROP list
+  finger_map {"2": 3}                 source finger for a target finger
+  girth, arm_girth, finger_girth      thickness factors; upper_r / fore_r [soft, max] radius limits of upper arm and forearm
+  knuckles [fingers, thumb]           for rigs whose first finger joint is the middle hinge: where the knuckle goes, share of wrist to hinge
+  claws 1.2                           last phalanx longer than Valve's finger tip
+  fill 0.9                            share of the gap to Valve's palm that is filled (0 = off)
+  finger_fill 1                       the same for the fingers (0 = they keep their own thickness; default for claws)
+  wraps 0.4                           one smooth weight field over palm and thumb root, for layered cloth
+  cut -1.5, extend 4                  the plane behind the shoulder joint; open shoulder edges carried further back
+  crease 80, subdivide 1
 """
 import argparse, json, os, re, sys
 import numpy as np
@@ -24,7 +39,6 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import gmod2cs2 as g
-import togmod
 from srcmdl import SrcModel
 import srcmdl_write
 
@@ -114,6 +128,34 @@ def split_fused(m, log):
         log('   %s: Finger2 split into three (%s)' % (l, ', '.join('%d' % (a == k).sum() for k in range(3))))
 
 
+def add_knuckles(m, at, thumb, log):
+    """A rig whose first finger joint is the middle hinge (Orianna: the brown ball joints; the palm bone carries skin up to there): the hinge becomes the second joint, and a
+    knuckle is put `at` of the way from the wrist to it (`thumb` for the thumb), with the palm's skin past it. Else the palm would be squeezed into the space before the knuckles."""
+    ids = {g.short(b['name']): i for i, b in enumerate(m.bones) if g.short(b['name'])}
+    for l in 'lr':
+        J = lambda k: m.bones[ids[k]]['world'][:, 3].copy()
+        h = ids[f'{l}_hand']; H = J(f'{l}_hand'); F = [f for f in range(5) if f'{l}_finger{f}1' in ids and f'{l}_finger{f}2' not in ids]; new = {}; hinge = {f: J(f'{l}_finger{f}') for f in F}
+        ax = unit(np.mean([hinge[f] for f in F if f], 0) - H)
+        for f in F:
+            b = m.bones[ids[f'{l}_finger{f}']]; w = b['world'].copy(); d = hinge[f] - H
+            w[:, 3] = H + d * thumb if f == 0 else hinge[f] - ax * (d @ ax) * (1 - at); nm = b['name']
+            m.bones[ids[f'{l}_finger{f}1']]['name'] = nm + '2'; b['name'] = nm + '1'; m.bones.append({'name': nm, 'parent': h, 'world': w}); new[f] = len(m.bones) - 1; b['parent'] = new[f]
+        K = {f: m.bones[new[f]]['world'][:, 3] for f in F}; lat = K[1] - K[4]; lat = unit(lat - ax * (lat @ ax)); fs = [f for f in F if f]
+        c = np.where(m.B == h, m.W, 0).sum(1); sel = np.where(c > 1e-4)[0]; x = m.V[sel]; share = np.zeros((len(sel), 5))
+        L = {f: np.linalg.norm(hinge[f] - K[f]) for f in F}
+        D = np.stack([np.abs((x - K[f]) @ lat) for f in fs], 1); near = D.argmin(1)
+        for k, f in enumerate(fs): share[:, f] = np.where(near == k, smooth(((x - K[f]) @ ax) / (0.5 * L[f]) + 0.5), 0)
+        if 0 in F:                                               # the thumb's mound: what lies round its own line
+            u = unit(hinge[0] - K[0]); q = x - K[0]; t = q @ u; r = np.linalg.norm(q - t[:, None] * u, axis=1)
+            a = smooth(t / (0.6 * L[0]) + 0.3) * smooth(2.0 - r / (0.33 * L[0])); share[:, 1:] *= (1 - a)[:, None]; share[:, 0] = a
+        W, B = [m.W], [m.B]
+        for f in F:
+            w = np.zeros((len(m.W), 1)); w[sel, 0] = c[sel] * share[:, f]; W.append(w); B.append(np.full((len(m.W), 1), new[f]))
+        left = np.ones(len(m.W)); left[sel] = 1 - share.sum(1); W[0] = np.where(m.B == h, m.W * left[:, None], m.W)
+        m.W, m.B = np.hstack(W), np.hstack(B)
+        log('   %s: knuckles added before the hinges of fingers %s' % (l, F))
+
+
 def squash(r, r0, rmax):
     """radius kept up to r0, then eased towards rmax (capes, spikes and shoulder plates would fill the view)"""
     return np.where(r <= r0, r, r0 + (rmax - r0) * np.tanh((r - r0) / (rmax - r0)))
@@ -165,7 +207,9 @@ def build_maps(S, T, side, opt, log, hand_girth=None, measure=False):
         js, P, tip = fs
         Ls = sum(np.linalg.norm(b - a) for a, b in zip(P, P[1:] + [tip]))
         Pt, tt = ft[1], ft[2]
+        if opt.get('claws') and len(P) == 3: tt = Pt[2] + (tt - Pt[2]) * opt['claws']      # talons stay longer than Valve's finger tips
         Lt = sum(np.linalg.norm(b - a) for a, b in zip(Pt, Pt[1:] + [tt]))
+        if opt.get('claws'): Ls, Lt = Ls - np.linalg.norm(tip - P[-1]), Lt - np.linalg.norm(tt - Pt[-1])
         ratios[f] = Lt / Ls; fingers[f] = (js, P, tip, Pt, tt)
     rp = np.linalg.norm(c_t - K[ha]) / np.linalg.norm(c_s - J[ha])
     g_hand = hand_girth if hand_girth else float(np.median([ratios[f] for f in ratios if f] + [rp])) * opt.get('girth', 1.0)
@@ -228,6 +272,91 @@ def target_weights(key, t):
     return [(key, np.ones_like(t))]
 
 
+def fill_grip(P, TW, tris, ids, path, amount, log, fingers=0.):
+    """The guns are modelled round Valve's hand: where the champion's palm or thumb root lies inside it there is air between hand and grip. Those places are moved out
+    along the surface towards Valve's skin (`amount` of the way, at most 0.7 u), as one smooth field so that plates and the glove under them move together. `fingers`: the same for the fingers, whose
+    joints Valve's animations bend for fingers as thick as theirs: thin ones close to a ring you can look through instead of a fist."""
+    rm = SrcModel(path); rt = np.vstack([x['tris'] for x in rm.default_meshes(None)]); a, b, c = (rm.V[rt[:, k]] for k in range(3)); rn = np.cross(b - a, c - a); k = np.linalg.norm(rn, axis=1) > 1e-9
+    a, e1, e2, rn = a[k], (b - a)[k], (c - a)[k], rn[k]; rn /= np.linalg.norm(rn, axis=1, keepdims=True)
+    share = sum(TW[:, ids[f'{l}_{n}']] * f for l in 'lr' for n, f in (('hand', 1), ('finger0', .9), ('finger01', .4), ('finger1', .2), ('finger2', .1), ('finger3', .1), ('finger4', .1)))
+    FS = sum(TW[:, ids[f'{l}_finger{f}{k}']] for l in 'lr' for f in range(5) for k in ('', '1', '2')); share = np.maximum(share, FS * fingers)
+    use = np.zeros(len(P), bool); use[tris] = True; u, inv = np.unique(np.round(P / 0.004).astype(np.int64), axis=0, return_inverse=True); inv = inv.ravel(); n = len(u)
+    fn = np.cross(P[tris[:, 1]] - P[tris[:, 0]], P[tris[:, 2]] - P[tris[:, 0]]); N = np.zeros((n, 3))
+    for q in range(3): np.add.at(N, inv[tris[:, q]], fn)
+    N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12); X = np.zeros((n, 3)); X[inv] = P; S = np.zeros(n); S[inv] = np.where(use, share, 0); F = np.zeros(n); F[inv] = FS; at = np.where(S > 0.05)[0]; t = np.zeros(n)
+    for i in at:
+        d = N[i]; h = np.cross(d, e2); det = (e1 * h).sum(1); ok = (rn @ d > 0.2) & (np.abs(det) > 1e-12); f = 1 / np.where(np.abs(det) > 1e-12, det, 1); q = X[i] - a; v = f * (q * h).sum(1); g_ = np.cross(q, e1); w = f * (g_ @ d); r = f * (e2 * g_).sum(1)
+        hit = np.abs(det) > 1e-12; hit &= (v >= 0) & (w >= 0) & (v + w <= 1) & (r > 1e-4) & (r < 1.0); k = np.where(hit)[0]
+        if len(k): k = k[r[k].argmin()]; t[i] = min(r[k], 0.7 - 0.25 * min(1, F[i])) if ok[k] else 0.      # the nearest face must be the inside of Valve's hand: beyond a neighbour finger's skin nothing is filled
+    D = N[at] * t[at, None]; out = np.zeros((n, 3))
+    for k0 in range(0, len(at), 512):
+        G = np.exp(-((X[at[k0:k0 + 512], None] - X[at][None]) ** 2).sum(2) / (2 * 0.22 ** 2)); out[at[k0:k0 + 512]] = G @ D / G.sum(1, keepdims=True)
+    out *= (S * amount)[:, None]; log('   grip: %d of %d places inside Valve\'s hand, moved out by up to %.2f u (mean %.2f)' % ((t[at] > 0.02).sum(), len(at), np.linalg.norm(out, axis=1).max(), np.linalg.norm(out[at], axis=1).mean()))
+    return P + out[inv]
+
+
+def even_weights(P, TW, tris, ids, sigma):
+    """Layers of cloth over the palm (Lee Sin's wraps) carry other weights than the hand under them, so a turned thumb pushes one through the other: one smooth weight field for both."""
+    use = np.zeros(len(P), bool); use[tris] = True; out = TW.copy()
+    for l in 'lr':
+        c = [ids[f'{l}_{q}'] for q in ('hand', 'finger0', 'finger01', 'forearm', 'ulna', 'wrist')]; at = np.where(use & (TW[:, c].sum(1) > 0.9))[0]
+        for k in range(0, len(at), 512):
+            G = np.exp(-((P[at[k:k + 512], None] - P[at][None]) ** 2).sum(2) / (2 * sigma ** 2)); out[at[k:k + 512]] = G @ TW[at] / G.sum(1, keepdims=True)
+    return out
+
+
+def extend(P, UV, TW, tris, mat, T, ids, by, log):
+    """Open edges round the shoulder carried back along the upper arm by `by` u, where the camera can't look into them (Draven's arm ends under his chest armour)."""
+    _, inv = np.unique(np.round(P / 0.004).astype(np.int64), axis=0, return_inverse=True); inv = inv.ravel(); E = {}
+    for t, (a, b, c) in enumerate(tris):
+        for x, y in ((a, b), (b, c), (c, a)): E.setdefault((min(inv[x], inv[y]), max(inv[x], inv[y])), []).append((x, y, t))
+    nP, nU, nW, nT, nM = [P], [UV], [TW], [tris], [mat]; n = len(P); k = 0
+    for l in 'lr':
+        A = T.J[f'{l}_upperarm']; u = unit(T.J[f'{l}_forearm'] - A); i = ids[f'{l}_upperarm']
+        for e in E.values():
+            if len(e) != 1: continue
+            x, y, t = e[0]; ax, ay = (P[x] - A) @ u, (P[y] - A) @ u
+            if max(ax, ay) > 3.0 or min(TW[x, i], TW[y, i]) < 0.3: continue
+            nP.append(np.array([P[x], P[y], P[y] - u * by, P[x] - u * by])); z = [v for v in tris[t] if v != x and v != y][0]; nU.append(np.repeat(UV[z][None], 4, 0) + np.array([[0, 0], [.002, 0], [.002, .002], [0, .002]])); nW.append(TW[[x, y, y, x]])
+            nT.append(np.array([[n, n + 2, n + 1], [n, n + 3, n + 2]])); nM.append(np.array([mat[t]] * 2, mat.dtype)); n += 4; k += 1
+    log('   shoulder: %d open edges carried back %.1f u' % (k, by))
+    return np.vstack(nP), np.vstack(nU), np.vstack(nW), np.vstack(nT), np.concatenate(nM)
+
+
+def surface(P, UV, W, tris, mat, crease, levels):
+    """triangle soup with smooth normals and `levels` rounds of PN-triangle splitting (first person sees Riot's low-poly silhouettes from a hand's length away).
+    P, UV, W per vertex, tris, mat per triangle -> per corner arrays P, N, UV, W (k,3,..) and mat. The bulge of an edge is one value for all faces that share its two places: no cracks."""
+    from gmodview import smooth_normals
+    c = np.linalg.norm(np.cross(P[tris[:, 1]] - P[tris[:, 0]], P[tris[:, 2]] - P[tris[:, 0]]), axis=1) > 1e-6
+    tris, mat = tris[c], mat[c]
+    N = smooth_normals(P, tris, crease, tol=0.004); P, UV, W = P[tris], UV[tris], W[tris]
+    for _ in range(levels):
+        k = len(P); a, b = np.arange(3), np.array([1, 2, 0])
+        inv = np.unique(np.round(P.reshape(-1, 3) / 0.004).astype(np.int64), axis=0, return_inverse=True)[1].reshape(k, 3)
+        e = P[:, b] - P[:, a]; L = np.linalg.norm(e, axis=2)
+        cor = -((e * N[:, a]).sum(2)[..., None] * N[:, a] - (e * N[:, b]).sum(2)[..., None] * N[:, b]) / 8
+        ln = np.linalg.norm(cor, axis=2); cor *= np.minimum(1, 0.12 * L / np.maximum(ln, 1e-9))[..., None]
+        ek = np.sort(np.stack([inv[:, a], inv[:, b]], -1), -1).reshape(-1, 2); eid = np.unique(ek, axis=0, return_inverse=True)[1].ravel()
+        s = np.zeros((eid.max() + 1, 3)); np.add.at(s, eid, cor.reshape(-1, 3)); n = np.bincount(eid)
+        mP = (P[:, a] + P[:, b]) / 2 + (s / n[:, None])[eid].reshape(k, 3, 3); mU = (UV[:, a] + UV[:, b]) / 2; mW = (W[:, a] + W[:, b]) / 2
+        mN = N[:, a] + N[:, b]; mN /= np.maximum(np.linalg.norm(mN, axis=2, keepdims=True), 1e-9)
+        four = lambda X, m: np.concatenate([np.stack([X[:, 0], m[:, 0], m[:, 2]], 1), np.stack([m[:, 0], X[:, 1], m[:, 1]], 1), np.stack([m[:, 2], m[:, 1], X[:, 2]], 1), m])
+        P, N, UV, W, mat = four(P, mP), four(N, mN), four(UV, mU), four(W, mW), np.tile(mat, 4)
+    return P, N, UV, W, mat
+
+
+def clip(P, UV, W, tris, mat, along, at):
+    """cut triangles at along = at (per vertex value), keeping the larger side: a clean edge instead of a saw"""
+    d = along - at; k = (d[tris] >= 0).sum(1); keep = [tris[k == 3]]; km = [mat[k == 3]]; nP, nU, nW = [], [], []; n = len(P)
+    for t, m, c in zip(tris[(k == 1) | (k == 2)], mat[(k == 1) | (k == 2)], k[(k == 1) | (k == 2)]):
+        i = next(i for i in range(3) if (d[t[i]] >= 0) == (c == 1)); a, b, e = t[i], t[(i + 1) % 3], t[(i + 2) % 3]; q = []       # a: the vertex alone on its side
+        for o in (b, e):
+            f = d[a] / (d[a] - d[o]); nP.append(P[a] + f * (P[o] - P[a])); nU.append(UV[a] + f * (UV[o] - UV[a])); nW.append(W[a] + f * (W[o] - W[a])); q.append(n); n += 1
+        keep.append(np.array([[a, q[0], q[1]]] if c == 1 else [[q[0], b, e], [q[0], e, q[1]]])); km.append(np.full(len(keep[-1]), m))
+    if nP: P, UV, W = np.vstack([P, nP]), np.vstack([UV, nU]), np.vstack([W, nW])
+    return P, UV, W, np.vstack(keep), np.concatenate(km)
+
+
 def convert(it, cfg, log=print):
     slug, opt = it['slug'], it.get('hands', {})
     m = SrcModel(os.path.join(cfg['work'], 'fbx', slug, slug + '.npz'))
@@ -241,30 +370,38 @@ def convert(it, cfg, log=print):
     if np.hypot(f[0], f[1]) < 1e-3: f = np.cross(names['l_thigh'] - names['r_thigh'], [0, 0, 1.])
     R = g.rot_axis(np.array([0, 0, 1.]), -np.pi / 2 - np.arctan2(f[1], f[0]))
     split_fused(m, log)
+    if opt.get('knuckles'): add_knuckles(m, *opt['knuckles'], log)
     S = Arms(m, R)
-    drop = re.compile('|'.join([DROP] + opt.get('drop_bones', [])), re.I)
-    bone_drop = np.array([bool(S.key[i] and g.short(n) is None and drop.search(n)) for i, n in enumerate(S.names)])
+    drop = re.compile('|'.join([DROP] + opt.get('drop_bones', [])), re.I); keep = re.compile('|'.join(opt['keep_bones']), re.I) if opt.get('keep_bones') else None
+    clav = []                                                    # bones hanging on the collar bone: skin of the shoulder's round, carried by the upper arm up to the cut
+    for i in range(len(S.names)):
+        p = i
+        while p >= 0 and g.short(S.names[p]) is None: p = m.bones[p]['parent']
+        s = g.short(S.names[p]) if p >= 0 else None
+        clav.append(s[0] if s in ('l_clavicle', 'r_clavicle') else None)
+    bone_drop = np.array([bool((S.key[i] or clav[i]) and g.short(n) is None and drop.search(n) and not (keep and keep.search(n))) for i, n in enumerate(S.names)])
     aux = {}                                                     # helpers that carry skin, for the record
     for i, n in enumerate(S.names):
-        if S.key[i] and g.short(n) is None:
+        if (S.key[i] or clav[i]) and g.short(n) is None:
             k = int(((m.B == i) & (m.W > 0.3)).any(1).sum())
-            if k: aux[n] = (k, S.key[i], bone_drop[i])
+            if k: aux[n] = (k, S.key[i] or clav[i] + '_clavicle', bone_drop[i])
     if aux: log('   helpers with skin: ' + ', '.join('%s %d>%s%s' % (n, k, q, ' DROPPED' if d else '') for n, (k, q, d) in aux.items()))
     nv = len(S.V)
-    P = np.zeros((nv, 3)); Nn = np.zeros((nv, 3)); acc = np.zeros(nv); armw = np.zeros(nv); badw = np.zeros(nv)
+    P = np.zeros((nv, 3)); acc = np.zeros(nv); armw = np.zeros(nv); badw = np.zeros(nv)
     side_of = np.zeros(nv, int)
-    wt = [dict() for _ in range(nv)]
+    ids = {g.short(b['name']): i for i, b in enumerate(tm.bones)}
+    TW = np.zeros((nv, len(tm.bones)))
     hg = float(np.mean([build_maps(S, T, side, opt, log, measure=True) for side in 'LR']))      # both hands alike
     for sd, side in enumerate('LR'):
         maps, splits, fmap = build_maps(S, T, side, opt, log, hand_girth=hg)
         l = side.lower(); Jf, Jh = S.J[f'{l}_forearm'], S.J[f'{l}_hand']; uf = Jh - Jf
         for i in range(len(S.names)):
-            k = S.key[i]
+            k = S.key[i] or (f'{l}_upperarm' if clav[i] == l else None)
             if not k or k[0] != l: continue
             for c in range(m.W.shape[1]):
                 sel = np.where((m.B[:, c] == i) & (m.W[:, c] > 1e-4))[0]
                 if not len(sel): continue
-                x, n, w = S.V[sel], S.N[sel], m.W[sel, c]
+                x, w = S.V[sel], m.W[sel, c]
                 parts = [(k, w)]
                 if k in splits:
                     a, tip, fr, k2 = splits[k]
@@ -272,126 +409,94 @@ def convert(it, cfg, log=print):
                     h = smooth((t - fr) / 0.3 + 0.5); parts = [(k, w * (1 - h)), (k2, w * h)]
                 tt = (x - Jf) @ uf / (uf @ uf)
                 for kk, ww in parts:
-                    pos, nrm = maps[kk]
-                    P[sel] += ww[:, None] * pos(x); Nn[sel] += ww[:, None] * nrm(n, x); acc[sel] += ww
+                    P[sel] += ww[:, None] * maps[kk][0](x); acc[sel] += ww
                     mk = re.match(r'(._finger)(\d)(.*)', kk)
                     kt = mk.group(1) + str(fmap[int(mk.group(2))]) + mk.group(3) if mk else kk
-                    for tb, fw in target_weights(kt, tt):
-                        for v, q in zip(sel, ww * fw):
-                            if q > 1e-4: wt[v][tb] = wt[v].get(tb, 0) + q
-                armw[sel] += w; side_of[sel] = sd + 1
+                    for tb, fw in target_weights(kt, tt): TW[sel, ids[tb]] += ww * fw
+                if S.key[i]: armw[sel] += w
+                side_of[sel] = sd + 1
                 if bone_drop[i]: badw[sel] += w
-    ok = (armw > 0.5) & (badw < 0.5)                             # whole triangles whose vertices are mostly the arm's
-    P[ok] /= acc[ok, None]
-    for l in 'lr':                                               # bulk: forearm and upper arm radius eased to the view model's room
+    ok = (acc > 0.35) & (badw < 0.5)
+    P[ok] /= acc[ok, None]; TW[ok] /= TW[ok].sum(1, keepdims=True); P[~ok] = 0
+    along = np.full(nv, 1e3)                                     # along the upper arm from the shoulder joint
+    for l, s_ in (('l', 1), ('r', 2)):                           # bulk: forearm and upper arm radius eased to the view model's room
         for a, b, r0, rmax in ((f'{l}_upperarm', f'{l}_forearm', *opt.get('upper_r', (2.5, 3.6))), (f'{l}_forearm', f'{l}_hand', *opt.get('fore_r', (2.8, 4.4)))):
             A, u = T.J[a], unit(T.J[b] - T.J[a])
             ks = (a,) if a.endswith('upperarm') else (a, f'{l}_ulna', f'{l}_wrist')
-            w = np.array([sum(d.get(k, 0) for k in ks) / (sum(d.values()) or 1) for d in wt])
+            w = TW[:, [ids[k] for k in ks]].sum(1)
             q = P - A; al = q @ u; perp = q - al[:, None] * u; r = np.maximum(np.linalg.norm(perp, axis=1), 1e-9)
             P += (w * (squash(r, r0, rmax) / r - 1))[:, None] * perp
-    far = np.zeros(nv, bool)                                     # past the shoulder joint: cut
-    for l, s_ in (('l', 1), ('r', 2)):
-        u = unit(T.J[f'{l}_forearm'] - T.J[f'{l}_upperarm']); far |= (side_of == s_) & ((P - T.J[f'{l}_upperarm']) @ u < -0.3)
-    ok &= ~far
-    Nn /= np.maximum(np.linalg.norm(Nn, axis=1, keepdims=True), 1e-9)
-    ids = {g.short(b['name']): i for i, b in enumerate(tm.bones)}
+            if a.endswith('upperarm'): sel = (side_of == s_) & (w > 0.02); along[sel] = al[sel]
     dm = re.compile('|'.join(opt['drop_mats']), re.I) if opt.get('drop_mats') else None
-    mats = {}
+    tex_, tl, ml = [], [], []
     for me in m.default_meshes(None):
         tex = m.textures[m.skins[0][me['material']]]
         if dm and dm.search(tex.split('/')[-1]): continue
         tri = me['tris']; s = side_of[tri]
-        tri = tri[ok[tri].all(1) & (s[:, 0] == s[:, 1]) & (s[:, 0] == s[:, 2])]
-        if len(tri): mats.setdefault(tex, []).append(tri)
-    meshes = []
-    for tex, tl in mats.items():
-        tri = np.vstack(tl)
-        c = np.cross(P[tri[:, 1]] - P[tri[:, 0]], P[tri[:, 2]] - P[tri[:, 0]])
-        tri = tri[np.linalg.norm(c, axis=1) > 1e-7]
-        c = np.cross(P[tri[:, 1]] - P[tri[:, 0]], P[tri[:, 2]] - P[tri[:, 0]])
-        fl = (c * Nn[tri].sum(1)).sum(1) < 0
-        tri[fl] = tri[fl][:, [0, 2, 1]]
-        meshes.append({'tex': tex, 'tris': tri, 'flipped': int(fl.sum())})
-    weights = []
-    for d in wt:
-        top = sorted(d.items(), key=lambda x: -x[1])[:3]; s = sum(x for _, x in top) or 1
-        weights.append([(ids[b], x / s) for b, x in top])
-    return {'P': P, 'N': Nn, 'UV': m.UV, 'weights': weights, 'meshes': meshes, 'ref': tm, 'S': S, 'T': T, 'slug': slug}
+        tri = tri[ok[tri].all(1) & (armw[tri].max(1) > 0.35) & (s[:, 0] == s[:, 1]) & (s[:, 0] == s[:, 2])]
+        if len(tri):
+            if tex not in tex_: tex_.append(tex)
+            tl.append(tri); ml.append(np.full(len(tri), tex_.index(tex)))
+    ff = opt.get('finger_fill', 0. if opt.get('claws') else 1.)
+    for _ in range((2 if ff else 1) if opt.get('fill', 0.9) else 0): P = fill_grip(P, TW, np.vstack(tl), ids, os.path.join(os.path.dirname(cfg['hands_ref']), 'c_arms_%s.mdl' % ('chell' if it.get('sex') == 'female' else 'citizen')), opt.get('fill', 0.9), log, ff)      # twice: the smoothing takes some of the first pass away again
+    if opt.get('wraps'): TW = even_weights(P, TW, np.vstack(tl), ids, opt['wraps'])
+    P, UV, TW, tri, mat = clip(P, m.UV, TW, np.vstack(tl), np.concatenate(ml), along, opt.get('cut', -1.5))
+    if opt.get('extend'): P, UV, TW, tri, mat = extend(P, UV, TW, tri, mat, T, ids, opt['extend'], log)
+    # winding: the source's own, checked against its normals; the maps never mirror
+    n0 = len(tri); lv = opt.get('subdivide', 1)
+    P, N, UV, TW, mat = surface(P, UV, TW, tri, mat, opt.get('crease', 80.0), lv)
+    log('   %d triangles, %d after %d split(s)' % (n0, len(P), lv))
+    return {'P': P, 'N': N, 'UV': UV, 'W': TW, 'mat': mat, 'tex': tex_, 'ref': tm, 'S': S, 'T': T, 'slug': slug}
 
 
-# ---------------------------------------------------------------- pictures
-def pose(d, rots):
-    """skin the hands with extra rotations {bone short: 3x3 in model axes about the joint}"""
-    tm = d['ref']; X = []
-    for b in tm.bones:
-        p = b['parent']; M = np.eye(4); R = rots.get(g.short(b['name']))
-        if R is not None:
-            t = b['world'][:, 3]; M[:3, :3] = R; M[:3, 3] = t - R @ t
-        X.append(X[p] @ M if p >= 0 else M)
-    Q = np.zeros_like(d['P']); X = np.array(X); H = np.hstack([d['P'], np.ones((len(Q), 1))])
-    for v, w in enumerate(d['weights']):
-        for b, x in w: Q[v] += x * (X[b] @ H[v])[:3]
-    return Q
+def corner_weights(w):
+    """the three strongest bones of one corner, summing to 1"""
+    top = [b for b in np.argsort(-w, kind='stable')[:3] if w[b] > 0.004]; s = w[top].sum()
+    return [(int(b), float(w[b] / s)) for b in top]
 
 
-def grip(d, deg=45):
-    """curl the fingers: each phalanx about the knuckle line, towards the side they already bend to"""
-    K = d['T'].J; rots = {}
-    for l in 'lr':
-        lat = unit(K[f'{l}_finger1'] - K[f'{l}_finger4'])
-        a, b = K[f'{l}_finger2'] - K[f'{l}_hand'], K[f'{l}_finger22'] - K[f'{l}_finger2']
-        sg = np.sign(np.cross(a, b) @ lat)
-        for f in range(1, 5):
-            for k in ('', '1', '2'): rots[f'{l}_finger{f}{k}'] = g.rot_axis(lat, sg * np.radians(deg))
-        rots[f'{l}_hand'] = g.rot_axis(lat, -sg * np.radians(25))
-    return rots
+# ---------------------------------------------------------------- pictures: the compiled model on Valve's view models
+SHOTS = [('c_pistol:idle01', (.5, .5, 1, 1)), ('c_357:idle01', (.5, .5, 1, 1)), ('c_smg1:idle01', (.5, .5, 1, 1)), ('c_shotgun:idle01', (.5, .5, 1, 1)), ('c_grenade:idle01', (.5, .5, 1, 1)), ('c_superphyscannon:idle', (.4, .5, 1, 1)),
+         ('c_arms:fists_idle_01', (0, .4, .5, 1)), ('c_arms:fists_right@0.25', (.6, .3, 1, 1)), ('c_arms:fists_left@0.3', (.1, .4, .6, 1)), ('c_arms:fists_uppercut@0.35', (.3, .1, .8, 1)), ('c_arms:seq_admire@0.5', (.05, .45, .45, 1)), ('c_arms:seq_admire@0.5', (.5, .45, 1, 1)),
+         ('c_medkit:anim_idle', (.35, .4, 1, 1)), ('c_357:reload@0.4', (.35, .5, .9, 1)), ('c_crowbar:hitcenter1@0.25', (.55, .45, 1, 1)), ('c_toolgun:idle01', (.5, .4, 1, 1)), ('c_slam:throw_idle', (.2, .6, .9, 1))]
 
 
-def picture(d, path, root):
-    from preview import render
+def view(name, mdl, root, path, mode=0, th=300, per_row=6, shots=SHOTS):
+    """a sheet of the compiled hands in first person (gmodview's camera and light), cropped to where the hands are"""
+    import gmodview as v
     from PIL import Image
-    tiles = []
-    used = np.unique(np.vstack([x['tris'] for x in d['meshes']]))
-    groups = []
-    for x in d['meshes']:
-        info = togmod.material_info(root, d['slug'], x['tex'])
-        tex = np.asarray(Image.open(info['color']).convert('RGB')) if info['color'] else np.full((4, 4, 3), 160, np.uint8)
-        groups.append((x['tris'], tex))
-    K = d['T'].J
-    for nm, Q in (('bind', d['P']), ('grip', pose(d, grip(d)))):
-        for l, sx in (('l', 1), ('r', -1)):
-            ax = unit(K[f'{l}_hand'] - K[f'{l}_forearm']); lat = unit(K[f'{l}_finger1'] - K[f'{l}_finger4'])
-            F = frame(ax, lat)
-            for side in ((1, -1) if l == 'l' else (1,)):
-                B = np.stack([F[:, 2] * side, F[:, 1] * side, F[:, 0]], 0)       # viewer along the palm normal, fingers up
-                if np.linalg.det(B) < 0: B[1] *= -1
-                Z = (Q - K[f'{l}_hand']) @ B.T
-                keep = [(gr[((d['P'][gr][:, :, 0] * sx > 0) & (Z[gr][:, :, 2] > -13)).all(1)], tx) for gr, tx in groups]
-                tmp = path[:-4] + '_t.png'
-                render(Z, d['UV'], keep, tmp, views=('front',), H=560, box=(np.array([-6, -5, -13.]), np.array([6, 5, 9.])),
-                       label='%s %s %s%s' % (d['slug'], nm, l, '+' if side > 0 else '-'))
-                tiles.append(Image.open(tmp).copy()); os.remove(tmp)
-    im = Image.new('RGB', (sum(t.size[0] for t in tiles), 560)); x = 0
-    for t in tiles: im.paste(t, (x, 0)); x += t.size[0]
-    im.save(path)
+    H = v.Model(mdl, [root]); w, h = 1440, 810; G = v.gpu(w * 2, h * 2); VP = v.eye(54.0, w, h); ts = []
+    for sp, c in shots:
+        X, W, lab = v.view_model(sp); A, _ = v.merge(H, W, X.a.low); it = [H.draw_item(A)] + ([X.draw_item(W)] if len(X.V) else [])
+        im = G.draw(it, VP, np.array([-.5, .45, .75]), np.array([-.4, -.8, .1]), mode).resize((w, h), Image.LANCZOS).crop((int(c[0] * w), int(c[1] * h), int(c[2] * w), int(c[3] * h)))
+        ts.append(v.label(im.resize((round(im.size[0] * th / im.size[1]), th), Image.LANCZOS), '%s  %s' % (name, lab)))
+    rows = [ts[i:i + per_row] for i in range(0, len(ts), per_row)]; s = Image.new('RGB', (max(sum(t.size[0] + 3 for t in r) for r in rows), len(rows) * (th + 3)))
+    for j, r in enumerate(rows):
+        x = 0
+        for t in r: s.paste(t, (x, j * (th + 3))); x += t.size[0] + 3
+    s.save(path); return path
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('json'); ap.add_argument('--only'); ap.add_argument('--no-preview', action='store_true'); ap.add_argument('--no-write', action='store_true')
+    ap.add_argument('--view-only', action='store_true', help='only draw the compiled hands again'); ap.add_argument('--shade', choices=['normals', 'clay', 'unlit', 'holes'])
     a = ap.parse_args()
     cfg = json.load(open(a.json, encoding='utf-8'))
     todo = a.only.split(',') if a.only else [m for p in cfg.get('packs', []) for m in p['members']]
-    os.makedirs(os.path.join(cfg['out'], 'preview'), exist_ok=True)
+    os.makedirs(os.path.join(cfg['out'], 'preview'), exist_ok=True); bad = 0
     for it in cfg['models']:
         if it['slug'] not in todo: continue
-        print('==', it['slug'], flush=True)
-        d = convert(it, cfg)
-        print('   %d vertices, triangles: %s' % (len(np.unique(np.vstack([x['tris'] for x in d['meshes']]))),
-              ', '.join('%s %d (flipped %d)' % (x['tex'].split('/')[-1], len(x['tris']), x['flipped']) for x in d['meshes'])), flush=True)
-        if not a.no_preview: picture(d, os.path.join(cfg['out'], 'preview', it['slug'] + '_hands.png'), os.path.join(cfg['work'], 'fbx', it['slug']))
-        if not a.no_write: print('  ', srcmdl_write.write_hands(it, cfg, d), flush=True)
+        slug = it['slug']; add = os.path.join(cfg['out'], 'addons', slug); mdl = os.path.join(add, 'models', 'weapons', 'c_arms_%s.mdl' % slug)
+        print('==', slug, flush=True)
+        if not a.view_only:
+            d = convert(it, cfg)
+            print('   triangles: ' + ', '.join('%s %d' % (t.split('/')[-1], (d['mat'] == k).sum()) for k, t in enumerate(d['tex'])), flush=True)
+            if not a.no_write:
+                print('  ', srcmdl_write.compile_hands(it, cfg, d), flush=True)
+                p = srcmdl_write.check(mdl, cfg['hands_ref'], add); bad += len(p); print('   check: ' + ('; '.join(p) or 'ok'), flush=True)
+        if not a.no_preview: print('  ', view(slug, mdl, add, os.path.join(cfg['out'], 'preview', slug + '_hands%s.png' % ('_' + a.shade if a.shade else '')), {'normals': 1, 'clay': 2, 'unlit': 3, 'holes': 4}.get(a.shade, 0)), flush=True)
+    if bad: sys.exit('%d fault(s) found by the check' % bad)
 
 
 if __name__ == '__main__':

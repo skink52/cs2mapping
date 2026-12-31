@@ -233,17 +233,40 @@ Qiyana, Akshan, Aphelios, Hwei, K'Sante, Orianna, Rakan, Taliyah, Nilah, Locke);
 Ezreal, Viego, Kayn, Yasuo, Lee Sin, Samira skins) were folded in afterwards at skink52's request: 19 models, 60 MB. **SteamCMD ignored the VDF's `"visibility" "2"`** on new GMod
 items: the first uploads came out public. Set visibility on the item page after uploading. On an *update* it was applied (1 Dec 2026: lol_pack, unlisted at the time, came back hidden).
 
-**First-person hands** (`gmodhands.py`, Dec 2026, asked for by a pack user): GMod bonemerges the hands onto the weapon's view model, which
+**First-person hands** (`gmodhands.py`; rebuilt 31 Dec 2026, seen in the game): GMod bonemerges the hands onto the weapon's view model, which
 sets every arm bone's position as well as its rotation, so hands can't keep their own proportions: the champion's arm mesh is mapped
-piece by piece onto Valve's 43-bone c_arms skeleton (`hands_ref`, a c_arms_citizen recompile). Each segment takes the target bone's length;
-girth is one scale for the arm and one for both hands (median of the finger and palm length ratios), blended along the forearm; knuckles
-land on their joints. Two-joint Riot fingers are split at the target's third joint, Jinx's three fingers on one bone are separated by
-clustering, forearm skin is spread over Forearm/Ulna/Wrist like Valve's, the arm's radius is eased to 3.6 u (upper) / 4.4 u (forearm) and
-everything past the shoulder is cut (capes, spikes and shoulder plates would fill the view). Pictures: `preview/<slug>_hands.png`
-(rest and grip). No studiomdl: `srcmdl_write.py` keeps the reference MDL and appends textures and body part, and writes the VVD and the
-dx90 VTX. Materials are the player model's. `AddValidHands` in the addon's lua names the result. Checked by reading every file back
-(same triangles, bones, weights, checksums); **not yet seen in game** (Garry's Mod was no longer installed on 1 Dec 2026).
-Without GMod's `gmad.exe`, `gmod_publish.py` packs the .gma itself.
+piece by piece onto Valve's 43-bone c_arms skeleton (`hands_ref`). Each segment takes the target bone's length;
+girth is one scale for the arm and one for both hands, blended along the forearm; knuckles land on their joints. Two-joint Riot fingers are split at the
+target's third joint, forearm skin is spread over Forearm/Ulna/Wrist like Valve's, and the arm is cut by a plane behind the shoulder.
+Two things decide whether it looks right: the **palm** must reach Valve's (the guns are modelled round that hand), and the **fingers** must be as thick as Valve's, because the clips bend
+the joints for that thickness: thinner fingers leave a hole through the fist. Both are filled out to Valve's skin (`fill`, `finger_fill`). Compiled by GMod's own studiomdl
+(`srcmdl_write.compile_hands`), then compared field by field with Valve's file. Options per model: the list at the top of `gmodhands.py`. Look at the fists and the medkit: they show the most.
+
+<a id="crazy-bone-weight"></a>**"Model strip with crazy bone weight count 40"** (31 Dec 2026): the first hands were written without studiomdl, and the writer put the number of *bones in the strip* into the strip header's
+`numBones` of the `.dx90.vtx`. The field means the most weights on one vertex: 1 to 3. The game prints the line for each such strip each time it loads the model.
+`python -I srcmdl_write.py --check <c_arms.mdl> --ref <Valve's c_arms_citizen.mdl>` finds it, and runs after every compile.
+
+**The body's skeleton** (31 Dec 2026): stock bone names and orientations, joints at the model's own places (proportion trick), and Valve's helper bones (Ulna, Wrist, Bicep, Shoulder, Elbow: procedural, from the citizen's `.vrd`) so that forearms and
+shoulders twist without a pinch. At most 3 weights a vertex. Bones that move with nothing (props, holsters) can be hung on another joint (`attach`), mantles that sit on both upper arms are blended to the chest
+(`mantle`), weights can be evened out (`even`; it never mixes the two legs and gives a seam's vertices one weight: without that K'Sante's knee guards were joined by a web of mesh and Yasuo's trousers tore, 31 Dec 2026), and small separate pieces (studs, buckles) follow one bone (`bits`). Clothes the arms hang in are taken in (`slim`, `move`, `scale_part`):
+don't change the arms' pose instead; the stock clips' look and aim layers and the two-handed grips depend on it.
+
+**Jiggle bones** (31 Dec 2026): `"jiggle"` in `gmod_ports.json` names the first source bone of each braid, cape, coat tail, rope or charm and its kind (`KIND` in `togmod.py`); each link becomes a flexible `$jigglebone`.
+- A chain needs gravity (`tip_mass`), or a cape stands off like a board when the body leans. `tip_mass` is an acceleration on the tip, so the chain hangs lower than it was compiled:
+  togmod lifts the compiled pose by the same amount, so that it hangs right when standing.
+- Limits are per link: a small inward one (skirts and capes don't go through the legs), a wide outward one. Short shawls lying on the back want little swing (Yasuo: 16 degrees, `sag` .15).
+- **A dead body:** a jiggle bone knows nothing of the floor, so braids and capes sank through it. Give the chain's links ragdoll solids (`$collisionjoints`): on a ragdoll the solid takes over from the
+  jiggle, and the braid lies on the ground (seen in the game). Source allows 24 solids in a ragdoll; the citizen's body takes 15 here (toes in the feet), the rest go to the longest chains, root first.
+- Skin under a cape is pushed in a little (`tuck`), so that a bent back does not come through.
+
+**Testing GMod models** (`create/playermodels/`), quickest first:
+1. `python -I gmodview.py <slug>` draws the *compiled* files in the game's own clips with a gun in the hand, beside the citizen, jiggle bones at rest; `--fp` the hands on Valve's view models, `--contact` many models on one sheet,
+   `--shade holes` faces seen from behind.
+2. `python -I gmodjiggle.py <slug>`: the swing while running, stopping and turning, with numbers.
+3. `python -I gmodtest.py --only <slug>` (or `--addon <pack folder> --stock`): starts Garry's Mod on a hidden desktop (no focus, muted), poses each model, plays eight weapons in first person, run/stop/turn strips and a ragdoll,
+   and reads the console; exit 2 = "crazy bone weight" seen. 21 models take about 3 minutes. It does not start while another full-screen game runs.
+The offline tools were close to the game but not equal for chains in motion: judge jiggle, ragdolls and fists on the game's pictures.
+Known limits: jiggle bones don't collide with chairs, legs or the floor (a sitting or kneeling player's coat goes through), and a snap turn of 180 degrees throws long coat tails for about a second.
 
 **CS2 first-person arms** (`make_arms.py`, 1 Dec 2026): every conversion uses the template's stock gloves in first person; this cuts the
 model's own from its body DMX by skin weight (hands+fingers -> `firstperson_default_gloves_arms`, forearm and 7 u of upper arm ->

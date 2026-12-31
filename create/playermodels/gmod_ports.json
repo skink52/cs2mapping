@@ -2,9 +2,11 @@
  "about": "Rigged imports (It Takes Two FBX rips, League of Legends GLBs from modelviewer.lol) made into Garry's Mod player models by togmod.py. Commercial game assets: private testing only.",
  "work": "C:/source1/playermodels",
  "out": "C:/source1/gmod_ports",
- "ref_male": "C:/source1/playermodels/extract/3122592785/models/rusty/citizens/male_08.mdl",
- "ref_female": "C:/source1/playermodels/extract/3122592785/models/rusty/citizens/female_01.mdl",
- "hands_ref": "C:/source1/playermodels/extract/1567760820/models/player/generic01/c_arms_citizen.mdl",
+ "studiomdl": "F:/SteamLibrary/steamapps/common/GarrysMod/bin/win64/studiomdl.exe",
+ "gmad": "F:/SteamLibrary/steamapps/common/GarrysMod/bin/win64/gmad.exe",
+ "ref_male": "F:/CS2Offload/gmod_ref/models/player/group01/male_08.mdl",
+ "ref_female": "F:/CS2Offload/gmod_ref/models/player/group01/female_01.mdl",
+ "hands_ref": "F:/CS2Offload/gmod_ref/models/weapons/c_arms_citizen.mdl",
  "models": [
   {
    "slug": "itt_cody",
@@ -31,7 +33,18 @@
    "sex": "female",
    "mdl": "models/player/lol/jinx.mdl",
    "source": "jinx.glb",
-   "note": "Riot model, modelviewer.lol export"
+   "note": "Riot model, modelviewer.lol export",
+   "jiggle": {
+    "R_Hair1": "braid",
+    "L_Hair1": "braid",
+    "Hair_Bank_Side1": "hair",
+    "Hair_Bank_Front1": "hair"
+   },
+   "props": "Rocket_.*|Minigun.*|Pistol.*",
+   "pelvis": 0.6,
+   "attach": {
+    "Rocket.*": "spine_1"
+   }
   },
   {
    "slug": "lol_ezreal",
@@ -40,7 +53,17 @@
    "sex": "male",
    "mdl": "models/player/lol/ezreal.mdl",
    "source": "ezreal.glb",
-   "note": "Riot model, modelviewer.lol export"
+   "note": "Riot model, modelviewer.lol export",
+   "jiggle": {
+    "Hair_B1": "hair",
+    "Hair_C1": "hair"
+   },
+   "hands": {
+    "fore_r": [
+     2.6,
+     3.7
+    ]
+   }
   },
   {
    "slug": "lol_akali",
@@ -49,7 +72,34 @@
    "sex": "female",
    "mdl": "models/player/lol/akali.mdl",
    "source": "akali.glb",
-   "note": "Riot model, modelviewer.lol export"
+   "note": "Riot model, modelviewer.lol export",
+   "full": {
+    "drop_bones": "Hook_Short|Kama_.*|Dagger",
+    "drop_materials": [
+     "kunai_hand",
+     "kama_left",
+     "kama_grip"
+    ]
+   },
+   "jiggle": {
+    "C_HairA_a": "pony",
+    "C_HairB_a": "pony",
+    "C_HairC_a": "pony",
+    "C_HairD_a": "pony",
+    "C_HairE_a": "pony",
+    "C_HairF_a": "pony",
+    "C_HairG_a": "pony",
+    "C_HairH_a": "pony",
+    "HairStrap_a": "cloth",
+    "Mask_a": "hair",
+    "L_Skirt_b": "cloth",
+    "Bag_Tassles": "rope"
+   },
+   "pelvis": -0.6,
+   "hands": {
+    "finger_girth": 1.12
+   },
+   "even": 0.8
   },
   {
    "slug": "lol_yasuo",
@@ -58,7 +108,58 @@
    "sex": "male",
    "mdl": "models/player/lol/yasuo.mdl",
    "source": "yasuo.glb",
-   "note": "Riot model, modelviewer.lol export"
+   "note": "Riot model, modelviewer.lol export",
+   "jiggle": {
+    "Hair2": {
+     "kind": "pony",
+     "drop": [
+      22,
+      8,
+      0
+     ]
+    },
+    "L_Hair1": {
+     "kind": "pony",
+     "drop": [
+      22
+     ]
+    },
+    "R_Hair1": {
+     "kind": "pony",
+     "drop": [
+      22
+     ]
+    },
+    "M_Cape_Front1": "cloth",
+    "M_Cape_Back1": {
+     "kind": "cape",
+     "run": 14,
+     "lim": 16,
+     "stiff": 1.3,
+     "sag": 0.15,
+     "inw": 2
+    },
+    "R_Cape_Back1": {
+     "kind": "cape",
+     "run": 14,
+     "lim": 16,
+     "stiff": 1.3,
+     "sag": 0.15,
+     "inw": 2
+    },
+    "R_Cape_Front1": "cloth",
+    "R_Cape_Mid1": "cloth",
+    "L_Rope_Back1": "rope",
+    "L_Rope_Front1": "rope",
+    "Gourd_Base": {
+     "kind": "charm",
+     "pivot": "body",
+     "lim": 14,
+     "run": 5
+    }
+   },
+   "even": 0.8,
+   "tuck": 1.0
   },
   {
    "slug": "lol_ashe",
@@ -125,12 +226,37 @@
   },
   {
    "slug": "lol_leesin",
+   "hands": {
+    "wraps": 0.4
+   },
    "name": "Lee Sin (LoL)",
    "franchise": "League of Legends",
    "sex": "male",
    "mdl": "models/player/lol/leesin.mdl",
    "source": "leesin.glb",
-   "note": "Riot model, modelviewer.lol export"
+   "note": "Riot model, modelviewer.lol export",
+   "jiggle": {
+    "F_ClothA1": "cloth",
+    "F_ClothB1": "cloth",
+    "B_Cloth1": "cloth",
+    "Hair3": {
+     "kind": "braid",
+     "step": 2,
+     "drop": [
+      0,
+      0,
+      4,
+      6,
+      8,
+      8
+     ],
+     "sag": 0.35,
+     "inw": 3,
+     "fall": 20
+    },
+    "HeadBandTie1": "charm"
+   },
+   "even": 0.9
   },
   {
    "slug": "lol_samira",
@@ -139,7 +265,31 @@
    "sex": "female",
    "mdl": "models/player/lol/samira.mdl",
    "source": "samira.glb",
-   "note": "Riot model, modelviewer.lol export"
+   "note": "Riot model, modelviewer.lol export",
+   "jiggle": {
+    "Braid2": {
+     "kind": "braid",
+     "drop": [
+      18,
+      16,
+      10,
+      0
+     ]
+    },
+    "L_Earring": "charm",
+    "R_Earring": "charm"
+   },
+   "pelvis": 0.4,
+   "hands": {
+    "finger_girth": 1.12
+   },
+   "move": {
+    "[LR]_Holster.*": [
+     -4,
+     0,
+     -1.5
+    ]
+   }
   },
   {
    "slug": "lol_sylas",
@@ -157,7 +307,12 @@
    "sex": "male",
    "mdl": "models/player/lol/viego.mdl",
    "source": "viego.glb",
-   "note": "Riot model, modelviewer.lol export"
+   "note": "Riot model, modelviewer.lol export",
+   "jiggle": {
+    "L_Hair1": "hair",
+    "R_Hair1": "hair",
+    "Hair_Back1": "hair"
+   }
   },
   {
    "slug": "lol_yone",
@@ -193,7 +348,20 @@
    "sex": "female",
    "mdl": "models/player/lol/qiyana.mdl",
    "source": "qiyana.glb",
-   "note": "Riot model, modelviewer.lol export"
+   "note": "Riot model, modelviewer.lol export",
+   "jiggle": {
+    "L_Hair_1": "hair",
+    "R_Hair_1": "hair",
+    "C_Hair_1": "hair",
+    "DressBack1": "cloth"
+   },
+   "pelvis": 0.6,
+   "slim": [
+    28,
+    44,
+    5.5,
+    7.4
+   ]
   },
   {
    "slug": "lol_senna",
@@ -206,12 +374,24 @@
   },
   {
    "slug": "lol_draven",
+   "hands": {
+    "extend": 5
+   },
    "name": "Draven (LoL)",
    "franchise": "League of Legends",
    "sex": "male",
    "mdl": "models/player/lol/draven.mdl",
    "source": "draven.glb",
-   "note": "Riot model, modelviewer.lol export"
+   "note": "Riot model, modelviewer.lol export",
+   "jiggle": {
+    "L_Rear_Tassle_1": "cloth",
+    "R_Rear_Tassle_1": "cloth",
+    "R_Front_Tassle_1": "cloth",
+    "L_Front_Tassle_1": "cloth",
+    "Rear_Cloth_1": "cloth",
+    "front_cloth_1": "cloth"
+   },
+   "even": 0.8
   },
   {
    "slug": "lol_kayn",
@@ -220,7 +400,24 @@
    "sex": "male",
    "mdl": "models/player/lol/kayn.mdl",
    "source": "kayn.glb",
-   "note": "Riot model, modelviewer.lol export"
+   "note": "Riot model, modelviewer.lol export",
+   "full": {
+    "drop_bones": "C_Weapon.*|.*Scythe.*|Root"
+   },
+   "jiggle": {
+    "C_Hair2_Skn": "braid",
+    "R_Side_Skirt1": {
+     "kind": "cloth",
+     "drop": [
+      14,
+      8
+     ]
+    },
+    "R_Rear_Skirt3": "cloth",
+    "L_Rear_Skirt1": "cloth",
+    "C_Hair_Front1": "hair"
+   },
+   "even": 0.8
   },
   {
    "slug": "lol_akshan",
@@ -229,7 +426,49 @@
    "sex": "male",
    "mdl": "models/player/lol/akshan.mdl",
    "source": "akshan.glb",
-   "note": "Riot model, modelviewer.lol export"
+   "note": "Riot model, modelviewer.lol export",
+   "jiggle": {
+    "L_Cape1": {
+     "kind": "cape",
+     "run": 30,
+     "lim": 90,
+     "stiff": 1.4,
+     "inw": 0
+    },
+    "R_Cape1": {
+     "kind": "cape",
+     "run": 30,
+     "lim": 90,
+     "stiff": 1.4,
+     "inw": 0
+    },
+    "C_Cape1": {
+     "kind": "cape",
+     "run": 30,
+     "lim": 90,
+     "stiff": 1.4,
+     "inw": 0
+    },
+    "L_Cape_Tassle1": {
+     "kind": "cape",
+     "run": 30,
+     "lim": 90,
+     "stiff": 1.4,
+     "inw": 0
+    },
+    "R_Cape_Tassle1": {
+     "kind": "cape",
+     "run": 30,
+     "lim": 90,
+     "stiff": 1.4,
+     "inw": 0
+    },
+    "L_Hair1": "hair",
+    "R_Hair1": "hair",
+    "C_Hair1": "hair",
+    "Belt2": "cloth"
+   },
+   "tuck": 0.8
   },
   {
    "slug": "lol_aphelios",
@@ -238,7 +477,12 @@
    "sex": "male",
    "mdl": "models/player/lol/aphelios.mdl",
    "source": "aphelios.glb",
-   "note": "Riot model, modelviewer.lol export"
+   "note": "Riot model, modelviewer.lol export",
+   "jiggle": {
+    "R_Scarf1": "cloth",
+    "L_Scarf1": "cloth",
+    "Hair_Front2": "hair"
+   }
   },
   {
    "slug": "lol_azir",
@@ -256,7 +500,27 @@
    "sex": "male",
    "mdl": "models/player/lol/hwei.mdl",
    "source": "hwei.glb",
-   "note": "Riot model, modelviewer.lol export"
+   "note": "Riot model, modelviewer.lol export",
+   "jiggle": {
+    "L_Jacket_Back1": "cloth",
+    "R_Jacket_Back1": "cloth",
+    "L_Jacket_Front1": "cloth",
+    "R_Jacket_Front1": "cloth",
+    "Tassel1": "rope",
+    "C_B_Hair2": "pony",
+    "L_F_Hair2": "hair",
+    "L_Sleeve1": "hair",
+    "R_Sleeve1": "hair"
+   },
+   "even": 0.8,
+   "even_cloth": true,
+   "tuck": 1.0,
+   "slim": [
+    26,
+    41,
+    6.2,
+    7.8
+   ]
   },
   {
    "slug": "lol_ivern",
@@ -274,7 +538,25 @@
    "sex": "male",
    "mdl": "models/player/lol/ksante.mdl",
    "source": "ksante.glb",
-   "note": "Riot model, modelviewer.lol export"
+   "note": "Riot model, modelviewer.lol export",
+   "jiggle": {
+    "L_Jacket1": {
+     "kind": "charm",
+     "sag": 0.0
+    },
+    "R_Jacket1": {
+     "kind": "charm",
+     "sag": 0.0
+    },
+    "Tassle1": "rope"
+   },
+   "hands": {
+    "fore_r": [
+     2.4,
+     3.4
+    ]
+   },
+   "even": 1.2
   },
   {
    "slug": "lol_locke",
@@ -283,7 +565,40 @@
    "sex": "male",
    "mdl": "models/player/lol/locke.mdl",
    "source": "locke.glb",
-   "note": "Riot model, modelviewer.lol export"
+   "note": "Riot model, modelviewer.lol export",
+   "jiggle": {
+    "L_JacketTail_Outter_1": {
+     "kind": "cape",
+     "run": 26,
+     "lim": 75,
+     "stiff": 1.5
+    },
+    "L_JacketTail_Inner_1": {
+     "kind": "cape",
+     "run": 26,
+     "lim": 75,
+     "stiff": 1.5
+    },
+    "R_JacketTail_Outter_1": {
+     "kind": "cape",
+     "run": 26,
+     "lim": 75,
+     "stiff": 1.5
+    },
+    "R_JacketTail_Inner_1": {
+     "kind": "cape",
+     "run": 26,
+     "lim": 75,
+     "stiff": 1.5
+    },
+    "C_JacketTail_Middle_1": {
+     "kind": "cape",
+     "run": 26,
+     "lim": 75,
+     "stiff": 1.5
+    }
+   },
+   "even": 0.7
   },
   {
    "slug": "lol_nilah",
@@ -292,16 +607,62 @@
    "sex": "female",
    "mdl": "models/player/lol/nilah.mdl",
    "source": "nilah.glb",
-   "note": "Riot model, modelviewer.lol export"
+   "note": "Riot model, modelviewer.lol export",
+   "jiggle": {
+    "Braid2": "braid",
+    "Orb_Root": "charm"
+   },
+   "pelvis": 0.55,
+   "spread": [
+    [
+     "Braid2",
+     "Braid3",
+     "Braid4",
+     "Braid5"
+    ]
+   ]
   },
   {
    "slug": "lol_orianna",
+   "hands": {
+    "knuckles": [
+     0.7,
+     0.42
+    ],
+    "claws": 1.0
+   },
    "name": "Orianna (LoL)",
    "franchise": "League of Legends",
    "sex": "female",
    "mdl": "models/player/lol/orianna.mdl",
    "source": "orianna.glb",
-   "note": "Riot model, modelviewer.lol export"
+   "note": "Riot model, modelviewer.lol export",
+   "pelvis": 0.3,
+   "scale_part": {
+    "Skirt0[12]": 0.78
+   },
+   "column": {
+    "from": "ValveBiped.Bip01_Pelvis",
+    "to": "ValveBiped.Bip01_Spine",
+    "z": [
+     33.6,
+     36.8
+    ],
+    "r": 1.5,
+    "balls": 3,
+    "uv": [
+     0.5762,
+     0.7121
+    ]
+   },
+   "jiggle": {
+    "Key": {
+     "kind": "charm",
+     "lim": 9,
+     "run": 6,
+     "sag": 0.1
+    }
+   }
   },
   {
    "slug": "lol_rakan",
@@ -310,7 +671,54 @@
    "sex": "male",
    "mdl": "models/player/lol/rakan.mdl",
    "source": "rakan.glb",
-   "note": "Riot model, modelviewer.lol export"
+   "note": "Riot model, modelviewer.lol export",
+   "full": {
+    "drop_bones": "C_Coin.*"
+   },
+   "jiggle": {
+    "Wing2": {
+     "kind": "cape",
+     "fold": [
+      91,
+      0,
+      0,
+      0
+     ],
+     "host": "spine_3"
+    },
+    "Wing_A1": {
+     "kind": "cape",
+     "fold": [
+      86,
+      0,
+      0,
+      0
+     ],
+     "host": "spine_3"
+    },
+    "Wing_B1": {
+     "kind": "cape",
+     "fold": [
+      82,
+      0,
+      0,
+      0
+     ],
+     "host": "spine_3"
+    },
+    "Wing_C1": {
+     "kind": "cape",
+     "fold": [
+      82,
+      0,
+      0,
+      0
+     ],
+     "host": "spine_3"
+    },
+    "C_Tail1": "tail"
+   },
+   "pelvis": -1.3
   },
   {
    "slug": "lol_swain",
@@ -328,7 +736,21 @@
    "sex": "female",
    "mdl": "models/player/lol/taliyah.mdl",
    "source": "taliyah.glb",
-   "note": "Riot model, modelviewer.lol export"
+   "note": "Riot model, modelviewer.lol export",
+   "jiggle": {
+    "L_Side_Skirt1": "cloth",
+    "R_Side_Skirt1": "cloth",
+    "C_Rear_Skirt1": "cloth",
+    "C_Front_Skirt1": "cloth",
+    "C_Hair_Upper2": "hair"
+   },
+   "pelvis": 0.4,
+   "mantle": 0.25,
+   "thighs": {
+    "C_Front_Skirt.*": 0.35
+   },
+   "even": 0.8,
+   "even_cloth": true
   },
   {
    "slug": "lol_xerath",
@@ -358,8 +780,6 @@
    "note": "Riot model, modelviewer.lol export"
   }
  ],
- "gmad": "D:/SteamLibrary/steamapps/common/GarrysMod/bin/gmad.exe",
- "studiomdl": "D:/SteamLibrary/steamapps/common/GarrysMod/bin/studiomdl.exe",
  "packs": [
   {
    "slug": "lol_pack",

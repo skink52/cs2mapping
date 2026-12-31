@@ -16,6 +16,8 @@ These are rips of commercial games (Riot, Hazelight): keep them private unless y
 import argparse, glob, io, json, os, struct, subprocess, sys, time, zlib
 import numpy as np
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
 ALLOWED = ('.mdl', '.vvd', '.phy', '.vtx', '.vmt', '.vtf', '.lua')
 
 
@@ -54,6 +56,26 @@ def pack_members(cfg, pk):
     return [by[x] for x in pk['members']]
 
 
+def used_materials(add):
+    """({material files the addon's own models use}, [what they name but the addon lacks]); paths relative to the addon, lower case"""
+    import re
+    from srcmdl import SrcModel
+    have = {os.path.relpath(p, add).replace('\\', '/').lower(): p for p in glob.glob(os.path.join(add, 'materials', '**', '*.v[mt][tf]'), recursive=True)}
+    used, missing = set(), []
+    for p in glob.glob(os.path.join(add, 'models', '**', '*.mdl'), recursive=True):
+        m = SrcModel(p)
+        for t in m.textures:
+            c = [('materials/%s/%s.vmt' % (cd.replace('\\', '/').strip('/'), t.replace('\\', '/'))).lower().replace('//', '/') for cd in m.cdtextures]
+            f = next((x for x in c if x in have), None)
+            if not f: missing.append('%s: no VMT for "%s"' % (os.path.basename(p), t)); continue
+            used.add(f)
+            for x in re.findall(r'"\$(?:basetexture|bumpmap)"\s+"([^"]+)"', open(have[f], encoding='utf-8', errors='replace').read(), re.I):
+                x = 'materials/%s.vtf' % x.lower().replace('\\', '/')
+                if x in have: used.add(x)
+                else: missing.append('%s: no %s' % (f, x))
+    return used, missing
+
+
 def build_pack(cfg, pk):
     """addons/<pack>/: every member's models and materials, one lua file registering them all, one addon.json"""
     import shutil
@@ -61,6 +83,8 @@ def build_pack(cfg, pk):
     if not slug or slug in ('.', '..') or os.path.basename(slug) != slug or any(c in slug for c in '\\/:'):
         sys.exit('pack slug %r must be a plain folder name (the folder addons/<slug> is deleted and rebuilt)' % slug)
     out = cfg['out']; dst = os.path.join(out, 'addons', slug)
+    gone = [x for m in pack_members(cfg, pk) for x in used_materials(os.path.join(out, 'addons', m['slug']))[1]]
+    if gone: raise SystemExit('pack %s: materials are missing:\n  %s' % (slug, '\n  '.join(gone)))
     if os.path.isdir(dst): shutil.rmtree(dst)           # rebuilt from the members each time (a dropped member must go)
     lua = ['-- %s: made by togmod.py / gmod_publish.py' % pk['name']]
     for m in pack_members(cfg, pk):
@@ -69,6 +93,10 @@ def build_pack(cfg, pk):
             raise SystemExit('pack %s: %s is not compiled' % (pk['slug'], m['slug']))
         for sub in ('models', 'materials'):
             shutil.copytree(os.path.join(src, sub), os.path.join(dst, sub), dirs_exist_ok=True)
+        used = used_materials(src)[0]
+        for f in glob.glob(os.path.join(src, 'materials', '**', '*.v[mt][tf]'), recursive=True):     # left over from an older build of the member: not into the pack
+            rel = os.path.relpath(f, src).replace('\\', '/')
+            if rel.lower() not in used: os.remove(os.path.join(dst, rel)); print('%s: %s is used by no model: left out of the pack' % (m['slug'], rel))
         for f in glob.glob(os.path.join(src, 'lua', 'autorun', '*.lua')):
             lua += [l for l in open(f, encoding='utf-8').read().splitlines() if not l.startswith('--')]
     os.makedirs(os.path.join(dst, 'lua', 'autorun'), exist_ok=True)
