@@ -47,6 +47,17 @@ function blast(o) {
   if (r0 > 0) enBlast(o.pos, r0);
   return hits;
 }
+// ------------------------------------------------------------------ what a burst looks and sounds like
+// kind: a word of CONFIG.BOOM.KIND. normal = out of the surface that was hit (nothing: up). dir = for "crumble" only: the way the wall is pushed. Damage is blast()'s, not this.
+// The effect's z looks out of the surface, so a wall throws its dust into the street
+function boomAt(kind, pos, normal, dir) {
+  const B = CONFIG.BOOM, K = B.KIND[kind] || B.KIND.rocket, n = normal || v3(0, 0, 1), wall = n.z < B.WALL, pool = K[wall ? 1 : 0], h = Math.hypot(n.x, n.y);
+  const ang = dir ? { pitch: 0, yaw: Math.atan2(dir.y, dir.x) * R2D, roll: 0 } : wall ? { pitch: Math.atan2(h, n.z) * R2D, yaw: Math.atan2(n.y, n.x) * R2D, roll: 0 } : { pitch: 0, yaw: Math.random() * 360, roll: 0 };
+  if (!fxOwn(pool, vadd(pos, n, dir ? 0 : 4), ang) && kind !== "crumble") fxBoom(pos);
+  sndAt(ent("cf_snd_" + K[2]) ? K[2] : B.OLD[kind] || "boom", pos); bump("boom_" + kind);
+}
+// the next one of a pool of CONFIG.BOOM.FXPOOL, or "" when this map has none (then the caller plays what stock has)
+function fxOwn(pool, pos, ang) { if (!ent("cf_fx_" + pool + "_1")) return ""; const F = /** @type {any} */ (fxAt); if (F[pool] === undefined) F[pool] = 0; return fxPoint(pool, CONFIG.BOOM.FXPOOL[pool], pos, ang); }
 mod({
   name: "blast", order: 11,
   tick() {                                       // those who waited, oldest first

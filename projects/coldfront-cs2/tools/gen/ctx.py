@@ -87,7 +87,8 @@ for _s, _hull in (('w', APC), ('e', APC)):
     for _q, _m in (('base', BOX), ('mount', DRUM), ('guns', SHELL_), ('belt', SHELL_)): MODELS['aa_%s_%s' % (_s, _q)] = (OWN2 + 'cf_aa_%s/cf_aa_%s_%s.vmdl' % (_s, _s, _q), _m)
 for _s in 'we':
     for _q in ('body', 'fork', 'wheel', 'stand'): MODELS['bike_%s_%s' % (_s, _q)] = (OWN + 'bikes/cf_bike_%s_%s.vmdl' % (_s, _q), SHELL_)
-MODELS['bike_rig'] = (OWN + 'rider/cfr_rig/cfr_rig.vmdl', SHELL_); MODELS['bike_hit'] = (OWN + 'bikes/cf_bike_hit.vmdl', SHELL_)      # placed only when all of them are staged (play.bikes)
+for _s in 'we': MODELS['bike_rig_' + _s] = (OWN + 'rider/cfr_ride_%s/cfr_ride_%s.vmdl' % (_s, _s), SHELL_)      # a riding pose for every steer angle: models/bikes/rider/rigs.mjs
+MODELS['bike_hit'] = (OWN + 'bikes/cf_bike_hit.vmdl', SHELL_)      # placed only when all of them are staged (play.bikes)
 KIT = re.compile(r'(?:tank|gunship|aa)_[we](?=_)|rack|(?:tube|pickup)_a[ta](?=_)|rocket(?=_)|missile(?=_)')
 FX = {'boom': 'particles/explosions_fx/explosion_basic.vpcf', 'smoke': 'particles/burning_fx/barrel_burning_engine_smoke_dark.vpcf',
     'fire': 'particles/burning_fx/env_fire_large_smoke.vpcf', 'muzzle': 'particles/weapons/cs_weapon_fx/weapon_muzzle_flash_huntingrifle.vpcf',

@@ -3,7 +3,9 @@
 // one (tank, gunship) can register their kinds at the top level: PJ.kind.<name> = {
 //   move: "ballistic" | "homing" | "timed" | "line", v0, g, acc, vmax, life, r (thickness against vehicles), veh: false, men: false, air: false,
 //   ents: "cf_shell_" | "cf_rocket_" | "cf_missile_", trail: true (cf_rocket_<n>_trail beside the prop), solve(pj) (line), onHit(pj, hit), onEnd(pj),
-//   late: s after the start at which the trail begins; a round that has hit by then never had one. Then only light and smoke are seen, not the prop }
+//   late: s after the start at which the trail begins; a round that has hit by then never had one. Then only light and smoke are seen, not the prop
+//   motor: s after the start at which its motor lights: trail and noise (cf_rocket_<n>_snd) begin and acc starts to push. The prop is seen all the way }
+// show = where the prop starts (the tube's mouth): it slides from there onto the true path in CONFIG.LAUNCHER.JOIN s
 // hit = { kind: "veh", v, face, part, pos, normal } | { kind: "gunship", key, pos, normal } | { kind: "man", pawn, slot, .. } | { kind: "world" | "ground", .. }
 const pjEnts = {};                               // entity prefix -> { free: number[] }
 const pjPool = { cf_shell_: "SHELL", cf_rocket_: "ROCKET", cf_missile_: "MISSILE" };
@@ -15,17 +17,18 @@ const pjSpent = [];                              // props that wait where they h
 function pjCount(kind) { let n = 0; for (const q of PJ.list) if (q.kind === kind || (PJ_TIMED[kind] && PJ_TIMED[q.kind])) n++; return n; }
 function pjTake(prefix) {
   const e = pjEnts[prefix] || (pjEnts[prefix] = { free: [] });
-  if (!e.set) { e.set = true; const n = CONFIG.POOL[pjPool[prefix]] || 0; for (let i = n; i >= 1; i--) e.free.push(i); }
+  if (!e.set) { e.set = true; const n = CONFIG.POOL[pjPool[prefix]] || 0; for (let i = 1; i <= n; i++) e.free.push(i); }
   if (!e.free.length) { const i = pjSpent.findIndex((s) => s.prefix === prefix); if (i >= 0) pjPark(pjSpent.splice(i, 1)[0]); }
-  return e.free.pop() || 0;
+  return e.free.shift() || 0;                    // the one that rests longest: the smoke of the last round still hangs in the air and belongs to its own entity
 }
 const pjQuiet = (s) => fire(s.prefix + s.ei + "_trail", "Stop", undefined, PJ_OFF);
 // off at once, for it moves away now; young = its own Start is still on the way, so a second Stop follows that one
 function pjPark(s, young) { if (s.trail) { fire(s.prefix + s.ei + "_trail", "Stop"); if (young) fire(s.prefix + s.ei + "_trail", "Stop", undefined, PJ_ON + 0.02); } parkEnt(s.ent, 100 + s.ei); if (pjEnts[s.prefix]) pjEnts[s.prefix].free.push(s.ei); }
 function pjFree(pj, now0) {
   if (!pj.ei) return;
-  const s = { ent: pj.ent, prefix: pj.K.ents, ei: pj.ei, at: TNOW + CONFIG.PROJ.LINGER, trail: pj.K.late ? pj.lit : !!pj.K.trail }; pj.ei = 0; pj.ent = undefined;
-  if (s.trail && !now0) { pjQuiet(s); pjSpent.push(s); } else pjPark(s, !pj.K.late && TNOW - pj.born <= PJ_ON);
+  const wait = pj.K.late || pj.K.motor, s = { ent: pj.ent, prefix: pj.K.ents, ei: pj.ei, at: TNOW + CONFIG.PROJ.LINGER, trail: wait ? pj.lit : !!pj.K.trail }; pj.ei = 0; pj.ent = undefined;
+  if (pj.K.motor && pj.lit) fire(s.prefix + s.ei + "_snd", "StopSound");
+  if (s.trail && !now0) { pjQuiet(s); pjSpent.push(s); } else pjPark(s, !wait && TNOW - pj.born <= PJ_ON);
 }
 // a round that is only light: its prop is not drawn, but goes on carrying the trail. Once a prop; without its trail on the map it stays in sight.
 // The gunship's 40 and 105 take props of the same pool: theirs stood still in the air at the gun and is not missed, and they start no trail
@@ -37,14 +40,14 @@ function pjFire(o) {
   if (pjCount(o.kind) >= (PJ.cap[o.kind] || 8)) { const i = PJ.list.findIndex((q) => q.kind === o.kind && q.cosmetic); if (i < 0) { bump("pjFull"); return null; } pjFree(PJ.list[i], true); PJ.list.splice(i, 1); }
   /** @type {any} */
   const pj = { id: ++PJ.seq, kind: o.kind, K, pos: o.pos, dir: o.dir, vel: vscale(o.dir, K.v0 || 0), by: o.by, team: o.team, owner: o.owner, to: o.to, at: o.at || 0, tag: o.tag, born: TNOW,
-    until: TNOW + (K.life || 5), ent: undefined, ei: 0, cosmetic: !!o.cosmetic, hit: null, ignore: o.ignore || null, noAir: false, burst: false, prox: null, lit: false };
+    until: TNOW + (K.life || 5), ent: undefined, ei: 0, cosmetic: !!o.cosmetic, hit: null, ignore: o.ignore || null, noAir: false, burst: false, prox: null, lit: false, off: null };
   if (K.move === "timed") {                      // the one trace is taken now: a roof in the way takes the round
     const tr = glTrace("proj", { start: pj.pos, end: pj.to, ignoreEntity: ignoreFor(pj.pos, pj.to), ignorePlayers: true }, true);
     if (tr && tr.didHit) pj.to = tr.end;
   } else if (K.move === "line") { const r = K.solve ? K.solve(pj) : null; pj.at = r ? r.at : TNOW + (K.life || 1); pj.hit = r && r.hit ? r : null; }
   if (K.ents) {
     pj.ei = pjTake(K.ents); pj.ent = pj.ei ? setLook(K.ents + pj.ei, o.look) : undefined;
-    if (pj.ent) { pj.ang = angOf(pj.dir); try { pj.ent.Teleport({ position: o.show || pj.pos, angles: pj.ang }); } catch (e) {} if (K.late) pjHide(K.ents + pj.ei, pj.ent); else if (K.trail) fire(K.ents + pj.ei + "_trail", "Start", undefined, PJ_ON); }
+    if (pj.ent) { pj.ang = angOf(pj.dir); try { pj.ent.Teleport({ position: o.show || pj.pos, angles: pj.ang }); } catch (e) {} if (o.show && K.motor) pj.off = vsub(o.show, pj.pos); if (K.late) pjHide(K.ents + pj.ei, pj.ent); else if (K.trail && !K.motor) fire(K.ents + pj.ei + "_trail", "Start", undefined, PJ_ON); }
   }
   PJ.list.push(pj); bump("pj_" + o.kind);
   return pj;
@@ -71,6 +74,8 @@ function pjFirst(pj, p0, p1, t0, t1) {
   }
   return hit;
 }
+// where its prop is drawn: at first beside the true path, for it left a tube on his shoulder and not his eyes
+function pjSeen(pj, at) { if (!pj.off) return at; const k = 1 - (TNOW - pj.born) / CONFIG.LAUNCHER.JOIN; if (k <= 0) { pj.off = null; return at; } return vadd(at, pj.off, k); }
 function pjOut(q) { const P = CONFIG.PROJ; return outOfMap(q.x, q.y, P.OUT) || q.z > SKY_Z + P.SKY || q.z < DATUM - P.DEEP; }
 function pjTick(dt) {
   for (let i = pjSpent.length - 1; i >= 0; i--) if (TNOW >= pjSpent[i].at) pjPark(pjSpent.splice(i, 1)[0]);
@@ -82,13 +87,14 @@ function pjTick(dt) {
       else {
         const p0 = pj.pos;
         if (K.move === "homing") msSteer(pj, dt); else if (K.g) pj.vel = v3(pj.vel.x, pj.vel.y, pj.vel.z - K.g * dt);
-        if (K.acc) { const s = vlen(pj.vel) || 1; pj.vel = vscale(pj.vel, Math.min(K.vmax || 1e9, s + K.acc * dt) / s); }
+        if (K.motor && !pj.lit && TNOW - pj.born >= K.motor - 1e-6) { pj.lit = true; if (pj.ei) { fire(K.ents + pj.ei + "_trail", "Start"); fire(K.ents + pj.ei + "_snd", "StartSound"); } sndAt("motorlit", p0); }
+        if (K.acc && (!K.motor || pj.lit)) { const s = vlen(pj.vel) || 1; pj.vel = vscale(pj.vel, Math.min(K.vmax || 1e9, s + K.acc * dt) / s); }
         const p1 = vadd(p0, pj.vel, dt); pj.dir = vnorm(pj.vel);
         if (pj.burst) over = true; else hit = pjFirst(pj, p0, p1, TNOW - dt, TNOW) || pj.prox;
         if (hit) over = true;
         else if (!over) {
           pj.pos = p1; over = TNOW >= pj.until || pjOut(p1);
-          if (pj.ent && !over) { pj.ang = anglesNear(angOf(pj.dir), pj.ang); try { pj.ent.Move({ position: p1, angles: pj.ang }); } catch (e) {} if (K.late && !pj.lit && TNOW - pj.born >= K.late) pj.lit = fire(K.ents + pj.ei + "_trail", "Start"); }
+          if (pj.ent && !over) { pj.ang = anglesNear(angOf(pj.dir), pj.ang); try { pj.ent.Move({ position: pjSeen(pj, p1), angles: pj.ang }); } catch (e) {} if (K.late && !pj.lit && TNOW - pj.born >= K.late) pj.lit = fire(K.ents + pj.ei + "_trail", "Start"); }
         }
       }
     } catch (e) { logErr("projectile " + pj.kind, e); over = true; hit = null; }

@@ -1,4 +1,4 @@
-"""make_banks.py: what grows on the shoulders of the field banks of mg_coldfront: a bare thorn hedge, dead grass hanging over both edges, loose brambles and twigs on the back, long canes.
+"""make_banks.py: what grows on the shoulders of the field banks of mg_coldfront: a bare thorn hedge, dead grass hanging over both edges and standing at the foot, loose brambles and twigs on the back, long canes.
 
   python tools/make_banks.py                 models, sizes, check  -> F:/CS2Offload/coldfront_extras_20261229/banks/addon, banks.json
   python tools/make_banks.py draw [q=0]      picture -> .../banks/look/
@@ -54,10 +54,25 @@ def endpiece(M, L, seed, thick):
     M.hbox(-24, 0, -20, 20, -2, 6)
 
 
-MODELS = {'hedge_a': (148.0, 11, .25), 'hedge_b': (148.0, 29, .8), 'hedge_c': (104.0, 3, .5), 'end': (40.0, 67, 1.0), 'fringe_a': (148.0, 5, 1.0), 'fringe_b': (148.0, 23, .8), 'fringe_c': (86.0, 41, .62)}
+def footing(M, L, seed, thick):
+    """what grows where the earth meets the stones at the foot of a bank: dead grass in clumps, thickest against the stones and thinner out to the field, a few dry stalks, a bramble. y = 0 is the foot of the stones, +y looks
+    into the wall, the ground is z = 0 (ground_dress.toes puts it on the earth there, sunk by 2)"""
+    r = M.r; c = r.uniform(-.48, .48, 6) * L
+    for i in range(many(M, int(30 * thick), int(17 * thick), 7)):
+        x = float(np.clip(c[i % 6] + r.normal(0, 8), -L / 2, L / 2)); y = -abs(r.normal(0, 9)) + 4; h = (r.uniform(12, 23) - .35 * abs(y)) * (1, 1.2, 1.6)[M.q]; w = h * r.uniform(.8, 1.3)
+        if i % 5 < 3: M.card('grass', (x, y, -1.5), (r.normal(0, .25), -r.uniform(.1, .5), 1.0), ring(r.uniform(-.8, .8)), h, (x, 14, -8), w=w, up=.6)
+        else: M.card('grass', (x, y, -.5), (r.normal(0, .5), -1.0, r.uniform(.12, .4)), (1, 0, 0), h, (x, 14, -10), w=w, bend=r.uniform(.3, .7), seg=2, up=.55)      # laid down by snow
+    for i in range(many(M, int(7 * thick), 4, 1)):
+        x = r.uniform(-.45, .45) * L; h = r.uniform(20, 36) * (1, 1.1, 1.3)[M.q]; M.card(('bramble', 'twigB', 'twigA')[i % 3], (x, r.uniform(-6, 5), -2), (r.normal(0, .3), -r.uniform(0, .35), 1.0), ring(r.uniform(-.9, .9)), h, (x, 12, -8), w=h * r.uniform(.8, 1.2), up=.6)
+    t = np.linspace(0, 1, 6)
+    for i in range(many(M, 2, 1, 0)): x0 = r.uniform(-.4, .4) * L; e = r.uniform(-30, 30); M.tube(np.stack([x0 + e * t, 4 - 30 * t, -1 + 40 * t * (1 - t)], -1), np.linspace(.34, .16, 6), n=3, caps=False)      # a cane that arches out and roots again
+    M.hbox(-L * .45, L * .45, -8, 6, -2, 6)
 
 
-def mesh(name, q): M = MG.Mesh(q, MODELS[name][1]); (endpiece if name == 'end' else hedge if name[:5] == 'hedge' else fringe)(M, *MODELS[name]); return M
+MODELS = {'foot_a': (92.0, 71, 1.0), 'foot_b': (92.0, 73, .75), 'foot_c': (56.0, 79, .7), 'hedge_a': (148.0, 11, .25), 'hedge_b': (148.0, 29, .8), 'hedge_c': (104.0, 3, .5), 'end': (40.0, 67, 1.0), 'fringe_a': (148.0, 5, 1.0), 'fringe_b': (148.0, 23, .8), 'fringe_c': (86.0, 41, .62)}
+
+
+def mesh(name, q): M = MG.Mesh(q, MODELS[name][1]); (endpiece if name == 'end' else footing if name[:4] == 'foot' else hedge if name[:5] == 'hedge' else fringe)(M, *MODELS[name]); return M
 
 
 def models():

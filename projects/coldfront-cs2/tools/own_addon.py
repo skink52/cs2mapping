@@ -45,7 +45,11 @@ SOURCES = {'houses': (WORK + '/own/houses/out', 'addon'), 'gunships': (WORK + '/
            'flags': (WORK + '/own/flags/out', 'addon'),                                     # masts and waving cloths of the five flags: tools/flag_models.py writes them
            'fx': (WORK + '/fx/final', 'addon'),                                              # the tank gun's particles: fx/final/tank_fx.py writes them
            'burn': (WORK + '/fx/burn', 'addon'),                                             # smoke, fire and explosion of a hit tank: models/tanks/burn_fx.py writes them
+           'kits': (os.environ.get('CF_KITS', 'F:/CS2Offload/coldfront_r2_20270101/kits/ready'), 'addons'),      # round 2: one folder a kit (street, farm, rail ...), built by tools/gen/swap2.py build, put in the place of the old things by tools/gen/swap2.py
            'ground': (WORK + '/own/ground/out', 'addon'), 'ui': (WORK + '/own/ui/addon', 'addon')}
+# the deliveries of January 2027 (tools/gen/ground_new.py), only with their switches: ground pictures of models/ground/g2_build.py, bank material and bridge pieces of models/bridge/build.py
+for _n, _k, _d in (('ground2', ('COLDFRONT_GROUND2',), os.environ.get('COLDFRONT_GROUND2_OUT', ROOT + '/models/ground/out/addon')), ('bridge2', ('COLDFRONT_BANKS2', 'COLDFRONT_BRIDGE2'), os.environ.get('COLDFRONT_BRIDGE2_OUT', ROOT + '/models/bridge/out/addon'))):
+    if any(os.environ.get(k) == '1' for k in _k) and os.path.isdir(_d): SOURCES[_n] = (_d, 'addon')
 # a file several sources write on purpose, one on top of the other: the later one of the list holds the others' text too. Its own blocks (weapons) apart, both must say the same
 LATER = {'scripts/weapons.vdata': [('torch', ['weapon_taser']), ('guns', ['weapon_' + c for c in 'galilar mp5sd ak47 m4a1 m249 negev ssg08 awp hkp2000 glock'.split()])]}
 BUILT = {'gunships': WORK + '/own/gunships/src/parts.json', 'aa': WORK + '/own/aa/src/parts.json', 'tanks': WORK + '/models/tanks/out/parts.json'}

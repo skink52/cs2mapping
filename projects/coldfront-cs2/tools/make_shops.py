@@ -748,7 +748,7 @@ def _(M):
         [M.bx(*sorted((g * 1.7, g * 2.0)), y0, y1, z0, z1, 'lack_g', long='z', skip='x' if g > 0 else 'X') for y0, y1, z0, z1 in ((-5.2, -2.7, 94.6, 107.4), (2.7, 5.2, 94.6, 107.4), (-2.7, 2.7, 99.8, 102.2))]
         if M.q < 2: M.pic('p_bus', -8, 8, 50, 72, g * 1.9, face=g)
     G = np.stack([np.stack([np.full(n + 1, x), 10.6 * np.cos(t), 101 + 10.6 * np.sin(t)], -1) for x in (-1.75, 1.75)]); M.quads(G, np.stack([np.stack([t / 7, np.full(n + 1, v)], -1) for v in (.1, .2)]), 'iron', 60, flip=True); M.bx(-1.8, 1.8, -8.7, 8.7, 49.3, 72.7, 'steelgrey', skip='xX' if M.q == 2 else '', long='z') if M.q else M.bx(-1.8, 1.8, -8.7, 8.7, 49.3, 72.7, 'steelgrey', long='z')
-    if M.q == 0: M.snow((0, 0, 111.2), 2.6, 9, 1.8, over=.1); M.skirt(5, 5, 6, 2.6); M.hbox(-1.4, 1.4, -1.4, 1.4, 0, 112); M.hbox(-1.8, 1.8, -10, 10, 91, 111)
+    if M.q == 0: M.snow((0, 0, 111.2), 2.6, 9, 1.8, over=.1); M.skirt(5, 5, 6, 2.6); M.hbox(-1.4, 1.4, -1.4, 1.4, 0, 112); M.hbox(-1.8, 1.8, -10, 10, 91, 111); M.hbox(-1.8, 1.8, -8.7, 8.7, 49, 73)
 
 
 # ---- the mason

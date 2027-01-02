@@ -91,6 +91,8 @@ def models(own=(), root=own_addon.OUT):
         q = B.get('cf_bike_' + s)
         if q: M['bike_' + s] = dict({k: q[k] for k in ('wheelbase', 'wheel_radius', 'hub_front', 'hub_rear', 'steer_pivot', 'pose_shift', 'seat_driver', 'seat_passenger', 'smoke', 'stand_lean') if k in q}, **(dict(steer_dir=q['steer_axis']['dir']) if 'steer_axis' in q else {}),
                                     **(dict(exhaust=q['exhaust']['tip']) if 'exhaust' in q else {}), **(dict(burnt=q['skins']['burnt']) if 'burnt' in q.get('skins', {}) else {}))
+    f = own_addon.ROOT + '/models/bikes/rider/ride_clips.json'         # the riding poses: which body a uniform has, which bodies each side's carrier knows
+    if B and os.path.exists(f): r = json.load(open(f, encoding='utf8')); M['bike_ride'] = dict(body=r['body'], rides=r['rides'])
     if 'launchers' in own:                                            # what a tube looks like on its rack (with its places there), on the ground and in the air, by kind and make
         M['tubes'] = {k + s: dict(rack=A[tube(k, s)]['parts']['racked']['model'], ground=A[tube(k, s)]['parts']['tube']['model'], round=A[tube(k, s)]['parts']['rocket' if k == 'at' else 'missile']['model'],
                                   slots=[r1(q['origin']) + r1(q['angles']) for q in A['cf_rack']['points']['slots'][tube(k, s)][:3]]) for k in ('at', 'aa') for s in 'we'}

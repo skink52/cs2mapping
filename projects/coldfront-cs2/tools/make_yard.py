@@ -312,7 +312,7 @@ def fence(M): jaeger(M)
 def gate(M): jaeger(M, 22.0, (-21,)); [M.box((x, 1.6, 18), (1.0, 2.2, 26), 'rust', 'rust') for x in (-19, 19)]
 
 
-def playsign(M): post(M, 0, 0, 74, 1.4, 'cream'); M.plate((0, -1.9, 62), 30, 20, 's_play', frame='blue'); M.snowy((0, -1.6, 72.0), 29, 2.6, 1.4, over=0); M.hbox(-1.6, 1.6, -1.6, 1.6, 0, 74)
+def playsign(M): post(M, 0, 0, 74, 1.4, 'cream'); M.plate((0, -1.9, 62), 30, 20, 's_play', frame='blue'); M.snowy((0, -1.6, 72.0), 29, 2.6, 1.4, over=0); M.hbox(-1.6, 1.6, -1.6, 1.6, 0, 74); M.hbox(-15, 15, -2.4, .4, 52, 72)
 
 
 def sledge_(M):
@@ -344,7 +344,7 @@ def snowman(M):
     M.pipe(M.arc((0, 0, 46.8), 8.4, 0, 360, (16, 10, 6), (1, 0, 0), (0, 1, .1)), 1.9, 'scarf', (7, 5, 3), 0, 8); M.box((4.4, -9.6, 39.4), (13, 4.4, 1.0), 'scarf', 'scarf', rot(90, 0) @ rot(0, 84), 0, ppu=20)
     M.lathe([(9.2, 0), (9.2, .6), (7.8, .8), (8.1, 8.8), (7.4, 9.6), (0, 9.9)], 14, 'blue', (0, .6, 59.6), rot(0, 5, 4)); M.ball((-.7, 0, 69.4), 6.6, 2.0, (10, 7, 5))          # an old enamel pot
     for s in (-1, 1): M.pipe([(s * 10, 0, 39), (s * 20, -3, 44), (s * 29, -4, 50 + 3 * s)], .8, 'bark', (6, 4, 3), 1, r1=.45); M.q < 2 and [M.pipe([(s * 25, -3.6, 47 + 2 * s), (s * (27 + d), -5 - d, 53 + 2 * d)], .35, 'bark', (4, 3, 3)) for d in (0, 3)]
-    M.hbox(-13, 13, -13, 13, 0, 30); M.hbox(-8, 8, -8, 8, 30, 68)
+    [M.hull([(w * math.cos(a), w * math.sin(a), z) for a in np.arange(8) * math.pi / 4 + .39 for w, z in q]) for q in (((15.5, 0), (17.5, 13), (15, 24), (10, 30)), ((11, 28), (12.6, 37), (9.6, 46)), ((8.8, 46), (9.2, 54), (9.6, 62), (9, 70)))]          # solid to the skin: three balls and the pot (skink52 walked through him, 1 Jan 2027). His arms are twigs
 
 
 # ---------------------------------------------------------------- bus stop
@@ -431,7 +431,7 @@ def beans(M):
     """bean poles put together for the winter"""
     r = M.r; n = 9
     for k in range(n): a = 2 * math.pi * k / n + r.uniform(-.2, .2); R = r.uniform(15, 20); e = r.uniform(3.5, 6); M.pipe([(R * math.cos(a), R * math.sin(a), -3), (0, 0, 74), (-e * math.cos(a), -e * math.sin(a), 74 + 74 * e / R * (R / 19) + r.uniform(-3, 3))], .95, ('bark', 'split1', 'bark')[k % 3] if M.q < 2 else 'bark', (6, 4, 3), 1, r1=.7)
-    M.pipe(M.arc((0, 0, 70), 2.9, 0, 360, (8, 6, 4), (1, 0, 0), (0, 1, 0)), .6, 'rope', (4, 3, 3)); M.pipe(M.arc((0, 0, 71.4), 2.7, 0, 360, (8, 6, 4), (1, 0, 0), (0, 1, .2)), .6, 'rope', (4, 3, 3)); [M.card((-14, y, 0), (14, -y, 0), (0, 0, 30), 'twigs') for y in (-5, 6)]; M.hull([(12 * math.cos(a), 12 * math.sin(a), 0) for a in np.arange(6) * 1.047] + [(2 * math.cos(a), 2 * math.sin(a), 74) for a in np.arange(6) * 1.047])
+    M.pipe(M.arc((0, 0, 70), 2.9, 0, 360, (8, 6, 4), (1, 0, 0), (0, 1, 0)), .6, 'rope', (4, 3, 3)); M.pipe(M.arc((0, 0, 71.4), 2.7, 0, 360, (8, 6, 4), (1, 0, 0), (0, 1, .2)), .6, 'rope', (4, 3, 3)); [M.card((-14, y, 0), (14, -y, 0), (0, 0, 30), 'twigs') for y in (-5, 6)]; M.hull([(16 * math.cos(a), 16 * math.sin(a), 0) for a in np.arange(6) * 1.047] + [(2 * math.cos(a), 2 * math.sin(a), 74) for a in np.arange(6) * 1.047])
 
 
 def kale(M):
@@ -452,7 +452,7 @@ def kale(M):
 def plotsign(M):
     """the club's board at the garden path"""
     for x in (-29, 29): M.box((x, .9, 27), (68, 3.2, 3.2), 'beam0', 'bend0', rot(0, 90), .4); M.q < 2 and M.ball((x, .9, 61.4), 2.6, 1.6, (8, 6, 4))
-    M.plate((0, -1.2, 51), 56, 14, 's_kgv', t=.8, back='board1'); M.snowy((0, -1.0, 57.8), 54, 3, 1.6, n=(9, 3), over=0); [M.hbox(x - 1.7, x + 1.7, -1, 2.6, 0, 61) for x in (-29, 29)]
+    M.plate((0, -1.2, 51), 56, 14, 's_kgv', t=.8, back='board1'); M.snowy((0, -1.0, 57.8), 54, 3, 1.6, n=(9, 3), over=0); [M.hbox(x - 1.7, x + 1.7, -1, 2.6, 0, 61) for x in (-29, 29)]; M.hbox(-28, 28, -1.8, 1, 44, 58.5)
 
 
 # ---------------------------------------------------------------- behind the flats
@@ -493,7 +493,7 @@ def bikestand(M):
     for i in range(4):
         x = -30 + 20 * i
         for d in (-1.7, 1.7): M.pipe(np.concatenate([[(x + d, -13, 1)], M.arc((x + d, 0, 12), 13, 180, 0, (10, 6, 3), (0, 1, 0), ry=10), [(x + d, 13, 1)]]), .62, 'steel', (6, 4, 3))
-    M.snowy((6, 0, -.6), 60, 24, 2.4, n=(9, 5), over=0, pw=3); M.hbox(-34, 34, -13, 13, 0, 3)
+    M.snowy((6, 0, -.6), 60, 24, 2.4, n=(9, 5), over=0, pw=3); M.hull([(x, y, z) for x in (-34, 34) for y, z in ((-13, 0), (13, 0), (-12, 13), (12, 13), (-7, 21), (7, 21))])
 
 
 def bike_(M, ch, lady):
@@ -510,10 +510,10 @@ def bike_(M, ch, lady):
     M.pipe([(-29, -2.6, 29), (-29, 2.6, 29)], .35, 'steel', (4, 3, 3)); [M.pipe([(-26, s * 2.6, 29), a + (0, s * 2.4, 0)], .35, 'steel', (4, 3, 3)) for s in (-1, 1)]
 
 
-def bike_a(M): bike_(M, 'blue', 0); M.hbox(-34, 34, -1.5, 1.5, 0, 30)
+def bike_a(M): bike_(M, 'blue', 0); M.hull([(x, y, z) for y in (-2.5, 2.5) for x, z in ((-34, 0), (34, 0), (-34, 30), (34, 28), (18, 42), (-16, 40))]); M.hbox(0, 16, -12, 12, 36, 42)
 
 
-def bike_b(M): bike_(M, 'red', 1); M.hbox(-34, 34, -1.5, 1.5, 0, 30)
+def bike_b(M): bike_(M, 'red', 1); M.hull([(x, y, z) for y in (-2.5, 2.5) for x, z in ((-34, 0), (34, 0), (-34, 30), (34, 28), (18, 42), (-16, 40))]); M.hbox(0, 16, -12, 12, 36, 42)
 
 
 def bike_down(M):
@@ -579,10 +579,10 @@ def shovel_(M, foot, R, L=48, blade=(17, 15)):
 
 def heap_a(M):
     """what was shovelled off the path, the shovel stuck into it"""
-    M.heap((0, 0, 0), 84, 52, 27, 95, (24, 14, 9)); M.heap((30, 9, 0), 44, 40, 16, 96, (16, 10, 7)); [M.ball((x, y, z), a, a * .8, (8, 6, 4), .14) for x, y, z, a in ((-40, 14, 2, 5), (-22, -25, 2, 6), (12, -27, 1.4, 4), (48, -8, 2, 5))]; shovel_(M, (-8, -3, 16), rot(24) @ rot(0, 4, 13)); M.hull([(x, y, z) for x, y, z in ((-38, -18, 0), (-38, 18, 0), (42, -20, 0), (42, 22, 0), (-18, -10, 22), (-18, 10, 22), (16, -10, 22), (20, 12, 20))])
+    M.heap((0, 0, 0), 84, 52, 27, 95, (24, 14, 9)); M.heap((30, 9, 0), 44, 40, 16, 96, (16, 10, 7)); [M.ball((x, y, z), a, a * .8, (8, 6, 4), .14) for x, y, z, a in ((-40, 14, 2, 5), (-22, -25, 2, 6), (12, -27, 1.4, 4), (48, -8, 2, 5))]; shovel_(M, (-8, -3, 16), rot(24) @ rot(0, 4, 13)); M.hull([(x, y, z) for x, y, z in ((-41, -22, 0), (-41, 22, 0), (48, -22, 0), (48, 25, 0), (-34, -14, 14), (-34, 14, 14), (40, -6, 12), (40, 17, 12), (-20, -11, 25), (-20, 11, 25), (16, -10, 24), (20, 13, 21))])
 
 
-def heap_b(M): M.heap((0, 0, 0), 66, 40, 19, 97, (20, 12, 8)); [M.ball((x, y, z), a, a * .8, (8, 6, 4), .14) for x, y, z, a in ((-30, 11, 2, 5), (10, -20, 1.6, 4.4), (31, 8, 1, 4))]; M.hull([(x, y, z) for x, y, z in ((-28, -14, 0), (-28, 14, 0), (28, -14, 0), (28, 14, 0), (-10, -6, 16), (-10, 6, 16), (12, 0, 16))])
+def heap_b(M): M.heap((0, 0, 0), 66, 40, 19, 97, (20, 12, 8)); [M.ball((x, y, z), a, a * .8, (8, 6, 4), .14) for x, y, z, a in ((-30, 11, 2, 5), (10, -20, 1.6, 4.4), (31, 8, 1, 4))]; M.hull([(x, y, z) for x, y, z in ((-31, -17, 0), (-31, 17, 0), (31, -17, 0), (31, 17, 0), (-22, -12, 11), (-22, 12, 11), (22, -11, 11), (22, 11, 11), (-10, -6, 18), (-10, 6, 18), (12, 0, 18))])
 
 
 # ---------------------------------------------------------------- civil defence, memorial, signposts
@@ -610,7 +610,7 @@ def stretchers(M):
     M.plate((0, -14.4, 53), 24, 12, 's_tragen'); M.pipe([(-26, -13, 53), (26, -13, 53)], .7, 'cream', (6, 4, 3)); M.snowy((0, 0, 45.0), 58, 17, 2.4, n=(8, 5), over=0); M.hbox(-44, 44, -13, 13, 9, 46); [M.hbox(x - 1.4, x + 1.4, -13, 13, 0, 58) for x in (-26, 26)]
 
 
-def shelterway(M): post(M, 0, 0, 80, 1.4, 'cream'); M.plate((10, -1.9, 70), 40, 10, 's_schutz', both=False); M.plate((0, -1.9, 57), 13, 13, 's_zs'); M.snowy((10, -1.8, 74.8), 39, 2.4, 1.2, over=0); M.hbox(-1.6, 1.6, -1.6, 1.6, 0, 80)
+def shelterway(M): post(M, 0, 0, 80, 1.4, 'cream'); M.plate((10, -1.9, 70), 40, 10, 's_schutz', both=False); M.plate((0, -1.9, 57), 13, 13, 's_zs'); M.snowy((10, -1.8, 74.8), 39, 2.4, 1.2, over=0); M.hbox(-1.6, 1.6, -1.6, 1.6, 0, 80); M.hbox(-10, 30, -2.4, .4, 65, 75); M.hbox(-6.5, 6.5, -2.4, .4, 50, 64)
 
 
 def memorial(M):
@@ -622,7 +622,7 @@ def memorial(M):
         for k in range(18): t = k * math.pi / 9; d = R @ (math.cos(t), 0, math.sin(t)); n = R @ (0, -1.0, 0); e = R @ (-math.sin(t), 0, math.cos(t)); p = c + d * 11; M.card(p - d * 4 - e * 3 + n * 2.2, p + d * 4 - e * 1 + n * 2.6, e * 7, 'branch', (.1, .9), (.1, .9))
     M.box(c + R @ (0, -3.4, -7), (20, .4, 4.4), 's_wreath', 'candle', R) if M.q == 2 else M.plate(c + R @ (0, -3.4, -8), 19, 5.4, 's_wreath', R, .3); [M.box(c + R @ (x, -3.3, -13.4), (7, 4, .3), 'candle', 'candle', R @ rot(0, 90 + a) @ rot(0, 0, 90)) for x, a in ((-5, 10), (5, -12))] if M.q < 2 else None
     for x, yy in ((14, -25), (22, -22)): M.lathe([(2.2, 3.8), (2.5, 4.4), (2.3, 9), (1.8, 9.4)], 10, 'candle', (x, yy, 0)); M.lathe([(2.4, 9.2), (2.2, 10.4), (0, 11.2)], 10, 'steel', (x, yy, 0))
-    M.snowy((30, -20, 3.8), 24, 14, 2.6, over=0, pw=2.6); M.snowy((-36, 14, 3.8), 14, 26, 2.6, over=0, pw=2.6); M.hbox(-46, 46, -31, 31, -3, 4)
+    M.snowy((30, -20, 3.8), 24, 14, 2.6, over=0, pw=2.6); M.snowy((-36, 14, 3.8), 14, 26, 2.6, over=0, pw=2.6); M.hbox(-46, 46, -31, 31, -3, 4); M.hbox(-37, 37, -19, 25, 4, 9.4)
 
 
 WAYS = {}          # name: [(arm, direction it points to in degrees)]; filled from tools/gen/yard.py so that the arms point where the roads go

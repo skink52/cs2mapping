@@ -23,10 +23,22 @@ function laFind(pawn, c) { try { return findGun(pawn, c); } catch (e) { return u
 function laStrip(pawn, c) { const w = laFind(pawn, c); if (w) { try { pawn.DestroyWeapon(w); } catch (e) {} } return !!w; }
 function laInHand(pawn) { try { return classNameOf(pawn.GetActiveWeapon()); } catch (e) { return ""; } }
 function laMainOf(pawn) { for (const c of laMains) { const w = laFind(pawn, c); if (w) return w; } return undefined; }
+// Loaded or fired is seen on the tube itself. With our weapons.vdata its material reads the clip (models/aa/handheld.py): the holder's own game takes the round away in the very picture of the shot, for him and for
+// everybody else, and the stock gun makes no sound, no flash, no tracer. A server that does not take our file gives a real UMP: `bare`. Then the clip stays at 0, the key alone fires, and he gets the fixed model
+// loaded or empty with the weapon: CS2 shows a model to the hand only when it is set in the tick in which the weapon is given
+function laBare(w, kind) { try { return w.GetData().GetMaxClipAmmo() !== (kind === "aa" ? CONFIG.LAUNCHER.FIRED : 1); } catch (e) { return false; } }
+function laHand(h, state) { const K = laLook(h.kind, h.make), m = K && K.rack && /^(.*\/)([a-z_]+)_[a-z]+\.vmdl$/.exec(K.rack); return m ? m[1] + m[2] + "_hand_" + state + ".vmdl" : ""; }
+// only on such a server: the weapon once more, with the other model
+function laSwap(p, pawn, state) {
+  const h = p.held, m = laHand(h, state); if (!m) { laClip(p, pawn, 0); return; }
+  const was = ownLook[h.weapon]; ownLook[h.weapon] = { [T]: m, [CT]: m }; laStrip(pawn, h.weapon); give(pawn, h.weapon, true);      // give() puts that model on in the same tick
+  if (was) ownLook[h.weapon] = was; else delete ownLook[h.weapon];
+  const w = laFind(pawn, h.weapon); if (w) { laClip(p, pawn, 0); try { pawn.SwitchToWeapon(w); } catch (e) {} }
+}
 // rounds the stock gun may show: 1 = its own shot starts ours, 0 = it only clicks. Written when it changes
 function laClip(p, pawn, n) {
   const w = laFind(pawn, p.held.weapon); if (!w) return false;
-  try { w.SetClipAmmo(laT.TRIGGER === "poll" ? 0 : n); w.SetReserveAmmo(0); } catch (e) {}
+  try { w.SetClipAmmo(laT.TRIGGER === "poll" || p.held.bare ? 0 : n); w.SetReserveAmmo(0); } catch (e) {}
   return true;
 }
 
@@ -72,7 +84,7 @@ function laGive(p, pawn, kind, cls, rounds, make) {
   if (laT.SLOT !== "add") stored = laStore(pawn) || stored;
   for (const c of Object.keys(laClass)) laStrip(pawn, c);
   holdStop(p);
-  p.held = { kind, cls, make: m, rounds, weapon, stored, at: TNOW, loadAt: 0, backAt: 0, trigAt: -9, upAt: -9, seen: false, fixed: null };
+  p.held = { kind, cls, make: m, rounds, weapon, stored, at: TNOW, loadAt: 0, backAt: 0, trigAt: -9, upAt: -9, seen: false, bare: false, fixed: null };
   give(pawn, weapon, true); laReady(p, pawn);
   bump("tubes_" + kind);
   if (!p.bot && cls === "rack") hintOnce(p, "one", "ONE SHOT");
@@ -81,7 +93,8 @@ function laGive(p, pawn, kind, cls, rounds, make) {
 // the weapon is in his inventory: rounds set, in his hands
 function laReady(p, pawn) {
   const h = p.held, w = laFind(pawn, h.weapon); if (!w) return;
-  h.seen = true; laClip(p, pawn, h.kind === "aa" ? 0 : 1); try { pawn.SwitchToWeapon(w); } catch (e) {}
+  h.seen = true; h.bare = laBare(w, h.kind); if (h.bare) { bump("tubesBare"); logOnce("bare", "our weapons.vdata does not rule here: the tubes fire by the key alone"); laSwap(p, pawn, "loaded"); return; }
+  laClip(p, pawn, h.kind === "aa" ? 0 : 1); try { pawn.SwitchToWeapon(w); } catch (e) {}
 }
 // why: "key" (he dropped it), "seat", "lost" (a plugin or a swap took it), "death", or what a leave() says. The gun comes back at once on the way to
 // a seat (the seat puts it away with the rest), a moment later after a drop (CS2 is still busy with his hands), never to a dead man
@@ -172,7 +185,7 @@ function laStand(q, p, pawn) {
 // ------------------------------------------------------------------ the shot
 // via: "gun" = CS2 says the weapon fired, "key" = MOUSE1 seen by the script. One of them is enough; the second one is dropped
 function laTrigger(p, pawn, via) {
-  const h = p.held, C = CONFIG.LAUNCHER, mode = h && h.fixed ? "poll" : laT.TRIGGER; if (!h || p.seat || h.rounds <= 0 || h.backAt || TNOW < h.loadAt || TNOW - h.trigAt < C.TWICE) return false;
+  const h = p.held, C = CONFIG.LAUNCHER, mode = h && (h.fixed || h.bare) ? "poll" : laT.TRIGGER; if (!h || p.seat || h.rounds <= 0 || h.backAt || TNOW < h.loadAt || TNOW - h.trigAt < C.TWICE) return false;
   if ((via === "gun" && mode === "poll") || (via === "key" && mode === "gunfire") || (via === "key" && TNOW - h.at < C.DRAW)) return false;
   if (via === "key" && !h.fixed) { if (laInHand(pawn) !== h.weapon) return false; h.upAt = TNOW; }
   h.trigAt = TNOW;
@@ -185,18 +198,18 @@ function laTrigger(p, pawn, via) {
   p.safe.until = -1; p.fightAt = TNOW;
   if (h.fixed) { laUsed(h.fixed); h.loadAt = TNOW + C.FIXED.GAP; if (h.fixed.tubes <= 0) h.rounds = 0; } else h.rounds--;
   if (h.rounds <= 0) h.backAt = TNOW + C.BACK; else if (!h.fixed) h.loadAt = TNOW + C.RELOAD;
-  if (!h.fixed) laClip(p, pawn, 0);
+  if (h.bare) laSwap(p, pawn, "empty"); else if (!h.fixed) laClip(p, pawn, h.kind === "aa" ? C.FIRED : 0);
   return true;
 }
-// a round leaves: the back-blast first, then the projectile from the eyes, so it flies where the cross is; its prop starts in front of the tube
+// a round leaves: the back-blast first, then the projectile from the eyes, so it flies where the cross is; its prop starts in the tube's mouth
 function laLaunch(p, pawn, kind, cls, eye, dir, make) {
-  const K = laLook(kind, make), show = vadd(eye, dir, CONFIG.LAUNCHER.NOSE), pj = pjFire({ kind: kind === "aa" ? "missile" : "rocket", pos: eye, dir, by: p.slot, team: p.team, tag: cls, ignore: pawn, show, look: K && K.round }); if (!pj) return false;
+  const K = laLook(kind, make), M = CONFIG.LAUNCHER.MOUTH, a = angOf(dir), B = angleBasis(a), show = vadd(vadd(vadd(eye, dir, M[0]), B.l, -M[1]), B.u, -M[2]), pj = pjFire({ kind: kind === "aa" ? "missile" : "rocket", pos: eye, dir, by: p.slot, team: p.team, tag: cls, ignore: pawn, show, look: K && K.round }); if (!pj) return false;
   laBackblast(p, pawn, eye, dir); bump(kind === "aa" ? "missiles" : "rockets");
-  const a = angOf(dir); fxMuzzle(show, a); fxPoint("smoke", CONFIG.POOL.SMOKE, vadd(eye, dir, -50), { pitch: -a.pitch, yaw: wrap180(a.yaw + 180), roll: 0 });
+  if (!fxOwn(kind === "aa" ? "eject" : "launch", show, a)) fxMuzzle(show, a);
+  const gz = groundZ(eye.x, eye.y, eye.z - 50); if (SHED < 4 && eye.z - gz < 90) fxOwn("ldust", v3(eye.x, eye.y, gz + 2), { pitch: 0, yaw: a.yaw, roll: 0 });
   sndAt(kind === "aa" ? "missile" : "rocket", eye);
   return true;
 }
-/** @type {any} */ (fxAt).smoke = 0;
 function laBackblast(p, pawn, eye, dir) {
   const K = CONFIG.LAUNCHER.BACKBLAST; if (!K.ON) return;
   const by = pawn, back = vscale(dir, -1), cos = Math.cos(K.CONE * D2R);
@@ -209,13 +222,13 @@ function laBackblast(p, pawn, eye, dir) {
   if (w && w.didHit) hurt(pawn, K.SELF, undefined, CSDamageTypes.BLAST, "rocket");
 }
 PJ.kind.rocket = {
-  move: "ballistic", v0: CONFIG.LAUNCHER.AT.V, g: CONFIG.LAUNCHER.AT.G, life: CONFIG.LAUNCHER.AT.LIFE, r: 2, ents: "cf_rocket_", trail: true,
+  move: "ballistic", v0: CONFIG.LAUNCHER.AT.V, g: CONFIG.LAUNCHER.AT.G, motor: CONFIG.LAUNCHER.AT.MOTOR, acc: CONFIG.LAUNCHER.AT.ACC, vmax: CONFIG.LAUNCHER.AT.VMAX, life: CONFIG.LAUNCHER.AT.LIFE, r: 2, ents: "cf_rocket_", trail: true,
   onHit(pj, h) {
     const A = CONFIG.LAUNCHER.AT, q = pj.by >= 0 ? players.get(pj.by) : undefined; let skip = -1;
     if (h.kind === "veh") laHitVeh(pj, h, q);
     else if (h.kind === "gunship") gsDamage(A.AIR, pj.by, "rocket");
     else if (h.kind === "man") { skip = h.slot; const r = rosterAt[h.slot]; if (r && r.team !== pj.team && !safeFrom(h.pos, "rocket", pj.team)) hurt(h.pawn, A.DIRECT, creditOf(pj.by, pj.team), CSDamageTypes.BLAST, "rocket"); }
-    fxBoom(h.pos); sndAt("boomat", h.pos);
+    boomAt(h.kind === "veh" || h.kind === "gunship" ? "armour" : "rocket", h.pos, h.kind === "man" ? null : h.normal);
     blast({ pos: h.pos, normal: h.normal, r0: A.R0, r1: A.R1, dmg: A.DMG, edge: A.EDGE, by: pj.by, team: pj.team, src: "rocket", skip });
   },
 };
@@ -236,6 +249,11 @@ function laFireFor(p, pawn, dir, kind) {
   p.safe.until = -1; p.fightAt = TNOW;
   return true;
 }
+// s a rocket needs for d units: thrown, pushed, then at its full speed
+function laTime(d) {
+  const A = CONFIG.LAUNCHER.AT, d1 = A.V * A.MOTOR, t2 = (A.VMAX - A.V) / A.ACC, d2 = (A.V + A.VMAX) / 2 * t2; if (d <= d1) return d / A.V;
+  return d <= d1 + d2 ? A.MOTOR + (Math.sqrt(A.V * A.V + 2 * A.ACC * (d - d1)) - A.V) / A.ACC : A.MOTOR + t2 + (d - d1 - d2) / A.VMAX;
+}
 function laBotTick(r) {
   const B = CONFIG.LAUNCHER.BOT, p = r.p; if (!B.ON || p.seat || TNOW < p.deployedAt + 3) return;
   let m = laBot.men.get(r.slot); if (!m) laBot.men.set(r.slot, m = { at: 0, v: null, since: 0 });
@@ -251,7 +269,7 @@ function laBotTick(r) {
   if (!best || safeFrom(best.pose.pos, "rocket", r.team) || !see(vadd(best.pose.pos, v3(0, 0, 1), 60))) { m.v = null; return; }
   if (m.v !== best) { m.v = best; m.since = TNOW; return; }
   if (TNOW - m.since < B.SEEN) return;
-  const A = CONFIG.LAUNCHER.AT, t = bd / A.V, k = B.LEAD[0] + Math.random() * (B.LEAD[1] - B.LEAD[0]), to = vadd(best.pose.pos, best.vel, t * k); to.z += 45 + 0.5 * A.G * t * t;
+  const A = CONFIG.LAUNCHER.AT, t = laTime(bd), k = B.LEAD[0] + Math.random() * (B.LEAD[1] - B.LEAD[0]), to = vadd(best.pose.pos, best.vel, t * k); to.z += 45 + 0.5 * A.G * t * t;
   if (!laFireFor(p, r.pawn, spreadDir(vnorm(vsub(to, eye)), B.SPREAD), "at")) return;
   bump("botRockets"); m.v = null; m.at = TNOW + B.MAN_GAP; laBot.at[r.team] = TNOW + B.TEAM_GAP;
 }
@@ -265,7 +283,7 @@ function laFoot(p, pawn) {
   } else {
     if (!h.seen) { laReady(p, pawn); if (!h.seen && TNOW - h.at > 1) { laDrop(p, pawn, "lost"); return; } }
     if (h.backAt) { if (TNOW >= h.backAt) laDone(p, pawn); return; }
-    if (h.loadAt && TNOW >= h.loadAt) { h.loadAt = 0; laClip(p, pawn, 1); }
+    if (h.loadAt && TNOW >= h.loadAt) { h.loadAt = 0; if (h.bare) laSwap(p, pawn, "loaded"); else laClip(p, pawn, 1); }
     // CS2 may put an empty gun away by itself when the trigger is pulled: take it up again
     if (h.upAt > 0 && TNOW - h.upAt > 0.1) { h.upAt = -9; const w = laInHand(pawn) !== h.weapon ? laFind(pawn, h.weapon) : undefined; if (w) { bump("tubeUp"); try { pawn.SwitchToWeapon(w); } catch (e) {} } }
     if (((TICK + p.slot) % CONFIG.LAUNCHER.GUARD) === 0 && h.seen && !laFind(pawn, h.weapon)) { bump("tubesLost"); laDrop(p, pawn, "lost"); return; }

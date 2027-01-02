@@ -341,7 +341,7 @@ def bottles_b(M):
 
 def cartons_a(M):
     """boxes put out for the dustmen who did not come: soft from the snow, one squashed flat"""
-    M.carton((-13, 11), (18, 14, 13), 5, face='cardp'); M.carton((9, 10), (15, 12, 10), -12, 'card', 'ration', 1.4); M.carton((-11, 11.5), (13, 11, 8), 14, z=12.6, open_=False, crush=.7) if M.q < 2 else None; M.page('card', 20, 15, (27, 14), 25, .8, part=(0, .9, 0, .9)); M.page('news2', 16, 21, (14, 25), 60, 1.6, curl=2); M.can((-28, 14), 40, 'label', True, .4); M.can((-25, 18), 0, 'tin', False); M.pillow(9, 9, 13, 10, 1.5, -12) if 0 else None; M.pillow(24, 3, 24, 7, 1.7); M.hbox(-23, 18, 2, 20, 0, 14)
+    M.carton((-13, 11), (18, 14, 13), 5, face='cardp'); M.carton((9, 10), (15, 12, 10), -12, 'card', 'ration', 1.4); M.carton((-11, 11.5), (13, 11, 8), 14, z=12.6, open_=False, crush=.7) if M.q < 2 else None; M.page('card', 20, 15, (27, 14), 25, .8, part=(0, .9, 0, .9)); M.page('news2', 16, 21, (14, 25), 60, 1.6, curl=2); M.can((-28, 14), 40, 'label', True, .4); M.can((-25, 18), 0, 'tin', False); M.pillow(9, 9, 13, 10, 1.5, -12) if 0 else None; M.pillow(24, 3, 24, 7, 1.7); M.hbox(-23, 18, 2, 20, 0, 13); M.hbox(-19, -2.5, 3, 20, 13, 21)
 
 
 def cartons_b(M):
@@ -481,7 +481,7 @@ def cases_a(M):
 
 def cases_b(M):
     """a tank stood here and fired: four big cases, soot in their mouths"""
-    [M.case((x, y), a, 2.25, 24, z, l) for x, y, a, z, l in ((-22, -3.4, 6, 0, True), (-21, 2.8, 2, 0, True), (-19, .2, 5, 4.0, True), (4, -13, -24, 0, True), (20, 9, 0, 0, False))]; M.cube((-8, -17, .7), (26, 3, 1.2), 'plank0', rot(12, .5), bend=.15); M.cloth('sack', 14, 9, (4, 16), 40, 1.6); M.pillow(-14, -9, 17, 6, 1.2, 14); M.hbox(-22, 4, -8, 6, 0, 8)
+    [M.case((x, y), a, 2.25, 24, z, l) for x, y, a, z, l in ((-22, -3.4, 6, 0, True), (-21, 2.8, 2, 0, True), (-19, .2, 5, 4.0, True), (4, -13, -24, 0, True), (20, 9, 0, 0, False))]; M.cube((-8, -17, .7), (26, 3, 1.2), 'plank0', rot(12, .5), bend=.15); M.cloth('sack', 14, 9, (4, 16), 40, 1.6); M.pillow(-14, -9, 17, 6, 1.2, 14); M.hbox(-22, 4, -8, 6, 0, 8); M.hbox(17.5, 22.5, 6.5, 11.5, 0, 24)
 
 
 def rations_a(M):

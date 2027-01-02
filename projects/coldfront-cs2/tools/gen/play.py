@@ -321,7 +321,7 @@ RIDER = dict(StartingAnimationLoopMode='ANIM_LOOP_MODE_LOOPING', IdleAnimationLo
 HANG = dict(parentAttachmentName='!bonemerge', useLocalOffset='1', local__origin='0 0 0', local__angles='0 0 0', local__scales='1 1 1', use_animgraph='0')
 
 
-def bikes_on(C): return {'bike_rig', 'bike_hit'} | {'bike_%s_%s' % (s, q) for s in 'we' for q in ('body', 'fork', 'wheel', 'stand')} <= C.ours
+def bikes_on(C): return {'bike_hit'} | {'bike_rig_' + s for s in 'we'} | {'bike_%s_%s' % (s, q) for s in 'we' for q in ('body', 'fork', 'wheel', 'stand')} <= C.ours
 
 
 def bikes(C, store):
@@ -334,7 +334,7 @@ def bikes(C, store):
             n = 'cf_bike_%s_%d_' % (s, i); o = (-1500 + 800 * ('we'.index(s) * 2 + i - 1), -500, STORE[2] + 40)
             for q, r in (('body', 'bike_%s_body' % s), ('hit', 'bike_hit')): kw = dict(HULL); arch = kw.pop('model_archetype'); e = C.dyn(n + q, r, o, **kw); X.G.props_of(e).set('model_archetype', X.dmx.T_STRING, arch)
             for q, r in (('fork', 'fork'), ('wheel_f', 'wheel'), ('wheel_r', 'wheel'), ('stand', 'stand')): C.dyn(n + q, 'bike_%s_%s' % (s, r), o)
-            for q, a in (('d', 'drive_idle'), ('p', 'ride_idle')): C.dyn(n + 'rig_' + q, 'bike_rig', o, StartingAnim=a, IdleAnim=a, **RIDER); C.dyn(n + 'fig_' + q, men[0], o, parentname=n + 'rig_' + q, **HANG)
+            for q, a in (('d', 'd%s_s20_l06' % s.upper()), ('p', 'p%s_l06' % s.upper())): C.dyn(n + 'rig_' + q, 'bike_rig_' + s, o, StartingAnim=a, IdleAnim=a, **RIDER); C.dyn(n + 'fig_' + q, men[0], o, parentname=n + 'rig_' + q, **HANG)
             C.ent('info_target', o, (0, 0, 0), n + 'cam', spawnflags='2'); C.fx(n + 'smoke', 'tankthin', store()); C.snd(n + 'snd', 'cf.bike_loop', store())
 
 

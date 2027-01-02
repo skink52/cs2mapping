@@ -6,7 +6,7 @@ import math
 import numpy as np
 import shapes as S
 import ctx as X
-import ground_mesh as M, ground_look as LK
+import ground_mesh as M, ground_look as LK, ground_new as NW
 
 OPEN, SPRING, NICHE = 200.0, -10.0, 9.0                   # width of the main arch, height of its sides, depth of the blind arches
 
@@ -30,7 +30,8 @@ def bridge(C, b): (stone if b.get('tank') else planks)(C, b)
 
 def frame(b):
     ln = [tuple(q[:2]) for q in b['line']]; L = S.cum(ln)[-1]; prof = b['z'] if isinstance(b['z'], list) else [b['z']] * 2; g = np.linspace(0, L, len(prof))
-    def zt(s): return float(np.interp(s, g, prof))
+    up = .5 if b.get('kind') == 'foot' else .02                           # boards lie a finger over the path that runs up to them
+    def zt(s): return float(np.interp(s, g, prof)) + up
     return ln, L, zt
 
 
@@ -49,7 +50,7 @@ def band(ln, st, off, t, lo, hi, mat, top=None):
 
 
 def stone(C, b):
-    ln, L, zf = frame(b); rise = [max(C.surf(*q) for q in quad(ln, *e, 0, b['w'])) + .8 for e in ((0, 3), (L - 3, L))]
+    ln, L, zf = frame(b); rise = [max(C.surf(*q) for q in quad(ln, *e, 0, b['w'])) + .02 for e in ((0, 3), (L - 3, L))]
     def zt(s): return max(zf(s), rise[0] - s * .12, rise[1] - (L - s) * .12)            # the ends meet the street without a lip
     hw, thick, mid = b['w'] / 2, float(b.get('thick', 24)), L / 2; key = 'bridge/' + b['id']; m0, m1 = mid - OPEN / 2, mid + OPEN / 2; crown = zt(mid) - thick
     def arch(s, c=mid, w=OPEN, lo=SPRING, hi=crown): u = min(1.0, abs(s - c) / (w / 2)); return lo + (hi - lo) * math.sqrt(max(0.0, 1 - u * u))
@@ -93,6 +94,37 @@ def stone(C, b):
     C.floor(outline(ln, b['w']), lambda x, y: zt(S.arc(ln, (x, y))[0]), b['id'])
 
 
+def sides(C):
+    """the two sides of every filled-up bridge end: (end, side +1 left / -1 right, how far the old ground lay under the road there)"""
+    for q in getattr(C, 'approach', ()):
+        for sd in (-1, 1):
+            p = [(q['at'][0] + q['u'][0] * s + q['n'][0] * sd * (q['hw'] + 10), q['at'][1] + q['u'][1] * s + q['n'][1] * sd * (q['hw'] + 10)) for s in (0, 24)]; yield q, sd, max(0.0, max(q['z'] - float(C._bil(C.R.sheet0, *c)) for c in p))
+
+
+def cones(C, sh):
+    """the falling sides of the approaches are pitched with field stones, as at every old bridge: a place of its own in the sheet, grass and snow in the joints"""
+    import approach as AP
+    for q, sd, drop in sides(C):
+        if drop < 12 or q['foot']: continue
+        at = lambda a, t: (q['at'][0] + q['u'][0] * a + q['n'][0] * sd * t, q['at'][1] + q['u'][1] * a + q['n'][1] * sd * t); w = drop / AP.SLOPE; e = min(q['e'], 150.0) + 10; r = C.rng('cone/%s%d%d' % (q['id'], q['end'], sd)); t0 = q['hw'] + AP.SHOULDER + 5; n = 6
+        top = [at(-26 + (e + 26) * i / n, t0 + r.uniform(-3, 4)) for i in range(n + 1)]; low = [at(-26 + (e + 26 + .55 * w) * i / n, t0 + (w + 10) * (1 - .75 * (i / n) ** 2) + r.uniform(-7, 7)) for i in range(n + 1)]
+        for i in range(n): sh.area(S.ccw([top[i], low[i], low[i + 1], top[i + 1]]), 'yard', 0)
+
+
+def wings(C):
+    """walls that hold the road where it comes to a stone bridge: from the end post outwards, turned away from the road, falling to a third of their height. Only on sides where the ground falls"""
+    n = 0
+    for q, sd, drop in sides(C):
+        if drop < 10 or not q['tank']: continue
+        b = next(o for o in C.d['bridges'] if o['id'] == q['id']); h = float(b['parapet']); u, v = q['u'], q['n']; c = (q['at'][0] + v[0] * sd * (q['hw'] - 4), q['at'][1] + v[1] * sd * (q['hw'] - 4)); l = min(116.0, max(64.0, q['e'] * .8)); a = math.radians(17.0) * sd; w = (u[0] * math.cos(a) - u[1] * math.sin(a), u[0] * math.sin(a) + u[1] * math.cos(a))
+        ln = [(c[0] - u[0] * 2, c[1] - u[1] * 2), (c[0] + w[0] * l * .5, c[1] + w[1] * l * .5), (c[0] + w[0] * l, c[1] + w[1] * l)]; L = S.cum(ln)[-1]; st = [L * i / 5 for i in range(6)]; key = 'bridge/%s/wing%d%d' % (q['id'], q['end'], sd + 1)
+        top = [q['z'] + (h - 6) - (h - 22) * LK.ss(0, 1, s / L) for s in st]; low = [min(C.surf(*k) for k in quad(ln, max(0, s - 6), min(L, s + 6), 0, 26)) - 18 for s in st]
+        put(C, band(ln, st, 0, 15.0, low, top, 'g_mason'), 'world', key); put(C, band(ln, st, 0, 20.0, [z - .5 for z in top], [z + 6.5 for z in top], 'g_kerb'), 'detail', key + '/coping')
+        for i in range(5): C.solid(S.ccw(quad(ln, st[i], st[i + 1], 0, 16)), min(low[i], low[i + 1]), min(top[i], top[i + 1]) + 6, q['id'] + ' wing')
+        p = S.ccw(quad(ln, L - 9, L + .01, 0, 24)); e = S.at_s(ln, L); p = S.ccw([(e[0] + w[0] * i * 10 - w[1] * j * 11, e[1] + w[1] * i * 10 + w[0] * j * 11) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]); C.mesh(S.prism(p, low[-1], top[-1] + 14, 'g_mason', top='g_kerb'), 'detail', key + '/post'); C.solid(p, low[-1], top[-1] + 14, q['id'] + ' wing'); n += 1
+    C.note('bridges: %d wing walls' % n)
+
+
 def quad(ln, a, b, off, t):
     p, q = S.at_s(ln, max(0, a)), S.at_s(ln, b); L = math.dist(p, q); u = ((q[0] - p[0]) / L, (q[1] - p[1]) / L); n = (-u[1], u[0])
     return [(c[0] + n[0] * (off + k), c[1] + n[1] * (off + k)) for c, k in ((p, -t / 2), (q, -t / 2), (q, t / 2), (p, t / 2))]
@@ -121,17 +153,38 @@ def railing(C, b, ln, L, zt, key):
             if wood:                                                          # boards nailed on from outside, each its own length and a little out of true
                 for i in range(n): d = r.uniform(-.7, .7); s = [at[i] - 1, at[i + 1] + 1]; out.append(band(ln, s, sd * (o + 2.7), 1.4, [zt(q) + a + d for q in s], [zt(q) + e + d for q in s], m)[:3])
             else: out.append(band(ln, at, sd * o, 2.2, [zt(q) + a for q in at], [zt(q) + e for q in at], m)[:3])
-        C.mesh(C.P.merge(*out), 'detail', '%s/rail%d' % (key, sd))
+        if NW.drawn(b): C.mesh(C.P.merge(*out), 'detail', '%s/rail%d' % (key, sd))
         for i in range(n):
             p = S.ccw(quad(ln, at[i], at[i + 1], sd * o, 6)); lo, hi = min(zt(at[i]), zt(at[i + 1])), max(zt(at[i]), zt(at[i + 1]))
             if wood: C.solid(p, lo - 4, hi + h, b['id'] + ' parapet', 'detail')
             C.block(p, lo - 4, hi + h, 'clip', 'clip', '%s/railclip%d_%d' % (key, sd, i), tag=b['id'] + ' rail')
 
 
-def slabs(C, b, ln, L, zt, key, w, t, r):
+def crust(C, b, ln, L, zt, w, key):
+    """asphalt of a blown deck with snow in patches, painted like the streets; the edges of the torn end are bare. False without our winter materials"""
+    import winter, winter_mats as WM
+    if not winter.on(C) or not getattr(C, 'gl', None) or not C.gl.snow: return False
+    T = X.MATS['g_asph'][1]; N_ = LK.N.fbm; stub = b['id'].endswith(('_w', '_e')); torn = L if b['id'].endswith('_w') else 0.0; knots = [L * k / max(1, len(b['z']) - 1) for k in range(len(b['z']))] if isinstance(b['z'], list) else []
+    st = sorted({round(q, 2) for q in S.stations(ln, 0, L, 22) + knots}); st = [q for i, q in enumerate(st) if not i or q - st[i - 1] > 3 or q in knots]; n = max(4, round(w / 22)); O = [-w / 2 + w * i / n for i in range(n + 1)]; pts = [S.at_s(ln, q) for q in st]; A = S.offsets(pts, 1.0)[0]
+    V = [(p[0] + (a[0] - p[0]) * o, p[1] + (a[1] - p[1]) * o, zt(q)) for p, a, q in zip(pts, A, st) for o in O]; P = np.array(V); g = lambda s, k, e=3: N_(P[:, 0] / s, P[:, 1] / s, np.full(len(P), .37), e, seed=k); S_ = np.repeat(st, n + 1); o = np.tile(np.abs(O), len(st))
+    sh = .56 + 1.1 * g(95, 41) + .5 * g(34, 42, 2) + .30 * LK.ss(w / 2 - 40, w / 2 - 6, o); sh = sh - .9 * (1 - LK.ss(8, 70, np.abs(S_ - torn))) if stub else sh - .25 - .6 * (1 - LK.ss(10, 46, P[:, 2] + 34)); sh = np.clip(sh, 0, 1)
+    M_ = n + 1; F = [[i * M_ + j, (i + 1) * M_ + j, (i + 1) * M_ + j + 1, i * M_ + j + 1] for i in range(len(st) - 1) for j in range(n)]; a, c, d = (P[F[0][k]] for k in (0, 1, 2))
+    if np.cross(c - a, d - a)[2] < 0: F = [q[::-1] for q in F]
+    idx = [i for q in F for i in q]; y = WM.paint_for('g_asph', sh); t = np.array(LK.CLS['asphalt'][1]) * .92; tint = [(*(t * (1 - .8 * sh[i]) + np.array(winter.WHITE) * .8 * sh[i]), 1.0) for i in idx]; B = [(.55, float(y[i]), .35 * float(1 - sh[i]), 0) for i in idx]
+    M.write(C, V, F, ['g_asph'] * len(F), [[(float(S_[i]) / T, -float(O[i % M_]) / T) for i in q] for q in F], (B, tint), key + '/crust', layer='detail', smooth=40.0); return True
+
+
+def slabs(C, b, ln, L, zt, key, w, t, r, draw=True):
     """the road bridge blown up: a concrete deck with asphalt on it, a cross beam on piers, and where it broke off a ragged edge with bent reinforcing bars. The pieces that fell lie as they fell"""
+    if not draw:                                                                                  # models/bridge: its pieces stand there; here only what the other passes must know of
+        for q in (24.0, L / 2, L - 30.0) if b['id'].endswith(('_w', '_e')) else ():
+            for o in (-w / 2 + 42, 0, w / 2 - 42): c = quad(ln, q - 11, q + 11, o, 30); g = min(C.surf(*k) for k in c); g < zt(q) - t - 18 and C.solid(S.ccw(c), g - 16, zt(q) - t, b['id'] + ' pier')
+        return
     knots = [L * k / max(1, len(b['z']) - 1) for k in range(len(b['z']))] if isinstance(b['z'], list) else []; st = sorted({round(q, 2) for q in S.stations(ln, 0, L, 64) + knots})
-    v, f, m, uv = band(ln, st, 0, w, [zt(q) - t for q in st], [zt(q) for q in st], 'concrete', top='asphalt'); put(C, (v, f, m[:-2] + ['concrete'] * 2, uv), 'detail', key + '/deck'); out, bars = [], []
+    v, f, m, uv = band(ln, st, 0, w, [zt(q) - t for q in st], [zt(q) for q in st], 'concrete', top='asphalt'); top = crust(C, b, ln, L, zt, w, key)
+    if top: k = [i for i, a in enumerate(m[:-2]) if a != 'asphalt'] + [len(m) - 2, len(m) - 1]; C.mesh((v, [f[i] for i in k], ['concrete'] * len(k)), 'detail', key + '/deck', closed=False)
+    else: put(C, (v, f, m[:-2] + ['concrete'] * 2, uv), 'detail', key + '/deck')
+    out, bars = [], []
     stub = b['id'].endswith(('_w', '_e')); ends = [(L, 1) if b['id'].endswith('_w') else (0.0, -1)] if stub else [(0.0, -1), (L, 1)]
     for e, sd in ends:
         a, o = (S.at_s(ln, L - 1), S.at_s(ln, L)) if sd > 0 else (S.at_s(ln, 1), S.at_s(ln, 0)); d = math.dist(a, o); u = ((o[0] - a[0]) / d, (o[1] - a[1]) / d); n = (-u[1], u[0]); z = zt(e); x = -w / 2
@@ -164,7 +217,7 @@ def rod(a, b, t):
 def planks(C, b):
     """foot bridge: loose boards across two beams, on posts; a sheet pile weir under it where it crosses water"""
     ln, L, zt = frame(b); w, t = b['w'], float(b.get('thick', 14)); key = 'bridge/' + b['id']; r = C.rng(key); s, out, i = 2.0, [], 0; st = S.stations(ln, 0, L, 64)
-    if b.get('kind') == 'blown': slabs(C, b, ln, L, zt, key, w, t, r)
+    if b.get('kind') == 'blown': slabs(C, b, ln, L, zt, key, w, t, r, NW.drawn(b))
     while s < L - 6 and b.get('kind') != 'blown':
         d = r.choice((9.0, 10.0, 11.0)); a = r.uniform(-3, 3); z = zt(s + d / 2) - r.uniform(0, 1.0); out.append(S.prism(S.ccw(quad(ln, s, min(L, s + d), a, w)), z - 4, z, 'g_plank')); s += d + 1.2
     for k in range(0, len(out), 24): C.mesh(C.P.merge(*out[k:k + 24]), 'detail', '%s/deck%s' % (key, '' if not k else k // 24))

@@ -24,7 +24,7 @@ Code: `src/06_cfg_bike.js` (every number), `src/37_bike_core.js` (motion, no eng
 | `<b>_body` * | `prop_dynamic` | body model of its side; collision that stops bullets but not men (form `excl`, as the tank's hull); skin 0, 1 = burnt |
 | `<b>_fork` * | `prop_dynamic`, not solid | origin of the model = `steer_pivot`, drawn straight ahead in the bike's own axes |
 | `<b>_wheel_f`, `<b>_wheel_r` * | `prop_dynamic`, not solid | `cf_bike_<w or e>_wheel`, one model for both; origin = the hub |
-| `<b>_rig_d`, `<b>_rig_p` * | `prop_dynamic`, not solid | the lab's invisible carrier `cfr_rig`; `IdleAnim` and `StartingAnim` = `drive_idle` / `ride_idle`, both loop modes `ANIM_LOOP_MODE_LOOPING`, `use_animgraph 0` |
+| `<b>_rig_d`, `<b>_rig_p` * | `prop_dynamic`, not solid | the invisible carrier of its side, `cfr_ride_w` or `cfr_ride_e`: a pose for every 2 degrees of steer and 13 steps of lean (`models/bikes/rider/README.md`); `IdleAnim` and `StartingAnim` = `dW_s20_l06` / `pW_l06` (East: E), both loop modes `ANIM_LOOP_MODE_LOOPING`, `use_animgraph 0` |
 | `<b>_fig_d`, `<b>_fig_p` * | `prop_dynamic`, not solid | any uniform of its side; `parentname` = its rig, `parentAttachmentName !bonemerge`, `useLocalOffset 1`, `local.origin 0 0 0`, `local.angles 0 0 0`, `local.scales 1 1 1`, `use_animgraph 0` |
 | `<b>_hit` | `prop_dynamic`, invisible, `excl` | box over the seats, x -36 to 4, y -9 to 9, z 32 to 74 (bike's own axes): stops the bullets that hit a rider. Must not be larger |
 | `<b>_stand` | `prop_dynamic`, not solid | the folded-out side stand, origin as the body. Seen only while the bike is parked with nobody on it; without this entity it parks upright |
@@ -35,7 +35,7 @@ Code: `src/06_cfg_bike.js` (every number), `src/37_bike_core.js` (motion, no eng
 
 Places: `LAYOUT.bikes` = `[{ id: "w1", side, at, yaw }]`, two a base, found by `bikes()` in `tools/export_layout.py` near the tank park, off its way out and 110 u from every deploy point. The map has to draw nothing there.
 Numbers of the model: `LAYOUT.models.bike_w`, `bike_e` from `models/bikes/parts.json`; what is missing comes from `CONFIG.BIKE.MODEL`.
-The script adds `pose_shift` to the carriers' place, turns the fork about `steer_dir` through `steer_pivot` and sets skin `burnt` on body, fork and wheels. `exhaust` is exported for whoever wants a puff of smoke there; the script does not use it.
+The carriers stand at the bike's own origin. The script plays the clip that fits steer and lean on them, and turns the fork about `steer_dir` through `steer_pivot` to the angle of that clip, so that the hands hold the bar (`LAYOUT.models.bike_ride`: which body a uniform has; without it the old carrier, moved by `pose_shift`). It sets skin `burnt` on body, fork and wheels. `exhaust` is exported for whoever wants a puff of smoke there; the script does not use it.
 Figures are named in the map directly; the lab used copies from a `point_template`. Same keys, but the direct way is not seen in CS2.
 
 ## How the passenger shoots

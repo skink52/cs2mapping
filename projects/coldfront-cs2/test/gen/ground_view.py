@@ -14,7 +14,7 @@ from PIL import Image
 import geo, ground_mats as GM, view
 import shapes as S
 
-OWN = [os.environ.get('COLDFRONT_WINTER', 'F:/CS2Offload/coldfront_partb_20261228/winter/addon')] + [os.environ.get('COLDFRONT_WORK', 'D:/work/warfare3') + '/own/' + q for q in ('ground/out', 'houses/out', 'aa/src/out', 'tanks/out', 'launchers/out')]
+OWN = [os.environ.get('COLDFRONT_GROUND2_OUT', X.PROJECT + '/models/ground/out/addon'), os.environ.get('COLDFRONT_WINTER', 'F:/CS2Offload/coldfront_partb_20261228/winter/addon')] + [os.environ.get('COLDFRONT_WORK', 'D:/work/warfare3') + '/own/' + q for q in ('ground/out', 'houses/out', 'aa/src/out', 'tanks/out', 'launchers/out')]
 BASE = 'D:/work/warfare3/gen/ground'; CACHE = BASE + '/texcache'; VPK = X.CS2 + '/game/csgo'
 VS = '''#version 330
 in vec3 p, n; in vec2 t; in vec4 b, c; uniform mat4 m, sm; out vec3 N, W, Q; out vec2 T; out vec4 B, C;

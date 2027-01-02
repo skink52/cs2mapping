@@ -18,7 +18,11 @@ CONFIG.LAUNCHER = {
   RELOAD: 5, BACK: 0.9,         // class launcher: s between two rockets; s from the last round to the rifle
   NOSE: 40,                     // u that must be free in front of the eyes, or the round stays in the tube
   GUARD: 64,                    // ticks between two looks whether the tube is still in his hands
-  AT: { V: 2200, G: 60, LIFE: 2, R0: 40, R1: 180, DMG: 80, EDGE: 10, DIRECT: 200, AIR: 100 },     // DIRECT = a man hit by the rocket itself; AIR = the gunship
+  // MOUTH = where the tube's mouth is from his eyes, ahead, right, down: the round, the flash and the gas come out of it. JOIN = s in which the round slides from there onto the line of his cross
+  MOUTH: [30, 6, 5], JOIN: 0.28,
+  FIRED: 2,                     // rounds the clip of an anti-air tube shows after its shot: its model reads 0 and 1 as loaded (models/aa/handheld.py LOADED). An AT tube reads 0 as empty
+  // the booster throws the round out at V; MOTOR s later (11 m) its motor lights: flame, light, smoke, noise, and it speeds up by ACC to VMAX. To 1,400 u it needs as long as the old 2,200 u/s did
+  AT: { V: 1800, MOTOR: 0.24, ACC: 6000, VMAX: 2800, G: 60, LIFE: 1.75, R0: 40, R1: 180, DMG: 80, EDGE: 10, DIRECT: 200, AIR: 100 },     // DIRECT = a man hit by the rocket itself; AIR = the gunship
   // behind the tube: off for the first playtest (g2 7.6). TEAM: true = own men too
   BACKBLAST: { ON: false, LEN: 120, CONE: 30, DMG: 40, WALL: 60, SELF: 25, TEAM: false },
   PICKUP: { R: 70, LIFE: 20 },
@@ -26,11 +30,20 @@ CONFIG.LAUNCHER = {
   BOT: { ON: true, MIN: 300, RANGE: 1400, EVERY: 32, SEEN: 0.9, MAN_GAP: 45, TEAM_GAP: 18, SPREAD: 0.045, LEAD: [0.55, 1.15],
          AIR_GAP: 20, AIR_MAN: 40 },             // a side's bots: s between two rockets, between two missiles; SEEN = s he must have had the tank in view
 };
+// what a hit looks and sounds like: boomAt(kind, ...) in 42_blast.js. FXPOOL = how many of each stand in the map (cf_fx_<name>_<n>, models/aa/launch_fx.py ENTITIES()). KIND: on the ground, on a wall,
+// sound. A map without them plays the old burst and the old sound
+CONFIG.BOOM = {
+  FXPOOL: { launch: 6, eject: 3, ldust: 4, bl_ground: 5, bl_wall: 4, bl_armour: 4, bl_shell: 5, bl_mine: 3, bl_big: 3, bl_crumble: 2 },
+  WALL: 0.6,                    // a surface whose normal points up less than this is a wall
+  KIND: { rocket: ["bl_ground", "bl_wall", "rkhit"], armour: ["bl_armour", "bl_armour", "rkarmour"], shell: ["bl_shell", "bl_wall", "shellhit"], shellarmour: ["bl_armour", "bl_armour", "rkarmour"], mine: ["bl_mine", "bl_mine", "minehit"],
+          big: ["bl_big", "bl_big", "bighit"], crumble: ["bl_crumble", "bl_crumble", "crumble"] },
+  OLD: { rocket: "boom", armour: "boom", shell: "boom", shellarmour: "boom", mine: "boom", big: "bigboom", crumble: "bump" },
+};
 // at a rack, a pick-up or his crate SUPPORT carries ROCKETS and MINES a life; one of each comes back every REFILL s near a rack or his own crate
 CONFIG.ENGINEER = { ROCKETS: 2, MINES: 2, REFILL: 25, R: 130 };
 // 72 of 72 hits on the orbit without flares (test/test_weapons.mjs): what decides is the lock, the supply and the flares
 CONFIG.MISSILE = {
-  V: 700, ACC: 3000, VMAX: 2600, LAT: 2600, TURN: 120, LEAD: 0.9, LIFE: 6, PROX: 90, DAMAGE: 200,
+  V: 700, MOTOR: 0.22, ACC: 3400, VMAX: 2600, LAT: 2600, TURN: 120, LEAD: 0.9, LIFE: 6, PROX: 90, DAMAGE: 200,
   CONE: 8, LOCK: 1.5, LOSE: 0.5, RANGE: 7500, MIN: 400, EVERY: 8, SIGHT_EVERY: 4,
   FLARE: { TURN: 400, SECS: 1.0, R: 60 },        // a beaten missile turns to the flare, cannot hit any more and bursts there or after SECS
   WARN: 0.5,                    // s between two warnings to the gunner while one is on its way

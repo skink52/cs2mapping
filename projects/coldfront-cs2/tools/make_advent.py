@@ -205,7 +205,7 @@ def tree(M):
     M.box((0, 0, 3.6), (96, 9, 8), 'beam0', 'bend0', None, .5); M.box((0, 0, 11.6), (96, 9, 8), 'beam1', 'bend1', rot(90), .5); [M.box((0, s * 42, 3.6), (12, 11, 8), 'beam2', 'bend0', None, .3) for s in (-1, 1)] if M.q < 2 else None
     for k in range(4): o = ring(k * math.pi / 2); A, B = o * 40 + (0, 0, 7.0 + 8 * (k % 2)), o * 6.6 + (0, 0, 52); M.box((A + B) / 2, (np.linalg.norm(B - A) + 5, 5, 5), 'beam%d' % (k % 3), 'bend%d' % (k % 2), rot(90 * k + 180, math.degrees(math.atan2(B[2] - A[2], 33.4))), .3)
     if M.q < 2: M.lathe([(9.2, 46), (9.2, 51)], 12, 'rust'); [M.box(ring(math.radians(45 + 90 * k)) * 8.5 + (0, 0, 13), (5, 4, 12), 'split%d' % k, 'plankend', rot(45 + 90 * k), .2) for k in range(4)]; [M.snow(ring(k * math.pi / 2) * 36 + (0, 0, 7.4 + 8 * (k % 2)), 20 if k % 2 == 0 else 8, 8 if k % 2 == 0 else 20, 2.2, n=(6, 4), over=0) for k in range(4)]
-    M.heap((0, 0, -.5), 58, 54, 4.5, 41, (12, 8, 6)); M.hbox(-48, 48, -4.5, 4.5, 0, 7.6); M.hbox(-4.5, 4.5, -48, 48, 0, 15.6); M.hull([(math.cos(a) * w, math.sin(a) * w, z) for a in np.arange(8) * math.pi / 4 for w, z in ((13, 8), (7.4, 54), (6, 200))])
+    M.heap((0, 0, -.5), 58, 54, 4.5, 41, (12, 8, 6)); M.hbox(-48, 48, -4.5, 4.5, 0, 7.6); M.hbox(-4.5, 4.5, -48, 48, 0, 15.6); M.hull([(math.cos(a) * w, math.sin(a) * w, z) for a in np.arange(8) * math.pi / 4 for w, z in ((13, 8), (13, 20))]); M.hull([(math.cos(a) * w, math.sin(a) * w, z) for a in np.arange(8) * math.pi / 4 + .39 for w, z in ((34, 18), (56, 30), (52, 70), (34, 190), (8, 400))])          # the boughs stop a man where they are thick, their tips give way
 
 
 def stall(M, sign_, cloth, val, shut, note, seed):
@@ -276,12 +276,12 @@ def seller(M):
     for x, s, L in ((-52, -1, 82), (-37, -1, 74), (-20, 1, 88), (-2, -1, 78), (17, 1, 70), (30, -1, 86), (47, 1, 76)): y = s * r.uniform(20, 27); netted(M, (x, y, -.3), (r.uniform(-.14, .14), -s * (abs(y) - 8.4) / 48.6, 1.0), L, r.uniform(5.6, 7.0))
     M.plate((62, -10.0, 30), 21, 21, 's_preis', rot(0, 0, 14), .7, back='board0'); M.box((62, -8.9, 30), (22.6, 1.2, 22.6), 'board1', 'plankend', rot(0, 0, 14), .2)
     for k in range((9, 4, 0)[M.q]): a = math.radians(r.uniform(-24, 24)); M.spray('bough_a' if k % 3 else 'bough_c', (-66 + r.uniform(-5, 5), -20 + r.uniform(-4, 4), 1.5 + k * .8), ring(a) + np.array((0, 0, .06)), ring(a + math.pi / 2), r.uniform(34, 46), 20, .05, 1)
-    M.heap((0, 0, -.4), 150, 62, 3.4, 61, (16, 9, 7)); M.hbox(-72, 72, -9, 9, 0, 49)
+    M.heap((0, 0, -.4), 150, 62, 3.4, 61, (16, 9, 7)); M.hull([(x, y, z) for x in (-64, 64) for y, z in ((-26, 0), (26, 0), (-20, 30), (20, 30), (-9, 49), (9, 49), (-4, 74), (4, 74))]); M.hbox(-74, 74, -3, 3, 43, 49)
 
 
 def fallen(M):
     """two netted trees that slid from the rail and lie in the snow"""
-    netted(M, (-38, -4, 5.4), (1, .10, .0), 82, 6.6); netted(M, (34, 13, 5.0), (-1, .16, .012), 70, 6.0); M.snow((4, 1, 9.6), 46, 8, 2.6, 6, n=(9, 4), over=0, pw=2.6); M.heap((0, 5, -.4), 96, 38, 3.0, 63, (12, 8, 6)); M.hbox(-36, 38, -8, 20, 0, 10)
+    netted(M, (-38, -4, 5.4), (1, .10, .0), 82, 6.6); netted(M, (34, 13, 5.0), (-1, .16, .012), 70, 6.0); M.snow((4, 1, 9.6), 46, 8, 2.6, 6, n=(9, 4), over=0, pw=2.6); M.heap((0, 5, -.4), 96, 38, 3.0, 63, (12, 8, 6)); M.hbox(-44, 44, -9, 20, 0, 13)
 
 
 def wreath(M):

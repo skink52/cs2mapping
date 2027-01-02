@@ -62,7 +62,7 @@ class Advent(SH.Town):
             for k in range(1 + 12 * 5):
                 r = 0 if not k else 8.0 * ((k - 1) // 12 + 1); a = math.pi * (k % 12) / 6; p = (x + r * math.cos(a), y + r * math.sin(a)); z = C.surf(*p); t = C.may_dress(S.ngon(p, 52, 12), 80.0) or next(iter(C.hits(S.ngon(p, 40 + WAY, 20), z + 19, z + 72)), None) or next(iter(C.hits(S.ngon(p, 112, 16), z + 74, z + 440)), None)
                 if t: why = why or 'tree at %d %d: %s' % (x, y, t); continue
-                yaw = 24.0; self.prop('tree', (*p, z - .3), yaw, 'tree', solid='6'); [C.solid(S.rect(p, s, yaw), z - 2, z + h, 'advent/stand', 'detail') for s, h in (((96, 9), 7.6), ((9, 96), 15.6))]; C.solid(S.ngon(p, 9, 8), z, z + 200, 'advent/trunk', 'detail'); self.mine.append((S.ngon(p, 60, 12), 'tree')); return p
+                yaw = 24.0; self.prop('tree', (*p, z - .3), yaw, 'tree', solid='6'); [C.solid(S.rect(p, s, yaw), z - 2, z + h, 'advent/stand', 'detail') for s, h in (((96, 9), 7.6), ((9, 96), 15.6))]; C.solid(S.ngon(p, 9, 8), z, z + 22, 'advent/trunk', 'detail'); C.solid(S.ngon(p, 56, 8), z + 22, z + 200, 'advent/boughs', 'detail'); import solids; solids.lid(C, S.ngon(p, 56, 8), z + 200); self.mine.append((S.ngon(p, 60, 12), 'tree')); return p
         self.miss.append(why); return None
 
     def stalls(self):

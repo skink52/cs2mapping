@@ -45,6 +45,9 @@ class T(unittest.TestCase):
         X, _, G = E.export(f); g, h, p = G['clear'], G['height'], G['fine']; n = np.frombuffer(base64.b64decode(g['data']), np.uint8).reshape(g['ny'], g['nx']).astype(int) - 64; b = np.frombuffer(base64.b64decode(p['data']), np.uint8).reshape(p['n'], 30).astype(int)
         c.assertGreater(n[round((-900 - g['y0']) / 32), round((-1000 - g['x0']) / 32)], 100); c.assertGreater(p['n'], 3); c.assertLess(p['n'], 130); at = b[:, 0] + 256 * b[:, 1]; low = (b[:, 2] + 256 * b[:, 3]) / 4 - 4096; c.assertAlmostEqual(low.min(), -110, delta=4)
         k = int(at[low.argmin()]); x, y = h['x0'] + 64 * (k % h['nx']), h['y0'] + 64 * (k // h['nx']); c.assertLess(math.hypot(x + 32 + 1000, y + 32 + 900), 160)
+    def test_every_uniform_has_riding_poses(c):      # else his hands lie beside the grips: models/bikes/rider/pack.py again
+        R = json.load(open(os.path.join(E.ROOT, 'models/bikes/rider/ride_clips.json'), encoding='utf8')); d = os.path.join(E.own_addon.OUT, 'models/player/gmod'); U = [u for u in os.listdir(d) if u.startswith('cf')] if os.path.isdir(d) else []
+        c.assertEqual([u for u in U if R['body'].get(u) not in R['rides']['w' if u.startswith(('cf_west', 'cfw')) else 'e']], [])
     def test_names(c):
         L = c.L; c.assertEqual([f['id'] for f in L['flags']], ['a', 'b']); c.assertEqual(L['mirror'], {'a': 'b'}); c.assertEqual(L['links'], [['a', 'b']]); c.assertEqual([t['id'] for t in L['tanks']], ['w1', 'e1'])
         c.assertEqual([b['side'] for b in L['bays']], ['w', '']); c.assertEqual((L['racks'][0]['flag'], L['racks'][0]['kind']), ('a', 'at')); c.assertEqual(L['flags'][0]['spawns'][0][4:], ['w', 1]); c.assertEqual(L['bases']['w']['zone']['gaps'], [[-1200, -800, 230]]); c.assertEqual(L['lamps'][0]['id'], 'x')

@@ -1,0 +1,1082 @@
+{
+ "cf_g_fan": {
+  "vmat": "materials/coldfront/ground/cf_g_fan.vmat",
+  "shader": "csgo_environment_blend",
+  "units": 256,
+  "layers": [
+   {
+    "name": "fan",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_fan_color.png",
+     "normal": "materials/coldfront/ground/cf_fan_normal.png",
+     "rough": "materials/coldfront/ground/cf_fan_rough.png",
+     "ao": "materials/coldfront/ground/cf_fan_ao.png",
+     "height": "materials/coldfront/ground/cf_fan_height.png"
+    },
+    "units": 256
+   },
+   {
+    "name": "fan_salt",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_fan_salt_color.png",
+     "normal": "materials/coldfront/ground/cf_fan_salt_normal.png",
+     "rough": "materials/coldfront/ground/cf_fan_salt_rough.png",
+     "ao": "materials/coldfront/ground/cf_fan_salt_ao.png",
+     "height": "materials/coldfront/ground/cf_fan_salt_height.png"
+    },
+    "units": 256
+   },
+   {
+    "name": "silt",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_silt_color.png",
+     "normal": "materials/coldfront/ground/cf_silt_normal.png",
+     "rough": "materials/coldfront/ground/cf_silt_rough.png",
+     "ao": "materials/coldfront/ground/cf_silt_ao.png",
+     "height": "materials/coldfront/ground/cf_silt_height.png"
+    },
+    "units": 128
+   }
+  ],
+  "paint": {
+   "x": "salt white in the joints",
+   "y": "silt and wet leaves, joints first",
+   "z": "wetness 0..1"
+  },
+  "replaces": "g_fan",
+  "surface": "concrete"
+ },
+ "cf_g_sett": {
+  "vmat": "materials/coldfront/ground/cf_g_sett.vmat",
+  "shader": "csgo_environment_blend",
+  "units": 256,
+  "layers": [
+   {
+    "name": "sett",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_sett_color.png",
+     "normal": "materials/coldfront/ground/cf_sett_normal.png",
+     "rough": "materials/coldfront/ground/cf_sett_rough.png",
+     "ao": "materials/coldfront/ground/cf_sett_ao.png",
+     "height": "materials/coldfront/ground/cf_sett_height.png"
+    },
+    "units": 256
+   },
+   {
+    "name": "sett_worn",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_sett_worn_color.png",
+     "normal": "materials/coldfront/ground/cf_sett_worn_normal.png",
+     "rough": "materials/coldfront/ground/cf_sett_worn_rough.png",
+     "ao": "materials/coldfront/ground/cf_sett_worn_ao.png",
+     "height": "materials/coldfront/ground/cf_sett_worn_height.png"
+    },
+    "units": 256
+   },
+   {
+    "name": "silt",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_silt_color.png",
+     "normal": "materials/coldfront/ground/cf_silt_normal.png",
+     "rough": "materials/coldfront/ground/cf_silt_rough.png",
+     "ao": "materials/coldfront/ground/cf_silt_ao.png",
+     "height": "materials/coldfront/ground/cf_silt_height.png"
+    },
+    "units": 128
+   }
+  ],
+  "paint": {
+   "x": "worn by tracks and tyres",
+   "y": "mud and silt, joints first",
+   "z": "wetness 0..1"
+  },
+  "replaces": "g_sett",
+  "surface": "concrete"
+ },
+ "cf_g_alley": {
+  "vmat": "materials/coldfront/ground/cf_g_alley.vmat",
+  "shader": "csgo_environment_blend",
+  "units": 128,
+  "layers": [
+   {
+    "name": "sett_small",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_sett_small_color.png",
+     "normal": "materials/coldfront/ground/cf_sett_small_normal.png",
+     "rough": "materials/coldfront/ground/cf_sett_small_rough.png",
+     "ao": "materials/coldfront/ground/cf_sett_small_ao.png",
+     "height": "materials/coldfront/ground/cf_sett_small_height.png"
+    },
+    "units": 128
+   },
+   null,
+   {
+    "name": "silt",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_silt_color.png",
+     "normal": "materials/coldfront/ground/cf_silt_normal.png",
+     "rough": "materials/coldfront/ground/cf_silt_rough.png",
+     "ao": "materials/coldfront/ground/cf_silt_ao.png",
+     "height": "materials/coldfront/ground/cf_silt_height.png"
+    },
+    "units": 128
+   }
+  ],
+  "paint": {
+   "x": "-",
+   "y": "silt",
+   "z": "wetness 0..1"
+  },
+  "replaces": "g_alley",
+  "surface": "concrete"
+ },
+ "cf_g_asphalt": {
+  "vmat": "materials/coldfront/ground/cf_g_asphalt.vmat",
+  "shader": "csgo_environment_blend",
+  "units": 256,
+  "layers": [
+   {
+    "name": "asphalt",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_asphalt_color.png",
+     "normal": "materials/coldfront/ground/cf_asphalt_normal.png",
+     "rough": "materials/coldfront/ground/cf_asphalt_rough.png",
+     "ao": "materials/coldfront/ground/cf_asphalt_ao.png",
+     "height": "materials/coldfront/ground/cf_asphalt_height.png"
+    },
+    "units": 256
+   },
+   {
+    "name": "asphalt_old",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_asphalt_old_color.png",
+     "normal": "materials/coldfront/ground/cf_asphalt_old_normal.png",
+     "rough": "materials/coldfront/ground/cf_asphalt_old_rough.png",
+     "ao": "materials/coldfront/ground/cf_asphalt_old_ao.png",
+     "height": "materials/coldfront/ground/cf_asphalt_old_height.png"
+    },
+    "units": 256
+   },
+   {
+    "name": "silt",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_silt_color.png",
+     "normal": "materials/coldfront/ground/cf_silt_normal.png",
+     "rough": "materials/coldfront/ground/cf_silt_rough.png",
+     "ao": "materials/coldfront/ground/cf_silt_ao.png",
+     "height": "materials/coldfront/ground/cf_silt_height.png"
+    },
+    "units": 128
+   }
+  ],
+  "paint": {
+   "x": "old: cracked, polished, stones out",
+   "y": "mud and silt",
+   "z": "wetness 0..1"
+  },
+  "replaces": "g_asph",
+  "surface": "asphalt"
+ },
+ "cf_g_slab": {
+  "vmat": "materials/coldfront/ground/cf_g_slab.vmat",
+  "shader": "csgo_environment_blend",
+  "units": 300,
+  "layers": [
+   {
+    "name": "slab",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_slab_color.png",
+     "normal": "materials/coldfront/ground/cf_slab_normal.png",
+     "rough": "materials/coldfront/ground/cf_slab_rough.png",
+     "ao": "materials/coldfront/ground/cf_slab_ao.png",
+     "height": "materials/coldfront/ground/cf_slab_height.png"
+    },
+    "units": 300
+   },
+   {
+    "name": "slab_broken",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_slab_broken_color.png",
+     "normal": "materials/coldfront/ground/cf_slab_broken_normal.png",
+     "rough": "materials/coldfront/ground/cf_slab_broken_rough.png",
+     "ao": "materials/coldfront/ground/cf_slab_broken_ao.png",
+     "height": "materials/coldfront/ground/cf_slab_broken_height.png"
+    },
+    "units": 300
+   },
+   {
+    "name": "silt",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_silt_color.png",
+     "normal": "materials/coldfront/ground/cf_silt_normal.png",
+     "rough": "materials/coldfront/ground/cf_silt_rough.png",
+     "ao": "materials/coldfront/ground/cf_silt_ao.png",
+     "height": "materials/coldfront/ground/cf_silt_height.png"
+    },
+    "units": 128
+   }
+  ],
+  "paint": {
+   "x": "broken corners, cracks, tar repairs",
+   "y": "mud and silt",
+   "z": "wetness 0..1"
+  },
+  "replaces": "g_slab",
+  "surface": "concrete"
+ },
+ "cf_g_slab_e": {
+  "vmat": "materials/coldfront/ground/cf_g_slab_e.vmat",
+  "shader": "csgo_environment_blend",
+  "units": 300,
+  "layers": [
+   {
+    "name": "slab",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_slab_color.png",
+     "normal": "materials/coldfront/ground/cf_slab_normal.png",
+     "rough": "materials/coldfront/ground/cf_slab_rough.png",
+     "ao": "materials/coldfront/ground/cf_slab_ao.png",
+     "height": "materials/coldfront/ground/cf_slab_height.png"
+    },
+    "units": 300
+   },
+   {
+    "name": "slab_broken",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_slab_broken_color.png",
+     "normal": "materials/coldfront/ground/cf_slab_broken_normal.png",
+     "rough": "materials/coldfront/ground/cf_slab_broken_rough.png",
+     "ao": "materials/coldfront/ground/cf_slab_broken_ao.png",
+     "height": "materials/coldfront/ground/cf_slab_broken_height.png"
+    },
+    "units": 300
+   },
+   {
+    "name": "salt",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_salt_color.png",
+     "normal": "materials/coldfront/ground/cf_salt_normal.png",
+     "rough": "materials/coldfront/ground/cf_salt_rough.png",
+     "ao": "materials/coldfront/ground/cf_salt_ao.png",
+     "height": "materials/coldfront/ground/cf_salt_height.png"
+    },
+    "units": 128
+   }
+  ],
+  "paint": {
+   "x": "broken corners, cracks, tar repairs",
+   "y": "salt dust",
+   "z": "wetness 0..1"
+  },
+  "replaces": "g_slab at flag E",
+  "surface": "concrete"
+ },
+ "cf_g_base": {
+  "vmat": "materials/coldfront/ground/cf_g_base.vmat",
+  "shader": "csgo_environment_blend",
+  "units": 300,
+  "layers": [
+   {
+    "name": "slab",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_slab_color.png",
+     "normal": "materials/coldfront/ground/cf_slab_normal.png",
+     "rough": "materials/coldfront/ground/cf_slab_rough.png",
+     "ao": "materials/coldfront/ground/cf_slab_ao.png",
+     "height": "materials/coldfront/ground/cf_slab_height.png"
+    },
+    "units": 300
+   },
+   {
+    "name": "gravel",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_gravel_color.png",
+     "normal": "materials/coldfront/ground/cf_gravel_normal.png",
+     "rough": "materials/coldfront/ground/cf_gravel_rough.png",
+     "ao": "materials/coldfront/ground/cf_gravel_ao.png",
+     "height": "materials/coldfront/ground/cf_gravel_height.png"
+    },
+    "units": 128
+   },
+   {
+    "name": "silt",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_silt_color.png",
+     "normal": "materials/coldfront/ground/cf_silt_normal.png",
+     "rough": "materials/coldfront/ground/cf_silt_rough.png",
+     "ao": "materials/coldfront/ground/cf_silt_ao.png",
+     "height": "materials/coldfront/ground/cf_silt_height.png"
+    },
+    "units": 128
+   }
+  ],
+  "paint": {
+   "x": "gravel",
+   "y": "mud and silt",
+   "z": "wetness 0..1"
+  },
+  "replaces": "g_base",
+  "surface": "concrete"
+ },
+ "cf_g_sett_patch": {
+  "vmat": "materials/coldfront/ground/cf_g_sett_patch.vmat",
+  "shader": "csgo_environment_blend",
+  "units": 256,
+  "layers": [
+   {
+    "name": "sett",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_sett_color.png",
+     "normal": "materials/coldfront/ground/cf_sett_normal.png",
+     "rough": "materials/coldfront/ground/cf_sett_rough.png",
+     "ao": "materials/coldfront/ground/cf_sett_ao.png",
+     "height": "materials/coldfront/ground/cf_sett_height.png"
+    },
+    "units": 256
+   },
+   {
+    "name": "asphalt",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_asphalt_color.png",
+     "normal": "materials/coldfront/ground/cf_asphalt_normal.png",
+     "rough": "materials/coldfront/ground/cf_asphalt_rough.png",
+     "ao": "materials/coldfront/ground/cf_asphalt_ao.png",
+     "height": "materials/coldfront/ground/cf_asphalt_height.png"
+    },
+    "units": 256
+   },
+   {
+    "name": "silt",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_silt_color.png",
+     "normal": "materials/coldfront/ground/cf_silt_normal.png",
+     "rough": "materials/coldfront/ground/cf_silt_rough.png",
+     "ao": "materials/coldfront/ground/cf_silt_ao.png",
+     "height": "materials/coldfront/ground/cf_silt_height.png"
+    },
+    "units": 128
+   }
+  ],
+  "paint": {
+   "x": "asphalt patches laid over the sett",
+   "y": "mud and silt",
+   "z": "wetness 0..1"
+  },
+  "replaces": "east gate street",
+  "surface": "concrete"
+ },
+ "cf_g_yard": {
+  "vmat": "materials/coldfront/ground/cf_g_yard.vmat",
+  "shader": "csgo_environment_blend",
+  "units": 256,
+  "layers": [
+   {
+    "name": "meadow",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_meadow_color.png",
+     "normal": "materials/coldfront/ground/cf_meadow_normal.png",
+     "rough": "materials/coldfront/ground/cf_meadow_rough.png",
+     "ao": "materials/coldfront/ground/cf_meadow_ao.png",
+     "height": "materials/coldfront/ground/cf_meadow_height.png"
+    },
+    "units": 256
+   },
+   {
+    "name": "yard",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_yard_color.png",
+     "normal": "materials/coldfront/ground/cf_yard_normal.png",
+     "rough": "materials/coldfront/ground/cf_yard_rough.png",
+     "ao": "materials/coldfront/ground/cf_yard_ao.png",
+     "height": "materials/coldfront/ground/cf_yard_height.png"
+    },
+    "units": 256
+   },
+   {
+    "name": "mud",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_mud_color.png",
+     "normal": "materials/coldfront/ground/cf_mud_normal.png",
+     "rough": "materials/coldfront/ground/cf_mud_rough.png",
+     "ao": "materials/coldfront/ground/cf_mud_ao.png",
+     "height": "materials/coldfront/ground/cf_mud_height.png"
+    },
+    "units": 128
+   }
+  ],
+  "paint": {
+   "x": "farm yard cobble (0 = grass over the stones)",
+   "y": "mud",
+   "z": "wetness 0..1"
+  },
+  "replaces": "g_yard",
+  "surface": "concrete"
+ },
+ "cf_g_field": {
+  "vmat": "materials/coldfront/ground/cf_g_field.vmat",
+  "shader": "csgo_environment_blend",
+  "units": 256,
+  "layers": [
+   {
+    "name": "meadow",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_meadow_color.png",
+     "normal": "materials/coldfront/ground/cf_meadow_normal.png",
+     "rough": "materials/coldfront/ground/cf_meadow_rough.png",
+     "ao": "materials/coldfront/ground/cf_meadow_ao.png",
+     "height": "materials/coldfront/ground/cf_meadow_height.png"
+    },
+    "units": 256
+   },
+   {
+    "name": "meadow_long",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_meadow_long_color.png",
+     "normal": "materials/coldfront/ground/cf_meadow_long_normal.png",
+     "rough": "materials/coldfront/ground/cf_meadow_long_rough.png",
+     "ao": "materials/coldfront/ground/cf_meadow_long_ao.png",
+     "height": "materials/coldfront/ground/cf_meadow_long_height.png"
+    },
+    "units": 256
+   },
+   {
+    "name": "earth",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_earth_color.png",
+     "normal": "materials/coldfront/ground/cf_earth_normal.png",
+     "rough": "materials/coldfront/ground/cf_earth_rough.png",
+     "ao": "materials/coldfront/ground/cf_earth_ao.png",
+     "height": "materials/coldfront/ground/cf_earth_height.png"
+    },
+    "units": 128
+   }
+  ],
+  "paint": {
+   "x": "long, lodged grass",
+   "y": "bare earth",
+   "z": "wetness 0..1"
+  },
+  "replaces": "g_field",
+  "surface": "grass"
+ },
+ "cf_g_dirt": {
+  "vmat": "materials/coldfront/ground/cf_g_dirt.vmat",
+  "shader": "csgo_environment_blend",
+  "units": 256,
+  "layers": [
+   {
+    "name": "meadow",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_meadow_color.png",
+     "normal": "materials/coldfront/ground/cf_meadow_normal.png",
+     "rough": "materials/coldfront/ground/cf_meadow_rough.png",
+     "ao": "materials/coldfront/ground/cf_meadow_ao.png",
+     "height": "materials/coldfront/ground/cf_meadow_height.png"
+    },
+    "units": 256
+   },
+   {
+    "name": "earth",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_earth_color.png",
+     "normal": "materials/coldfront/ground/cf_earth_normal.png",
+     "rough": "materials/coldfront/ground/cf_earth_rough.png",
+     "ao": "materials/coldfront/ground/cf_earth_ao.png",
+     "height": "materials/coldfront/ground/cf_earth_height.png"
+    },
+    "units": 128
+   },
+   {
+    "name": "mud",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_mud_color.png",
+     "normal": "materials/coldfront/ground/cf_mud_normal.png",
+     "rough": "materials/coldfront/ground/cf_mud_rough.png",
+     "ao": "materials/coldfront/ground/cf_mud_ao.png",
+     "height": "materials/coldfront/ground/cf_mud_height.png"
+    },
+    "units": 128
+   }
+  ],
+  "paint": {
+   "x": "earth",
+   "y": "mud",
+   "z": "wetness 0..1"
+  },
+  "replaces": "g_dirt",
+  "surface": "dirt"
+ },
+ "cf_g_mud": {
+  "vmat": "materials/coldfront/ground/cf_g_mud.vmat",
+  "shader": "csgo_environment_blend",
+  "units": 128,
+  "layers": [
+   {
+    "name": "earth",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_earth_color.png",
+     "normal": "materials/coldfront/ground/cf_earth_normal.png",
+     "rough": "materials/coldfront/ground/cf_earth_rough.png",
+     "ao": "materials/coldfront/ground/cf_earth_ao.png",
+     "height": "materials/coldfront/ground/cf_earth_height.png"
+    },
+    "units": 128
+   },
+   {
+    "name": "mud",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_mud_color.png",
+     "normal": "materials/coldfront/ground/cf_mud_normal.png",
+     "rough": "materials/coldfront/ground/cf_mud_rough.png",
+     "ao": "materials/coldfront/ground/cf_mud_ao.png",
+     "height": "materials/coldfront/ground/cf_mud_height.png"
+    },
+    "units": 128
+   },
+   {
+    "name": "gravel",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_gravel_color.png",
+     "normal": "materials/coldfront/ground/cf_gravel_normal.png",
+     "rough": "materials/coldfront/ground/cf_gravel_rough.png",
+     "ao": "materials/coldfront/ground/cf_gravel_ao.png",
+     "height": "materials/coldfront/ground/cf_gravel_height.png"
+    },
+    "units": 128
+   }
+  ],
+  "paint": {
+   "x": "mud",
+   "y": "gravel and broken brick",
+   "z": "wetness 0..1"
+  },
+  "replaces": "g_mud",
+  "surface": "mud"
+ },
+ "cf_g_plough": {
+  "vmat": "materials/coldfront/ground/cf_g_plough.vmat",
+  "shader": "csgo_environment_blend",
+  "units": 128,
+  "layers": [
+   {
+    "name": "stubble",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_stubble_color.png",
+     "normal": "materials/coldfront/ground/cf_stubble_normal.png",
+     "rough": "materials/coldfront/ground/cf_stubble_rough.png",
+     "ao": "materials/coldfront/ground/cf_stubble_ao.png",
+     "height": "materials/coldfront/ground/cf_stubble_height.png"
+    },
+    "units": 128
+   },
+   {
+    "name": "plough",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_plough_color.png",
+     "normal": "materials/coldfront/ground/cf_plough_normal.png",
+     "rough": "materials/coldfront/ground/cf_plough_rough.png",
+     "ao": "materials/coldfront/ground/cf_plough_ao.png",
+     "height": "materials/coldfront/ground/cf_plough_height.png"
+    },
+    "units": 256
+   },
+   {
+    "name": "meadow",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_meadow_color.png",
+     "normal": "materials/coldfront/ground/cf_meadow_normal.png",
+     "rough": "materials/coldfront/ground/cf_meadow_rough.png",
+     "ao": "materials/coldfront/ground/cf_meadow_ao.png",
+     "height": "materials/coldfront/ground/cf_meadow_height.png"
+    },
+    "units": 256
+   }
+  ],
+  "paint": {
+   "x": "ploughed",
+   "y": "grass",
+   "z": "wetness 0..1"
+  },
+  "replaces": "g_plough",
+  "surface": "dirt"
+ },
+ "cf_g_ballast": {
+  "vmat": "materials/coldfront/ground/cf_g_ballast.vmat",
+  "shader": "csgo_environment_blend",
+  "units": 128,
+  "layers": [
+   {
+    "name": "ballast",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_ballast_color.png",
+     "normal": "materials/coldfront/ground/cf_ballast_normal.png",
+     "rough": "materials/coldfront/ground/cf_ballast_rough.png",
+     "ao": "materials/coldfront/ground/cf_ballast_ao.png",
+     "height": "materials/coldfront/ground/cf_ballast_height.png"
+    },
+    "units": 128
+   },
+   {
+    "name": "ballast_oil",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_ballast_oil_color.png",
+     "normal": "materials/coldfront/ground/cf_ballast_oil_normal.png",
+     "rough": "materials/coldfront/ground/cf_ballast_oil_rough.png",
+     "ao": "materials/coldfront/ground/cf_ballast_oil_ao.png",
+     "height": "materials/coldfront/ground/cf_ballast_oil_height.png"
+    },
+    "units": 128
+   },
+   {
+    "name": "cinders",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_cinders_color.png",
+     "normal": "materials/coldfront/ground/cf_cinders_normal.png",
+     "rough": "materials/coldfront/ground/cf_cinders_rough.png",
+     "ao": "materials/coldfront/ground/cf_cinders_ao.png",
+     "height": "materials/coldfront/ground/cf_cinders_height.png"
+    },
+    "units": 128
+   }
+  ],
+  "paint": {
+   "x": "oil and ash between the stones",
+   "y": "rolled cinders",
+   "z": "wetness 0..1"
+  },
+  "replaces": "g_ballast *",
+  "surface": "gravel"
+ },
+ "cf_g_gravel": {
+  "vmat": "materials/coldfront/ground/cf_g_gravel.vmat",
+  "shader": "csgo_environment_blend",
+  "units": 128,
+  "layers": [
+   {
+    "name": "gravel",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_gravel_color.png",
+     "normal": "materials/coldfront/ground/cf_gravel_normal.png",
+     "rough": "materials/coldfront/ground/cf_gravel_rough.png",
+     "ao": "materials/coldfront/ground/cf_gravel_ao.png",
+     "height": "materials/coldfront/ground/cf_gravel_height.png"
+    },
+    "units": 128
+   },
+   {
+    "name": "earth",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_earth_color.png",
+     "normal": "materials/coldfront/ground/cf_earth_normal.png",
+     "rough": "materials/coldfront/ground/cf_earth_rough.png",
+     "ao": "materials/coldfront/ground/cf_earth_ao.png",
+     "height": "materials/coldfront/ground/cf_earth_height.png"
+    },
+    "units": 128
+   },
+   {
+    "name": "meadow",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_meadow_color.png",
+     "normal": "materials/coldfront/ground/cf_meadow_normal.png",
+     "rough": "materials/coldfront/ground/cf_meadow_rough.png",
+     "ao": "materials/coldfront/ground/cf_meadow_ao.png",
+     "height": "materials/coldfront/ground/cf_meadow_height.png"
+    },
+    "units": 256
+   }
+  ],
+  "paint": {
+   "x": "earth",
+   "y": "grass",
+   "z": "wetness 0..1"
+  },
+  "replaces": "ford track, verges of the slab road",
+  "surface": "gravel"
+ },
+ "cf_g_salt": {
+  "vmat": "materials/coldfront/ground/cf_g_salt.vmat",
+  "shader": "csgo_environment_blend",
+  "units": 128,
+  "layers": [
+   {
+    "name": "earth",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_earth_color.png",
+     "normal": "materials/coldfront/ground/cf_earth_normal.png",
+     "rough": "materials/coldfront/ground/cf_earth_rough.png",
+     "ao": "materials/coldfront/ground/cf_earth_ao.png",
+     "height": "materials/coldfront/ground/cf_earth_height.png"
+    },
+    "units": 128
+   },
+   {
+    "name": "salt",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_salt_color.png",
+     "normal": "materials/coldfront/ground/cf_salt_normal.png",
+     "rough": "materials/coldfront/ground/cf_salt_rough.png",
+     "ao": "materials/coldfront/ground/cf_salt_ao.png",
+     "height": "materials/coldfront/ground/cf_salt_height.png"
+    },
+    "units": 128
+   },
+   {
+    "name": "gravel",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_gravel_color.png",
+     "normal": "materials/coldfront/ground/cf_gravel_normal.png",
+     "rough": "materials/coldfront/ground/cf_gravel_rough.png",
+     "ao": "materials/coldfront/ground/cf_gravel_ao.png",
+     "height": "materials/coldfront/ground/cf_gravel_height.png"
+    },
+    "units": 128
+   }
+  ],
+  "paint": {
+   "x": "salt crust",
+   "y": "gravel",
+   "z": "wetness 0..1"
+  },
+  "replaces": "g_salt",
+  "surface": "dirt"
+ },
+ "cf_g_bed": {
+  "vmat": "materials/coldfront/ground/cf_g_bed.vmat",
+  "shader": "csgo_environment_blend",
+  "units": 128,
+  "layers": [
+   {
+    "name": "riverbed",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_riverbed_color.png",
+     "normal": "materials/coldfront/ground/cf_riverbed_normal.png",
+     "rough": "materials/coldfront/ground/cf_riverbed_rough.png",
+     "ao": "materials/coldfront/ground/cf_riverbed_ao.png",
+     "height": "materials/coldfront/ground/cf_riverbed_height.png"
+    },
+    "units": 128
+   },
+   {
+    "name": "silt",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_silt_color.png",
+     "normal": "materials/coldfront/ground/cf_silt_normal.png",
+     "rough": "materials/coldfront/ground/cf_silt_rough.png",
+     "ao": "materials/coldfront/ground/cf_silt_ao.png",
+     "height": "materials/coldfront/ground/cf_silt_height.png"
+    },
+    "units": 128
+   },
+   {
+    "name": "gravel",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_gravel_color.png",
+     "normal": "materials/coldfront/ground/cf_gravel_normal.png",
+     "rough": "materials/coldfront/ground/cf_gravel_rough.png",
+     "ao": "materials/coldfront/ground/cf_gravel_ao.png",
+     "height": "materials/coldfront/ground/cf_gravel_height.png"
+    },
+    "units": 128
+   }
+  ],
+  "paint": {
+   "x": "silt in still water",
+   "y": "gravel",
+   "z": "wetness 0..1"
+  },
+  "replaces": "river bed",
+  "surface": "gravel"
+ },
+ "cf_g_gutter": {
+  "vmat": "materials/coldfront/ground/cf_g_gutter.vmat",
+  "shader": "csgo_environment_blend",
+  "units": 128,
+  "layers": [
+   {
+    "name": "gutter",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_gutter_color.png",
+     "normal": "materials/coldfront/ground/cf_gutter_normal.png",
+     "rough": "materials/coldfront/ground/cf_gutter_rough.png",
+     "ao": "materials/coldfront/ground/cf_gutter_ao.png",
+     "height": "materials/coldfront/ground/cf_gutter_height.png"
+    },
+    "units": 128
+   },
+   null,
+   {
+    "name": "silt",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_silt_color.png",
+     "normal": "materials/coldfront/ground/cf_silt_normal.png",
+     "rough": "materials/coldfront/ground/cf_silt_rough.png",
+     "ao": "materials/coldfront/ground/cf_silt_ao.png",
+     "height": "materials/coldfront/ground/cf_silt_height.png"
+    },
+    "units": 128
+   }
+  ],
+  "paint": {
+   "x": "-",
+   "y": "silt",
+   "z": "wetness 0..1"
+  },
+  "replaces": "g_gutter",
+  "surface": "concrete"
+ },
+ "cf_g_kerb": {
+  "vmat": "materials/coldfront/ground/cf_g_kerb.vmat",
+  "shader": "csgo_environment_blend",
+  "units": 128,
+  "layers": [
+   {
+    "name": "kerb",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_kerb_color.png",
+     "normal": "materials/coldfront/ground/cf_kerb_normal.png",
+     "rough": "materials/coldfront/ground/cf_kerb_rough.png",
+     "ao": "materials/coldfront/ground/cf_kerb_ao.png",
+     "height": "materials/coldfront/ground/cf_kerb_height.png"
+    },
+    "units": 128
+   },
+   null,
+   null
+  ],
+  "paint": {
+   "x": "-",
+   "y": "-",
+   "z": "wetness 0..1"
+  },
+  "replaces": "edges.kerb only: four kerbs in one picture",
+  "surface": "concrete"
+ },
+ "cf_g_stone": {
+  "vmat": "materials/coldfront/ground/cf_g_stone.vmat",
+  "shader": "csgo_environment_blend",
+  "units": 128,
+  "layers": [
+   {
+    "name": "stone",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_stone_color.png",
+     "normal": "materials/coldfront/ground/cf_stone_normal.png",
+     "rough": "materials/coldfront/ground/cf_stone_rough.png",
+     "ao": "materials/coldfront/ground/cf_stone_ao.png",
+     "height": "materials/coldfront/ground/cf_stone_height.png"
+    },
+    "units": 128
+   },
+   null,
+   {
+    "name": "silt",
+    "maps": {
+     "color": "materials/coldfront/ground/cf_silt_color.png",
+     "normal": "materials/coldfront/ground/cf_silt_normal.png",
+     "rough": "materials/coldfront/ground/cf_silt_rough.png",
+     "ao": "materials/coldfront/ground/cf_silt_ao.png",
+     "height": "materials/coldfront/ground/cf_silt_height.png"
+    },
+    "units": 128
+   }
+  ],
+  "paint": {
+   "x": "-",
+   "y": "silt",
+   "z": "wetness 0..1"
+  },
+  "replaces": "g_kerb",
+  "surface": "concrete"
+ },
+ "cf_d_track": {
+  "vmat": "materials/coldfront/ground/cf_d_track.vmat",
+  "shader": "csgo_static_overlay",
+  "size": [
+   256,
+   32
+  ],
+  "tiles_along_u": true,
+  "what": "fresh tank track in mud, 24 u wide, for earth"
+ },
+ "cf_d_track_old": {
+  "vmat": "materials/coldfront/ground/cf_d_track_old.vmat",
+  "shader": "csgo_static_overlay",
+  "size": [
+   256,
+   32
+  ],
+  "tiles_along_u": true,
+  "what": "track print half washed out"
+ },
+ "cf_d_track_hard": {
+  "vmat": "materials/coldfront/ground/cf_d_track_hard.vmat",
+  "shader": "csgo_static_overlay",
+  "size": [
+   256,
+   32
+  ],
+  "tiles_along_u": true,
+  "what": "thin mud print on paving; the joints fill from the ground paint"
+ },
+ "cf_d_scrape": {
+  "vmat": "materials/coldfront/ground/cf_d_scrape.vmat",
+  "shader": "csgo_static_overlay",
+  "size": [
+   128,
+   32
+  ],
+  "tiles_along_u": true,
+  "what": "steel scrape marks where a tank turned, on sett and slabs"
+ },
+ "cf_d_tyre": {
+  "vmat": "materials/coldfront/ground/cf_d_tyre.vmat",
+  "shader": "csgo_static_overlay",
+  "size": [
+   128,
+   16
+  ],
+  "tiles_along_u": true,
+  "what": "two lorry tyres side by side, mud"
+ },
+ "cf_d_mudedge": {
+  "vmat": "materials/coldfront/ground/cf_d_mudedge.vmat",
+  "shader": "csgo_static_overlay",
+  "size": [
+   256,
+   64
+  ],
+  "tiles_along_u": true,
+  "what": "mud and grit from the verge onto a road; dense at v = 1 (bottom row, v counted downwards)"
+ },
+ "cf_d_grassedge": {
+  "vmat": "materials/coldfront/ground/cf_d_grassedge.vmat",
+  "shader": "csgo_static_overlay",
+  "size": [
+   128,
+   32
+  ],
+  "tiles_along_u": true,
+  "what": "grass growing over a paved edge; dense at v = 1 (bottom row, v counted downwards)"
+ },
+ "cf_d_gutter": {
+  "vmat": "materials/coldfront/ground/cf_d_gutter.vmat",
+  "shader": "csgo_static_overlay",
+  "size": [
+   256,
+   32
+  ],
+  "tiles_along_u": true,
+  "what": "gutter dirt and leaves along a wall or kerb; dense at v = 1 (bottom row, v counted downwards)"
+ },
+ "cf_d_kerbstain": {
+  "vmat": "materials/coldfront/ground/cf_d_kerbstain.vmat",
+  "shader": "csgo_static_overlay",
+  "size": [
+   256,
+   16
+  ],
+  "tiles_along_u": true,
+  "what": "damp and moss along a kerb or plinth; dense at v = 1 (bottom row, v counted downwards)"
+ },
+ "cf_d_line": {
+  "vmat": "materials/coldfront/ground/cf_d_line.vmat",
+  "shader": "csgo_static_overlay",
+  "size": [
+   256,
+   16
+  ],
+  "tiles_along_u": true,
+  "what": "the border line: old white road paint, 8 u wide"
+ },
+ "cf_d_tarseal": {
+  "vmat": "materials/coldfront/ground/cf_d_tarseal.vmat",
+  "shader": "csgo_static_overlay",
+  "size": [
+   128,
+   16
+  ],
+  "tiles_along_u": true,
+  "what": "tar poured into a crack"
+ },
+ "cf_d_saltdrift": {
+  "vmat": "materials/coldfront/ground/cf_d_saltdrift.vmat",
+  "shader": "csgo_static_overlay",
+  "size": [
+   256,
+   64
+  ],
+  "tiles_along_u": true,
+  "what": "salt dust drifted along an edge; dense at v = 1 (bottom row, v counted downwards)"
+ },
+ "cf_d_puddle_a": {
+  "vmat": "materials/coldfront/ground/cf_d_puddle_a.vmat",
+  "shader": "csgo_static_overlay",
+  "size": [
+   128,
+   128
+  ],
+  "tiles_along_u": false,
+  "what": "puddle"
+ },
+ "cf_d_puddle_b": {
+  "vmat": "materials/coldfront/ground/cf_d_puddle_b.vmat",
+  "shader": "csgo_static_overlay",
+  "size": [
+   128,
+   64
+  ],
+  "tiles_along_u": false,
+  "what": "puddle in a rut, long"
+ },
+ "cf_d_oil_a": {
+  "vmat": "materials/coldfront/ground/cf_d_oil_a.vmat",
+  "shader": "csgo_static_overlay",
+  "size": [
+   64,
+   64
+  ],
+  "tiles_along_u": false,
+  "what": "oil drips under an engine"
+ },
+ "cf_d_oil_b": {
+  "vmat": "materials/coldfront/ground/cf_d_oil_b.vmat",
+  "shader": "csgo_static_overlay",
+  "size": [
+   128,
+   128
+  ],
+  "tiles_along_u": false,
+  "what": "large old oil stain"
+ },
+ "cf_d_leaves": {
+  "vmat": "materials/coldfront/ground/cf_d_leaves.vmat",
+  "shader": "csgo_static_overlay",
+  "size": [
+   128,
+   128
+  ],
+  "tiles_along_u": false,
+  "what": "fallen leaves under a tree"
+ },
+ "cf_d_patch_a": {
+  "vmat": "materials/coldfront/ground/cf_d_patch_a.vmat",
+  "shader": "csgo_static_overlay",
+  "size": [
+   128,
+   128
+  ],
+  "tiles_along_u": false,
+  "what": "asphalt patch with tar rim"
+ },
+ "cf_d_patch_b": {
+  "vmat": "materials/coldfront/ground/cf_d_patch_b.vmat",
+  "shader": "csgo_static_overlay",
+  "size": [
+   256,
+   64
+  ],
+  "tiles_along_u": false,
+  "what": "long trench patch"
+ }
+}

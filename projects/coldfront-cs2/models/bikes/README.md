@@ -23,7 +23,7 @@ Output: `D:/work/warfare3/models/bikes/out/addon` (source `bikes` in `tools/own_
 
 ## For the map script
 
-- The riding poses were made for a stand-in whose bar lay 3 to 4 u further forward. `pose_shift` in `parts.json` is what to add to the carrier's place so that hands, seat and feet meet this bike.
+- The riding poses are solved for these two machines (`rider/README.md`): the carrier stands at the bike's own origin. `pose_shift` in `parts.json` is only for build v23's old carrier.
 - The fork's origin is `steer_pivot`; its axes are the body's when the bar is straight. It turns about `steer_axis.dir`, up to 40 degrees either way without touching the body.
 - Parked: lean the whole bike `stand_lean` degrees to the left and show `_stand` at the body's place. Riding: hide it.
 - `hull_half_width` is the hull of the body (bags included); the bar reaches further out (`bar_half_width`).

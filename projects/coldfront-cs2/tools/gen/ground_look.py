@@ -14,6 +14,7 @@ import ctx as X
 import shapes as S
 import ground_mesh as M
 import ground_own as GO
+import ground2 as G2
 
 SNOW = int(os.environ.get('COLDFRONT_SNOW', '1'))
 thin = lambda x, y: math.sin(x * .0071 + 1.3) + math.sin(y * .0093 - x * .0031) > .55                      # one stretch in three: earth over the edge of a road, where snow does not hide it      # 1 = winter: snow on the ground, roofs and tops (winter_mats.py, winter.py; needs --own --look full). 0 = the map without, exactly as before
@@ -42,7 +43,7 @@ CLS = {'field': ('g_field', (.74, .76, .84)), 'dirt': ('g_dirt', (.86, .84, .86)
     'market': ('g_fan', (.80, .78, .74)), 'sett': ('g_sett', (.72, .70, .67)), 'asphalt': ('g_asph', (.95, .95, .95)), 'slab': ('g_slab', (.84, .85, .85)), 'base': ('g_base', (.95, .95, .93)),
     'ballast': ('g_ballast', (.50, .47, .45)), 'lane': ('g_dirt', (.92, .88, .86)), 'plough': ('g_plough', (.60, .60, .60)), 'stubble': ('g_plough', (.86, .82, .74)), 'crop': ('g_field',
             (.70, .86, .74)),
-    'salt': ('g_salt', (.90, .89, .86)), 'line': ('g_line', (.80, .80, .77)), 'ditch': ('g_mud', (.80, .82, .80))}
+    'course': ('g_sett', (.60, .58, .56)), 'salt': ('g_salt', (.90, .89, .86)), 'line': ('g_line', (.80, .80, .77)), 'ditch': ('g_mud', (.80, .82, .80))}
 
 
 # lighter or darker than the material's own colour, with our own materials (ground_own.use), whose colour is already right
@@ -55,6 +56,9 @@ def register(C):
 
 
 def ss(a, b, x): t = np.clip((np.asarray(x, float) - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
+
+
+def WM(): import winter_mats; return winter_mats
 
 
 class Look:
@@ -119,6 +123,7 @@ class Look:
         P = np.array(V); E, U, L_ = self.at(self.earth, P[:, 0], P[:, 1]), self.at(self.mud, P[:, 0], P[:, 1]), self.at(self.salt, P[:, 0], P[:, 1]); self.count = {}
         for q, k in keep:
             c = q.cls
+            if c == 'seam': q.cls = q.fr.p.mat; q.z = c; self.count[c] = self.count.get(c, 0) + 1; continue          # a strip of seams.py (ground2.py)
             if c == 'auto': c = 'salt' if min(L_[k]) > .02 else 'mud' if max(U[k]) > .06 and min(E[k]) > .85 else 'dirt' if max(E[k]) > .05 else 'field'
             q.cls = CLS[c][0]; q.z = c; self.count[c] = self.count.get(c, 0) + 1
 
@@ -126,9 +131,11 @@ class Look:
         """texture place of a corner, in pictures. Free ground: the world's axes; plots: their own direction; roads: along the line"""
         m = q.cls; T = X.MATS[m][1]
         if self.C.look == 'grey': g = X.GREY[X.MATS[m][2]]; T = 40.0 * g[2]
+        if G2.IN: return G2.uv(m, q, p, T, isinstance(q.fr, M.Strip))
         if isinstance(q.fr, M.Strip) and (not self.snow or m in ('g_sett', 'g_slab')):                    # with snow only stones and slabs follow the road: in a bend the inner side squeezes the picture
             s, t = q.fr.st(p)
             if self.C.look == 'grey': return s / T, -t / T
+            if q.z == 'course': return s / T, -(t + .5 * 13) / T                                           # two rows of stones along the border they lie on (ground_seam.py)
             if m == 'g_sett': return -t / T, -s / T                                                      # rows of stones across the street
             if m == 'g_slab': return t / T, s / (1.5 * T)                                                # slabs of 300 x 300, joints square to the road
             if m == 'g_asph': return s / T, -t / T
@@ -136,15 +143,21 @@ class Look:
         a = 0.0 if isinstance(q.fr, M.Strip) else math.radians(q.fr or 0.0); c, s = math.cos(a), math.sin(a); return (p[0] * c + p[1] * s) / T, (p[0] * s - p[1] * c) / T
 
     # ------------------------------------------------ paint
-    def paint(self, pieces):
-        """[(piece, corners)] -> (blend rows, tint rows) in the same order"""
+    def paint(self, pieces, plain=False):
+        """[(piece, corners)] -> (blend rows, tint rows) in the same order; self.share = share of snow behind the paint of each corner (nan: a material without snow). keep_() tells winter.py the final rows.
+        plain = without the fading beside a strip (ground2.Paint)"""
         n = sum(len(c) for _, c in pieces); XY = np.array([p for _, c in pieces for p in c], float).reshape(-1, 2); x, y = XY[:, 0], XY[:, 1]; B, T = np.zeros((n, 4)), np.ones((n, 4))
         cls = np.array([q.z for q, c in pieces for _ in c]); st = np.array([q.fr.st(p) if isinstance(q.fr, M.Strip) else (0, 0) for q, c in pieces for p in c], float)
         s, t = st[:, 0], np.abs(st[:, 1])
         half = np.array([q.fr.road['half'] if isinstance(q.fr, M.Strip) else 0.0 for q, c in pieces for _ in c]); f = {k: self.at(getattr(self, k), x, y) for k in
             ('earth', 'mud', 'grass2', 'tone', 'warm', 'wear', 'n1', 'n2', 'n3', 'puddle', 'solid', 'salt', 'damp', 'road', 'rim', 'quay', 'foot')}
+        self.share = np.full(n, np.nan); one = self.one_ground(x, y) if self.snow else None
         for c in sorted(set(cls)):
             m = cls == c; g = {k: v[m] for k, v in f.items()}; tt, hh = t[m], half[m]; edge = hh - tt; e = np.zeros(m.sum()); col = np.array(CLS[c][1]); tone = g['tone'].copy(); w, w3, wet = e, e, e; pud = g['puddle']; gut = np.exp(-((edge - 20) / 13) ** 2) if hh.any() else e; own = GO.IN; silt = 1 - ss(4, 46, g['solid'] + 26 * g['wear'])
+            if c == 'seam':
+                k = [(q, p) for q, p in pieces if q.z == c]; B[m, :3], T[m, :3] = G2.rows(k); key = np.array([q.cls for q, p in k for _ in p])
+                for n_ in sorted(set(key)) if self.snow else (): i_ = np.nonzero(m)[0][key == n_]; self.snow.seen.append((n_, x[i_], y[i_])); self.snow.tree = None      # their rows go to winter.py with all others (keep_)
+                continue
             if c == 'field': w = g['grass2']
             elif c == 'dirt': w = g['earth']; tone = tone * (1 - .10 * w)
             elif c == 'mud': w = g['mud']; wet = .45 * w; w3 = own * .35 * ss(.1, .5, g['n3']) * (1 - w)
@@ -154,10 +167,13 @@ class Look:
             elif c == 'stubble': w = .25 + .5 * ss(-.2, .5, g['wear'])
             elif c == 'yard': w = np.clip(1 - .75 * ss(.05, .5, g['wear']) * ss(0, 160, g['solid']) - .5 * ss(.2, .6, g['n2']), .15, 1) * ss(2, 60, g['rim'] + 40 * g['wear'])
             elif c == 'market': w = np.clip(.18 + .50 * ss(-.1, .6, g['n2']) + .22 * (1 - ss(8, 70, g['solid'])), 0, 1)
+            elif c == 'course': w = np.clip(.45 + .4 * g['wear'], 0, 1)
             elif c == 'sett': w = np.where(hh > 0, np.clip(.16 + .5 * (1 - ss(10, 34, edge)) + .34 * np.exp(-((tt - 74) / 40) ** 2) + .30 * g['wear'], 0, 1), np.clip(.3 + .5 * g['wear'], 0, 1))
             elif c == 'asphalt': w = np.clip(.40 + .75 * g['n2'] + .5 * (1 - ss(6, 60, edge)) - .3 * np.exp(-((tt - 74) / 36) ** 2), 0, 1)
             elif c == 'slab': w = np.where(hh > 0, (1 - ss(2, 34, edge)) * (.75 + .5 * g['wear']), .0) + .30 * ss(.3, .7, g['wear']); w3 = np.where(hh > 0,
                     .35 * (1 - ss(0, 14, edge)) * ss(-.1, .3, g['n2']), 0)
+            elif c == 'bare': w = .6 * ss(.2, .6, g['n2'])
+            elif c == 'gravel': w = np.clip(.25 + .5 * np.exp(-((tt - 60) / 26) ** 2) + .5 * g['wear'], 0, 1)
             elif c == 'lane': w = np.clip(1 - .7 * (1 - ss(12, 38, tt)) * ss(-.35, .1, g['wear'] + .1) - .45 * (1 - ss(0, 40, edge)) * ss(0, .3, g['wear'] + .15), 0, 1)
             elif c == 'ballast': w = np.where(hh > 0, .55 * (1 - ss(0, 26, edge)) + .25 * ss(.1, .5, g['wear']), np.clip(np.maximum(.45 + .9 * g['n2'], 1.1 - g['rim'] / 60), .05,
                     1)); tone = tone * np.where(hh > 0, 1.12, .95 + .2 * w)
@@ -166,14 +182,33 @@ class Look:
             if c == 'base': wet = .60 * pud; w3 = .25 + .45 * ss(-.1, .5, g['wear']); w = np.maximum(w, .5 * ss(.35, .6, g['n2']))
             if c == 'slab' and own: wet = np.where(hh > 0, .25, .45) * pud
             if c == 'yard': wet = .70 * pud * (1 - .6 * w)
+            if c == 'lane' and G2.IN: w = 1 - w                                               # g_lane: earth / grass / trodden snow
+            if G2.IN and not plain: w = G2.fade(self.C, w, x[m], y[m])
             if c in ('lane', 'mud', 'yard') and own: tone = tone * .90                     # as earth beside it, or the edge of the lane shows
             if c == 'lane': wet = np.maximum(wet, .85 * pud * np.exp(-((tt - 56) / 20) ** 2)); w3 = own * .45 * np.exp(-((tt - 20) / 26) ** 2) * ss(-.1, .3, g['wear'])
             if c == 'dirt': w3 = own * .5 * np.maximum(1 - ss(4, 30, g['road']), 1 - ss(6, 40, g['foot'])) * ss(-.1, .35, g['wear']) * w; wet = own * .35 * pud * ss(.8, 1, w)
             if c == 'ballast' and own: w3 = np.where(hh > 0, .0, .5 * ss(.1, .5, g['wear']) * (1 - ss(20, 120, g['rim'])))
             if c == 'salt': w = g['salt']; w3 = np.clip(g['salt'] * 1.6 - .8, 0, 1); tone = tone * (.62 + .38 * ss(0, .5, w))
             tint = col[None] * tone[:, None] * (1 + g['warm'][:, None] * np.array([1, 0, -1]))
-            if self.snow: w3, wet, tint = self.snow.paint(c, x[m], y[m], g, tt, hh, w3, wet, tint)
+            if self.snow:
+                w3, wet, tint = self.snow.paint(c, x[m], y[m], g, tt, hh, w3, wet, tint)
+                if CLS[c][0] in self.snow.GROUND:
+                    s = np.array(self.snow.share, float)
+                    if c == 'lane': k = np.exp(-((tt - 70) / 27) ** 2) * ss(-.9, -.2, g['n2'] + .8 * g['wear']); s = np.clip(s - .52 * k, 0, 1); wet = np.maximum(wet, .4 * k); w3 = WM().paint_for(CLS[c][0], s)      # wheels keep two lines of earth open on a field lane as they do on a street: it did not read as a road, and the lines of the farm bridge began out of nothing
+                    if c in one: s = np.clip(s + (one['all'][m] - one[c]) * np.clip(s / one[c], 0, 1), 0, 1); s = np.where(s < .20, 0, s); w3 = WM().paint_for(CLS[c][0], s)      # field, earth and mud are one ground: one snow, which thins out towards the water and the trodden places
+                    self.share[m] = s
             w = np.clip(w, 0, 1); B[m, 0] = w; B[m, 1] = np.clip(w3, 0, 1); B[m, 2] = np.clip(wet, 0, 1)
             T[m, :3] = np.clip(tint, .2, 1)
-            if self.snow and CLS[c][0] in self.snow.GROUND: self.snow.keep(CLS[c][0], x[m], y[m], B[m], T[m])
         return B.round(3), T.round(3)
+
+    def one_ground(self, x, y):
+        """winter.py gives field, earth and mud each a share of its own (.88, .78, .46): where cells of two of them met the snow ended in a ruled line along the grid. Here the same numbers as a field without a jump"""
+        if not hasattr(self, 'e_'): self.e_ = ndi.gaussian_filter(ss(.0, .8, self.earth), 1.6); self.m_ = ndi.gaussian_filter(self.mud.astype(np.float32), 1.2)
+        return dict(field=.88, dirt=.78, mud=.46, all=.88 - .10 * self.at(self.e_, x, y) - .32 * self.at(self.m_, x, y))
+
+    def keep_(self, pieces, B, T):
+        """the ground's final paint for winter.py: rims of drifts take it over, so it must be the one that is written"""
+        if not self.snow: return
+        XY = np.array([p for _, c in pieces for p in c], float).reshape(-1, 2); key = np.array([q.cls for q, c in pieces for _ in c])
+        for k in sorted(set(key)):
+            if k in self.snow.GROUND: m = key == k; self.snow.keep(k, XY[m, 0], XY[m, 1], B[m], T[m])

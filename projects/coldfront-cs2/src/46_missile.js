@@ -64,11 +64,11 @@ function msSteer(pj, dt) {
   if (TNOW >= msWarn.fly) { msWarn.fly = TNOW + C.WARN; const g = msGunner(); if (g) edgeArcAt(g, pj.pos, "missile", C.WARN + 0.2); }
 }
 PJ.kind.missile = {
-  move: "homing", v0: CONFIG.MISSILE.V, acc: CONFIG.MISSILE.ACC, vmax: CONFIG.MISSILE.VMAX, life: CONFIG.MISSILE.LIFE, r: 2, ents: "cf_missile_", trail: true,
+  move: "homing", v0: CONFIG.MISSILE.V, acc: CONFIG.MISSILE.ACC, motor: CONFIG.MISSILE.MOTOR, vmax: CONFIG.MISSILE.VMAX, life: CONFIG.MISSILE.LIFE, r: 2, ents: "cf_missile_", trail: true,
   onHit(pj, h) {
-    if (h.kind === "gunship") { bump("missileHits"); gsDamage(CONFIG.MISSILE.DAMAGE, pj.by, "missile"); fxBoom(h.pos); sndAt("boomat", h.pos); return; }
+    if (h.kind === "gunship") { bump("missileHits"); gsDamage(CONFIG.MISSILE.DAMAGE, pj.by, "missile"); boomAt("armour", h.pos, h.normal); return; }
     PJ.kind.rocket.onHit(pj, h);                 // a wall, a man, a tank: the warhead is the rocket's
   },
-  onEnd(pj, hit) { if (!hit) { fxBoom(pj.pos); bump("missilesLost"); } },
+  onEnd(pj, hit) { if (!hit) { boomAt("armour", pj.pos, vscale(pj.dir, -1)); bump("missilesLost"); } },
 };
 mod({ name: "missile", order: 16, reset() { msWarn.lock = msWarn.fly = msWarn.lockUntil = 0; }, leave(p) { msDrop(p); } });

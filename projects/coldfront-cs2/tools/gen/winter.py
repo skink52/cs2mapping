@@ -301,15 +301,15 @@ class Cover:
         """-> paint y, wetness, tint of the corners of one class"""
         key = LK.CLS[c][0]; self.seen.append((key, np.array(x, float), np.array(y, float))); self.tree = None
         if key not in WM.GROUND: return w3, wet, tint
-        at = lambda A: self.L.at(A, x, y); ss = LK.ss; k = at(self.k); n = g['n3']; strip = hh > 0; edge = np.where(strip, hh - tt, 999.0); lane = np.abs(tt - 74); e = np.zeros(len(x)); sl, wt = e, wet * .6; soft = c in ('field', 'crop', 'stubble', 'plough', 'dirt', 'mud', 'ditch')
+        at = lambda A: self.L.at(A, x, y); ss = LK.ss; k = at(self.k); n = g['n3']; strip = hh > 0; edge = np.where(strip, hh - tt, 999.0); lane = np.abs(tt - 74); e = np.zeros(len(x)); sl, wt = e, wet * .6; soft = c in ('field', 'crop', 'stubble', 'plough', 'dirt', 'mud', 'ditch', 'bare')
         if c in ('field', 'crop', 'stubble', 'plough'): s = .88 + .22 * k - .012 * np.clip(at(self.drop), -14, 14)
-        elif c in ('dirt', 'mud'): s = (.78 if c == 'dirt' else .46) + .20 * k; wt = np.maximum(wt, .30 * ss(.3, 0, s))
+        elif c in ('dirt', 'mud', 'bare'): s = (.78 if c == 'dirt' else .60 if c == 'bare' else .46) + .20 * k; wt = np.maximum(wt, .30 * ss(.3, 0, s))
         elif c == 'ditch': s = .80 - .7 * ss(44, 64, edge) + .1 * k; wt = np.maximum(wt, .85 * ss(46, 66, edge))
         elif c == 'yard': s = .66 + .20 * k; sl = .36; wt = np.maximum(wt, .18)
         elif c == 'market': tr = 1 - ss(34, 100, g['foot'] + 34 * n); s = .86 + .14 * k - .52 * tr + .15 * (1 - ss(20, 90, g['solid'])); sl = .20 + .34 * tr; wt = np.maximum(wt * .5, .20 * tr)                # where nobody drives it stays lying; along the ways of the feet it is trodden
         elif c == 'base': s = .52 + .18 * k + .26 * (1 - ss(20, 90, g['solid'])); sl = .48; wt = np.maximum(wt, .22)
         elif c == 'ballast': s = .46 + .16 * k; sl = .25
-        elif c == 'lane': s = .92 - (.42 + .46 * at(self.turn)) * np.exp(-((tt - 56) / 25) ** 2) - .24 * np.exp(-(tt / 26) ** 2) + .10 * k; sl = .35 * (1 - ss(6, 60, edge)); wt = np.maximum(wt, .45 * np.exp(-((tt - 56) / 24) ** 2))
+        elif c in ('lane', 'gravel'): s = .92 - (.42 + .46 * at(self.turn)) * np.exp(-((tt - 56) / 25) ** 2) - .24 * np.exp(-(tt / 26) ** 2) + .10 * k; sl = .35 * (1 - ss(6, 60, edge)); wt = np.maximum(wt, .45 * np.exp(-((tt - 56) / 24) ** 2))
         else:                                                                          # sett, asphalt, slab: streets. Wheels keep two lines wet and bare, slush lies between and in the gutters
             wheel = np.exp(-((lane - 7 * g['wear']) / (31 + 9 * n)) ** 2); s = np.where(strip, .90 - .86 * wheel + .14 * np.exp(-(tt / 34) ** 2) + .20 * k, .76 + .16 * k + .16 * (1 - ss(10, 60, g['solid']))); sl = np.where(strip, .16 + .44 * wheel, .24); wt = np.maximum(wt * .6, np.where(strip, .06 + .36 * wheel, .10))              # a packed white crown, two dark lines, snow to the kerbs
         s = s + .42 * at(self.lee) * (1 - .6 * sl) - (.50 if soft else .16) * at(self.wind)

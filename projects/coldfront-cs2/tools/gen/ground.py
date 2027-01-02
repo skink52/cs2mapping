@@ -9,18 +9,27 @@ ground_vault.py (dressing of the drains and the Vault, whose rooms are town.py's
 import math
 import numpy as np
 import shapes as S
-import ground_mesh as M, ground_look as LK, ground_rail as RL, ground_bridge as BR, ground_far as FA, ground_vault as VA, ground_dress as DR, ground_break as BK
+import ground_mesh as M, ground_look as LK, ground_rail as RL, ground_bridge as BR, ground_far as FA, ground_vault as VA, ground_dress as DR, ground_break as BK, ground_seam as SM
+import approach as AP
+import ground2 as G2, ground_new as NW                                                              # what the cloud jobs deliver, each behind its switch
 import props_out as PO
 
 GROUNDS = {'farm_yard': 'yard', 'mill_quay': 'sett', 'market': 'market', 'alleys': 'sett', 'rail_yard': 'ballast', 'crossing': 'slab', 'gate_street_w': 'sett', 'gate_street_e': 'sett',
     'base_w': 'base', 'base_e': 'slab'}
 SURFACES = {'asphalt': 'asphalt', 'cobble': 'sett', 'slab': 'slab', 'dirt': 'lane', 'path': 'lane', 'gravel': 'lane'}
-CUTS = {'asphalt': (.79, .60, .44, .28), 'sett': (.86, .60, .44, .28), 'slab': (.80, .60, .44, .28), 'lane': (.76, .44, .20)}                             # strip lines as parts of half the width: gutter, wheel tracks, ridge
+CUTS = {'asphalt': (.79, .60, .44, .28), 'sett': (.86, .60, .44, .28), 'slab': (.80, .60, .44, .28), 'lane': (.78, .60, .44, .26, .10)}                             # strip lines as parts of half the width: gutter, wheel tracks, ridge
 KERB_W, KERB_H, DASH = 11.0, 6.0, 4.5
 
 
 def plan(C):
     for p in C.R.sharp: C.holes.append(S.ngon(p['at'], p['r'], 24))
+    C.approach = AP.ends(C.d, C.ground); R = C.R; R.sheet0 = R.sheet.copy()
+    if NW.banks_plan(C): C.note('bridge ends and river banks: banks2.py'); return
+    X_, Y = np.meshgrid(R.xs, R.ys); R.sheet, R.ground = AP.lift(C.approach, X_, Y, R.sheet), AP.lift(C.approach, X_, Y, R.ground); R.water = np.where(R.sheet > np.maximum(R.water, R.sheet0), np.float32(-1e9), R.water)      # the road goes on level to its bridge (approach.py)
+    for q in C.approach:                                                                          # no earth in the plane of a stone or concrete deck: the sheet ends where the deck begins, both at one height
+        if q['foot']: continue
+        at = lambda a, t: (q['at'][0] + b_[0] * a - b_[1] * t, q['at'][1] + b_[1] * a + b_[0] * t); ln = [tuple(map(float, k[:2])) for k in next(b for b in C.d['bridges'] if b['id'] == q['id'])['line']]; ln = ln if q['end'] == 0 else ln[::-1]; e = math.dist(ln[0], ln[1]); b_ = ((ln[0][0] - ln[1][0]) / e, (ln[0][1] - ln[1][1]) / e); w = q['hw'] - 1; C.holes.append(S.ccw([at(-18, -w), at(0, -w), at(0, w), at(-18, w)]))
+    up = float((R.sheet - R.sheet0).max()); C.note('bridge ends: ground raised to the deck at %s; most %.0f u%s' % (', '.join('%s/%d %.0f' % (q['id'], q['end'], q['drop']) for q in C.approach if q['drop'] > AP.TOL), up, '' if up > 1 else ' (the layout tools have it already)'))
 
 
 def strips(half, kind, line=False):
@@ -35,6 +44,36 @@ def road_lines(C):
         if loop and math.dist(ln[0], ln[-1]) > 1: ln.append(ln[0])
         out.append(dict(id=r['id'], line=ln, half=r['w'] / 2.0, kind=SURFACES[r['surface']], loop=loop, main=r['surface'] == 'asphalt'))
     return out
+
+
+def natural(C, height):
+    """river banks and fields that are not ruled lines: the bank comes and goes by a foot or two, open ground has shallow waves. Nothing changes on roads, tank tracks, footways, near houses, walls, cover, bridges and fords"""
+    import noise as N
+    R = C.R; k = 2; xs, ys = R.xs[::k] + R.cell / 2, R.ys[::k] + R.cell / 2; X_, Y = np.meshgrid(xs, ys); core = C.core; d = C.d; keep = np.ones(X_.shape); bank = np.zeros(X_.shape); from scipy import ndimage as ndi
+    def off(lines, a, b):
+        for ln in lines: D = core.line_dist(X_, Y, np.array(ln, float)[:, :2])[0]; keep[:] = np.minimum(keep, LK.ss(a, b, D))
+    for r in d['roads']: off([r['line']], r['w'] / 2 + 8, r['w'] / 2 + 80)
+    off([q['line'] for q in d['tank_routes']], 96, 170); off([q['line'] for q in d['foot_routes']], 26, 70); off([e['line'] for e in d['embankments']], 150, 260); off([b['line'] for b in d['bridges']], 60, 60.1)
+    for b in d['bridges']: off([b['line']], b['w'] / 2 + 10, b['w'] / 2 + 80)
+    for q in C.approach: off([[q['at'], (q['at'][0] + q['u'][0] * q['e'], q['at'][1] + q['u'][1] * q['e'])]], q['hw'] + 10, q['hw'] + 90)
+    for q in [[f['at'], f['at']] for f in d['flags']] + [[s['at'], s['at']] for f in d['flags'] for s in f['spawns']] + [[s, s] for b in d['bases'].values() for s in b['spawns']] + [[p['at'], p['at']] for p in d['tank_parks'] + d['repair'] + d['racks']]: off([q], 90, 190)
+    solid = R.foot_block[::k, ::k][:X_.shape[0], :X_.shape[1]] & (R.water[::k, ::k][:X_.shape[0], :X_.shape[1]] < -1e8); keep = np.minimum(keep, LK.ss(20, 90, ndi.distance_transform_edt(~solid) * R.cell * k))
+    for w in d['water']:
+        if w['bank_slope'] > 5: off([w['line']], w['w'] / 2 + 60, w['w'] / 2 + 160); continue                             # quays of the town
+        D = core.line_dist(X_, Y, np.array(w['line'], float)[:, :2])[0] - w['w'] / 2; e = w['depth'] / w['bank_slope']; bank = np.maximum(bank, LK.ss(-10, 50, D) * (1 - LK.ss(e + 70, e + 200, D)))
+        for f in w.get('fords') or (): off([[f[:2], f[:2]]], f[2] / 2 - 40, f[2] / 2 + 60)
+    if NW.BANKS: keep = np.minimum(keep, NW.off_banks(C, X_, Y))
+    f = lambda L, s, o=3: N.fbm(X_ / L, Y / L, np.full(X_.shape, .61), o, seed=s); inb = core.inside(X_, Y, np.array(d['boundary'], float)); w = keep * (bank * (15.0 * f(210, 31) + 7.0 * f(74, 32, 2)) + (1 - bank) * inb * (3.4 * f(330, 33) + 1.6 * f(110, 34, 2)))
+    def h(x, y):
+        x, y = np.asarray(x, float), np.asarray(y, float); u = np.clip((x - xs[0]) / (R.cell * k), 0, len(xs) - 1.001); v = np.clip((y - ys[0]) / (R.cell * k), 0, len(ys) - 1.001); i, j = u.astype(int), v.astype(int); a, b = u - i, v - j
+        return height(x, y) + w[j, i] * (1 - a) * (1 - b) + w[j, i + 1] * a * (1 - b) + w[j + 1, i] * (1 - a) * b + w[j + 1, i + 1] * a * b
+    C.note('natural ground: banks move by up to %.0f u, open ground by %.0f' % (np.abs(w[bank > .5]).max(), np.abs(w[bank < .1]).max())); return h
+
+
+def close(C):
+    """places whose ground is looked at from a few steps away and is steep: bridge ends that were filled up, fords. 16 u cells there"""
+    if NW.BANKS: return []                                                                        # the sheet must have whole cells of 32 u at the rim of the banks
+    return [S.rect((q['at'][0], q['at'][1]), (2 * q['hw'] + 150, 2 * min(q['e'], 90) + 60), math.degrees(math.atan2(q['n'][1], q['n'][0]))) for q in C.approach if q['drop'] > 10] + [S.rect(tuple(f[:2]), (260, 260)) for w in C.d['water'] for f in w.get('fords') or ()]
 
 
 def terrain(C, roads, height):
@@ -53,18 +92,22 @@ def terrain(C, roads, height):
         elif kind == 'track': sh.road(ln, (-62, -30, 0, 30, 62), 'lane', step=128, tag='track')
         else: sh.road(ln, strips(150.0, 'slab'), 'slab', step=128, tag='main')
     for r in roads:
-        if r['kind'] == 'ballast': sh.road(r['line'], RL.COLS, 'ballast', step=96, tag=r['id']); continue
+        if r['kind'] == 'ballast': sh.road(r['line'], RL.COLS, 'ballast', step=64, tag=r['id']); continue
         def cls(s, t, k=r['kind'], main=r.get('main'), ln=r['line']): return 'line' if main and not LK.SNOW and abs(t) < DASH and s % 384 < 128 and not BK.bad(C, *S.at_s(ln, s), 40, 200) else k
-        sh.road(r['line'], strips(r['half'], r['kind'], r.get('main')), cls, step=64 if r.get('main') else 84, bars=bars, tag=r['id'], closed=r.get('loop', False))
-    BK.patches(C, roads); n = sh.build(L); C.note('terrain: %(faces)d faces, %(triangles)d triangles in %(tiles)d tiles, %(corners)d corners, %(mended)d joints mended, %(dropped)d slivers left out' % n)
+        sh.road(r['line'], strips(r['half'], r['kind'], r.get('main')), cls, step=56, bars=bars, tag=r['id'], closed=r.get('loop', False))
+    if not NW.BANKS: BR.cones(C, sh)
+    BK.patches(C, roads); C.kerb_plan = [] if G2.IN else kerb_lines(C, roads); C.borders = SM.courses(C, sh, L, roads, bars, [q for _, _, q in C.kerb_plan], lay_=not G2.IN); SM.report(C, C.borders)
+    if G2.IN: NW.seams_plan(C, roads)                                                             # how the surfaces meet: kerbs, gutters, edge courses, blends
+    n = sh.build(L)
+    C.note('ground paint: %d corners shared by two materials have one share of snow, %d of them on road edges' % (n.get('shared', 0), n.get('edges', 0))); C.note('terrain: %(faces)d faces, %(triangles)d triangles in %(tiles)d tiles, %(corners)d corners, %(mended)d joints mended, %(dropped)d slivers left out' % n)
     if n['overlaps']: C.note('RED terrain: %d pieces left out because they lie over another, first at %s' % (n['overlaps'],
             [[round(c) for c in S.centre(o[1])] + [round(S.area(o[1]), 1)] for o in sh.over[:6]]))
     C.note('terrain faces by kind: ' + ', '.join('%s %d' % q for q in sorted(L.count.items(), key=lambda q: -q[1])))
 
 
-def kerbs(C, roads):
-    """dressed kerb stones beside town streets where houses are near, not across other streets, doors or water. 6 u high: a step, so not registered as a solid"""
-    d = C.d; H = [S.ccw(C.core.poly_of(b)) for b in d['buildings']]; hb = [S.bounds(p) for p in H]; doors = [q[:2] for b in d['buildings'] for q in b.get('doors') or []]; n = 0
+def kerb_lines(C, roads):
+    """where kerb stones stand: beside town streets where houses are near, not across other streets, doors or water -> [(road, side, line)]"""
+    d = C.d; H = [S.ccw(C.core.poly_of(b)) for b in d['buildings']]; hb = [S.bounds(p) for p in H]; doors = [q[:2] for b in d['buildings'] for q in b.get('doors') or []]; out = []
     ends = [S.ccw(S.grow(BR.outline([tuple(q[:2]) for q in b['line']], b['w']), 20)) for b in d['bridges']]
     def free(r, x, y):
         if not any(b[0] - 260 < x < b[2] + 260 and b[1] - 260 < y < b[3] + 260 and S.dist(x, y, p) < 240 for p, b in zip(H, hb)): return False
@@ -76,15 +119,22 @@ def kerbs(C, roads):
         if r['kind'] not in ('sett', 'asphalt'): continue
         ln = r['line']; q = S.cum(ln); st = S.stations(ln, 0, q[-1], 48); pts = [S.at_s(ln, s, q) for s in st]; A, B = S.offsets(pts, r['half'] + KERB_W / 2 - 1)
         for side, P in (('l', A), ('r', B)):
-            run, k = [], 0
+            run = []
             for p in P + [None]:
                 if p is not None and S.inside(*p, d['boundary']) and free(r, *p): run.append(p); continue
-                if len(run) > 2 and S.cum(run)[-1] > 120:
-                    z = [C.surf(*c) for c in run]; key = 'kerb/%s_%s%d' % (r['id'], side, k)
-                    top = [c + KERB_H for c in z]; top[0], top[-1] = z[0] - .6, z[-1] - .6                        # the last stone at each end runs into the ground
-                    PO.kerb(C, run, z, key, KERB_H, KERB_W) or C.mesh(S.ribbon(run, KERB_W, [c - 10 for c in z], top, 'g_kerb'), 'detail', key); k += 1; n += 1
+                if len(run) > 2 and S.cum(run)[-1] > 120: out.append((r['id'], side, run))
                 run = []
-    C.note('kerbs: %d runs' % n)
+    return out
+
+
+def kerbs(C, roads):
+    """dressed kerb stones, 6 u high: a step, so not registered as a solid"""
+    n = {}
+    for i, side, run in getattr(C, 'kerb_plan', None) or kerb_lines(C, roads):
+        k = n[i, side] = n.get((i, side), -1) + 1; z = [C.surf(*c) for c in run]; key = 'kerb/%s_%s%d' % (i, side, k)
+        top = [c + KERB_H for c in z]; top[0], top[-1] = z[0] - .6, z[-1] - .6                        # the last stone at each end runs into the ground
+        PO.kerb(C, run, z, key, KERB_H, KERB_W) or C.mesh(S.ribbon(run, KERB_W, [c - 10 for c in z], top, 'g_kerb'), 'detail', key)
+    C.note('kerbs: %d runs' % sum(k + 1 for k in n.values()))
 
 
 def water(C):
@@ -105,11 +155,13 @@ def water(C):
 
 
 def build(C):
-    LK.register(C); height = FA.extra(C); C.sheet = M.Sheet(C, height); roads = road_lines(C)
-    if not C.quick: terrain(C, roads, height)           # run_gen --only <other pass>: heights yes, sheet no (it takes most of the time)
+    LK.register(C); height = natural(C, FA.extra(C)); C.sheet = M.Sheet(C, height, close(C)); roads = road_lines(C); surf = C.surf
+    if not C.quick: terrain(C, roads, height); NW.banks_build(C, surf)           # run_gen --only <other pass>: heights yes, sheet no (it takes most of the time)
     water(C)
     for b in C.d['bridges']: BR.bridge(C, b)
+    if not NW.BANKS: BR.wings(C)
+    NW.bridge_pieces(C); DR.toes(C)
     for p in C.R.sharp: RL.pit(C, p)
-    RL.build(C, RL.rails(C)); kerbs(C, roads); FA.vista(C); VA.build(C)
+    RL.build(C, RL.rails(C)); G2.IN or kerbs(C, roads); FA.vista(C); VA.build(C)
     if not C.quick: BK.dress(C, roads); DR.build(C)
     if LK.SNOW: import winter; winter.ground(C)

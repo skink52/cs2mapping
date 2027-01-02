@@ -24,7 +24,7 @@ vehKind({
     for (const k of BK_MUST) if (!v.ent[k]) { logOnce("bikes", "no " + tag + "_" + k + " on this map: a motorbike that is not whole stays away"); return null; }
     v.ent.hull = v.ent.body; hitIgnore.push({ ent: v.ent.body, v }); if (v.ent.hit) hitIgnore.push({ ent: v.ent.hit, v });
     v.home0 = park; v.data = { n, tag, M, S: BC.make(C, M, { x: park.at[0], y: park.at[1], z: PARK_Z, yaw: park.yaw || 0 }), env: { clear: grClear, height: grHeight, surf: grSurf, boxes: /** @type {any[]} */ ([]), no: (x, y) => inSafe(otherTeam(team), v3(x, y, 0)) },
-      ang: {}, still: 9, emptyAt: 0, padAt: 0, dry: /** @type {V[]} */ ([]), fig: ["", ""], hum: false, smoke: false, stand: false, gun: null, saidE: -9, bumpAt: -9, near: /** @type {any[]} */ ([]) };
+      ang: {}, clip: ["", ""], bod: ["S", "S"], still: 9, emptyAt: 0, padAt: 0, dry: /** @type {V[]} */ ([]), fig: ["", ""], hum: false, smoke: false, stand: false, gun: null, saidE: -9, bumpAt: -9, near: /** @type {any[]} */ ([]) };
     fireEnt(v.ent.snd, "StopSound"); fireEnt(v.ent.smoke, "Stop"); bkPark(v); bkAll.push(v); return v;
   },
   canEnter: () => (bkBusy() ? "" : "NO"),
@@ -44,7 +44,7 @@ vehKind({
     if (!D.padAt) D.padAt = TNOW; toast(man, "STAND CLEAR", 1); return TNOW - D.padAt > 3;      // it is not solid to him: nobody keeps it from coming
   },
   onRespawn(v) {
-    const D = v.data, P = v.pose; BC.put(D.S, { x: P.pos.x, y: P.pos.y, z: P.pos.z, yaw: P.ang.yaw }); Object.assign(D, { still: 0, emptyAt: 0, padAt: 0, fig: ["", ""], ang: {} }); D.dry.length = 0; bkSmoke(v, false); for (const k of BK_BIKE) fireEnt(v.ent[k], "Skin", 0);
+    const D = v.data, P = v.pose; BC.put(D.S, { x: P.pos.x, y: P.pos.y, z: P.pos.z, yaw: P.ang.yaw }); Object.assign(D, { still: 0, emptyAt: 0, padAt: 0, fig: ["", ""], clip: ["", ""], ang: {} }); D.dry.length = 0; bkSmoke(v, false); for (const k of BK_BIKE) fireEnt(v.ent[k], "Skin", 0);
     bkPose(v, 1); bkDraw(v, true); for (const [k, at] of [["smoke", D.M.smoke], ["snd", [0, 0, 20]]]) { const e = v.ent[k]; if (!e) continue; try { e.SetParent(undefined); e.Teleport({ position: local(v.pose.pos, v.pose.B, at), angles: v.pose.ang }); e.SetParent(v.ent.body); } catch (err) {} }
     prAdd({ id: v.id, kind: "bike", pos: v.pose.pos, r: CONFIG.BIKE.USE.R, prio: 70, z: 90, solid: 60, eyeZ: 30, can: (p) => ["BIKE", "BACK SEAT", ""][bkSeatFor(v, p)], use: (p, pawn) => { const i = bkSeatFor(v, p); if (i < 2) vehEnter(p, pawn, v, i); } });
   },
@@ -75,19 +75,30 @@ function bkTurned(B, k, deg) { return deg ? { f: bkSpin(B.f, k, deg), l: bkSpin(
 function bkSend(v, k, pos, ang, snap) {
   const e = v.ent[k], A = v.data.ang; if (!e) return; const a = anglesNear(ang, A[k]); A[k] = a; try { if (snap) e.Teleport({ position: pos, angles: a }); else e.Move({ position: pos, angles: a }); } catch (err) {}
 }
+// the riding poses (models/bikes/rider, ride_clips.json): a clip for every 2 degrees of steer and 13 steps of lean, one set for each body our uniforms have. The bar is drawn at the angle of the clip, so it lies in his hands.
+// Without LAYOUT.models.bike_ride (a map with the old carrier) there are no clips and pose_shift moves the one riding pose to this machine
+const bkRide = () => (LAYOUT.models || {}).bike_ride, BK_LEAN = 38 / 6, bk2 = (n) => (n < 10 ? "0" : "") + n;
+function bkBody(v, m) { const R = bkRide(); if (!R) return "S"; const k = R.body[m.split("/").pop().replace(/\.vmdl$/, "")]; return k && R.rides[sideOf(v.team)].includes(k) ? k : "S"; }
+function bkPlay(v, i, clip) { const D = v.data; if (D.clip[i] === clip) return; D.clip[i] = clip; fireEnt(v.ent[i ? "rig_p" : "rig_d"], "SetAnimationLooping", clip); bump("bikeClips"); }
+// plays what fits; answers the angle the bar is drawn at
+function bkPoseMen(v) {
+  const D = v.data, S = D.S; if (!bkRide()) return S.steer; const n = Math.round(clampN(S.steer, -40, 40) / 2), a = Math.abs(n * 2), l = Math.round(S.lean / BK_LEAN), m = a <= 14 ? 6 : a <= 24 ? 4 : 2;
+  if (v.seats[1].slot >= 0) bkPlay(v, 1, "p" + D.bod[1] + "_l" + bk2(clampN(l, -6, 6) + 6)); if (v.seats[0].slot < 0) return S.steer; bkPlay(v, 0, "d" + D.bod[0] + "_s" + bk2(n + 20) + "_l" + bk2(clampN(l, -m, m) + 6)); return n * 2;
+}
+function bkSeatAt(v) { return bkRide() ? v.pose.pos : local(v.pose.pos, v.pose.B, v.data.M.pose_shift); }
 function bkDraw(v, snap) {
-  const D = v.data, S = D.S, M = D.M, P = v.pose, B = P.B, H = M.steer_pivot, W = M.hub_front, F = bkTurned(B, local(v3(0, 0, 0), B, M.steer_dir), S.steer), at = local(P.pos, B, H), ang = (Q) => anglesFromBasis(Q.f, Q.l, Q.u);
+  const D = v.data, S = D.S, M = D.M, st0 = bkPoseMen(v), P = v.pose, B = P.B, H = M.steer_pivot, W = M.hub_front, F = bkTurned(B, local(v3(0, 0, 0), B, M.steer_dir), st0), at = local(P.pos, B, H), ang = (Q) => anglesFromBasis(Q.f, Q.l, Q.u);
   bkSend(v, "body", P.pos, P.ang, snap); bkSend(v, "fork", at, ang(F), snap); bkSend(v, "wheel_f", local(at, F, [W[0] - H[0], W[1] - H[1], W[2] - H[2]]), ang(bkTurned(F, F.l, S.spin)), snap); bkSend(v, "wheel_r", local(P.pos, B, M.hub_rear), ang(bkTurned(B, B.l, S.spin)), snap);
   const st = !!v.ent.stand && bkStands(v); if (st) bkSend(v, "stand", P.pos, P.ang, snap || !D.stand); else if (D.stand) parkEnt(v.ent.stand, bkSpot(v, 7)); D.stand = st;
-  const crew = vehCrew(v) > 0; for (let i = 0; i < 2; i++) if (v.seats[i].slot >= 0) bkSend(v, i ? "rig_p" : "rig_d", local(P.pos, B, M.pose_shift), P.ang, snap);
+  const crew = vehCrew(v) > 0; for (let i = 0; i < 2; i++) if (v.seats[i].slot >= 0) bkSend(v, i ? "rig_p" : "rig_d", bkSeatAt(v), P.ang, snap);
   if (crew) bkSend(v, "hit", P.pos, P.ang, snap); if (crew || snap) bkSend(v, "cam", v3(S.x, S.y, S.z), BK_LEVEL, snap);
 }
 // the figure takes the model he wears now, then the carrier comes to the seat
 function bkFigure(v, i, pawn) {
-  const D = v.data; bkLook(v, i, pawn); bkSend(v, i ? "rig_p" : "rig_d", local(v.pose.pos, v.pose.B, D.M.pose_shift), v.pose.ang, true); bkSend(v, "hit", v.pose.pos, v.pose.ang, true);
+  v.data.clip[i] = ""; bkLook(v, i, pawn); bkPoseMen(v); bkSend(v, i ? "rig_p" : "rig_d", bkSeatAt(v), v.pose.ang, true); bkSend(v, "hit", v.pose.pos, v.pose.ang, true);
 }
 function bkLook(v, i, pawn) {
-  let m = ""; try { m = pawn.GetModelName(); } catch (e) {} if (!m || m === v.data.fig[i]) return; v.data.fig[i] = m; setLook(v.data.tag + (i ? "_fig_p" : "_fig_d"), m); bump("bikeLooks");
+  let m = ""; try { m = pawn.GetModelName(); } catch (e) {} if (!m || m === v.data.fig[i]) return; v.data.fig[i] = m; v.data.bod[i] = bkBody(v, m); setLook(v.data.tag + (i ? "_fig_p" : "_fig_d"), m); bump("bikeLooks");
 }
 const bkSpot = (v, k) => 70 + (v.team === T ? 24 : 0) + v.data.n * 10 + k;
 function bkFigureOff(v, i) { parkEnt(v.ent[i ? "rig_p" : "rig_d"], bkSpot(v, i)); if (!vehCrew(v)) parkEnt(v.ent.hit, bkSpot(v, 2)); }

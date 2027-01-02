@@ -521,6 +521,10 @@ def plain_marks(C, A, W):
 
 
 def build(C):
+    place(C); import solids; solids.settle(C)                       # the last pass before breaks.py: what a man must expect to bump into becomes solid, whoever put it there
+
+
+def place(C):
     if not (os.path.exists(DIR + '/litter.json') and getattr(C, 'own', True)): C.note('litter: no addon in %s, nothing placed' % DIR); return
     sys.path[:0] = [p for p in [os.path.dirname(os.path.dirname(os.path.abspath(__file__)))] if p not in sys.path]
     for k in ('ground', 'wall'): X.vmesh.TEX_SIZE[MT % k] = (2048, 2048)

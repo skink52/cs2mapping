@@ -13,7 +13,8 @@ import vmaplib, vmesh, vmapgen as G
 import ctx as X
 import shapes as S
 
-TILE, FINE, WALK = 512, 32, 64                           # terrain tile, smallest cell, largest cell inside the play line
+TILE, FINE, WALK = 512, 32, 64                           # terrain tile, small cell, largest cell inside the play line
+CLOSE, NEAR_WAY = 16, 400.0                              # cells where a bank is looked at from close by (Sheet(fine=...)); how near a way of men or tanks the cells are FINE
 TOL_IN, TOL_OUT = 1.5, 6.0                               # how far the sheet may lie off the design height before a tile gets a finer grid
 BIN, LEAST, NEAR = 256.0, 0.004, 0.12                     # NEAR: corners closer than this are one
 
@@ -75,13 +76,17 @@ class Sheet:
     # ------------------------------------------------ the grid
     def grid(self):
         """cell size of each tile: the coarsest that keeps to the design height; finer where a hole is cut or something asks for it"""
-        C = self.C; x0, y0, _, x1, y1, _ = C.shell; hb = [S.bounds(h) for h in C.holes]; bd = C.d['boundary']
+        C = self.C; x0, y0, _, x1, y1, _ = C.shell; hb = [S.bounds(h) for h in C.holes]; bd = C.d['boundary']; ways = [np.array([k[:2] for k in q['line']], float) for q in C.d['roads'] + C.d['tank_routes'] + C.d['foot_routes']]
         def res(cx, cy):
             a, b, c, d = cx - TILE / 2, cy - TILE / 2, cx + TILE / 2, cy + TILE / 2
+            if any(S.touch(f, [(a, b), (c, b), (c, d), (a, d)]) for f in self.fine): return CLOSE
             if any(h[0] < c + 40 and h[2] > a - 40 and h[1] < d + 40 and h[3] > b - 40 for h in hb): return FINE
             play = any(S.inside(x, y, bd) for x in np.linspace(a, c, 5) for y in np.linspace(b, d, 5)); u = np.arange(a + 8, c, 16.0); XX, Y = np.meshgrid(u, u - a + b, indexing='ij')
-            Z = self.height(XX, Y); near = any(S.touch(f, [(a, b), (c, b), (c, d), (a, d)]) for f in self.fine)
-            for r in ((WALK,) if play or near else (128, 64)):
+            Z = self.height(XX, Y); 
+            if play:
+                g = np.arange(a + 16, c, 32.0); U, W = np.meshgrid(g, g - a + b, indexing='ij'); m = C.core.inside(U, W, np.array(bd, float))
+                if m.any() and min(float(C.core.line_dist(U[m], W[m], w)[0].min()) for w in ways) < NEAR_WAY: return FINE       # snow line and shading follow the ground, not the grid
+            for r in ((WALK,) if play else (128, 64)):
                 g = np.arange(a, c + 1, r); GZ = self.height(*np.meshgrid(g, g - a + b, indexing='ij')); i, j = ((XX - a) // r).astype(int), ((Y - b) // r).astype(int)
                 p, q = (XX - a) / r - i, (Y - b) / r - j
                 E = GZ[i, j] * (1 - p) * (1 - q) + GZ[i + 1, j] * p * (1 - q) + GZ[i, j + 1] * (1 - p) * q + GZ[i + 1, j + 1] * p * q
@@ -191,26 +196,39 @@ class Sheet:
         self.n.update(overlaps=sum(S.area(c) > 1 for _, c in self.over), corners=len(V), mended=added, dropped=lost); return V, keep
 
     # ------------------------------------------------ writing
+    def draft(self, look):
+        """the sheet as it would be now, nothing written: corners and pieces with their class (ground_seam.py looks for borders in it)"""
+        V, keep = self.mend(self.pieces()); look.choose(V, None, keep); self.n, self.over = {}, []; return V, keep
+
     def build(self, look):
-        C = self.C; V, keep = self.mend(self.pieces()); Z = [C.surf(min(max(x, C.shell[0]), C.shell[3] - 1e-6), min(max(y, C.shell[1]), C.shell[4] - 1e-6)) for x, y in V]; self.V, self.Z = V, Z
+        import ground_seam as SM, ground2 as G2
+        C = self.C; P_ = self.pieces(); V, keep = self.mend(G2.cut(C, P_, look) if G2.IN else P_); Z = [C.surf(min(max(x, C.shell[0]), C.shell[3] - 1e-6), min(max(y, C.shell[1]), C.shell[4] - 1e-6)) for x, y in V]; self.V, self.Z = V, Z
         deep, level = {}, set()                                             # one depth for each corner; none where the ditch meets anything else
         for q, k in keep:
             f = q.fr.road['sink'] if isinstance(q.fr, Strip) else None
             if f: deep.update({i: f(V[i], q.fr.st(V[i])[1]) for i in k if i not in deep})
             else: level.update(k)
         for i in level & set(deep): deep[i] = 0.0
+        up = G2.normals(C, V, keep) if G2.IN else C.T.normals
+        if G2.IN: deep.update({i: -z for i, z in G2.lift(C, V, keep).items()})
         look.choose(V, Z, keep); tiles = {}; self.deep = deep; self.kept = keep
-        for q, k in keep: c = S.centre([V[i] for i in k]); tiles.setdefault((int(c[0] // TILE) * TILE, int(c[1] // TILE) * TILE), []).append((q, k))
-        faces = tris = 0
+        bd = C.d['boundary']; far = {t for t in C.T.tiles if all(not S.inside(t[0] + i * TILE / 2, t[1] + j * TILE / 2, bd) for i in range(3) for j in range(3)) and S.edge_dist(t[0] + TILE / 2, t[1] + TILE / 2, bd) > 420}
+        for q, k in keep: c = S.centre([V[i] for i in k]); t = (int(c[0] // TILE) * TILE, int(c[1] // TILE) * TILE); tiles.setdefault(tuple(int(a // 1024) * 1024 for a in t) + (1,) if t in far else t, []).append((q, k))      # land behind the fence: one mesh for four tiles
+        flat = [(q, [V[i] for i in k]) for q, k in keep]; row = np.cumsum([0] + [len(k) for _, k in keep]); at = {id(q): i for i, (q, _) in enumerate(keep)}; B, T = look.paint(flat); W = look.share
+        if look.snow: a, b, W = SM.join(C, look, V, keep, B, T, W); self.n.update(shared=a, edges=b)
+        B, T = B.round(3), T.round(3); look.keep_(flat, B, T); self.B, self.T_, self.W, self.row = B, T, W, row; faces = tris = 0
         for t in sorted(tiles):
-            ids, v, f, m, uv, pa = {}, [], [], [], [], []
+            ids, v, f, m, uv, pa = {}, [], [], [], [], []; rows = []
             for q, k in tiles[t]:
                 loop = []
                 for i in k:
                     if i not in ids: ids[i] = len(v); v.append((round(V[i][0], 5), round(V[i][1], 5), round(Z[i] - deep.get(i, 0.0), 5)))
                     loop.append(ids[i])
-                f.append(loop); m.append(q.cls); uv.append([look.uv(q, V[i]) for i in k]); pa.append((q, [V[i] for i in k]))
-            faces += len(f); tris += sum(len(k) - 2 for k in f); write(C, v, f, m, uv, look.paint(pa), 'ground/%d,%d' % t, C.T.normals)
+                f.append(loop); m.append(q.cls); uv.append([look.uv(q, V[i]) for i in k]); i_ = at[id(q)]; rows.extend(range(row[i_], row[i_ + 1]))
+            faces += len(f); tris += sum(len(k) - 2 for k in f); rows = np.array(rows); n = np.cumsum([0] + [len(k) for k in f]); hard = [q.z == 'seam' and q.fr.p.hard for q, _ in tiles[t]]; far_ = 'far' if len(t) > 2 else ''
+            for h, name in ((False, 'ground/%s%d,%d'), (True, 'ground/stones/%s%d,%d')):          # kerbs and edge courses of seams.py are a mesh of their own, with the normals of stones
+                k = [i for i, e in enumerate(hard) if e == h]
+                if k: r = rows[np.concatenate([np.arange(n[i], n[i + 1]) for i in k])]; used = sorted({a for i in k for a in f[i]}); to = {a: b for b, a in enumerate(used)}; write(C, [v[a] for a in used], [[to[a] for a in f[i]] for i in k], [m[i] for i in k], [uv[i] for i in k], (B[r], T[r]), name % (far_, *t[:2]), None if h else up, smooth=40.0 if h else None)
         self.n.update(faces=faces, triangles=tris, tiles=len(tiles)); return self.n
 
 

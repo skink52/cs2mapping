@@ -245,10 +245,46 @@ def outside_tools(C, vmaps):
     yield 'mapsanity', ok, 'exit %d' % r.returncode, short(L or r.stdout.strip().splitlines()[-4:], 6)
 
 
+def solid(C, vmaps):
+    """solid_*: what one sees and would bump into stops a man (solids.py), read from the finished file"""
+    import solids
+    yield from solids.check(C, vmaps)
+    import swap2
+    yield from swap2.check(C, vmaps)
+
+
 def run(C, vmaps, tools=True):
-    out = []; groups = [names(C), counts(C), places(C), doors(C), lanes(C), fire_line(C), closed(C), play_checks.run(C), refused(C), parked(C), flicker(C, vmaps), files(C, vmaps)] + ([outside_tools(C, vmaps)] if tools else [])
+    out = []; groups = [names(C), counts(C), places(C), doors(C), lanes(C), fire_line(C), closed(C), play_checks.run(C), refused(C), parked(C), flicker(C, vmaps), files(C, vmaps)] + [g(C, vmaps) for g in GROUND] + ([outside_tools(C, vmaps)] if tools else []) + [solid(C, vmaps)]
     for g in groups:
         try: out += [(n, ok if ok is None else bool(ok), str(v), str(t)) for n, ok, v, t in g]
         except Exception as e: out.append(('check stopped: ' + getattr(g, '__name__', '?'), False, type(e).__name__, str(e)[:300]))
     with open(C.out + '/checks.json', 'w', encoding='utf8') as f: json.dump([dict(name=n, ok=o, value=v, detail=t) for n, o, v, t in out], f, indent=1)
     return out
+
+
+# ---------------------------------------------------------------- the ground (job `ground`, 1 Jan 2027): measured on the written file by ground_check.py
+def ground_joints(C, vmaps):
+    """bridges, fords, level crossings, river stairs: does one surface go on where the other ends?"""
+    import ground_check as GC
+    C.gc_world = GC.World(vmaps[0]); J = GC.joints(C, C.gc_world); bad = [q for q in J if not q['ok']]
+    with open(C.out + '/joints.json', 'w', encoding='utf8') as f: json.dump(J, f, indent=1)
+    yield 'joints of bridges, fords, crossings and stairs', not bad, '%d of %d, worst step %.1f u' % (len(J) - len(bad), len(J), max(q['step'] for q in J)), short(['%s step %.1f gap %.0f at %s' % (q['id'], q['step'], q['gap'], q['at']) for q in bad], 12)
+
+
+def ground_faces(C, vmaps):
+    """near a way no face of the terrain longer than 64 u"""
+    import ground_check as GC
+    W = getattr(C, 'gc_world', None) or GC.World(vmaps[0]); f = GC.faces(C, W)
+    yield 'terrain faces over 64 u within 400 u of a way', None if f['over'] else True, '%d of %d near, %d in all, longest %.0f u' % (f['over'], f['near'], f['faces'], f['longest']), ''
+    yield 'size of the map', f['meshes'] <= 4000, '%d meshes, %d vertices, %d triangles' % (f['meshes'], f['vertices'], f['triangles']), ''; C.gc_world = None
+
+
+def ground_seams(C, vmaps):
+    """every border of two pavings has an edge, and the snow is the same on both sides of a border"""
+    if not hasattr(C.sheet, 'kept') or not hasattr(C.sheet, 'W'): return
+    import ground_check as GC
+    bare, jump = GC.seams(C); yield 'borders of two pavings without an edge', None if bare else True, '%d, %d u' % (len(bare), sum(q['length'] for q in bare)), short(['%s %s at %d %d, %d u' % (q['kind'], '/'.join(q['pair']), *q['at'], q['length']) for q in bare], 10)
+    yield 'snow the same on both sides of a border', bool((jump < .02).all()), 'largest jump %.2f' % jump.max(), ''
+
+
+GROUND = (ground_joints, ground_faces, ground_seams)

@@ -256,6 +256,7 @@ def use(C=None):
     for k, (p, u, px) in own.items(): X.vmesh.TEX_SIZE[p] = (px, px); X.MATS[k] = (p, u, X.MATS[k][2] if k in X.MATS else 'floor')
     LK.CLS.update({c: (v[0], (LK.TONE.get(c, 1.0) * GREY,) * 3) for c, v in LK.CLS.items() if v[0] in own}); IN = 1
     if LK.SNOW: import winter_mats; winter_mats.use(C)                                                        # the same with a layer of snow
+    if LK.SNOW: import ground2; ground2.use(C)                                                                # COLDFRONT_GROUND2=1: the set of 1 Jan 2027 (models/ground/g2_*.py)
     return True
 
 

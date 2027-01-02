@@ -1,0 +1,68 @@
+{
+ "note": "carrier per side; clips d<body>_s<00-40>_l<00-12> for the driver, p<body>_l<00-12> for the passenger; body = which body the uniform's model has",
+ "fade": 0.08,
+ "steer": {
+  "step": 2,
+  "max": 40
+ },
+ "lean": {
+  "step": 6.333333333333333,
+  "max": 6
+ },
+ "leanMax": "|steer| <= 14: 6, <= 24: 4, else 2",
+ "rides": {
+  "w": [
+   "W",
+   "G",
+   "N",
+   "E",
+   "S"
+  ],
+  "e": [
+   "E",
+   "A",
+   "S"
+  ]
+ },
+ "body": {
+  "cf_east_crew": "E",
+  "cf_east_gunner": "E",
+  "cf_east_rifle_1": "E",
+  "cf_east_rifle_2": "E",
+  "cf_east_rifle_3": "E",
+  "cf_east_rifle_4": "E",
+  "cf_east_sniper": "E",
+  "cf_east_support": "E",
+  "cf_west_crew": "W",
+  "cf_west_gunner": "G",
+  "cf_west_rifle_1": "W",
+  "cf_west_rifle_2": "W",
+  "cf_west_rifle_3": "W",
+  "cf_west_rifle_4": "W",
+  "cf_west_sniper": "W",
+  "cf_west_support": "W",
+  "cfearmour": "A",
+  "cfechem": "E",
+  "cfegeneral": "E",
+  "cfeghillie": "E",
+  "cfegunner": "E",
+  "cfeofficer": "E",
+  "cfepilot": "E",
+  "cfespetsnaz": "E",
+  "cfetanker": "E",
+  "cfevdv": "E",
+  "cfwchem": "G",
+  "cfwcommando": "G",
+  "cfwgeneral": "G",
+  "cfwgunner": "G",
+  "cfwmp": "W",
+  "cfwnbc": "N",
+  "cfwpara": "W",
+  "cfwpilot": "E",
+  "cfwsnow": "E"
+ },
+ "count": {
+  "cfr_ride_w": 1890,
+  "cfr_ride_e": 1134
+ }
+}

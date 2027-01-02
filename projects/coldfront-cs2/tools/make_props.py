@@ -1056,7 +1056,7 @@ def colguard(M):
     t = [math.pi / 8 + k * math.pi / 4 for k in range(8)]; r = 15.9; P = [np.array((math.cos(a) * r, math.sin(a) * r, 0)) for a in t]
     if M.q == 2: M.lathe([(15.7, 17.8), (15.7, 21.2)], 8, 'rust')
     for a, b in zip(P, P[1:] + P[:1]) if M.q < 2 else (): c = (a + b) / 2; y = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])); M.box(c + (0, 0, 19.5), (np.linalg.norm(b - a) + .5, .9, 3.4), 'rust', 'rust', rot(y), .15)
-    M.hbox(-19, 19, -19, 19, 0, 12)
+    M.hbox(-19, 19, -19, 19, 0, 12); M.hull([(math.cos(a) * 17, math.sin(a) * 17, z) for a in np.arange(8) * math.pi / 4 + .39 for z in (12, 21.4)])
 
 
 def basehub(M):
@@ -1066,7 +1066,7 @@ def basehub(M):
     M.lathe([(16.4, 7), (17.8, 9.5), (17.8, 12), (18.6, 12.2), (18.6, 15.2), (17.8, 15.4), (16.8, 21.5), (17.4, 21.7), (17.4, 24.2), (16.6, 24.4), (15.4, 26), (12.4, 26), (12.0, 20)], n, 'beam0', (0, 0, 0), None, 38)
     if M.q == 0: [M.box((math.cos(a) * 19.4, math.sin(a) * 19.4, 13.7), (4.6, 4.2, 6.2), 'beam1', 'bend0', rot(math.degrees(a)), .5) for a in np.arange(9) * 2 * math.pi / 9 + .3]
     M.box((11.4, 5.2, 24), (7, 3, 6), 'board1', 'plankend', rot(25, 20), .3)
-    M.hulls = []; M.hull([(math.cos(a) * 21, math.sin(a) * 21, z) for a in np.arange(8) * math.pi / 4 for z in (-4, 12)])
+    M.hulls = []; M.hull([(math.cos(a) * w, math.sin(a) * w, z) for a in np.arange(8) * math.pi / 4 for w, z in ((24, -4), (23, 10))]); M.hull([(math.cos(a) * 17.6, math.sin(a) * 17.6, z) for a in np.arange(8) * math.pi / 4 for z in (10, 26)])
 
 
 def basemill(M):
@@ -1084,7 +1084,7 @@ def baserail(M):
     for s in (-1, 1):
         x = s * 14.6; M.box((x + s * 1.9, 0, 28), (44, 1.4, 6.6), 'rust', 'rust', rot(0, 90) @ rot(0, 0, 90), .3); M.box((x, 0, 28), (44, 3.0, .9), 'rust', 'rust', rot(0, 90), 0); M.box((x - s * 1.8, 0, 28), (44, 1.9, 3.4), 'rust', 'rust', rot(0, 90) @ rot(0, 0, 90), .5)
     for z in (30, 43): [M.box((0, s * 4.6, z), (34, 1.0, 3.2), 'rust', 'rust', None, .2) for s in (-1, 1)]; [bolt(M, (s * 11, -5.1, z), rot(0, 0, 90), 1.4) for s in (-1, 1)]
-    M.snow((5, 12, 11.2), 24, 12, 2.4, 0, (5, 3), over=0); M.hull([(math.cos(a) * 23, math.sin(a) * 23, z) for a in np.arange(8) * math.pi / 4 + .39 for z in (-6, 12)])
+    M.snow((5, 12, 11.2), 24, 12, 2.4, 0, (5, 3), over=0); M.hbox(-17, 17, -6, 5.2, 11, 50); M.hull([(math.cos(a) * 23, math.sin(a) * 23, z) for a in np.arange(8) * math.pi / 4 + .39 for z in (-6, 12)])
 
 
 def basecross(M):

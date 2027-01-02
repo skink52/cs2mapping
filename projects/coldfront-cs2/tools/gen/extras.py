@@ -6,10 +6,11 @@ everything else stands already (C.may_dress, C.solid and C.keep know it).
   yard.py         playground, bus stop, allotments, small things of every day       advent.py   the market in December: tree, stalls, lights
   wallart.py      paint on the border wall
   feet.py         snow drifts and dead grass at the foot of walls, dressing of large bare walls
+  swap2.py        last of all: the new models of round 2 in the place of the old things, where they are built (reports/crude_list.json)
 Environment CF_EXTRAS=green,litter runs only these (for a trial). A part that is not built says so and is left out. AI-generated (Claude) for skink52."""
 import importlib, os, time
 import ctx as X
-PARTS = ('advent', 'rail_extra', 'green', 'shops', 'yard', 'wallart', 'feet', 'litter', 'breaks')
+PARTS = ('advent', 'rail_extra', 'green', 'shops', 'yard', 'wallart', 'feet', 'litter', 'breaks', 'swap2')
 
 
 # single things that a rule put badly, seen in pictures or by check_stands.py: (word in the model's name, x, y). Taken out again when it stands there
