@@ -3,8 +3,8 @@
 Ground materials of mg_coldfront painted entirely in code: no downloaded or photographed textures, no game files. AI-generated (Claude) for skink52.
 **Rendered in software (Blender's Cycles as a Python module). Not compiled, not seen in CS2.**
 
-![Ring road](renders/street_worn.jpg)
-![Market, damp, low sun](renders/fan_eye_low_sun.jpg)
+`renders/street_worn.jpg` (in warfare-cloud)
+`renders/fan_eye_low_sun.jpg` (in warfare-cloud)
 
 ## Build
 ```
