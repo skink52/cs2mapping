@@ -10,6 +10,8 @@ Hellmatch (`projects/hellmatch-cs2`, addon `mg_freedm`) is never modified. skink
 control - do the problem solving independently ... AAA quality, with the hellmatch graphics").
 
 ## Resume here
+**20 Dec 2026, skink52: playtested fine.** The issues found, such as zombies spawning outside the map bounds, have been addressed. The rows below are not ticked one by one; a failure that turns up later gets a note here.
+
 **16 Dec 2026 (later): random demon class each life, demon-mask status face, zombie spawns kept where the humans can be reached (simulated; built, deployed and compiled 16 Dec, NOT SEEN IN GAME).** skink52's playtest:
 - **Class:** the [R] / Mouse 2 / F class choice while dead felt unresponsive, so it is gone. A person gets a random class from the arena's list each life, never the class of their last life (`ZeRound.pickClass`, P_Random, drawn at death so the HUD can say "RISING AS AN IMP / A DEMON / A LOST SOUL"). Bots keep their need-based `botClass`. `zeCycleClass`, `zeClassPick` and the `zeClass` event are removed; Mouse 2 / R is still the ability. README, Workshop description (installed copy replaced too, 7 901 characters), loading slides, TESTING and WORKSHOP_CHANGELOG updated.
 - **Face:** a zombie (boss bodies too) shows a horned demon mask in the status bar instead of Doomguy: `tools/zface.py` draws 11 frames into `art/zface/` (calm at pain 0-4, raging 0-4, broken), `tools/hud.py` adds them as `.Face.f42`-`f52`, `zombieFace()` in `src/cs2/30_hud.js` maps Doom's face index. Pain counts against the zombie's own full health (`calcPainOffset`), so the mask cracks as a 300-HP zombie is hurt.

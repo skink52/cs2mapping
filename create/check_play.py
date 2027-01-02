@@ -12,7 +12,7 @@ layout comes from an Adapter the project passes in. A project keeps a small tool
         ...
     sys.exit(CP.cli(MyMap()))
 
-usage (through the adapter): check_play.py <map.vmap> [--json out.json] [--only 1,2,T1] [--verbose] [--map out.png [x0,y0,x1,y1]] [--nav-plan]
+usage (through the adapter): check_play.py <map.vmap> [--json out.json] [--only 1,2,T1] [--verbose] [--map out.png [x0,y0,x1,y1]] [--heights] [--nav-plan]
 
 The scene is rebuilt from the vmap itself: world meshes (classified per face by material: terrain, world, player clip, water; tool
 materials skipped, ladder volumes and nav markup kept aside), and every solid prop's physics hulls (the PhysicsHullFile / PhysicsMeshFile
@@ -55,6 +55,9 @@ of the graph ("open" state) and added back as extra blocked nodes ("closed" stat
                  enter and never leave (it also names patches a compile did not have); counts the ways only a player clip shuts (close
                  those for bots with a NONAV box). Checked against two compiled navs of one map: the four slots it failed on were the four
                  gates without a link there. Takes from seconds to a minute
+    --heights    with --map: the height of every piece of cover over the floor beside it, written on the picture (cover_heights();
+                 green = 72 u and up, a standing player is covered; yellow = between; orange = 44 u and under; "64-96" = the floor
+                 is not level round it). Terrain and player clip are not counted; pieces under 3 cells of the grid are left out
     --nav-plan   check 9 with the boxes Adapter.planned_navboxes(sc) returns (the markup the generator would write now) instead of
                  the vmap's: a markup change measured before the map is regenerated
  H spawn hull     every Adapter.hull_points point: a standing player hull (Adapter.hull_size, from hull_dz over the origin) touches no
@@ -447,7 +450,7 @@ def _build_scene(path, A, verbose, key):
         if m.type(n) != b'CMapMesh': continue
         md = m.g(n, b'meshData')
         if md is None or md < 0: continue
-        p_ = par.get(n); pcls = m.cls(p_) if p_ is not None and m.type(p_) == b'CMapEntity' else ''
+        p_ = par.get(n); pe = p_ if p_ is not None and m.type(p_) == b'CMapEntity' else None; pcls = m.cls(pe) if pe is not None else ''     # pe: not a Hammer group
         mats = [x.decode().lower() for x in m.g(md, b'materials') or []]
         pos = None
         for st_ in m.g(m.g(md, b'vertexData'), b'streams') or []:
@@ -466,8 +469,8 @@ def _build_scene(path, A, verbose, key):
         if A.skip_mesh(lo, hi, mats): continue
         mat0 = mats[0] if mats else ''
         if 'toolsnavattribute' in mat0 or pcls == 'func_nav_markup':
-            prop = m.P(p_, 'navProperty_NavGen', '') if p_ is not None else ''
-            navboxes.append((prop, m.name(p_) if p_ is not None else '', lo + hi)); continue
+            prop = m.P(pe, 'navProperty_NavGen', '') if pe is not None else ''
+            navboxes.append((prop, m.name(pe) if pe is not None else '', lo + hi)); continue
         if 'toolsinvisibleladder' in mat0:
             ladders.append(dict(box=lo + hi, vg=vg, node=n, mat=mat0)); continue
         if pcls and any(pcls.startswith(c) for c in A.skip_classes): continue
@@ -495,7 +498,7 @@ def _build_scene(path, A, verbose, key):
             kinds_here.add(k)
         if not kinds_here: continue
         kind = K_WATER if K_WATER in kinds_here else K_TERRAIN if K_TERRAIN in kinds_here else K_CLIP if kinds_here == {K_CLIP} else K_WORLD
-        meshes.append(dict(kind=kind, mat=mat0, lo=lo, hi=hi, mats=mats, node=n, vg=vg, parent=pcls, pname=m.name(p_) if p_ is not None else ''))
+        meshes.append(dict(kind=kind, mat=mat0, lo=lo, hi=hi, mats=mats, node=n, vg=vg, parent=pcls, pname=m.name(pe) if pe is not None else ''))
     if verbose: print('  meshes: %d (%d tris) %.1fs' % (len(meshes), len(tris), time.time() - t0))
     # ---- props: hull triangles, trunks, visual bounds
     props = []; trunks = []
@@ -1215,7 +1218,7 @@ class Ctx:
 
 
 # ================================================================ the checks
-def run(path, A, only=None, out_json=None, verbose=False, plot=None, box=None, nav_plan=False):
+def run(path, A, only=None, out_json=None, verbose=False, plot=None, box=None, nav_plan=False, heights=False):
     t0 = time.time()
     setup_grid(A.extent, A.cell)
     sc = load_scene(path, A, verbose)
@@ -1718,6 +1721,8 @@ def run(path, A, only=None, out_json=None, verbose=False, plot=None, box=None, n
         warn += [cid + ' ' + w for w in r.get('warn', [])]
         lap(cid)
 
+    pieces = cover_heights(ctx, box) if heights else None
+    if heights: res['cover_heights'] = [{k: v for k, v in p.items() if k != '_at'} for p in pieces]
     res['fails'] = fails; res['warnings'] = warn; res['timing'] = timing
     res['scene'] = dict(map=os.path.abspath(path), key=sc.get('key'), from_cache=bool(sc.get('cached')), model_roots=list(A.model_roots))
     for w in warn: print('WARNING ' + w)
@@ -1725,17 +1730,119 @@ def run(path, A, only=None, out_json=None, verbose=False, plot=None, box=None, n
     if oj:
         os.makedirs(os.path.dirname(os.path.abspath(oj)), exist_ok=True)
         json.dump(res, open(oj, 'w'), indent=1, default=lambda o: o.item() if hasattr(o, 'item') else str(o))
-    if plot: render(ctx, plot, box)
-    nchk = len([k for k in res if k not in ('fails', 'warnings', 'timing', 'scene')])
+    if plot: render(ctx, plot, box, heights=pieces)
+    nchk = len([k for k in res if k not in ('fails', 'warnings', 'timing', 'scene', 'cover_heights')])
     print('RESULT: %s  (%.0f s)' % ('clean (%d checks)' % nchk if not fails else 'FAILED: ' + ', '.join(sorted(set(fails), key=fails.index)), time.time() - t0))
     ctx.fails = fails
     return ctx
 
 
-def render(ctx, dst, box=None, marks=(), scale=None, field=None, lines=()):
+FLOOR_LEAST = 400              # cells (320 x 320 u at 16): a piece of floor players only drop into counts as floor from this size
+COVER_MAX = 200.0              # a piece higher than this over the floor is a wall or a building, not cover
+
+
+def cover_heights(ctx, box=None, hmax=COVER_MAX, least=3):
+    """what stands on the floor and how high it is there: [{x, y, h, h_lo, h_hi, cells, _at}], the largest first. x, y lie on the piece; h is the
+    median over the walkable floor beside it (h_lo..h_hi: the 10th and 90th percentile, apart where that floor is not level); a crate on a
+    crate counts from the floor; _at: the grid cells of its top. World meshes and solid props only (no terrain, player clip or tree trunks),
+    over a step (18 u) and up to hmax, at least `least` cells of the grid. Left out: what players walk on, tops of FLOOR_LEAST cells and
+    more (buildings), and roofs, bridges and tables (air under a third of it)."""
+    from scipy import ndimage, sparse
+    from scipy.sparse import csgraph
+    G = ctx.G; live = (G.exists & ~G.blocked).ravel(); home = sorted(set(sum(ctx.home.values(), [])))
+    # floors: pieces walked both ways without a drop, that hold a start point or are FLOOR_LEAST cells and can be got to. A crate somebody can drop
+    # onto from a balcony is such a piece too, but a small one: it stays cover
+    _, lab = csgraph.connected_components(G.walk.minimum(G.walk.T), directed=False)
+    got = np.logical_or.reduce([ctx.reach_of(w, 'open') for w in ctx.home]) & live if home else live
+    R = got & (np.bincount(lab, got)[lab] >= FLOOR_LEAST)
+    if home: R |= got & np.isin(lab, np.unique(lab[home]))
+    R = R.reshape(G.K, NC)
+    T, kd = G.T, G.T_kind
+    n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); nz = n[:, 2] / np.maximum(np.linalg.norm(n, axis=1), 1e-12)
+    hard = (kd != K_WATER) & (kd != K_CLIP)
+    up = np.nonzero(hard & (nz > 0.3))[0]; dn = np.nonzero(hard & (nz < -0.05))[0]
+    ti, tc, tz, _, _ = raster(T[up]); tk = kd[up][ti]
+    _, bc, bz, _, _ = raster(T[dn])
+    if not len(tc): return []
+    # one top per cell and height (4 u), highest first; then, going down the cell: is a top open to the air, and where does its solid end below
+    o = np.lexsort((-tz, tc)); tc, tz, tk = tc[o], tz[o], tk[o]
+    keep = np.ones(len(tc), bool); keep[1:] = (tc[1:] != tc[:-1]) | (tz[:-1] - tz[1:] > 4.0); tc, tz, tk = tc[keep], tz[keep], tk[keep]
+    o = np.lexsort((-bz, bc)); bc, bz = bc[o], bz[o]
+    first = np.r_[True, tc[1:] != tc[:-1]]; starts = np.nonzero(first)[0]; ends = np.r_[starts[1:], len(tc)]
+    b0 = np.searchsorted(bc, tc[starts], 'left').tolist(); b1 = np.searchsorted(bc, tc[starts], 'right').tolist()
+    opened = np.zeros(len(tc), bool); base = np.full(len(tc), -np.inf); zl = tz.tolist(); bl = bz.tolist()
+    for a, e, p, q in zip(starts.tolist(), ends.tolist(), b0, b1):
+        B = bl[p:q]
+        for i in range(a, e):
+            opened[i] = i == a or any(zl[i] + 4.0 < b < zl[i - 1] for b in B)     # air between this top and the solid over it
+        for i in range(e - 1, a - 1, -1):
+            under = [b for b in B if b < zl[i] - 1.0 and (i + 1 == e or b > zl[i + 1] - 4.0)]
+            if not under: base[i] = base[i + 1] if i + 1 < e else -np.inf         # no underside: solid all the way down
+            elif i + 1 < e and min(under) - zl[i + 1] <= 4.0: base[i] = base[i + 1]     # it stands on the next solid
+            else: base[i] = min(under)
+    k = opened & ((tk == K_WORLD) | (tk == K_HULL)); c, z, base = tc[k], tz[k], base[k]
+    if not len(c): return []
+    # pieces: neighbouring cells whose tops are within 4 u
+    st = np.r_[True, c[1:] != c[:-1]]; idx = np.arange(len(c)); lay = idx - np.maximum.accumulate(np.where(st, idx, 0)); L = int(lay.max()) + 1
+    grid = np.full((L, NC), -1, np.int64); grid[lay, c] = idx
+    ra, rb = [], []
+    for off, ok in ((NY, c // NY < NX - 1), (1, c % NY < NY - 1)):
+        for l in range(L):
+            j = np.full(len(c), -1, np.int64); j[ok] = grid[l, c[ok] + off]
+            m = np.nonzero(j >= 0)[0]; m = m[np.abs(z[m] - z[j[m]]) <= 4.0]; ra.append(m); rb.append(j[m])
+    ra, rb = np.concatenate(ra), np.concatenate(rb)
+    _, lab = csgraph.connected_components(sparse.csr_matrix((np.ones(len(ra), np.int8), (ra, rb)), shape=(len(c), len(c))), directed=False)
+    # what players walk on is a floor, not cover
+    walked = np.zeros(len(c), bool)
+    for q in range(G.K): walked |= R[q, c] & (np.abs(np.where(G.exists[q, c], G.Z[q, c], 1e9) - z) <= 12.0)
+    cells = np.bincount(lab); cand = np.nonzero((cells >= least) & (cells < FLOOR_LEAST) & (np.bincount(lab, walked) <= 0.3 * cells))[0]
+    order = np.argsort(lab, kind='stable'); at = np.searchsorted(lab[order], np.arange(len(cells) + 1))
+    Zr = np.where(R, G.Z, -np.inf); out = []
+    for g in cand:
+        m = order[at[g]:at[g + 1]]; gi, gj = c[m] // NY, c[m] % NY; top = float(np.median(z[m]))
+        if box:
+            x_, y_ = X0 + (gi + .5) * CELL, Y0 + (gj + .5) * CELL
+            if not ((x_ >= box[0]) & (x_ <= box[2]) & (y_ >= box[1]) & (y_ <= box[3])).any(): continue
+        h = np.zeros(0)
+        for rad in (3, 6, 10):                          # the walkable floor beside it (a wide crate under it: a little further out)
+            i0, i1 = max(0, gi.min() - rad), min(NX, gi.max() + rad + 1); j0, j1 = max(0, gj.min() - rad), min(NY, gj.max() + rad + 1)
+            own = np.zeros((i1 - i0, j1 - j0), bool); own[gi - i0, gj - j0] = True
+            ring = ndimage.binary_dilation(own, np.ones((3, 3), bool), iterations=rad) & ~own
+            ii, jj = np.nonzero(ring); Zc = Zr[:, (ii + i0) * NY + jj + j0]
+            f = np.where(Zc <= top + STEP, Zc, -np.inf).max(0); h = top - f[np.isfinite(f)]
+            if len(h): break
+        if not len(h) or np.median(h) <= STEP: continue
+        h = h[h > STEP]; mid = float(np.median(h))
+        h = h[h <= hmax]             # a drop to a lower level beside it is not its height
+        if mid > hmax or (base[m] > top - mid + 24.0).mean() > 1 / 3.0: continue
+        q = int(np.argmin((gi - gi.mean()) ** 2 + (gj - gj.mean()) ** 2)); x, y = cell_xy(int(c[m[q]]))
+        out.append(dict(x=round(x, 1), y=round(y, 1), h=round(mid), h_lo=round(float(np.percentile(h, 10))), h_hi=round(float(np.percentile(h, 90))), cells=int(len(m)), _at=c[m]))
+    return sorted(out, key=lambda p: (-p['cells'], p['x'], p['y']))
+
+
+def _height_colour(h):
+    return (110, 240, 150) if h >= MV.COVER['full'] else (255, 170, 70) if h <= MV.COVER['low'] else (255, 240, 90)
+
+
+def _draw_heights(dr, px, pieces, size):
+    """the numbers of cover_heights on the picture, the largest piece first; one that would cover another number is left out -> (drawn, left out)"""
+    taken = []; missed = 0
+    for p in pieces:
+        t = '%d-%d' % (p['h_lo'], p['h_hi']) if p['h_hi'] - p['h_lo'] > 16 else str(p['h'])
+        a, b = px(p['x'], p['y']); x0, y0, x1, y1 = dr.textbbox((0, 0), t); w, h = x1 - x0, y1 - y0
+        r = (a - w / 2 - 1, b - h / 2 - 1, a + w / 2 + 1, b + h / 2 + 1)
+        if r[2] < 0 or r[3] < 0 or r[0] > size[0] or r[1] > size[1]: continue
+        if any(r[0] < q[2] and r[2] > q[0] and r[1] < q[3] and r[3] > q[1] for q in taken): missed += 1; continue
+        taken.append(r); dr.rectangle(r, fill=(20, 20, 20))
+        dr.text((a - w / 2 - x0, b - h / 2 - y0), t, fill=_height_colour(p['h']))
+    return len(taken), missed
+
+
+def render(ctx, dst, box=None, marks=(), scale=None, field=None, lines=(), heights=None):
     """top-down picture: the highest surface shaded, the walkable worlds tinted, blocked cells dark red, pockets magenta, prop footprints,
     ladder volumes cyan, named points; marks: [(x, y, label)] drawn as yellow rings; field: (rgb (NX, NY, 3), mask (NX, NY)) painted
-    over the cells where mask is set (create/spread.py: the arrival field); lines: [((x0, y0), (x1, y1), (r, g, b))] drawn on top"""
+    over the cells where mask is set (create/spread.py: the arrival field); lines: [((x0, y0), (x1, y1), (r, g, b))] drawn on top;
+    heights: cover_heights()' list, the pieces tinted and their heights written on them (the picture is made twice as large for them)"""
     from PIL import Image, ImageDraw
     G = ctx.G
     x0, y0, x1, y1 = box or (X0, Y0, X0 + NX * CELL, Y0 + NY * CELL)
@@ -1759,8 +1866,11 @@ def render(ctx, dst, box=None, marks=(), scale=None, field=None, lines=()):
     if field is not None:
         frgb, fm = field; fm = np.asarray(fm, bool)[i0:i1, j0:j1]
         rgb[fm] = rgb[fm] * 0.25 + np.asarray(frgb, float)[i0:i1, j0:j1][fm] * 0.75
+    for p in heights or ():                             # tinted, so that a crate under a roof is seen too
+        ci, cj = p['_at'] // NY - i0, p['_at'] % NY - j0; q = (ci >= 0) & (ci < i1 - i0) & (cj >= 0) & (cj < j1 - j0)
+        rgb[ci[q], cj[q]] = rgb[ci[q], cj[q]] * 0.5 + np.array(_height_colour(p['h'])) * 0.5
     img = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8).transpose(1, 0, 2)[::-1])
-    k = scale or max(1, int(900 / max(img.size)))
+    k = scale or max(1, int((1800 if heights else 900) / max(img.size)))
     img = img.resize((img.size[0] * k, img.size[1] * k), Image.NEAREST)
     dr = ImageDraw.Draw(img)
     px = lambda x, y: ((x - (X0 + i0 * CELL)) / CELL * k, ((Y0 + j1 * CELL) - y) / CELL * k)
@@ -1781,6 +1891,9 @@ def render(ctx, dst, box=None, marks=(), scale=None, field=None, lines=()):
         dr.line([px(*pa[:2]), px(*pb[:2])], fill=tuple(col), width=2)
     for (x, y, label) in marks:
         a, b = px(x, y); dr.ellipse((a - 14, b - 14, a + 14, b + 14), outline=(255, 255, 0), width=2); dr.text((a + 16, b - 6), str(label), fill=(255, 255, 0))
+    if heights is not None:
+        nd, missed = _draw_heights(dr, px, heights, img.size)
+        print('cover heights: %d written%s' % (nd, ', %d left out for want of room (give --map a smaller x0,y0,x1,y1)' % missed if missed else ''))
     os.makedirs(os.path.dirname(os.path.abspath(dst)), exist_ok=True)
     img.save(dst); print('map ->', dst)
 
@@ -1877,7 +1990,8 @@ def cli(A, argv=None):
     if '--map' in argv:
         i = argv.index('--map'); plot = argv[i + 1]
         if len(argv) > i + 2 and re.fullmatch(r'[-\d.,]+', argv[i + 2]): box = [float(v) for v in argv[i + 2].split(',')]
-    ctx = run(argv[0], A, only, oj, '--verbose' in argv, plot, box, nav_plan='--nav-plan' in argv)
+    if '--heights' in argv and not plot: print('--heights writes on the picture: give --map out.png too'); return 2
+    ctx = run(argv[0], A, only, oj, '--verbose' in argv, plot, box, nav_plan='--nav-plan' in argv, heights='--heights' in argv)
     return 1 if ctx.fails else 0
 
 

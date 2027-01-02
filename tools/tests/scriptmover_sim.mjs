@@ -29,6 +29,9 @@ const SRC = fs.readFileSync(SCRIPT, 'utf8');
 
 const TICK = 1 / 64, G = 800, JUMP = 301.99, WALK = 250, ACCEL = 5.5, FRICTION = 5.2, STOPSPEED = 80;
 const HALF = 16, STAND = 72, DUCK = 54;
+const KEYS = { FORWARD: 1, BACK: 2, LEFT: 4, RIGHT: 8, WALK: 16, DUCK: 32, JUMP: 64 };
+const ONLY = (ARGS.find((a) => a.startsWith('only=')) || '').slice(5);     // only=9: just that scenario
+const TRACE = ARGS.includes('trace');                                      // print the trajectories of the sloped scenarios
 
 // ---------------------------------------------------------------- point_script.d.ts: declared methods per class/interface
 const DECL = {};
@@ -65,6 +68,39 @@ function group({ names, pieces, nodes, loop = false, killAt = null, templated = 
 }
 const reverseAt = () => ({ OnPass: [{ target: '!activator', cmd: 'Reverse', value: '', delay: 0, times: -1 }] });
 
+// ---------------------------------------------------------------- overlap of a convex piece and a player, found without the script's planes
+// Separating axes, from the corners alone: every direction square to a corner triple, every corner pair x axis, and the axes themselves.
+// That is more directions than the hull has, which can't hurt (each one only gives an upper bound of the depth, and the true ones are
+// among them). Returns how deep the box is inside, <= 0 when apart. pc.verts from the table; anything the script derives is not used.
+const SATDIRS = new WeakMap();
+function hullOverlap(pc, r, h) {
+  let dirs = SATDIRS.get(pc);
+  if (!dirs) {
+    const P = pc.verts, seen = new Set(), list = [], X = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], S = (a, b) => a.map((q, i) => q - b[i]);
+    const add = (d) => {
+      const l = Math.hypot(...d); if (l < 1e-2) return;
+      let n = d.map((q) => q / l); if (n[0] < -1e-9 || (Math.abs(n[0]) < 1e-9 && (n[1] < -1e-9 || (Math.abs(n[1]) < 1e-9 && n[2] < 0)))) n = n.map((q) => -q);
+      const k = n.map((q) => q.toFixed(6)).join(); if (seen.has(k)) return; seen.add(k);
+      let lo = Infinity, hi = -Infinity; for (const q of P) { const m = n[0] * q[0] + n[1] * q[1] + n[2] * q[2]; lo = Math.min(lo, m); hi = Math.max(hi, m); }
+      list.push([...n, lo, hi]);
+    };
+    const E = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+    E.forEach(add);
+    for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) {
+      for (const e of E) add(X(S(P[j], P[i]), e));
+      for (let k = j + 1; k < P.length; k++) add(X(S(P[j], P[i]), S(P[k], P[i])));
+    }
+    SATDIRS.set(pc, dirs = list);
+  }
+  let deep = Infinity;
+  for (const [x, y, z, lo, hi] of dirs) {
+    const c = x * r.x + y * r.y + z * (r.z + h / 2), e = HALF * (Math.abs(x) + Math.abs(y)) + Math.abs(z) * h / 2;
+    deep = Math.min(deep, c + e - lo, hi - c + e);
+    if (deep <= 0) return deep;
+  }
+  return deep;
+}
+
 // ---------------------------------------------------------------- the stand-in engine
 let simCount = 0;
 const TEMP = [];
@@ -80,6 +116,7 @@ class Sim {
     this.errors = []; this.problems = []; this.logs = []; this.invalidCalls = []; this.notInApi = new Set(); this.missing = new Set();
     this.fired = []; this.damage = []; this.thinkNs = []; this.skipTick = new Map();
     this.wallLog = new Map(); this.hooks = [];
+    this.source = !!opt.source; this.traces = 0;      // source: movePlayerSource (ground snap, keys, ceilings) for the sloped scenarios
     for (const g of table.groups) for (const n of g.nodes) if (!this.findByName(n.name).length) this.addEnt(n.name, 'path_track', V(...n.pos));
     for (const g of table.groups) for (const n of g.names) if (!g.templated.includes(n)) this.addEnt(n, 'func_brush', V(-9999, -9999, -9999), { _base: n });
     const sim = this;
@@ -95,11 +132,14 @@ class Sim {
       TraceBox(tr) { const solid = sim.solidAt(tr.start, tr.maxs.z - tr.mins.z); return { fraction: 1, end: { ...tr.start }, didHit: solid, startedInSolid: solid, normal: V() }; },
       TracePlayer(tr) {
         const solid = sim.solidAt(tr.start, tr.player.IsDucked() ? DUCK : STAND);
-        if (solid) sim.skipTick.set(tr.player._slot, sim.tick);
+        // the last spot tried this tick decides: a sloped mover tries another place when the first one is in the world
+        if (solid) sim.skipTick.set(tr.player._slot, sim.tick); else if (sim.skipTick.get(tr.player._slot) === sim.tick) sim.skipTick.delete(tr.player._slot);
+        sim.traces++;
         return { fraction: 1, end: { ...tr.start }, didHit: solid, startedInSolid: solid, normal: V() };
       },
       GetAllPlayerControllers() { return sim.players.map((p) => p._ctlEnt); },
       DebugBox() {},
+      DebugLine() {},
     }, 'IPointScript');
     this.Entities = this.guard({
       FindByName(n) { return sim.findByName(n); },
@@ -166,6 +206,7 @@ class Sim {
     const p = {
       _name: 'player' + slot, _cls: 'player', _slot: slot, _pos: { ...pos }, _vel: opt.vel ? { ...opt.vel } : V(), _ok: true, _alive: opt.alive !== false, _noclip: false,
       _ducked: !!opt.duck, _ctl: { wx: 0, wy: 0, jump: false, duck: !!opt.duck }, _brain: brain, _scriptTp: 0, _hp: 100,
+      _keys: 0, _yaw: opt.yaw || 0, _ground: pos.z <= 2, _jumped: false,          // _keys, _yaw: movePlayerSource only
       IsValid() { return this._ok; },
       GetAbsOrigin() { return { ...this._pos }; },
       GetAbsVelocity() { return { ...this._vel }; },
@@ -175,8 +216,9 @@ class Sim {
       IsDucking() { return false; },
       IsAlive() { return this._alive; },
       IsNoclipping() { return this._noclip; },
-      GetGroundEntity() { return this._pos.z <= 0.01 ? sim.ents[0] : undefined; },
-      IsInputPressed() { return false; },
+      GetGroundEntity() { return (sim.source ? this._ground : this._pos.z <= 0.01) ? sim.ents[0] : undefined; },
+      IsInputPressed(b) { return !!(this._keys & b); },
+      GetEyeAngles() { return { pitch: 0, yaw: this._yaw, roll: 0 }; },
       GetPlayerController() { return this._ctlEnt; },
       Teleport(nv) { if (nv.velocity) this._vel = { ...nv.velocity }; if (nv.position) { this._pos = { ...nv.position }; this._scriptTp++; } },
       Move(nv) { if (nv.velocity) this._vel = { ...nv.velocity }; if (nv.position) { this._pos = { ...nv.position }; this._scriptTp++; } },
@@ -201,6 +243,7 @@ class Sim {
   movePlayer(p) {
     if (!p._alive || p._noclip) return;
     if (p._brain) p._brain(this, p);
+    if (this.source) return this.movePlayerSource(p);
     const c = p._ctl, dt = TICK, v = p._vel, a = this.arena;
     p._ducked = !!c.duck;
     let ground = p._pos.z <= 0.01 && v.z <= 0;
@@ -229,6 +272,47 @@ class Sim {
     }
   }
 
+  // the highest world surface under the hull, no higher than z + 0.1
+  floorUnder(q) {
+    let z = 0;
+    for (const b of this.boxes) if (q.x + HALF > b.mins[0] && q.x - HALF < b.maxs[0] && q.y + HALF > b.mins[1] && q.y - HALF < b.maxs[1] && b.maxs[2] <= q.z + 0.1) z = Math.max(z, b.maxs[2]);
+    return z;
+  }
+  // Source SDK 2013's CGameMovement for the sloped scenarios: on the ground when the floor is within 2 u below and he rises slower than
+  // 140 u/s (then no vertical speed, friction, accelerate, and StayOnGround puts him on the floor while he moves), else gravity and the
+  // 30 u/s air accelerate. Keys and eye yaw as the script sees them. World boxes and the arena stop him axis by axis.
+  movePlayerSource(p) {
+    const c = p._ctl, dt = TICK, v = p._vel, q = p._pos, K = KEYS;
+    p._ducked = !!c.duck;
+    const f = (p._keys & K.FORWARD ? 1 : 0) - (p._keys & K.BACK ? 1 : 0), l = (p._keys & K.LEFT ? 1 : 0) - (p._keys & K.RIGHT ? 1 : 0), a = p._yaw * Math.PI / 180;
+    let wx = Math.cos(a) * f - Math.sin(a) * l, wy = Math.sin(a) * f + Math.cos(a) * l; const wl = Math.hypot(wx, wy); if (wl) { wx /= wl; wy /= wl; }
+    const max = WALK * (p._ducked ? 0.34 : p._keys & K.WALK ? 0.52 : 1);
+    let ground = v.z <= 140 && q.z - this.floorUnder(q) <= 2;
+    const jump = !!(p._keys & K.JUMP);
+    if (ground && jump && !p._jumped) { v.z = JUMP; ground = false; }
+    p._jumped = jump;
+    if (ground) {
+      v.z = 0;
+      const sp = Math.hypot(v.x, v.y);
+      if (sp > 0) { const ns = Math.max(0, sp - FRICTION * Math.max(sp, STOPSPEED) * dt); v.x *= ns / sp; v.y *= ns / sp; }
+      if (wl) { const add = max - (v.x * wx + v.y * wy); if (add > 0) { const k = Math.min(ACCEL * max * dt, add); v.x += k * wx; v.y += k * wy; } }
+    } else if (wl) { const add = Math.min(max, 30) - (v.x * wx + v.y * wy); if (add > 0) { const k = Math.min(12 * max * dt, add); v.x += k * wx; v.y += k * wy; } }
+    const dz = ground ? 0 : v.z * dt - 0.5 * G * dt * dt; if (!ground) v.z -= G * dt;
+    const h = p._ducked ? DUCK : STAND, A = this.arena, stuck = this.solidAt(q, h);
+    for (const [ax, d] of [['x', v.x * dt], ['y', v.y * dt], ['z', dz]]) {
+      if (!d) continue;
+      const old = q[ax]; q[ax] += d;
+      if (stuck || !this.solidAt(q, h)) continue;
+      const b = this.boxHit(q, h), i = 'xyz'.indexOf(ax), lo = i === 2 ? 0 : HALF, hi = i === 2 ? h : HALF;
+      q[ax] = b ? (d > 0 ? b.mins[i] - hi : b.maxs[i] + lo) : ax === 'z' ? 0 : d > 0 ? A[ax + '1'] - HALF : A[ax + '0'] + HALF;
+      if ((q[ax] - old) * d < -1e-3) q[ax] = old;
+      v[ax] = 0;
+    }
+    const fz = this.floorUnder(q);
+    if (ground && Math.hypot(v.x, v.y) >= 1 && q.z - fz <= 18) q.z = fz;
+    p._ground = v.z <= 140 && q.z - fz <= 2;
+  }
+
   at(t, fn) { this.events.push({ t, fn, n: this.events.length }); }
   input(name) {
     const cb = this.inputs.get(name);
@@ -247,10 +331,14 @@ class Sim {
     const tmp = os.tmpdir();
     globalThis.__smsim = { Instance: this.Instance, Entities: this.Entities, Console: this.Console };
     const stub = path.join(tmp, `smsim_stub_${process.pid}_${this.id}.mjs`);
-    fs.writeFileSync(stub, 'const s = globalThis.__smsim;\nexport const Instance = s.Instance, Entities = s.Entities, Console = s.Console;\nexport class CSPlayerPawn {}\nexport const CSInputs = { JUMP: 1 << 6 };\nexport const CSDamageTypes = { CRUSH: 1 };\n');
+    const stubSrc = 'const s = globalThis.__smsim;\nexport const Instance = s.Instance, Entities = s.Entities, Console = s.Console;\nexport class CSPlayerPawn {}\nexport const CSInputs = ' + JSON.stringify(KEYS) + ';\nexport const CSDamageTypes = { CRUSH: 1 };\n';
+    // the sloped scenarios are hundreds of short runs: their modules stay in memory
+    const inMemory = (code) => 'data:text/javascript;base64,' + Buffer.from(code + '\n//' + this.id).toString('base64');
     const S = this.src, i = S.indexOf('// @scriptmover-begin'), j = S.indexOf('// @scriptmover-end');
     let src = S.slice(0, i) + '// @scriptmover-begin\nconst MOVER = ' + JSON.stringify(this.table) + ';\n' + S.slice(j);
-    src = src.replace(/from\s+["']cs_script\/point_script["']/g, 'from ' + JSON.stringify(pathToFileURL(stub).href));
+    src = src.replace(/from\s+["']cs_script\/point_script["']/g, 'from ' + JSON.stringify(this.source ? inMemory(stubSrc) : pathToFileURL(stub).href));
+    if (this.source) { try { await import(inMemory(src)); } catch (e) { this.errors.push('load: ' + (e.stack || e)); } return this; }
+    fs.writeFileSync(stub, stubSrc);
     const file = path.join(tmp, `smsim_script_${process.pid}_${this.id}.mjs`);
     fs.writeFileSync(file, src);
     TEMP.push(stub, file);
@@ -281,6 +369,9 @@ class Sim {
     let worst = 0;
     const h = p._ducked ? DUCK : STAND;
     for (const w of this.walls()) for (const pc of this.pieces(w)) {
+      if (pc.mins && (p._pos.x - HALF - w._pos.x > pc.maxs[0] || p._pos.x + HALF - w._pos.x < pc.mins[0] || p._pos.y - HALF - w._pos.y > pc.maxs[1] || p._pos.y + HALF - w._pos.y < pc.mins[1])) continue;
+      if (pc.verts && pc.verts.length >= 4 && pc.verts.every(Array.isArray)) { worst = Math.max(worst, hullOverlap(pc, V(p._pos.x - w._pos.x, p._pos.y - w._pos.y, p._pos.z - w._pos.z), h)); continue; }
+      if (!pc.mins) continue;
       const lo = [p._pos.x - HALF - w._pos.x, p._pos.y - HALF - w._pos.y, p._pos.z - w._pos.z], hi = [p._pos.x + HALF - w._pos.x, p._pos.y + HALF - w._pos.y, p._pos.z + h - w._pos.z];
       let d = Infinity;
       for (let a = 0; a < 3; a++) d = Math.min(d, Math.min(hi[a], pc.maxs[a]) - Math.max(lo[a], pc.mins[a]));
@@ -612,6 +703,453 @@ async function s8() {
     withApi(sim, err ? String(err) : `placed mover valid ${ppEnt.IsValid()} and adopted ${ppEnt._adopted}`));
 }
 
+// ================================================================ sloped pieces: ramps and holes of any shape
+const RAD = Math.PI / 180;
+const FAR = { x0: -6000, x1: 12000, y0: -2000, y1: 2000 };
+const LONG = (speed, o = {}) => ({ version: 2, inputs: o.inputs || {}, groups: [group({ names: ['mv'], pieces: o.pieces, trains: { mv: train({ speed, maxSpeed: Math.max(speed, 1), dmg: o.dmg || 0 }) },
+  nodes: o.nodes || [node('rA', [0, 0, 0]), node('rB', [o.length || 11000, 0, 0])] })] });
+// a ramp whose toe is at x 0 (it drives toward +x) and whose crest is `height` over the floor. lip: a blunt upright toe; bury: toe below the floor
+function wedge(deg, height, o = {}) {
+  const z0 = -(o.bury || 0), zl = z0 + (o.lip || 0), back = -(height - zl) / Math.tan(deg * RAD), w = o.half || 96, x0 = o.x || 0, r = (q) => Math.round(q * 1000) / 1000;
+  const prof = [[0, z0], ...(o.lip ? [[0, zl]] : []), [back, height], [back, z0]];
+  const verts = prof.flatMap(([x, z]) => [[r(x + x0), -w, r(z)], [r(x + x0), w, r(z)]]);
+  return { mins: [0, 1, 2].map((i) => Math.min(...verts.map((q) => q[i]))), maxs: [0, 1, 2].map((i) => Math.max(...verts.map((q) => q[i]))), verts };
+}
+const crestX = (pc) => Math.min(...pc.verts.map((q) => q[0]));
+async function mover(speed, o) { return new Sim(LONG(speed, o), { arena: o.arena || FAR, boxes: o.boxes || [], source: true, src: o.src }).load(); }
+// follow one player: his speeds at first contact and take-off, apex, worst overlap, and where he is against the mover
+function follow(sim, p, base = 'mv') {
+  const r = { contact: null, apex: 0, worst: 0, last: null, rows: [], skips: 0, solid: 0 };
+  sim.hooks.push((s) => {
+    if (!s.thought) return;
+    const w = s.wall(base); if (!w) return;
+    const o = s.overlap(p), skipped = s.skipTick.get(p._slot) === s.tick;
+    const row = { t: s.time, x: p._pos.x, y: p._pos.y, z: p._pos.z, vx: p._vel.x, vy: p._vel.y, vz: p._vel.z, rx: p._pos.x - w._pos.x, ry: p._pos.y - w._pos.y, tp: p._scriptTp, o, skipped };
+    if (skipped) r.skips++; else r.worst = Math.max(r.worst, o);
+    if (s.solidAt(p._pos, p._ducked ? DUCK : STAND)) r.solid++;
+    if (!r.contact && row.vx > 1 && (row.z > 2.1 || row.vz > 140)) r.contact = row;      // the tick a ramp has him off the floor (closer than 2 u the engine holds him on it)
+    r.apex = Math.max(r.apex, row.z);
+    r.rows.push(row);
+  });
+  return r;
+}
+function dump(label, r, every = 4, from = 0, n = 40) {
+  if (!TRACE) return;
+  console.log('   --- ' + label);
+  const i0 = Math.max(0, r.rows.findIndex((q) => q.tp > 0) - 1);
+  r.rows.slice(i0 + from).filter((_, i) => i % every === 0).slice(0, n).forEach((q) => console.log(`   t ${q.t.toFixed(3)} rel ${f1(q.rx)},${f1(q.ry)} z ${f2(q.z)} v ${f1(q.vx)},${f1(q.vy)},${f1(q.vz)} o ${f2(q.o)}${q.skipped ? ' SKIP' : ''}`));
+}
+
+async function s9() {
+  console.log('\n(9) a ramp driven into a standing player: speed at contact and at the crest, apex, against the frictionless sum');
+  const H = 48, toes = [['sharp toe', {}], ['toe buried 4 u', { bury: 4 }], ['4 u blunt lip', { lip: 4 }]];
+  for (const [toe, o] of toes) {
+    const bad = [], lines = []; let worst = 0;
+    for (const deg of [15, 30, 45, 60]) {
+      let lastApex = -1;
+      for (const W of [100, 300, 600, 1000, 1500]) {
+        const pc = wedge(deg, H, o), sim = await mover(W, { pieces: [pc] }), p = sim.addPlayer(V(200, 0, 0)), r = follow(sim, p);
+        const s = Math.sin(deg * RAD), c = Math.cos(deg * RAD), want = { vx: W * s * s, vz: W * s * c }, uu = (W * c) ** 2 - 2 * G * H;
+        const crest = crestX(pc) + HALF;
+        let off = null;
+        sim.hooks.push(() => { const q = r.rows[r.rows.length - 1]; if (!off && q && q.z > 1 && q.rx < crest && r.contact) off = q; });
+        sim.run(200 / W + 3.5);
+        dump(`${deg} deg ${W} u/s ${toe}`, r);
+        const k = r.contact, end = r.rows[r.rows.length - 1];
+        const label = `${deg}deg/${W}`;
+        worst = Math.max(worst, r.worst);
+        const tol = 0.05 * W + 15;
+        if (o.lip && deg === 60 && W === 100) {       // can only be thrown 1.6 u: the blunt toe is a wall there, and pushes him along the floor
+          if (r.apex > 2.5 || Math.abs(end.vx - W) > 12) bad.push(`${label} not pushed along the floor: z ${f1(r.apex)}, vx ${f1(end.vx)}`);
+          lastApex = r.apex; lines.push(`${label}: pushed along`); continue;
+        }
+        if (!k || Math.abs(k.vx - want.vx) > tol || Math.abs(k.vz - want.vz) > tol) bad.push(`${label} contact v ${f1(k?.vx)},${f1(k?.vz)} want ${f1(want.vx)},${f1(want.vz)}`);
+        if (uu > 0) {
+          const u = Math.sqrt(uu), vz = u * s, vx = W - u * c, apex = H + vz * vz / (2 * G);
+          if (!off || Math.abs(off.vz - vz) > tol + 10 || Math.abs(off.vx - vx) > tol + 10) bad.push(`${label} take-off v ${f1(off?.vx)},${f1(off?.vz)} want ${f1(vx)},${f1(vz)}`);
+          if (Math.abs(r.apex - apex) > 0.12 * apex + 4) bad.push(`${label} apex ${f1(r.apex)} want ${f1(apex)}`);
+          lines.push(`${label}: apex ${f1(r.apex)} (${f1(apex)})`);
+        } else {
+          const top = (W * c) ** 2 / (2 * G);
+          if (r.apex > top + 6) bad.push(`${label} rose ${f1(r.apex)}, energy for ${f1(top)}`);
+          lines.push(`${label}: rose ${f1(r.apex)} (${f1(top)}), then z ${f1(end.z)}`);
+        }
+        if (r.apex <= lastApex - 0.5) bad.push(`${label} apex ${f1(r.apex)} not above the slower ramp's ${f1(lastApex)}`);
+        lastApex = r.apex;
+        if (r.worst > 0.5 || r.solid || r.skips) bad.push(`${label} overlap ${f2(r.worst)} in world ${r.solid} skipped ${r.skips}`);
+        if (sim.apiProblems().length) bad.push(sim.apiProblems().join(' | '));
+      }
+    }
+    check(`(9${'abc'[toes.findIndex((q) => q[0] === toe)]}) ${toe}: 15/30/45/60 degrees at 100..1500 u/s, contact and take-off speed within 5 % + 15..25 u/s, apex within 12 % + 4 u, faster is higher, never inside`,
+      !bad.length, bad.length ? bad.join(' ;; ') : `${lines.filter((_, i) => i % 5 > 0).join(', ')}; worst overlap ${f2(worst)}`);
+  }
+}
+
+// where a player at relative x stands on the slope of wedge(deg, height): his lower front corner touches it
+const onSlope = (deg, rx, o = {}) => -(rx - HALF) * Math.tan(deg * RAD) + (o.lip || 0) - (o.bury || 0);
+const bounded = (verts) => ({ mins: [0, 1, 2].map((i) => Math.min(...verts.map((q) => q[i]))), maxs: [0, 1, 2].map((i) => Math.max(...verts.map((q) => q[i]))), verts });
+// a quarter turn k times about z
+const turnPc = (pc, k) => bounded(pc.verts.map((q) => { let [x, y] = q; for (let i = 0; i < k; i++) [x, y] = [-y, x]; return [x + 0, y + 0, q[2]]; }));
+// a profile in x z, drawn out over y0..y1
+const prism = (prof, y0, y1) => bounded(prof.flatMap(([x, z]) => [[x, y0, z], [x, y1, z]]));
+const boxPc = (x0, y0, z0, x1, y1, z1) => ({ mins: [x0, y0, z0], maxs: [x1, y1, z1] });
+const press = (p, k) => { p._keys = k; };
+const lastRow = (r) => r.rows[r.rows.length - 1];
+// one mover, one player, both followed for `seconds`
+async function duo(W, o, at, seconds, po = {}, keys = 0) {
+  const sim = await mover(W, o), p = sim.addPlayer(at, null, po), r = follow(sim, p);
+  press(p, keys); sim.run(seconds);
+  return { sim, p, r, e: lastRow(r) };
+}
+const report = (name, bad, lines) => check(name, !bad.length, (bad.length ? [bad.length + ' bad', ...bad.slice(0, 8)] : lines).join(' ;; '));
+const broken = (sim, r) => r.worst > 0.5 || r.solid > 0 || r.skips > 0 || sim.apiProblems().length > 0;
+const why = (sim, r) => `overlap ${f2(r.worst)}, in the world ${r.solid}, skipped ${r.skips} ${sim.apiProblems().join('|')}`;
+
+async function s10() {
+  console.log('\n(10) the launch is his: kept when the ramp stops, reverses or its path ends; LAUNCH = 2');
+  const bad = [], lines = [];
+  for (const how of ['Stop', 'Reverse', 'path end']) for (const [deg, W] of [[30, 700], [45, 600], [15, 1000]]) {
+    const sim = await mover(W, { pieces: [wedge(deg, 96)], length: how === 'path end' ? 184 + W * 0.08 : 11000, inputs: { Stop: [{ target: 'mv', cmd: 'Stop' }], Reverse: [{ target: 'mv', cmd: 'Reverse' }] } });
+    const p = sim.addPlayer(V(200, 0, 0)), r = follow(sim, p);
+    let at = null, minVx = Infinity, prevX = null;
+    sim.hooks.push((s) => {
+      const q = lastRow(r), w = s.wall('mv'); if (!q) return;
+      if (!at && how !== 'path end' && q.z > 12) { at = q; s.at(s.time, () => s.input(how)); }
+      if (!at && how === 'path end' && prevX !== null && q.tp && w._pos.x === prevX) at = q;
+      prevX = w._pos.x;
+      if (at && q.t > at.t && q.vz > 0) minVx = Math.min(minVx, q.vx);
+    });
+    sim.run(3);
+    dump(`${how} ${deg}/${W}`, r, 4);
+    const apex = at ? at.z + at.vz ** 2 / (2 * G) : NaN;
+    if (!at || minVx < at.vx - 6 || r.apex < apex - 3 || broken(sim, r)) bad.push(`${how} ${deg}/${W}: v ${f1(at?.vx)},${f1(at?.vz)} at z ${f1(at?.z)}, lowest vx after ${f1(minVx)}, apex ${f1(r.apex)} of ${f1(apex)}, ${why(sim, r)}`);
+    lines.push(`${how} ${deg}/${W}: vx ${f1(at?.vx)} -> ${f1(minVx)}, apex ${f1(r.apex)} (${f1(apex)})`);
+  }
+  report('(10a) mover stopped dead / reversed / at its path end under a climbing player: he keeps his speed and flies on to the height it gives', bad, lines);
+  const src = SRC.replace(/const LAUNCH = [\d.]+;/, 'const LAUNCH = 2;'), b2 = [], l2 = [];
+  for (const [deg, W, H] of [[30, 700, 48], [45, 600, 48], [45, 250, 48], [30, 300, 48], [15, 800, 48], [30, 500, 300], [45, 500, 300], [15, 600, 200]]) {
+    const run = async (sr) => { const o = await duo(W, { pieces: [wedge(deg, H)], src: sr }, V(200, 0, 0), 9); dump(`LAUNCH ${sr === SRC ? 1 : 2} ${deg}/${W}/${H}`, o.r, 8); return o; };
+    const one = await run(SRC), two = await run(src), want = W * Math.sin(deg * RAD) * Math.cos(deg * RAD), top = Math.max(...two.r.rows.map((q) => q.vz));
+    if (src === SRC || top > 2 * want + 15 || top < 2 * want - 40 || two.r.apex <= one.r.apex || broken(two.sim, two.r)) b2.push(`${deg}/${W} h ${H}: top vz ${f1(top)} want ${f1(2 * want)}, apex ${f1(two.r.apex)} against ${f1(one.r.apex)}, ${why(two.sim, two.r)}`);
+    l2.push(`${deg}/${W} h ${H}: top vz ${f1(top)} (2 x ${f1(want)}), apex ${f1(one.r.apex)} -> ${f1(two.r.apex)}`);
+  }
+  report('(10b) LAUNCH = 2 gives twice the upward speed once, never more on a long ramp he comes down on again', b2, l2);
+}
+
+async function s11() {
+  console.log('\n(11) slow and shallow ramps against the engine\'s ground snap');
+  const bad = [], lines = []; let n = 0;
+  for (const deg of [5, 10, 15, 30, 45]) for (const W of [10, 20, 50, 100, 200]) {
+    n++;
+    const { sim, r, e } = await duo(W, { pieces: [wedge(deg, 64)] }, V(60, 0, 0), 44 / W + 5);
+    dump(`slow ${deg}/${W}`, r, 6);
+    const rows = r.rows.filter((q) => q.t > 44 / W + 4), lo = Math.min(...rows.map((q) => q.z)), hi = Math.max(...rows.map((q) => q.z));
+    let drops = 0; for (let i = 1; i < r.rows.length; i++) if (r.rows[i].z < r.rows[i - 1].z - 0.5) drops++;
+    const off = Math.abs(e.z - Math.min(64, Math.max(0, onSlope(deg, e.rx))));
+    if (off > 0.3 || e.z < 2 || hi - lo > 0.05 || Math.abs(e.vx - W) > 1 || drops > 1 || broken(sim, r)) bad.push(`${deg}/${W}: z ${f2(e.z)} (surface ${f2(onSlope(deg, e.rx))}), last second ${f2(lo)}..${f2(hi)}, vx ${f1(e.vx)}, drops ${drops}, ${why(sim, r)}`);
+    lines.push(`${deg}/${W} z ${f1(e.z)}`);
+  }
+  report(`(11) ${n} ramps of 5..45 degrees at 10..200 u/s: he gets on, comes to rest on the slope and rides it (still for the last second, no hammering)`, bad, lines);
+}
+
+async function s12() {
+  console.log('\n(12) ramps into players with the world in the way');
+  const wall = { mins: [300, -400, 0], maxs: [420, 400, 3000] };
+  const bad = [], lines = [];
+  for (const deg of [15, 30, 45, 60]) for (const W of [100, 300, 600, 1500]) {
+    const { sim, r, e } = await duo(W, { pieces: [wedge(deg, 96)], boxes: [wall], length: 300 }, V(270, 0, 0), 300 / W + 4);
+    dump(`scoop ${deg}/${W}`, r, 3);
+    const need = onSlope(deg, 284 - 300);
+    if (r.apex < need - 1 || r.rows.some((q) => q.x > 284.01) || broken(sim, r)) bad.push(`${deg}/${W}: apex ${f1(r.apex)} (surface at the wall ${f1(need)}), end ${f1(e.x)},${f1(e.z)}, ${why(sim, r)}`);
+    lines.push(`${deg}/${W} up ${f1(r.apex)}`);
+  }
+  report('(12a) back to a wall: scooped up it by 15..60 degree ramps at 100..1500 u/s, no push skipped, never in the wall', bad, lines);
+  const b2 = [], l2 = [];
+  for (const deg of [15, 30, 45, 60]) for (const W of [100, 300, 600, 1000]) {
+    const { sim, r, e } = await duo(W, { pieces: [wedge(deg, 96)], boxes: [{ mins: [-2000, -400, 80], maxs: [9000, 400, 400] }] }, V(270, 0, 0), 270 / W + 2);
+    dump(`ceiling ${deg}/${W}`, r, 5);
+    if (e.rx < -40 || Math.abs(e.vx - W) > 0.1 * W + 10 || r.apex > 8.01 || broken(sim, r)) b2.push(`${deg}/${W}: rel x ${f1(e.rx)}, vx ${f1(e.vx)}, z up to ${f1(r.apex)}, ${why(sim, r)}`);
+    l2.push(`${deg}/${W} rel x ${f1(e.rx)}`);
+  }
+  report('(12b) under an 80 u ceiling: pushed along ahead of the slope at its speed, never into the ceiling', b2, l2);
+  const b3 = [], l3 = [];
+  const cell = [wall, { mins: [100, -400, 76], maxs: [300, 400, 400] }, { mins: [100, 17, 0], maxs: [300, 200, 76] }, { mins: [100, -200, 0], maxs: [300, -17, 76] }];
+  for (const [deg, W] of [[30, 200], [45, 600], [60, 300], [45, 1500]]) for (const dmg of [0, 10]) {
+    const { sim, r, e } = await duo(W, { pieces: [wedge(deg, 96)], dmg, boxes: cell }, V(283, 0, 0), 700 / W + 3);
+    dump(`walled in ${deg}/${W} dmg ${dmg}`, r, 4);
+    const dm = sim.damage.length;
+    if (!r.skips || r.solid || r.worst > 0.5 || (dmg ? !dm : dm) || e.o > 0.5 || sim.apiProblems().length) b3.push(`${deg}/${W} dmg ${dmg}: damage ${dm}, at the end ${f2(e.o)}, ${why(sim, r)}`);
+    l3.push(`${deg}/${W} dmg ${dmg}: skipped ${r.skips}, damage x${dm}`);
+  }
+  report('(12c) walled in on every side: the push is skipped, crush damage if the train had any, never in the world, free once it has passed', b3, l3);
+  const b4 = [];
+  for (const deg of [30, 60]) {       // the script misses 6 ticks: the ramp then moves 0.1 s at once
+    const sim = await mover(1500, { pieces: [wedge(deg, 96)], boxes: [{ mins: [300, -400, 0], maxs: [304, 400, 3000] }] }), p = sim.addPlayer(V(270, 0, 0)), r = follow(sim, p);
+    sim.run(0.14); const think = sim.think; sim.think = null; sim.run(0.1); sim.think = think; sim.nextThink = sim.time; sim.run(1);
+    if (r.rows.some((q) => q.x > 285) || r.solid) b4.push(`${deg}: got to x ${f1(Math.max(...r.rows.map((q) => q.x)))}, in the world ${r.solid}`);
+  }
+  report('(12d) a 0.1 s hitch at 1500 u/s does not push him through a 4 u wall', b4, ['stayed on his side']);
+}
+
+async function s13() {
+  console.log('\n(13) joints between pieces');
+  // the ramp of wedge(deg, H) cut in two across the slope (at f of its length), or along it
+  const cut = (deg, H, f) => { const L = -H / Math.tan(deg * RAD); return [prism([[0, 0], [L * f, 0], [L * f, H * f]], -96, 96), prism([[L * f, 0], [L * f, H * f], [L, H], [L, 0]], -96, 96)]; };
+  const halves = (deg, H) => { const L = -H / Math.tan(deg * RAD); return [prism([[0, 0], [L, H], [L, 0]], -96, 0), prism([[0, 0], [L, H], [L, 0]], 0, 96)]; };
+  const bad = [], lines = [];
+  for (const deg of [15, 30, 45, 60]) for (const W of [100, 300, 700, 1500]) {
+    const a = await duo(W, { pieces: [wedge(deg, 64)] }, V(200, 0, 0), 200 / W + 2.5);
+    for (const [nm, ps] of [['cut across', cut(deg, 64, 0.37)], ['cut along', halves(deg, 64)], ['short toe piece', cut(deg, 64, 0.05)]]) {
+      const b = await duo(W, { pieces: ps }, V(200, 0, 0), 200 / W + 2.5);
+      let dx = 0, dv = 0; a.r.rows.forEach((q, i) => { const o = b.r.rows[i]; dx = Math.max(dx, Math.abs(q.x - o.x), Math.abs(q.z - o.z)); dv = Math.max(dv, Math.abs(q.vx - o.vx)); });
+      if (dx > 2.5 || broken(b.sim, b.r)) { bad.push(`${nm} ${deg}/${W}: up to ${f1(dx)} u, ${f1(dv)} u/s apart, ${why(b.sim, b.r)}`); dump(`${nm} ${deg}/${W} whole`, a.r, 2); dump(`${nm} ${deg}/${W} cut`, b.r, 2); }
+      lines.push(dx);
+    }
+  }
+  report('(13a) a ramp cut in two pieces throws him as the whole one does (15..60 degrees, 100..1500 u/s; cut across, along, and a sliver of a toe)', bad, [`${lines.length} runs, trajectories at most ${f2(Math.max(...lines))} u apart`]);
+  const b2 = [], l2 = [];
+  for (const [deg, W] of [[15, 150], [15, 330], [15, 400], [30, 400], [30, 600]]) {
+    const L = 48 / Math.tan(deg * RAD), sim = await mover(W, { pieces: [wedge(deg, 48), boxPc(-L - 600, -96, 0, -L, 96, 48)] }), p = sim.addPlayer(V(200, 0, 0)), r = follow(sim, p);
+    // too slow to be thrown up it: he walks up
+    if (W === 150) p._brain = (s, q) => { q._yaw = 180; q._keys = q._pos.z > 4 && q._pos.x - (s.wall('mv')?._pos.x || 0) > -L - 300 ? KEYS.FORWARD : 0; };
+    sim.run(200 / W + 3);
+    dump(`deck ${deg}/${W}`, r, 6);
+    const e = lastRow(r); let shove = 0;
+    for (let i = 1; i < r.rows.length; i++) if (r.rows[i - 1].z > 20) shove = Math.max(shove, Math.abs(r.rows[i].vx - r.rows[i - 1].vx));
+    if (Math.abs(e.z - 48) > 0.3 || e.rx > -L - 1 || Math.abs(e.vx - W) > 2 || shove > 60 || broken(sim, r)) b2.push(`${deg}/${W}: end rel ${f1(e.rx)} z ${f2(e.z)} vx ${f1(e.vx)}, largest speed step ${f1(shove)}, ${why(sim, r)}`);
+    l2.push(`${deg}/${W} at rel ${f1(e.rx)}, largest speed step ${f1(shove)}`);
+  }
+  report('(13b) wedge followed by a box deck: up the slope, over the joint without a shove, and to rest on the deck', b2, l2);
+}
+
+async function s14() {
+  console.log('\n(14) standing and walking on slopes');
+  { // standing still
+    const bad = [], lines = [];
+    for (const [what, k, W] of [['parked', 0, 0], ['driving at him', 0, 200], ['moving away', 2, 200], ['moving sideways', 1, 200], ['moving away fast', 2, 700], ['moving sideways fast', 3, 700]]) for (const deg of [10, 30, 45]) {
+      const d = -48 / Math.tan(deg * RAD) + HALF, a = k * 90 * RAD;
+      const { sim, r, e } = await duo(W, { pieces: [turnPc(wedge(deg, 96, { half: 200 }), k)] }, V(d * Math.cos(a), d * Math.sin(a), 48.3), 3, { vel: V(W, 0, 0) });
+      dump(`stand ${what} ${deg}`, r, 6, 0, 8);
+      const s = r.rows[20], slid = Math.hypot(e.rx - s.rx, e.ry - s.ry);
+      if (slid > 0.5 || Math.abs(e.z - s.z) > 0.2 || Math.abs(e.z - 48) > 3 || broken(sim, r)) bad.push(`${what} ${deg}: moved ${f1(e.rx - s.rx)},${f1(e.ry - s.ry)}, z ${f1(s.z)} -> ${f1(e.z)}, ${why(sim, r)}`);
+      lines.push(`${what} ${deg}: ${f2(slid)}`);
+    }
+    report('(14a) standing on a walkable slope, parked or moving any way: no sliding, he rides it (u moved in 2.7 s)', bad, lines);
+  }
+  { // walking over a roof: up one side, 64 u of flat top, down the other
+    const bad = [], lines = [];
+    for (const deg of [10, 20, 30, 45]) {
+      const H = 64, t = Math.tan(deg * RAD), L = H / t, pc = prism([[0, 0], [-L, H], [-L - 64, H], [-2 * L - 64, 0]], -400, 400);
+      const surf = (rx) => Math.max(0, Math.min(H, -(rx - HALF) * t, (rx + HALF + 2 * L + 64) * t));
+      for (const dir of [1, -1]) {
+        const { sim, r, e } = await duo(0, { pieces: [pc] }, V(dir > 0 ? -2 * L - 264 : 200, 0, 0), (2 * L + 364) / 250 + 1, { yaw: dir > 0 ? 0 : 180 }, KEYS.FORWARD);
+        const over = r.rows.filter((q) => q.rx < HALF - 8 && q.rx > -2 * L - 64 - HALF + 8);
+        const slow = Math.min(...over.map((q) => Math.abs(q.vx))), fast = Math.max(...over.map((q) => Math.abs(q.vx))), hop = Math.max(...over.map((q) => q.z - surf(q.rx)));
+        dump(`walk ${deg} dir ${dir}`, r, 4, 0, 60);
+        if (slow < 225 || fast > 265 || hop > 1 || e.z > 0.1 || (dir > 0 ? e.rx < 80 : e.rx > -2 * L - 120) || broken(sim, r)) bad.push(`${deg} dir ${dir}: ${f1(slow)}..${f1(fast)} u/s, up to ${f2(hop)} u off the surface, end ${f1(e.rx)},${f1(e.z)}, ${why(sim, r)}`);
+        lines.push(`${deg}: ${f1(slow)}..${f1(fast)} u/s, off the surface ${f2(hop)}`);
+      }
+      const x = -L / 2 + HALF, { sim, r, e } = await duo(0, { pieces: [pc] }, V(x, -350, onSlope(deg, x) + 0.2), 2.6, { yaw: 90 }, KEYS.FORWARD);
+      const v = Math.max(...r.rows.map((q) => q.vy));
+      if (Math.abs(e.rx - x) > 1 || v < 235 || v > 265 || Math.abs(e.ry + 350 - 650) > 60 || broken(sim, r)) bad.push(`across ${deg}: drifted ${f2(e.rx - x)}, ${f1(v)} u/s, went ${f1(e.ry + 350)}, ${why(sim, r)}`);
+    }
+    report('(14b) walking up, over the top, down and across a parked slope of 10..45 degrees at about 250 u/s, no hop, no catch at the toe', bad, lines);
+  }
+  { // walk key, duck, strafe, jump, parked and on a moving ramp
+    const bad = [], lines = [], pc = wedge(30, 96, { half: 400 }), x = -60, z0 = onSlope(30, x);
+    for (const [what, k, want, o] of [['walk key', KEYS.WALK | KEYS.FORWARD, 130, {}], ['ducked', KEYS.FORWARD, 85, { duck: true }], ['strafing right', KEYS.RIGHT, 250, { yaw: 180 }]]) for (const W of [0, 300]) {
+      const { sim, r, e } = await duo(W, { pieces: [pc] }, V(x, -300, z0 + 0.2), 1.5, { yaw: 90, vel: V(W, 0, 0), ...o }, k);
+      if (Math.abs(e.vy - want) > 0.06 * want || Math.abs(e.rx - x) > 1.5 || broken(sim, r)) bad.push(`${what} at ${W}: ${f1(e.vy)} want ${want}, drift ${f1(e.rx - x)}, ${why(sim, r)}`);
+      lines.push(`${what} at ${W}: ${f1(e.vy)}`);
+    }
+    for (const W of [0, 300]) {
+      const { sim, p, r } = await duo(W, { pieces: [pc] }, V(x, 0, z0 + 0.2), 0.5, { vel: V(W, 0, 0) }); press(p, KEYS.JUMP); sim.run(1.6);
+      dump(`jump at ${W}`, r, 6);
+      const e = lastRow(r), landed = r.rows.some((q) => q.t > 1.2 && Math.abs(q.z - z0) < 1), again = r.rows.some((q) => q.t > 1.5 && q.z - z0 > 2);
+      if (r.apex - z0 < 50 || r.apex - z0 > 62 || !landed || again || Math.abs(e.rx - x) > 40 || broken(sim, r)) bad.push(`jump at ${W}: rose ${f1(r.apex - z0)}, landed ${landed}, again ${again}, moved ${f1(e.rx - x)}, ${why(sim, r)}`);
+      lines.push(`jump at ${W}: rose ${f1(r.apex - z0)}, slid ${f1(e.rx - x)} u down on landing, no second hop while JUMP is held`);
+    }
+    report('(14c) walk key, ducked, strafing and jumping on a slope, parked and at 300 u/s', bad, lines);
+  }
+  { // too steep
+    const bad = [], lines = [];
+    for (const W of [0, 200]) {
+      const z = onSlope(60, -70), { sim, r, e } = await duo(W, { pieces: [turnPc(wedge(60, 200, { half: 200 }), W ? 1 : 0)] }, W ? V(0, -70, z + 0.3) : V(-70, 0, z + 0.3), 1.5, { vel: V(W, 0, 0) });
+      dump(`slide 60 at ${W}`, r, 6);
+      const top = Math.max(...r.rows.map((q) => Math.hypot(W ? 0 : q.vx, q.vy, q.vz))), u = Math.sqrt(2 * G * z);
+      if (e.z > 0.5 || Math.abs(top - u) > 0.08 * u || broken(sim, r)) bad.push(`at ${W}: z ${f1(e.z)}, reached ${f1(top)} u/s, without friction ${f1(u)}, ${why(sim, r)}`);
+      lines.push(`at ${W}: slid to the floor, ${f1(top)} u/s (${f1(u)})`);
+    }
+    report('(14d) a 60 degree slope is no ground: he slides off it at the speed gravity gives', bad, lines);
+  }
+  { // a sloped piece with a low upright edge and a flat top, and one too high
+    const bad = [], lines = [];
+    for (const h of [8, 17, 24]) {
+      const { sim, r, e } = await duo(0, { pieces: [prism([[0, 0], [0, h], [-200, h], [-240, 0]], -96, 96)] }, V(100, 0, 0), 1, { yaw: 180 }, KEYS.FORWARD), up = r.apex;
+      if ((h <= 18 ? up < h || e.rx > -30 : up > 1 || e.rx < 15) || broken(sim, r)) bad.push(`ledge ${h}: z up to ${f1(up)}, x ${f1(e.rx)}, ${why(sim, r)}`);
+      lines.push(`ledge ${h}: ${up > 1 ? 'stepped on' : 'stopped'}`);
+    }
+    report('(14e) low ledges of a sloped piece are stepped onto when walked into, a 24 u one is a wall', bad, lines);
+  }
+}
+
+// a wall [-t/2, t/2] x [-96, 96] x [0, 176] minus a convex hole ((y, z) corners), as convex pieces: what is outside one of its edges after another
+function holed(hole, t = 16, half = 96, top = 176) {
+  const area = (P) => P.reduce((a, q, i) => { const n = P[(i + 1) % P.length]; return a + q[0] * n[1] - n[0] * q[1]; }, 0) / 2, r = (q) => Math.round(q * 1000) / 1000;
+  const clip = (P, a, b, side) => {
+    const d = (q) => side * ((b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0])), out = [];
+    P.forEach((q, i) => { const n = P[(i + 1) % P.length], dq = d(q), dn = d(n); if (dq >= 0) out.push(q); if (dq * dn < 0) { const f = dq / (dq - dn); out.push([q[0] + (n[0] - q[0]) * f, q[1] + (n[1] - q[1]) * f]); } });
+    return out;
+  };
+  const H = area(hole) > 0 ? hole : [...hole].reverse(), out = [];
+  let rest = [[-half, 0], [half, 0], [half, top], [-half, top]];
+  H.forEach((a, i) => {
+    const b = H[(i + 1) % H.length], off = clip(rest, a, b, -1); rest = clip(rest, a, b, 1);
+    if (off.length >= 3 && Math.abs(area(off)) > 0.5) out.push(bounded(off.flatMap(([y, z]) => [[-t / 2, r(y), r(z)], [t / 2, r(y), r(z)]])));
+  });
+  return out;
+}
+// how much room the player's outline has inside the hole at (y, z); < 0: he doesn't fit
+function room(hole, y, z, h) {
+  const turn = hole.reduce((s, q, i) => { const n = hole[(i + 1) % hole.length]; return s + q[0] * n[1] - n[0] * q[1]; }, 0) > 0 ? 1 : -1; let m = Infinity;
+  hole.forEach((q, i) => { const n = hole[(i + 1) % hole.length], l = Math.hypot(n[0] - q[0], n[1] - q[1]); for (const cy of [y - HALF, y + HALF]) for (const cz of [z, z + h]) m = Math.min(m, turn * ((n[0] - q[0]) * (cz - q[1]) - (n[1] - q[1]) * (cy - q[0])) / l); });
+  return m;
+}
+const HOLES = {
+  'triangle, point up': { hole: [[-90, -20], [90, -20], [0, 170]], floor: 0 },
+  'triangle, point down': { hole: [[0, 4], [90, 170], [-90, 170]], floor: 50 },
+  diamond: { hole: [[0, 4], [88, 88], [0, 172], [-88, 88]], floor: 52 },
+  'round (16 sides)': { hole: Array.from({ length: 16 }, (_, i) => [78 * Math.cos((i + 0.5) * Math.PI / 8), 84 + 78 * Math.sin((i + 0.5) * Math.PI / 8)]), floor: 50 },
+};
+
+async function s15() {
+  console.log('\n(15) holes of any shape in a moving wall');
+  const bad = [], lines = [];
+  for (const [nm, { hole, floor }] of Object.entries(HOLES)) {
+    let fit = 0, no = 0;
+    for (const W of [150, 600, 1500]) for (const duck of [false, true]) for (let y = -72; y <= 72; y += 6) {
+      const m = room(hole, y, floor, duck ? DUCK : STAND);
+      if (Math.abs(m) < 0.4) continue;
+      // on a floor at his own height all the way, so that only the wall acts on him
+      const { sim, r, e } = await duo(W, { pieces: holed(hole), boxes: floor ? [{ mins: [-500, -300, 0], maxs: [11500, 300, floor] }] : [] }, V(200, y, floor), 260 / W + 0.3, { duck });
+      const dx = Math.max(...r.rows.map((q) => Math.abs(q.x - 200))), who = `${nm} y ${y}${duck ? ' ducked' : ''} at ${W}`;
+      if (m > 0) fit++; else no++;
+      if ((m > 0 ? dx > 1 || Math.abs(e.y - y) > 1 : e.rx < 8) || broken(sim, r)) { bad.push(`${who}: ${m > 0 ? 'fits' : 'misses'} by ${f1(Math.abs(m))}, moved x ${f2(dx)} y ${f2(e.y - y)}, ended at rel x ${f1(e.rx)} z ${f1(e.z)}, ${why(sim, r)}`); dump(who, r, 1); }
+    }
+    lines.push(`${nm}: ${fit} fitted and passed, ${no} pushed (${holed(hole).length} pieces)`);
+  }
+  report('(15a) triangle up / down, diamond, round: players who fit pass with x changed < 1 u, the others are pushed along', bad, lines);
+  const b2 = [], l2 = [];
+  for (const [nm, { hole }] of Object.entries(HOLES)) for (const W of [0, 60, 300]) {
+    const sim = await mover(W, { pieces: holed(hole, 1600) });
+    const ps = [0, 1, 2, 3, 4, 5].map((i) => { let next = 0; return sim.addPlayer(V(-300 + i * 100, 0, 70), (s, q) => {
+      if (s.time < next) return;
+      next = s.time + 0.1 + rand() * 0.5; q._yaw = rand() * 360 - 180; q._keys = [1, 2, 4, 8, 5, 9, 0][Math.floor(rand() * 7)] | (rand() < 0.4 ? KEYS.JUMP : 0);
+    }, { vel: V(W, 0, 0) }); });
+    const rs = ps.map((q) => follow(sim, q)); let fast = 0, out = 0;
+    sim.hooks.push((s) => { for (const q of ps) {
+      const w = s.wall('mv'); if (!w) continue;
+      if (Math.abs(q._pos.x - w._pos.x) > 750) { q._pos.x = w._pos.x; q._vel.x = W; continue; }        // back to the middle before he walks out of the end
+      fast = Math.max(fast, Math.hypot(q._vel.x - W, q._vel.y)); if (room(hole, q._pos.y, q._pos.z, STAND) < -0.5) out++;
+    } });
+    sim.run(12);
+    const worst = Math.max(...rs.map((r) => r.worst)), top = Math.max(...rs.map((r) => Math.max(...r.rows.slice(30).map((q) => q.vz)))), sk = rs.reduce((a, r) => a + r.skips, 0);
+    if (worst > 0.5 || out || sk || fast > 420 + W || top > 310 || sim.apiProblems().length) b2.push(`${nm} at ${W}: overlap ${f2(worst)}, outside the hole ${out}, skips ${sk}, fastest ${f1(fast)} level ${f1(top)} up ${sim.apiProblems().join('|')}`);
+    l2.push(`${nm} at ${W}: fastest ${f1(fast)} level, ${f1(top)} up`);
+  }
+  report('(15b) 6 players strafing and jumping inside each hole (a 1600 u long one, 0 / 60 / 300 u/s, 12 s): never outside its edges, never thrown', b2, l2);
+  const b3 = [], l3 = [];
+  for (const y of [-36, -20, 20, 36]) for (const W of [0, 200]) {
+    const { sim, r, e } = await duo(W, { pieces: holed(HOLES['triangle, point down'].hole, 1200) }, V(0, y, 102), 2.5, { vel: V(W, 0, 0) });
+    dump(`V from y ${y} at ${W}`, r, 4);
+    if (Math.abs(e.y) > 2 || Math.abs(e.rx) > 3 || broken(sim, r)) b3.push(`from y ${y} at ${W}: ended y ${f1(e.y)} z ${f1(e.z)} rel x ${f1(e.rx)}, ${why(sim, r)}`);
+    l3.push(`${y} at ${W} -> y ${f1(e.y)} z ${f1(e.z)}`);
+  }
+  report('(15c) landing on the steep edge of a V hole he slides to the middle and stays there', b3, l3);
+  // ducked through a hole he can't stand in, and up inside it: CS:GO would have kept him ducked; here the never-solid wall passes him
+  const b4 = [], l4 = [], small = [[0, 40], [70, 80], [0, 120], [-70, 80]];
+  for (const W of [100, 300]) {
+    const sim = await mover(W, { pieces: holed(small, 80), boxes: [{ mins: [-500, -300, 0], maxs: [11500, 300, 53] }] }), p = sim.addPlayer(V(200, 0, 53), null, { duck: true }), r = follow(sim, p);
+    let up = false; sim.hooks.push((s) => { if (!up && s.wall('mv') && Math.abs(p._pos.x - s.wall('mv')._pos.x) < 6) { up = true; p._ctl.duck = false; } });
+    sim.run(300 / W + 0.5);
+    const e = lastRow(r), dx = Math.max(...r.rows.map((q) => Math.abs(q.x - 200))), v = Math.max(...r.rows.map((q) => Math.hypot(q.vx, q.vy, q.vz)));
+    if (!up || dx > 1 || v > 20 || e.o > 0.5 || r.solid || sim.apiProblems().length) b4.push(`at ${W}: stood up ${up}, moved ${f1(dx)}, ${f1(v)} u/s, at the end overlap ${f2(e.o)}`);
+    l4.push(`at ${W}: moved ${f2(dx)} u`);
+  }
+  report('(15d) standing up inside a diamond hole too low for it: not thrown out, the wall passes him', b4, l4);
+}
+
+async function s16() {
+  console.log('\n(16) boxes and sloped pieces in one mover, and a crowd');
+  { // a mixed mover's boxes behave as a box mover's do
+    const bad = [], lines = [];
+    const slab = boxPc(-4, -64, 0, 4, 64, 96), spare = bounded([[0, 300, 0], [30, 300, 0], [0, 330, 0], [0, 300, 30]]);       // a sloped piece out of the way
+    for (const W of [0, 200, 900]) for (const [what, keys, yaw, y] of [['standing', 0, 0, 0], ['walking at it', KEYS.FORWARD, 180, 0], ['walking along it', KEYS.FORWARD, 90, -40], ['at its edge', 0, 0, 78]]) {
+      const run = (pieces) => duo(W, { pieces }, V(150, y, 0), W ? 150 / W + 1.5 : 2, { yaw }, keys);
+      const a = await run([slab]), b = await run([slab, spare]);
+      let d = 0; a.r.rows.forEach((q, i) => { const o = b.r.rows[i]; d = Math.max(d, Math.hypot(q.x - o.x, q.y - o.y, q.z - o.z)); });
+      if (d > 0.5 || broken(b.sim, b.r)) { bad.push(`${what} at ${W}: ${f2(d)} u apart, ${why(b.sim, b.r)}`); dump(`${what} ${W} box`, a.r, 3); dump(`${what} ${W} mixed`, b.r, 3); }
+      lines.push(d);
+    }
+    report('(16a) a box in a mover that also has a sloped piece pushes and blocks as in a mover of boxes only', bad, [`${lines.length} runs, at most ${f2(Math.max(...lines))} u apart`]);
+  }
+  const LANES = [-1100, -750, -300, 100, 400, 750, 1100];
+  const lane = (n, i, pieces, speed) => group({ names: [n], pieces, trains: { [n]: train({ speed, maxSpeed: speed }) }, nodes: [node(n + 'A', [-900, LANES[i], 0], { out: reverseAt() }), node(n + 'B', [900, LANES[i], 0], { out: reverseAt() })] });
+  const shift = (pc, x, y) => bounded(pc.verts.map((q) => [q[0] + x, q[1] + y, q[2]]));
+  const crowd = async (boxOnly) => {
+    const L = 48 / Math.tan(30 * RAD), up = wedge(30, 48, { half: 90 }), steep = wedge(45, 64);
+    const groups = [lane('ramp', 0, [steep, shift(turnPc(steep, 2), -128, 0)], 500), lane('roof', 1, [up, boxPc(-L - 100, -90, 0, -L, 90, 48), shift(turnPc(up, 2), -2 * L - 100, 0)], 250),
+      lane('holes', 2, [...holed(HOLES['triangle, point down'].hole).map((q) => shift(q, 0, -97)), ...holed(HOLES['round (16 sides)'].hole).map((q) => shift(q, 0, 97))], 220),
+      lane('slab', 3, SLAB, 300), lane('tri', 4, holed(HOLES['triangle, point up'].hole), 350), lane('plough', 5, [bounded([[60, 0], [-20, -90], [-20, 90]].flatMap(([x, y]) => [[x, y, 0], [x, y, 80]]))], 400), lane('steep', 6, [wedge(60, 90, { lip: 4 })], 450)];
+    if (boxOnly) for (const g of groups) for (const n of g.names) g.pieces[n] = g.pieces[n].map((q) => ({ mins: q.mins, maxs: q.maxs }));
+    const sim = await new Sim({ version: 2, inputs: {}, groups }, { arena: { x0: -1300, x1: 1300, y0: -1300, y1: 1300 }, source: true, boxes: [{ mins: [200, -760, 0], maxs: [260, -700, 200] }, { mins: [-600, -1120, 0], maxs: [-560, -1060, 200] }] }).load();
+    for (let i = 0; i < 64; i++) {
+      const y = LANES[i % 7]; let next = 0;
+      const p = sim.addPlayer(V(-1200 + rand() * 2400, y - 80 + rand() * 160, 0), (s, q) => {
+        if (Math.abs(q._pos.y - y) > 170) q._yaw = q._pos.y > y ? -90 : 90; else if (s.time >= next) q._yaw = rand() * 360 - 180;
+        if (s.time < next) return;
+        next = s.time + 0.2 + rand() * 1.2; q._ctl.duck = rand() < 0.15;
+        q._keys = (rand() < 0.25 ? 0 : KEYS.FORWARD) | (rand() < 0.2 ? KEYS.JUMP : 0) | (rand() < 0.1 ? KEYS.LEFT : 0);
+      });
+      if (sim.solidAt(p._pos, STAND)) p._pos.x += 120;
+    }
+    const c = { sim, worst: 0, bad: 0, skipped: 0, solid: 0, apex: 0, where: {} };
+    sim.hooks.push((s) => { if (s.thought) for (const p of s.players) {
+      c.apex = Math.max(c.apex, p._pos.z); if (s.solidAt(p._pos, p._ducked ? DUCK : STAND)) c.solid++;
+      const o = boxOnly ? 0 : s.overlap(p); if (o <= 0.5) continue;
+      if (s.skipTick.get(p._slot) === s.tick) { c.skipped++; continue; }
+      c.bad++; c.worst = Math.max(c.worst, o);
+      const w = s.walls().sort((a, b) => Math.abs(a._pos.y - p._pos.y) - Math.abs(b._pos.y - p._pos.y))[0]; c.where[w._base] = (c.where[w._base] || 0) + 1;
+      if (TRACE && c.bad < 16) console.log(`   overlap ${f2(o)} slot ${p._slot} t ${s.time.toFixed(3)} near ${w._base} rel ${f2(p._pos.x - w._pos.x)},${f2(p._pos.y - w._pos.y)},${f2(p._pos.z)} v ${f1(p._vel.x)},${f1(p._vel.y)},${f1(p._vel.z)} duck ${p._ducked} tp ${p._scriptTp}`);
+    } });
+    sim.run(boxOnly ? 30 : 75);
+    const ns = sim.thinkNs.slice(128).sort((a, b) => a - b);
+    c.med = (ns[ns.length >> 1] / 1000).toFixed(0); c.p99 = (ns[Math.floor(ns.length * 0.99)] / 1000).toFixed(0); c.pushes = sim.players.reduce((a, p) => a + p._scriptTp, 0);
+    return c;
+  };
+  const a = await crowd(false), b = await crowd(true);
+  check('(16b) 64 random players among ramps, a roof with a box deck, holed walls, a plough and a box wall for 75 s: no overlap > 0.5 u, never in the world',
+    a.bad === 0 && a.solid === 0 && a.pushes > 1000 && !a.sim.apiProblems().length,
+    withApi(a.sim, `${a.pushes} pushes, highest ${f1(a.apex)} u, overlaps > 0.5 u: ${a.bad} (worst ${f2(a.worst)}${a.bad ? ' ' + JSON.stringify(a.where) : ''}), in the world ${a.solid}, left inside by a skipped push: ${a.skipped} player-ticks; `
+      + `script time per think median ${a.med} us, p99 ${a.p99} us; the same movers as bounding boxes (30 s, ${b.pushes} pushes): median ${b.med} us, p99 ${b.p99} us`));
+}
+
+async function s17() {
+  console.log('\n(17) hand-written and malformed pieces');
+  const v = wedge(30, 48).verts, run = (pieces) => duo(600, { pieces }, V(200, 0, 0), 1.5);
+  const whole = await run([wedge(30, 48)]), bare = await run([{ verts: [...v].reverse() }]), extra = await run([{ verts: [...v, v[0], [-20, 0, 5], [-20, 96, 0]] }]);
+  const far = (o) => Math.max(...whole.r.rows.map((q, i) => Math.hypot(q.x - o.r.rows[i].x, q.z - o.r.rows[i].z)));
+  check('(17a) corners only (no mins / maxs), in any order, with doubled and inner points: the same ramp', far(bare) < 0.1 && far(extra) < 0.1 && whole.r.apex > 70 && !broken(bare.sim, bare.r) && !broken(extra.sim, extra.r), withApi(bare.sim, `apart by ${f2(far(bare))} and ${f2(far(extra))} u, apex ${f1(bare.r.apex)}`));
+  const bad = [], lines = [], box = { mins: [-4, -64, 0], maxs: [4, 64, 96] };
+  for (const [what, pc, push] of [['flat', { ...box, verts: [[-4, -64, 0], [4, -64, 0], [4, 64, 0], [-4, 64, 0], [0, 0, 0]] }, true], ['three corners', { ...box, verts: [[-4, -64, 0], [4, 64, 0], [4, 64, 96]] }, true],
+    ['three corners, no bounds', { verts: [[-4, -64, 0], [4, 64, 0], [4, 64, 96]] }, true], ['no corners, no bounds', { verts: [] }, false], ['rubbish', { verts: [null, 'x', [1, NaN, 2]] }, false]]) {
+    const { sim, r, e } = await run([pc]), said = sim.logs.filter((l) => /not a solid shape/.test(l)).length, moved = !!e && e.x > 300;
+    if (said !== 1 || moved !== push || sim.apiProblems().length) bad.push(`${what}: ${said} log lines, pushed ${moved} ${sim.apiProblems().join('|')}`);
+    lines.push(`${what}: ${push ? 'its bounds push' : 'left out'}`);
+  }
+  report('(17b) a malformed piece falls back to its bounds as a box (left out when it has none), with one log line', bad, lines);
+}
+
 async function smoke(file) {
   const t = JSON.parse(fs.readFileSync(file, 'utf8'));
   console.log('\n(smoke) ' + file + ': ' + t.groups.length + ' paths, ' + Object.keys(t.inputs).length + ' inputs');
@@ -635,7 +1173,8 @@ try {
   console.log(`scriptmover_sim: tools/scriptmover.js against the stand-in engine, seed ${SEED}`);
   if (TABLE) await smoke(TABLE);
   else {
-  await s1(); await s2(); await s3(); await s4(); await s5(); await s6(); await s7(); await s8();
+  const all = { 1: s1, 2: s2, 3: s3, 4: s4, 5: s5, 6: s6, 7: s7, 8: s8, 9: s9, 10: s10, 11: s11, 12: s12, 13: s13, 14: s14, 15: s15, 16: s16, 17: s17 };
+  for (const k of Object.keys(all)) if (!ONLY || ONLY === k) await all[k]();
   }
 } catch (e) {
   check('test harness', false, e.stack || String(e));

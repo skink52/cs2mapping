@@ -5,7 +5,11 @@ work in game (skink52, 19 Dec 2026). This tool does the map half of the replacem
 pushing and blocking players, letting them through holes) is tools/scriptmover.js, the template you copy into the addon.
 
 For each func_tracktrain / func_tanktrain matched by --movers (fnmatch on targetname, case-insensitive):
-- its meshes must be axis-aligned boxes (8 vertices): each becomes a collision piece, relative to the entity origin, in the script's table;
+- its meshes become collision pieces in the script's table, relative to the entity origin (tools/moverhull.py does the geometry): an
+  axis-aligned box is a box piece {mins, maxs}; a wedge, a rotated block or any other closed convex mesh is one convex piece {mins, maxs,
+  verts}; a closed mesh that isn't convex (a hole of any shape cut through a wall, an arch, an L) is cut into convex pieces that fill
+  exactly the same space. A mesh with faces missing uses its convex hull if it is convex, else its bounding box, with a WARNING. A mesh
+  needing over 64 pieces is simplified, with a WARNING. The log says what each mesh that isn't a box became;
 - it becomes a func_brush, Solidity Never Solid, drawn (train keys dropped, kept as the `scriptmover_train` breadcrumb); it keeps its name,
   meshes, outputs and point_template;
 - movers are grouped by path (the path_track their `target` names); one script handles every group. A path is the path_track chain from
@@ -37,13 +41,16 @@ since the last run (wiring already done is left as it is).
 Names are the map's own: find them with `mapdigest.py <map> --class func_tracktrain` (and func_tanktrain); --movers takes several
 patterns (comma-separated, wildcards, any case). An unnamed train must be named first (Hammer, or vmapedit). Two different movers sharing
 one name are refused with what to do. --js must be a copy of tools/scriptmover.js (it takes the version 2 table); the older one-path
-script ports/ba_jail_seaside/scripts/movingwall.js is refused.
+script ports/ba_jail_seaside/scripts/movingwall.js is refused, and so is a copy from before convex pieces when the table has any (both
+before the map is saved).
 Back the map up first (docs/reference/file-safety.md); <out> may be the same path. Status: the one-way case is in-game verified on a listen
-server (skink52, ba_jail_seaside, 19 Dec 2026, with the older script); reversing, loops, corners, the inputs and outputs and several paths
-are unit tested and simulated only (tools/tests/test_scriptmover.py, tools/tests/scriptmover_sim.mjs). How-to: docs/porting/scripted-movers.md.
+server (skink52, ba_jail_seaside, 19 Dec 2026, with the older script); reversing, loops, corners, the inputs and outputs, several paths and
+convex pieces are unit tested and simulated only (tools/tests/test_scriptmover.py, tools/tests/scriptmover_sim.mjs; in-game test map for
+slopes, ramps and holes: tools/tests/make_ramp_test.py). How-to: docs/porting/scripted-movers.md.
 """
 import argparse, fnmatch, json, math, re, sys, types
 import dmx
+import moverhull as MH
 import vmapedit as V
 
 TRAINS = ('func_tracktrain', 'func_tanktrain')
@@ -60,6 +67,7 @@ TRAIN_OUTPUTS = ('OnStart', 'OnNextPoint', 'OnNext', 'OnArrivedAtDestinationNode
 NODE_OUTPUTS = ('OnPass', 'OnTeleport')
 PATH_DISABLED, PATH_DISABLE_TRAIN, PATH_TELEPORT = 0x1, 0x8, 0x10
 BEGIN, END = '// @scriptmover-begin', '// @scriptmover-end'
+MAX_PIECES = 150   # a mover with more than this gets a warning: every piece is tested against every player near it, every tick
 
 
 def meshes(m, e): return [ch for ch in m.children(e) if m.type(ch) == b'CMapMesh']
@@ -69,16 +77,77 @@ def fnum(x, d=0.0):
     except (TypeError, ValueError): return d
 
 
-def pieces_of(m, e, c):
+def mesh_faces(m, ms):
+    """a CMapMesh's faces as world-space corner loops, outward (node origin, angles and scales applied; a mirroring scale is turned back)"""
+    md = m.g(ms, b'meshData')
+    if md is None: return []
+    dest, nxt, first, vdi = (m.g(md, k) or [] for k in (b'edgeVertexIndices', b'edgeNextIndices', b'faceEdgeIndices', b'vertexDataIndices'))
+    pts = m.mesh_points(ms); sc = m.g(ms, b'scales', [1, 1, 1]); out = []
+    for h0 in first:
+        loop = []; h = h0
+        for _ in range(len(dest)):
+            loop.append(pts[vdi[dest[h]]]); h = nxt[h]
+            if h == h0: break
+        out.append(loop[::-1] if sc[0] * sc[1] * sc[2] < 0 else loop)
+    return out
+
+
+def convex_piece(corners):
+    """a table entry for a convex solid: its corners to 3 decimals, in a fixed order, and their bounds"""
+    vs = sorted({tuple(round(float(x), 3) + 0.0 for x in p) for p in corners})
+    return {'mins': [min(p[k] for p in vs) for k in range(3)], 'maxs': [max(p[k] for p in vs) for k in range(3)], 'verts': [list(p) for p in vs]}
+
+
+def pieces_of(m, e, c, convex=False):
+    """a mover's meshes as table pieces. convex=False: boxes only, a mesh that isn't one as its bounding box (tools/trainpush.js reads no verts)"""
     o = m.origin(e); out = []
-    for ms in meshes(m, e):
+    def say(s):
+        if s not in c.log: c.log.append(s)    # copies of one template say the same
+    for i, ms in enumerate(meshes(m, e)):
         pts = m.mesh_points(ms)
         if not pts: continue
         lo = [min(p[k] for p in pts) for k in range(3)]; hi = [max(p[k] for p in pts) for k in range(3)]
-        if len(pts) != 8 or any(not any(abs(p[k] - b[k]) < 0.05 for b in (lo, hi)) for p in pts for k in range(3)):
+        box = {'mins': [r(lo[k] - o[k]) for k in range(3)], 'maxs': [r(hi[k] - o[k]) for k in range(3)]}
+        if len(pts) == 8 and all(any(abs(p[k] - b[k]) < 0.05 for b in (lo, hi)) for p in pts for k in range(3)):
+            out.append(box); continue         # a plain box: the in-game verified case
+        if not convex:
             c.log.append('scriptmover: WARNING %s has a mesh that is not a box (%d verts): its bounding box is used' % (m.name(e), len(pts)))
-        out.append({'mins': [r(lo[k] - o[k]) for k in range(3)], 'maxs': [r(hi[k] - o[k]) for k in range(3)]})
+            out.append(box); continue
+        what = '%s mesh %d (%d verts)' % (m.name(e), i + 1, len(pts))
+        res = MH.pieces([[[p[k] - o[k] for k in range(3)] for p in f] for f in mesh_faces(m, ms)])
+        if res.kind == 'bounds' or not res.pieces:
+            say('scriptmover: WARNING %s is not a box, %s' % (what, res.note)); out.append(box); continue
+        if len(res.pieces) == 1 and res.pieces[0].box and not res.warn:
+            say('scriptmover: %s: a box%s' % (what, ' (%s)' % res.note if res.note else '')); out.append(box); continue
+        nb = 0
+        for p in res.pieces:
+            if p.box: nb += 1; out.append({'mins': [round(x, 3) + 0.0 for x in p.corners[0]], 'maxs': [round(x, 3) + 0.0 for x in p.corners[1]]})
+            else: out.append(convex_piece(p.corners))
+        n = len(res.pieces)
+        say('scriptmover: %s%s: %d convex piece%s%s%s' % ('WARNING ' if res.warn else '', what, n, '' if n == 1 else 's',
+                                                          ' (%d of them boxes)' % nb if nb else '', '; ' + res.note if res.note else ''))
+    if len(out) > MAX_PIECES:
+        say('scriptmover: WARNING %s has %d collision pieces (over %d): the script tests each one against every player near it; simplify its '
+            'meshes' % (m.name(e), len(out), MAX_PIECES))
     return out
+
+
+def same_pieces(a, b):
+    """the same mover twice? Plain boxes (2 decimals) must match to the digit; cut meshes (3 decimals) allow the float noise of copies placed at
+    different spots"""
+    if a == b: return True
+    if len(a) != len(b): return False
+    tol = 0.02 if any('verts' in p for p in a) else 0.005
+    near = lambda x, y: all(abs(x[k] - y[k]) <= tol for k in range(3))
+    def same(p, q):
+        if not (near(p['mins'], q['mins']) and near(p['maxs'], q['maxs']) and ('verts' in p) == ('verts' in q)): return False
+        return 'verts' not in p or (len(p['verts']) == len(q['verts']) and all(any(near(v, w) for w in q['verts']) for v in p['verts']))
+    left = list(b)
+    for p in a:
+        k = next((i for i, q in enumerate(left) if same(p, q)), None)
+        if k is None: return False
+        left.pop(k)
+    return True
 
 
 def by_name(m, n):
@@ -202,11 +271,11 @@ def run(m, c, movers, script, cs_script, kill_at_override=None):
     # one table entry per name: movers that share a name must be the same mover (several copies of one template are fine)
     pieces = {}; path_of = {}
     for e in trains:
-        n = m.name(e); ps = pieces_of(m, e, c); pth = (T(e).get('target') or '').lower()
-        if n in pieces and (pieces[n] != ps or path_of[n] != pth):
+        n = m.name(e); ps = pieces_of(m, e, c, convex=True); pth = (T(e).get('target') or '').lower()
+        if n in pieces and (not same_pieces(pieces[n], ps) or path_of[n] != pth):
             raise SystemExit('scriptmover: two different movers are both named %r (%s). Give them different names in Hammer (and update '
                              'the outputs that name them) or convert them in separate runs' % (n, ', '.join(label(m, x) for x in trains if m.name(x) == n)))
-        pieces[n] = ps; path_of[n] = pth
+        pieces.setdefault(n, ps); path_of[n] = pth
     names = sorted(pieces); low = [n.lower() for n in names]
     first_of = {}
     for e in trains: first_of.setdefault(m.name(e), e)
@@ -398,13 +467,32 @@ def run(m, c, movers, script, cs_script, kill_at_override=None):
     return table
 
 
-def write_js(path, table):
+def takes_verts(script):
+    """does this copy of scriptmover.js collide convex pieces? Looks for code (outside the table and comments) that reads a piece's verts"""
+    if BEGIN in script and END in script: script = script[:script.index(BEGIN)] + script[script.index(END):]
+    code = re.sub(r'/\*.*?\*/', '', script, flags=re.S)
+    code = '\n'.join(re.sub(r'(^|\s)//.*$', '', ln) for ln in code.splitlines())
+    return bool(re.search(r'\.\s*verts\b|\[\s*["\']verts["\']\s*\]|\{[^{}]*\bverts\b[^{}]*\}\s*(=|of\b)', code))
+
+
+def read_js(path, table):
+    """the script's text; SystemExit if it isn't a script that can take this table"""
     with open(path, encoding='utf-8', newline='') as f: s = f.read()
     if BEGIN not in s or END not in s or s.index(END) < s.index(BEGIN):
         raise SystemExit('scriptmover: %s has no %s ... %s block' % (path, BEGIN, END))
     if '"version": 2' not in s[s.index(BEGIN):s.index(END)] and 'MOVER.groups' not in s:
         raise SystemExit('scriptmover: %s takes the older one-path table (ports/ba_jail_seaside/scripts/movingwall.js). Copy '
                          'tools/scriptmover.js into the addon instead and pass that as --js' % path)
+    sloped = sorted({n for g in table['groups'] for n, ps in g['pieces'].items() if any('verts' in p for p in ps)})
+    if sloped and not takes_verts(s):
+        raise SystemExit('scriptmover: %s is an older copy that only collides boxes, and %s ha%s sloped, rotated or holed meshes. Copy the '
+                         'new tools/scriptmover.js over it (keep your settings at the top) and run this again' % (
+                             path, ', '.join(sloped[:6]) + (' ...' if len(sloped) > 6 else ''), 's' if len(sloped) == 1 else 've'))
+    return s
+
+
+def write_js(path, table):
+    s = read_js(path, table)
     nl = '\r\n' if '\r\n' in s else '\n'
     i, j = s.index(BEGIN), s.index(END)
     body = 'const MOVER = ' + json.dumps(table, separators=(', ', ': ')) + ';' + nl
@@ -427,6 +515,7 @@ def main(argv=None):
     if not table: return 1
     if a.dry_run:
         print(json.dumps(table)[:3000]); return 0
+    read_js(a.js, table)      # a script that can't take the table is refused before anything is written
     print('pruned %d orphaned elements' % m.prune())
     print('saved %d bytes -> %s' % (m.save(a.out), a.out))   # the map first: if it can't be saved, the script keeps its old table
     write_js(a.js, table); print('table -> %s' % a.js)

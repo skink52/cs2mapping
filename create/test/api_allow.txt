@@ -50,13 +50,3 @@ projects/space-racer-cs2/out/addon/maps/scripts/space_racer.js Instance.SetRound
 projects/space-racer-cs2/out/addon/maps/scripts/space_racer.js Instance.EntFireAtName               baseline: not yet moved to the current API
 projects/space-racer-cs2/out/addon/maps/scripts/space_racer.js Instance.GetRoundRemainingTime       baseline: not yet moved to the current API
 projects/space-racer-cs2/out/addon/maps/scripts/space_racer.js Instance.IsFreezePeriod              baseline: not yet moved to the current API
-projects/cs2mapTTT/addon/maps/scripts/ttt.js               Instance.ServerCommand               baseline: not yet moved to the current API
-projects/cs2mapTTT/addon/maps/scripts/ttt.js               Instance.Msg                         baseline: not yet moved to the current API
-projects/cs2mapTTT/addon/maps/scripts/ttt.js               Instance.FindEntityByName            baseline: not yet moved to the current API
-projects/cs2mapTTT/addon/maps/scripts/ttt.js               Instance.FindEntitiesByClass         baseline: not yet moved to the current API
-projects/cs2mapTTT/addon/maps/scripts/ttt.js               Instance.IsWarmupPeriod              baseline: not yet moved to the current API
-projects/cs2mapTTT/addon/maps/scripts/ttt.js               Instance.SetRoundRemainingTime       baseline: not yet moved to the current API
-projects/cs2mapTTT/addon/maps/scripts/ttt.js               Instance.EntFireAtTarget             baseline: not yet moved to the current API
-projects/cs2mapTTT/addon/maps/scripts/ttt.js               Instance.EntFireAtName               baseline: not yet moved to the current API
-projects/cs2mapTTT/addon/maps/scripts/ttt.js               Instance.FindEntitiesByName          baseline: not yet moved to the current API
-projects/cs2mapTTT/addon/maps/scripts/ttt.js               Instance.ClientCommand               baseline: not yet moved to the current API

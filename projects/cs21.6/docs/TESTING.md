@@ -1,15 +1,15 @@
 # CS2 tests (cs16_dust2, cs16_train, cs16_nuke)
 
 Not all run in CS2 yet. `map cs16_dust2` (then train, nuke) with bots (`bot_quota 10`). One arena per map since r9 (6 Dec 2026),
-up to 32 v 32. After changing the script or HUD, reload the map fully (`disconnect`, then `map`).
+up to 32 v 32. Rows ticked on 20 Dec 2026 were confirmed in game by skink52 (AUG / SG 553 with no zoom accepted). After changing the script or HUD, reload the map fully (`disconnect`, then `map`).
 
 ## Arena addons
 
-- [ ] (r9) One arena per map, up to 32 v 32: everyone spawns in the same map, enough spawns at 32 a side; no map change after 10 rounds.
+- [x] (r9) One arena per map, up to 32 v 32: everyone spawns in the same map, enough spawns at 32 a side; no map change after 10 rounds.
 - [ ] Both bomb sites work (plant, defuse, explode); the HUD C4 icon blinks in a site.
-- [ ] (r9) Radar: standing on B (dust2: the tunnels site, west) the minimap says B, on A it says A, on all three maps. Planting
+- [x] (r9) Radar: standing on B (dust2: the tunnels site, west) the minimap says B, on A it says A, on all three maps. Planting
       works on both sites.
-- [ ] (r15) nuke: guns no longer dark in sunlit places (4 of its 6 probe tiles were baked inside out).
+- [x] (r15) nuke: guns no longer dark in sunlit places (4 of its 6 probe tiles were baked inside out).
 - [x] (r15) dust2: guns no longer dark out of the B tunnels onto the site (skink52, 7 Dec: fixed by the sky change).
 - [ ] (r15) The sky looks as before on all three maps (CS2's sky on the toolsskybox faces now, no moondome faces): no holes,
       no grey or black patches where the sky was.
@@ -22,22 +22,22 @@ up to 32 v 32. After changing the script or HUD, reload the map fully (`disconne
 - [ ] `!buy ak47`, `!hud classic`, `!help` work (on the Slime server too).
 - [ ] 1.6 gun models (23): first and third person, in the hand, mag drops on reload, dropped guns on the floor.
 - [ ] Galil and MAC-10: the mag comes out in the hand on reload and a mag drops.
-- [ ] (r12) FAMAS and Galil: no see-through gap on the handguard from the grip to the trigger (player's side), nor from any angle.
+- [x] (r12) FAMAS and Galil: no see-through gap on the handguard from the grip to the trigger (player's side), nor from any angle.
 - [ ] (r4) AUG and M4A1: only the mag leaves on reload (scope, handle, grip stay).
-- [ ] (r13) AUG / SG 553: right click does nothing (no zoom), normal walk speed, shots come from the gun.
+- [x] (r13) AUG / SG 553: right click does nothing (no zoom), normal walk speed, shots come from the gun.
 - [ ] (r4) P2000 (CT inventory pistol): the 1.6 USP without silencer, mag drops on reload.
-- [ ] (r6) Glock: one shot sounds like one shot, a burst like three.
+- [x] (r6) Glock: one shot sounds like one shot, a burst like three.
 - [ ] CS:S Elites: both guns in the hands (first and third person), slides move when firing, mags drop on reload.
 - [ ] CS:S HE / flash / smoke: in the hand, the pin and lever come off when thrown, the thrown grenade looks right.
-- [ ] (r13) Flashbang and smoke: the can is solid and round all the way round in your hand, no invisible faces; HE the same.
+- [x] (r13) Flashbang and smoke: the can is solid and round all the way round in your hand, no invisible faces; HE the same.
 - [ ] CS:S C4: in the hand, planting animation, the planted bomb on the ground.
-- [ ] (r17) Round end: "Terrorists win" / "Counter-Terrorists win" / "Round draw" heard once (CS2's announcer); "Bomb has been
+- [x] (r17) Round end: "Terrorists win" / "Counter-Terrorists win" / "Round draw" heard once (CS2's announcer); "Bomb has been
       planted" and "Bomb has been defused" once too.
 - [ ] (r16) 1.6 knife on the default CT and T knife (first and third person); an inventory knife keeps its own look. `!knife`
       does nothing now (removed: it took the knife away and gave nothing back).
-- [ ] (r10) Player models (all 8 classes): heads 2 u lower (shorter neck) and shoulders 4 u up; heads no longer look long, no gap
+- [ ] (r10, not confirmed by skink52 20 Dec 2026: being redone, see r18) Player models (all 8 classes): heads 2 u lower (shorter neck) and shoulders 4 u up; heads no longer look long, no gap
       or stretch at the collar, no lump at the back of the neck, head hits still land.
-- [ ] (r11) Press F while the class menu is up (in the buy zone): the buy menu opens and you wear a random model of your team.
+- [x] (r11) Press F while the class menu is up (in the buy zone): the buy menu opens and you wear a random model of your team.
 - [ ] (0.2.4) **E is the buy key.** In a buy zone E opens the buy menu, E again closes it (or only CANCEL, while the cursor is on?); holding E does not make it flicker; walking out closes it. E on a gun on the ground takes the gun, on a door
       opens the door, beside the bomb defuses: no menu. F only inspects. The class menu open: E puts the buy menu over it and he wears a random model.
 - [ ] (r4) CS2's HUD only, the 1.6 buy / class / radio menus and centre messages still show; `!hud raised` brings the 1.6 HUD back.

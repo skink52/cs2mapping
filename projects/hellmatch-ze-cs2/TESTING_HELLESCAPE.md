@@ -1,5 +1,7 @@
 # Hellmatch ZE: in-game test checklist (mg_hellescape)
 
+**20 Dec 2026, skink52: playtested fine.** The issues found, such as zombies spawning outside the map bounds, have been addressed. The rows below are not ticked one by one; a failure that turns up later gets a note here.
+
 Load: `map mg_hellescape` from the tools build, then `bot_add` a few times (or `bot_quota 16`).
 
 ## Map and content

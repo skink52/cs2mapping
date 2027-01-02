@@ -15,6 +15,10 @@
 # CS2 can stay open (tested 7 Nov 2026): start it BEFORE the build and keep it open until the build ends - the compiler uses the
 # running game and dies if CS2 quits mid-build. Only a map loaded in CS2/Hammer blocks the final .vpk copy (retried, then reported).
 # Threads: logical cores - 2, leaving room for the game.
+# Play-while-building (21 Dec 2026): when this install's cs2.exe is running, the compiler and everything it starts (vrad3, vis, nav)
+# run at BelowNormal priority and the default threads drop to 6, so the game keeps its frame rate. Printed at the start.
+#   $env:BUILD_PLAYMODE = 0 never (old behaviour even with CS2 open), 1 always, unset = auto. $env:BUILD_THREADS still wins for threads.
+#   The GPU lightmap bake ("Baking ... lightmap") cannot be throttled this way: don't judge fps during it.
 # Logs: C:\source1\cs2port\logs\<addon>_build.log and logs\stage_d_done.txt
 # Successful builds are marked [in progress, built] in existing_ports.txt.
 
@@ -30,7 +34,8 @@ $OutRoot = Join-Path $env:LOCALAPPDATA 'Temp\valve\hammermapbuild\game'
 $Logs    = Join-Path $Port 'logs'
 $Ports   = Join-Path $Port 'existing_ports.txt'
 $Threads = [string][Math]::Max(1, [Environment]::ProcessorCount - 2)   # 10 on a 12-thread PC: ba_jail_keimusho final 49 min (70 min at 5)
-if ($env:BUILD_THREADS -match '^\d+$') { $Threads = $env:BUILD_THREADS }   # one-off override: $env:BUILD_THREADS = 11
+$ThreadsSet = [bool]($env:BUILD_THREADS -match '^\d+$')
+if ($ThreadsSet) { $Threads = $env:BUILD_THREADS }   # one-off override: $env:BUILD_THREADS = 11
 # maps built without -vis (full / final): their vis data culled things wrongly and the map runs fine with none
 #   ba_jail_keimusho (8 Nov 2026): player bodies vanished at some view angles around the cell block (weapons stayed); vis_enable 0 fixed it, FPS fine
 $NoVis   = @('ba_jail_keimusho', 'mg_ironframe_dunes')
@@ -88,12 +93,20 @@ foreach ($ln in $lines) {
 # CS2 may stay open during a build, but only if it was started first: the compiler uses the running game, so quitting CS2
 # mid-build kills the compiler. A map loaded in CS2 or Hammer can still lock its .vpk; the move below retries, then reports it.
 # (only this install's cs2.exe: a dedicated server from another folder doesn't matter)
-if (Get-Process -Name cs2 -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($CS2, [StringComparison]::OrdinalIgnoreCase) }) {
+$cs2Up = [bool](Get-Process -Name cs2 -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($CS2, [StringComparison]::OrdinalIgnoreCase) })
+if ($cs2Up) {
     Write-Host 'CS2 / Hammer is running: keep it open until this build finishes (quitting it stops the compiler),' -ForegroundColor Yellow
     Write-Host 'and do not have a map that is being built loaded.' -ForegroundColor Yellow
 } else {
     Write-Host 'CS2 is not running. To play during the build: Ctrl+C now, start CS2, then run the build again (do not launch CS2 mid-build).' -ForegroundColor DarkGray
 }
+# play-while-building: BelowNormal priority (inherited by resourcecompiler and the vrad3 / vis / nav processes it starts) and 6 threads
+$PlayMode = $(if ($env:BUILD_PLAYMODE -match '^(0|false|no|off)$') { $false } elseif ($env:BUILD_PLAYMODE -match '^(1|true|yes|on)$') { $true } else { $cs2Up })
+$PlayWhy  = $(if ($env:BUILD_PLAYMODE -match '^(0|false|no|off|1|true|yes|on)$') { "BUILD_PLAYMODE=$($env:BUILD_PLAYMODE)" } elseif ($cs2Up) { 'CS2 is running' } else { 'CS2 is not running' })
+if ($PlayMode -and -not $ThreadsSet) { $Threads = [string][Math]::Min([int]$Threads, 6) }
+$thrWhy = $(if ($ThreadsSet) { 'BUILD_THREADS' } elseif ($PlayMode) { 'play mode: at most 6' } else { 'logical cores - 2' })
+if ($PlayMode) { Write-Host "Play-while-building ON ($PlayWhy): compiler at BelowNormal priority, $Threads threads ($thrWhy). The GPU lightmap bake is not throttled. `$env:BUILD_PLAYMODE = 0 turns this off." -ForegroundColor Yellow }
+else { Write-Host "Play-while-building off ($PlayWhy): normal priority, $Threads threads ($thrWhy)." -ForegroundColor DarkGray }
 while (Get-Process -Name resourcecompiler -ErrorAction SilentlyContinue) {
     Write-Host 'Another resourcecompiler is still running - waiting for it to finish...' -ForegroundColor Yellow
     Start-Sleep -Seconds 10
@@ -121,7 +134,7 @@ if ($DryRun) {
         if ($assetsOnly) { continue }
         if (Test-Path $dest) { $i = Get-Item $dest; Write-Host ("     would REPLACE {0} ({1:N1} MB, built {2:yyyy-MM-dd HH:mm})" -f $dest, ($i.Length / 1MB), $i.LastWriteTime) -ForegroundColor Yellow }
         else { Write-Host "     would CREATE $dest" }
-        Write-Host "     would compile with $Threads threads$(if ($addon -in $NoVis) { ', no vis' }) through $OutRoot"
+        Write-Host "     would compile with $Threads threads at $(if ($PlayMode) { 'BelowNormal' } else { 'normal' }) priority$(if ($addon -in $NoVis) { ', no vis' }) through $OutRoot"
         Write-Host "     would mark $addon [in progress, built] in existing_ports.txt"
     }
     if ($cant) { Write-Host "$cant of $($queue.Count) queue lines cannot run." -ForegroundColor Red; exit 1 }
@@ -129,6 +142,10 @@ if ($DryRun) {
 }
 
 $summary = @()
+# play mode: this PowerShell process goes to BelowNormal, so every compiler process it starts inherits it; the finally puts it back
+$myProc = Get-Process -Id $PID; $oldPri = $myProc.PriorityClass
+if ($PlayMode) { try { $myProc.PriorityClass = 'BelowNormal' } catch { Write-Host "     could not lower the priority: $_" -ForegroundColor Yellow } }
+try {
 foreach ($q in $queue) {
     $addon = $q[0]; $map = $q[1]; $assetsOnly = $q[2]; $mode = $q[3]
     $vmap  = Join-Path $CS2 "content\csgo_addons\$addon\maps\$map.vmap"
@@ -257,6 +274,7 @@ foreach ($q in $queue) {
         $summary += "$addon FAILED (exit code $code, no vpk)"
     }
 }
+} finally { if ($PlayMode) { try { $myProc.PriorityClass = $oldPri } catch { } } }
 
 $stamp = Get-Date -Format 'yyyy-MM-dd HH:mm'
 foreach ($s in $summary) { Add-Content -Path (Join-Path $Logs 'stage_d_done.txt') -Value "$stamp $s" }

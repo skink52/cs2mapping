@@ -103,6 +103,21 @@ class Argv(unittest.TestCase):
         r = R.analyze('Nav mesh (maps/mg_x) loaded with 16 nav areas\n')
         self.assertEqual((r['nav_areas'], r['nav_small']), (16, True)); self.assertIn(R.NAV_SMALL_HINT, r['hints'])
 
+    def test_shadow_slots(self):
+        line = 'Unable to assign light (%s) <%d> [%s @ -1406.0 -346.0 329.0] a baked shadow index: has %d overlaps (%d without slots), no available shadow slots\n'
+        bake = line % ('<unnamed>', 7, 'light_omni2', 4, 0) + line % ('lamp', 9, 'light_barn', 19, 15) + 'Assigned 5 Light Shadow Slots, 2 failed (max slot 3).\n'
+        r = R.analyze(bake + 'Assigned 1 Light Shadow Slots, 0 failed (max slot 0).\nCould not open thing\n')          # the map, then a clean skybox
+        s = r['shadow_slots']
+        self.assertEqual((s['assigned'], s['failed'], s['max_slot']), (5, 2, 3))
+        self.assertEqual([(x['name'], x['cls'], x['overlaps']) for x in s['lights']], [('lamp', 'light_barn', 19), ('', 'light_omni2', 4)])
+        self.assertEqual(s['lights'][0]['at'], [-1406.0, -346.0, 329.0])
+        self.assertIn(R.SLOT_HINT % 2, r['hints'])
+        self.assertEqual(r['errors'], ['Could not open thing'])                       # the light lines are not errors
+        r = R.analyze('Assigned 24 Light Shadow Slots, 0 failed (max slot 3).\n')
+        self.assertEqual((r['shadow_slots']['failed'], r['shadow_slots']['lights'], r['hints']), (0, [], []))
+        self.assertNotIn('shadow_slots', R.analyze(LOG))
+        self.assertEqual(R.analyze(bake * 2)['shadow_slots']['failed'], 2)             # the same pass twice is not counted twice
+
     def test_dry_run_json_novis_soundscape(self):
         import contextlib, io, json
         d = tempfile.mkdtemp()

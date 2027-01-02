@@ -27,10 +27,10 @@ areas and every spawn is on it; bot movement is not In-game verified.
 | `entities mg_color_dev` | 1 trigger_hurt, 79 cones, 7 smoke particles | |
 | `entities mg_faohu_course` | 10 trigger_hurt, 10 cones | |
 | `entities mg_metal_course_level_2` | 3 trigger_hurt, 13 cones, 16 smoke particles (3 env_smokestack converted) | Don't rerun the smoke pass here before deciding on the 4th VMF smokestack (README Open) |
-| `entities mg_antique_course` | 2 trigger_hurt (4 I/O), 1 cone, 152 smoke particles (9 env_smokestack converted) | Check laser l10 by hand (README Open) |
+| `entities mg_antique_course` | 2 trigger_hurt (4 I/O), 1 cone, 152 smoke particles (9 env_smokestack converted) | Check laser l10 by hand (README Open) **Compiled 22 Dec 2026, not seen in game.** |
 | `entities mg_galaxy_course` | 8 cones | |
 | `entities mg_n64_goldeneye` | 14 cones | |
-| `entities mg_bob2` | 3 trigger_hurt (4 I/O), 142 cones | 7 trigger_gravity still open |
+| `entities mg_bob2` | 3 trigger_hurt (4 I/O), 142 cones | 7 trigger_gravity still open **Compiled 22 Dec 2026, not seen in game.** |
 | `entities mg_arcs_multigames` | 56 cones, 5 trail / dust particles | |
 | `entities mg_color_multigames` | 145 cones, 6 trail particles | |
 | `entities mg_crash_bandicoot_course` | 1 smoke particle | |

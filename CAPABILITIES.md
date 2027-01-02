@@ -112,6 +112,8 @@ map logic before it goes on the Workshop. Multi-game and scripted maps need the 
 **Building and checking**
 - Compile maps from the command line one at a time, compiling textures/models/sounds/scripts first and copying the result into the game folder safely.
 - Read the build logs and fix compile errors.
+- Say which lights lost their baked shadows in a build because too many overlap, with their positions (`tools/rcompile.py analyze`; *unit tested, and read from 120 real build logs*).
+- Draw a map from above with the height of every crate, wall and other piece of cover written on it (`create/check_play.py --map out.png --heights`; *unit tested, tried on two real maps*).
 - Check a built map against its Hammer file without the game: no lost map logic, no missing models or materials, sound names that exist, and whether cubemaps were baked (`tools/compiledcheck.py`; it reads the compiled files back, it does not show how the map plays). Unattended ports (autoport) run it and the nav check after every build, and hold a map that lost map logic or references; the nav results are notes only (*unit tested; not yet run in a real autoport build*).
 - Point out port problems before the build, without changing anything: two bomb sites that both count as A, a bomb site with no
   "BombsiteA/B" place round it, filters that name nothing, grenades with no item number, use outputs that may now aim at the wrong

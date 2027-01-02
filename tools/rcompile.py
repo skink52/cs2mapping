@@ -17,7 +17,8 @@ The compiler runs without a console window (no focus stealing). It writes the .v
 (build_maps.ps1 instead goes through Hammer's outroot and copies; use that for the porting queue).
 
 Result (JSON with --json): ok, exit_code, seconds, output (.vpk when fresh), summary {compiled, failed, skipped}, errors, warnings,
-missing_assets, stage (last stage seen), nav_areas, nav_small (true under 200 areas), warnings_pre (the map source read before the
+missing_assets, stage (last stage seen), nav_areas, nav_small (true under 200 areas), shadow_slots {assigned, failed, max_slot, lights}
+(lights that got no baked shadow slot, most overlaps first; the worst light bake when the log holds several), warnings_pre (the map source read before the
 build: --novis on a map with env_soundscape), navcheck (with --navcheck), hints (known causes and what to do).
 --dry-run --json prints {dry_run, argv, warnings_pre} and compiles nothing.
 ok = exit 0, no "N failed", no crash, and for maps a .vpk newer than the start.
@@ -54,6 +55,10 @@ _MISSING = [re.compile(r'Failed loading resource "' + _ASSET + '"', re.I),
             re.compile(r'ERROR_FILEOPEN[^\n]*?' + _ASSET, re.I)]
 _COMPILE_ERR = re.compile(r'RESOURCE COMPILE ERROR: ([^\r\n]+)')
 _NAV = re.compile(r'Nav mesh \([^)]*\) loaded with (\d+) nav areas', re.I)
+# real lines (120 of skink52's build logs, Nov-Dec 2026): "Unable to assign light (<unnamed>) <4577> [light_omni2 @ 4358.9 -2305.2 784.0] a baked
+# shadow index: has 4 overlaps (0 without slots), no available shadow slots", then "Assigned 5 Light Shadow Slots, 1 failed (max slot 3)."
+_SLOTS = re.compile(r'Assigned (\d+) Light Shadow Slots, (\d+) failed(?: \(max slot (-?\d+)\))?', re.I)
+_NOSLOT = re.compile(r'Unable to assign light \((.*?)\) <(\d+)> \[(\w+) @ (-?[\d.]+) (-?[\d.]+) (-?[\d.]+)\] a baked shadow index(?:: has (\d+) overlaps)?', re.I)
 STAGES = [(re.compile(p, re.I), label) for p, label in [
     (r'VRAD3 - Distributed Lighting Tool', 'baking light (VRAD3, GPU)'),
     (r'VIS3: Build partitioned PVS|Building map visibility', 'visibility (slow on open maps)'),
@@ -76,6 +81,9 @@ HINTS = [
      "addon's new materials. Compile them first (\"rcompile.py asset <content>/materials/<dir>/*.vmat\"), then build the map again so the "
      'light bake sees them'),
 ]
+SLOT_HINT = ('%d light(s) got no baked shadow slot (CS2 has 4 where lights overlap; the worst is listed first in shadow_slots): turn shadows off or '
+             'lower the range on some of the overlapping stationary lights, or make lights the map never switches static (directlight 1)')
+SLOT_LIGHTS = 40
 NAV_SMALL = 200
 NAV_SMALL_HINT = ('the nav mesh is small (under %d areas; stock maps have 1,300-3,900): bots will only use part of the map. Fine if '
                   'bots are not used; otherwise add point_nav_walkable seeds on every floor and check it with tools/navcheck.py' % NAV_SMALL)
@@ -189,14 +197,32 @@ def _dedupe(items, limit):
     return out[:limit], len(seen)
 
 
+def shadow_slots(text):
+    """{assigned, failed, max_slot, lights: [{name, id, cls, at, overlaps}]} from the light bake's lines, None when the log has none. A log can hold
+    several bakes (a map and its skybox, a repeated pass): the one with the most failures counts, so a clean skybox can't hide the map's"""
+    best, start = None, 0
+    for m in _SLOTS.finditer(text):
+        failed = int(m.group(2))
+        if best is None or failed > best['failed']:
+            lights = {}
+            for u in _NOSLOT.finditer(text, start, m.start()):
+                lights[u.group(2)] = {'name': '' if u.group(1) == '<unnamed>' else u.group(1), 'id': int(u.group(2)), 'cls': u.group(3),
+                                      'at': [float(u.group(i)) for i in (4, 5, 6)], 'overlaps': int(u.group(7) or 0)}
+            best = {'assigned': int(m.group(1)), 'failed': failed, 'max_slot': int(m.group(3)) if m.group(3) else None,
+                    'lights': sorted(lights.values(), key=lambda x: (-x['overlaps'], x['id']))[:SLOT_LIGHTS]}
+        start = m.end()
+    return best
+
+
 def analyze(text):
-    """what a build or compile log says: summary, errors, warnings, missing assets, stage, nav areas, hints"""
+    """what a build or compile log says: summary, errors, warnings, missing assets, stage, nav areas, shadow slots, hints"""
     text = plain(text)
     lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
     summary = None
     for m in _SUMMARY.finditer(text):
         summary = {'compiled': int(m.group(1)), 'failed': int(m.group(2)), 'skipped': int(m.group(3) or 0)}
-    errors, n_err = _dedupe([ln for ln in lines if _ERROR.search(ln) and not _NOISE.search(ln) and 'Failed loading resource' not in ln], 40)
+    errors, n_err = _dedupe([ln for ln in lines if _ERROR.search(ln) and not _NOISE.search(ln) and 'Failed loading resource' not in ln
+                             and not _SLOTS.search(ln) and not _NOSLOT.search(ln)], 40)             # those two: under shadow_slots
     warnings, n_warn = _dedupe([ln for ln in lines if _WARN.search(ln) and not _NOISE.search(ln)], 40)
     missing = set()
     for rx in _MISSING:
@@ -219,6 +245,10 @@ def analyze(text):
     if nav:
         out['nav_areas'] = int(nav[-1]); out['nav_small'] = out['nav_areas'] < NAV_SMALL
         if out['nav_small']: out['hints'].append(NAV_SMALL_HINT)
+    slots = shadow_slots(text)
+    if slots:
+        out['shadow_slots'] = slots
+        if slots['failed']: out['hints'].append(SLOT_HINT % slots['failed'])
     return out
 
 
@@ -255,7 +285,7 @@ def _run(argv, log, timeout, cwd=None):
             for line in p.stdout:
                 chunks.append(line); f.write(line); f.flush()
                 if timeout and time.time() - t0 > timeout:
-                    p.kill(); chunks.append('[rcompile] killed after %d s\n' % timeout); break
+                    p.kill(); k = '[rcompile] killed after %d s (time limit: --timeout)\n' % timeout; chunks.append(k); f.write(k); break
         finally:
             code = p.wait()
     return code, ''.join(chunks), round(time.time() - t0, 1)
@@ -290,7 +320,10 @@ def build_map(vmap, preset='fast', threads=None, novis=False, log=None, timeout=
     return res
 
 
-def compile_assets(paths, force=False, log=None, timeout=600, cs2=None):
+def compile_assets(paths, force=False, log=None, timeout=None, cs2=None):
+    """timeout: seconds, 0 = none. Left out: 10 minutes, or one minute per input when that is more (27 Dec 2026: 86 guns and materials beside
+    a nav build took over 10 minutes and were killed twice at the old fixed 600 s, with nothing in the output that said so)."""
+    if timeout is None: timeout = max(600, 60 * len(paths))
     rc = compiler_path(cs2)
     if not os.path.exists(rc): raise FileNotFoundError('resourcecompiler.exe not found at %s' % rc)
     if not paths: raise FileNotFoundError('no input files')
@@ -314,6 +347,7 @@ def compile_assets(paths, force=False, log=None, timeout=600, cs2=None):
     if len(paths) > 1:
         # one run's summary line covers the whole batch: it does not say which input failed (Hammer5Tools compile-verify notes)
         res['note'] = 'batch of %d: the summary covers the whole run; recompile a failed one alone to read its own errors' % len(paths)
+    if '[rcompile] killed after' in text: res['note'] = 'KILLED at the time limit of %d s, not a fault of the files: give --timeout a larger number' % timeout
     return _level(res)
 
 
@@ -325,6 +359,10 @@ def _print(res, as_json):
     for k in ('warnings_pre', 'compile_errors', 'errors', 'missing_assets', 'hints'):
         for x in res.get(k) or []: print('%s\t%s' % (k, x))
     if 'nav_areas' in res: print('nav_areas\t%d%s' % (res['nav_areas'], ' (small)' if res.get('nav_small') else ''))
+    ss = res.get('shadow_slots')
+    if ss:
+        print('shadow_slots\t%d assigned, %d failed' % (ss['assigned'], ss['failed']))
+        for x in ss['lights']: print('no_shadow_slot\t%s%s at %g %g %g: %d overlaps' % ((x['cls'], ' ' + x['name'] if x['name'] else '') + tuple(x['at']) + (x['overlaps'],)))
     nc = res.get('navcheck')
     if nc:
         if 'error' in nc: print('navcheck\tnot run: %s' % nc['error'])
@@ -341,6 +379,7 @@ def main(argv=None):
     a1 = sub.add_parser('asset'); a1.add_argument('paths', nargs='*'); a1.add_argument('--force', action='store_true')
     a1.add_argument('--list', help='text file with one input per line (# comments), added to the paths')
     a1.add_argument('--dry-run', action='store_true', help='print the inputs and the command, compile nothing')
+    a1.add_argument('--timeout', type=float, help='seconds, 0 = no limit (default: 600, or 60 per input when that is more)')
     a2 = sub.add_parser('map'); a2.add_argument('vmap'); a2.add_argument('--preset', default='fast', choices=list(PRESETS))
     a2.add_argument('--novis', action='store_true'); a2.add_argument('--threads', type=int); a2.add_argument('--dry-run', action='store_true')
     a2.add_argument('--timeout', type=float)
@@ -369,7 +408,7 @@ def main(argv=None):
             return 0
     try:
         res = (build_map(a.vmap, a.preset, a.threads, a.novis, a.log, a.timeout, navcheck=a.navcheck) if a.cmd == 'map'
-               else compile_assets(a.paths, a.force, a.log))
+               else compile_assets(a.paths, a.force, a.log, a.timeout))
     except (FileNotFoundError, RuntimeError, ValueError) as ex:
         print('rcompile: %s' % ex, file=sys.stderr); return 2
     _print(res, a.json)
